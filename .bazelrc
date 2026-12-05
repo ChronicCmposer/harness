@@ -1,0 +1,5 @@
+common --color=yes
+test --test_output=errors
+
+# Machine-local overrides; ignored by git.
+try-import %workspace%/.bazelrc.user

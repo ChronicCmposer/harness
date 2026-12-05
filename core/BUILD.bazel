@@ -1,0 +1,24 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_cc//cc:cc_test.bzl", "cc_test")
+
+cc_library(
+    name = "hello",
+    srcs = ["hello.cc"],
+    hdrs = ["hello.h"],
+    visibility = ["//visibility:public"],
+)
+
+cc_binary(
+    name = "harness",
+    srcs = ["main.cc"],
+    deps = [":hello"],
+    visibility = ["//visibility:public"],
+)
+
+cc_test(
+    name = "hello_test",
+    size = "small",
+    srcs = ["hello_test.cc"],
+    deps = [":hello"],
+)

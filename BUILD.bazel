@@ -1,0 +1,5 @@
+alias(
+    name = "harness",
+    actual = "//core:harness",
+    visibility = ["//visibility:public"],
+)
