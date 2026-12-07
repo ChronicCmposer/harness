@@ -4,3 +4,61 @@ module(
 )
 
 bazel_dep(name = "rules_cc", version = "0.2.29")
+bazel_dep(name = "rules_go", version = "0.65.0")
+bazel_dep(name = "bazel_skylib", version = "1.9.2")
+bazel_dep(name = "platforms", version = "1.1.0")
+
+# Go SDK: download a pinned toolchain via the rules_go go_sdk extension.
+go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk")
+go_sdk.download(version = "1.27.4")
+
+opencode = use_extension("//third_party/opencode:opencode-module-extension.bzl", "opencode")
+opencode.archive(name = "opencode")
+use_repo(opencode, "opencode")
+
+deepseek_harness = use_extension("//third_party/deepseek-harness:deepseek-harness-module-extension.bzl", "deepseek_harness")
+deepseek_harness.archive(name = "deepseek_harness")
+use_repo(deepseek_harness, "deepseek_harness")
+
+nativelink = use_extension("//third_party/nativelink:nativelink-module-extension.bzl", "nativelink")
+nativelink.archive(name = "nativelink")
+use_repo(nativelink, "nativelink")
+
+starlark_go = use_extension("//third_party/starlark-go:starlark-go-module-extension.bzl", "starlark_go")
+starlark_go.archive(name = "starlark_go")
+use_repo(starlark_go, "starlark_go")
+
+cpython = use_extension("//third_party/cpython:cpython-module-extension.bzl", "cpython")
+cpython.archive(name = "cpython")
+use_repo(cpython, "cpython")
+
+busybox = use_extension("//third_party/busybox:busybox-module-extension.bzl", "busybox")
+busybox.archive(name = "busybox")
+use_repo(busybox, "busybox")
+
+bazelisk = use_extension("//third_party/bazelisk:bazelisk-module-extension.bzl", "bazelisk")
+bazelisk.archive(
+    name = "bazelisk_linux_amd64",
+    pin = "//third_party/bazelisk:pin-linux-amd64.json",
+)
+bazelisk.archive(
+    name = "bazelisk_linux_aarch64",
+    pin = "//third_party/bazelisk:pin.json",
+)
+bazelisk.archive(
+    name = "bazelisk_darwin_amd64",
+    pin = "//third_party/bazelisk:pin-darwin-amd64.json",
+)
+bazelisk.archive(
+    name = "bazelisk_darwin_arm64",
+    pin = "//third_party/bazelisk:pin-darwin-arm64.json",
+)
+bazelisk.archive(
+    name = "bazelisk_windows_amd64",
+    pin = "//third_party/bazelisk:pin-windows-amd64.json",
+)
+bazelisk.archive(
+    name = "bazelisk_windows_arm64",
+    pin = "//third_party/bazelisk:pin-windows-arm64.json",
+)
+use_repo(bazelisk, "bazelisk_darwin_amd64", "bazelisk_darwin_arm64", "bazelisk_linux_aarch64", "bazelisk_linux_amd64", "bazelisk_windows_amd64", "bazelisk_windows_arm64")

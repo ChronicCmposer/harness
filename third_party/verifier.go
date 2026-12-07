@@ -2,7 +2,7 @@
 //
 // Usage:
 //
-//	verifier <pin.json> <overlay-BUILD> <project-BUILD.bazel> <module-extension.bzl>
+//	verifier <pin.json> <project-BUILD.bazel> <module-extension.bzl>
 //
 // It prints every violation it finds, one per line, to stderr and exits 1 when
 // any check fails. Usage errors exit 2.
@@ -13,41 +13,23 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"unicode"
+
+	"go.starlark.net/syntax"
 )
 
-const usage = "usage: verifier <pin.json> <overlay-BUILD> <project-BUILD.bazel> <module-extension.bzl>"
+const usage = "usage: verifier <pin.json> <project-BUILD.bazel> <module-extension.bzl>"
 
 var (
 	namePattern               = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 	ownerRepoComponentPattern = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$`)
 	sha256Pattern             = regexp.MustCompile(`^[0-9a-f]{64}$`)
-
-	ctxFilePattern         = regexp.MustCompile(`ctx\s*\.\s*file\s*\(`)
-	downloadExtractPattern = regexp.MustCompile(`ctx\s*\.\s*download_and_extract\s*\(`)
-	jsonDecodePattern      = regexp.MustCompile(`json\s*\.\s*decode\s*\(`)
-	ctxReadPattern         = regexp.MustCompile(`ctx\s*\.\s*read\s*\(`)
+	binaryFilenamePattern     = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 )
-
-// nonRuleHelpers are function calls that may appear in a BUILD file without
-// being a rule or macro invocation.
-var nonRuleHelpers = map[string]bool{
-	"package":       true,
-	"load":          true,
-	"exports_files": true,
-	"glob":          true,
-	"select":        true,
-	"fail":          true,
-	"print":         true,
-	"range":         true,
-	"len":           true,
-	"str":           true,
-	"list":          true,
-	"dict":          true,
-}
 
 type input struct {
 	path string
@@ -56,12 +38,17 @@ type input struct {
 }
 
 func main() {
-	if len(os.Args) != 5 {
+	if len(os.Args) != 4 {
 		fmt.Fprintln(os.Stderr, usage)
 		os.Exit(2)
 	}
 
-	violations := verify(os.Args[1:])
+	paths := make([]string, len(os.Args)-1)
+	for i, arg := range os.Args[1:] {
+		paths[i] = resolveTestPath(arg)
+	}
+
+	violations := verify(paths)
 	if len(violations) == 0 {
 		return
 	}
@@ -71,26 +58,36 @@ func main() {
 	os.Exit(1)
 }
 
+// resolveTestPath maps a runfiles-relative path to an absolute path when Bazel
+// supplies its test-runfiles environment.
+func resolveTestPath(path string) string {
+	if filepath.IsAbs(path) {
+		return path
+	}
+	testSrcDir := os.Getenv("TEST_SRCDIR")
+	testWorkspace := os.Getenv("TEST_WORKSPACE")
+	if testSrcDir == "" || testWorkspace == "" {
+		return path
+	}
+	return filepath.Join(testSrcDir, testWorkspace, path)
+}
+
 func verify(paths []string) []string {
 	inputs, violations := loadInputs(paths)
-	pin, overlay, project, extension := inputs[0], inputs[1], inputs[2], inputs[3]
+	pin, project, extension := inputs[0], inputs[1], inputs[2]
 
 	pinBase := filepath.Base(paths[0])
-	overlayBase := filepath.Base(paths[1])
-	extensionBase := filepath.Base(paths[3])
+	extensionBase := filepath.Base(paths[2])
 
 	if pin.ok {
 		violations = append(violations, checkPin(pin.path, pin.data)...)
 	}
-	if overlay.ok {
-		violations = append(violations, checkOverlay(overlay.path, overlay.data)...)
-	}
 	if project.ok {
-		required := []string{pinBase, overlayBase, extensionBase}
+		required := []string{pinBase, extensionBase}
 		violations = append(violations, checkProject(project.path, project.data, required)...)
 	}
 	if extension.ok {
-		violations = append(violations, checkExtension(extension.path, extension.data, pinBase, overlayBase)...)
+		violations = append(violations, checkExtension(extension.path, extension.data, pinBase)...)
 	}
 	return violations
 }
@@ -136,8 +133,23 @@ func checkPin(path string, data []byte) []string {
 		return []string{fmt.Sprintf("%s: top-level JSON value must be an object", path)}
 	}
 
+	sourceOnly := false
+	if raw, present := object["source_only"]; present {
+		value, isBool := raw.(bool)
+		if !isBool {
+			violations = append(violations, fmt.Sprintf("%s: field %q must be a boolean", path, "source_only"))
+		} else {
+			sourceOnly = value
+		}
+	}
+
+	requiredFields := []string{"name", "version", "upstream", "sha256", "owner_repo", "asset"}
+	if !sourceOnly {
+		requiredFields = append(requiredFields, "binary_sha256")
+	}
+
 	fields := make(map[string]string)
-	for _, field := range []string{"name", "version", "upstream", "sha256", "owner_repo"} {
+	for _, field := range requiredFields {
 		raw, present := object[field]
 		if !present {
 			violations = append(violations, fmt.Sprintf("%s: missing required field %q", path, field))
@@ -166,12 +178,101 @@ func checkPin(path string, data []byte) []string {
 	if sha256, ok := fields["sha256"]; ok && !sha256Pattern.MatchString(sha256) {
 		violations = append(violations, fmt.Sprintf("%s: sha256 %q must be 64 lowercase hexadecimal characters", path, sha256))
 	}
+	if binarySha256, ok := fields["binary_sha256"]; ok && !sha256Pattern.MatchString(binarySha256) {
+		violations = append(violations, fmt.Sprintf("%s: binary_sha256 %q must be 64 lowercase hexadecimal characters", path, binarySha256))
+	}
+	if sourceOnly {
+		// binary_sha256 is optional for source-only pins, but when present its
+		// format is still checked.
+		if raw, present := object["binary_sha256"]; present {
+			value, isString := raw.(string)
+			switch {
+			case !isString:
+				violations = append(violations, fmt.Sprintf("%s: field %q must be a string", path, "binary_sha256"))
+			case value == "":
+				violations = append(violations, fmt.Sprintf("%s: field %q must not be empty", path, "binary_sha256"))
+			case !sha256Pattern.MatchString(value):
+				violations = append(violations, fmt.Sprintf("%s: binary_sha256 %q must be 64 lowercase hexadecimal characters", path, value))
+			}
+		}
+	}
+	if raw, present := object["binary"]; present {
+		if sourceOnly {
+			violations = append(violations, fmt.Sprintf("%s: source-only pin must not set field %q", path, "binary"))
+		} else {
+			binary, isString := raw.(string)
+			switch {
+			case !isString:
+				violations = append(violations, fmt.Sprintf("%s: field %q must be a string", path, "binary"))
+			case binary == "":
+				violations = append(violations, fmt.Sprintf("%s: field %q must not be empty", path, "binary"))
+			case binary == "." || binary == "..":
+				violations = append(violations, fmt.Sprintf("%s: binary %q must not be %q or %q", path, binary, ".", ".."))
+			case strings.HasPrefix(binary, "-") || !binaryFilenamePattern.MatchString(binary):
+				violations = append(violations, fmt.Sprintf("%s: binary %q must match %s and must not start with '-'", path, binary, binaryFilenamePattern))
+			}
+		}
+	}
 	if upstream, ok := fields["upstream"]; ok {
 		if violation := validateUpstream(path, upstream); violation != "" {
 			violations = append(violations, violation)
 		}
 	}
+	if asset, ok := fields["asset"]; ok {
+		if upstream, ok := fields["upstream"]; ok {
+			if base := upstreamBasename(upstream); asset != base {
+				violations = append(violations, fmt.Sprintf("%s: asset %q does not match upstream basename %q", path, asset, base))
+			}
+		}
+	}
+	if violation := validateStripPrefix(path, object, sourceOnly); violation != "" {
+		violations = append(violations, violation)
+	}
 	return violations
+}
+
+// upstreamBasename mirrors the module extension's asset derivation: drop any
+// query/fragment, then take the final slash-separated segment.
+func upstreamBasename(upstream string) string {
+	if i := strings.IndexAny(upstream, "?#"); i >= 0 {
+		upstream = upstream[:i]
+	}
+	if i := strings.LastIndex(upstream, "/"); i >= 0 {
+		return upstream[i+1:]
+	}
+	return upstream
+}
+
+// validateStripPrefix mirrors the extension's strip_prefix validation. A
+// non-source-only pin may omit it or set it to "", but a source-only pin must
+// provide a non-empty relative POSIX path without ".." components.
+func validateStripPrefix(path string, object map[string]interface{}, sourceOnly bool) string {
+	raw, present := object["strip_prefix"]
+	if !present {
+		if sourceOnly {
+			return fmt.Sprintf("%s: source-only pin must set a non-empty strip_prefix", path)
+		}
+		return ""
+	}
+	value, isString := raw.(string)
+	if !isString {
+		return fmt.Sprintf("%s: field %q must be a string", path, "strip_prefix")
+	}
+	if value == "" {
+		if sourceOnly {
+			return fmt.Sprintf("%s: source-only pin must set a non-empty strip_prefix", path)
+		}
+		return ""
+	}
+	if strings.HasPrefix(value, "/") || strings.Contains(value, "\\") {
+		return fmt.Sprintf("%s: strip_prefix %q must be a relative POSIX path", path, value)
+	}
+	for _, part := range strings.Split(value, "/") {
+		if part == ".." {
+			return fmt.Sprintf("%s: strip_prefix %q must not contain '..'", path, value)
+		}
+	}
+	return ""
 }
 
 func validateUpstream(path, upstream string) string {
@@ -213,61 +314,15 @@ func validateOwnerRepo(value string) string {
 	return ""
 }
 
-func checkOverlay(path string, data []byte) []string {
-	var violations []string
-
-	base := filepath.Base(path)
-	if !strings.HasPrefix(base, "BUILD.") || base == "BUILD.bazel" {
-		violations = append(violations, fmt.Sprintf("%s: overlay basename must start with \"BUILD.\" and must not be \"BUILD.bazel\"", path))
+// parseStarlark parses data as Starlark. It appends a violation and returns nil
+// when the source is syntactically invalid.
+func parseStarlark(path string, data []byte, violations *[]string) *syntax.File {
+	file, err := parseStarlarkSource(string(data))
+	if err != nil {
+		*violations = append(*violations, fmt.Sprintf("%s: invalid Starlark: %v", path, err))
+		return nil
 	}
-	if len(data) == 0 {
-		return append(violations, fmt.Sprintf("%s: file must not be empty", path))
-	}
-
-	content := string(data)
-	code := sanitize(content, blankAllStrings)
-	literalCode := sanitize(content, blankTripleStrings)
-	withStrings := sanitize(content, keepStrings)
-
-	packageCalls := findCalls(code, "package")
-	if len(packageCalls) > 1 {
-		violations = append(violations, fmt.Sprintf("%s: duplicate package(...) declaration", path))
-	}
-
-	packagePublic := false
-	for _, call := range packageCalls {
-		body := literalCode[call.open+1 : call.close]
-		for _, list := range namedLists(body, "default_visibility") {
-			if listHasPublic(list) {
-				packagePublic = true
-			}
-		}
-	}
-
-	targetPublic := false
-	for _, call := range ruleCalls(code) {
-		body := literalCode[call.open+1 : call.close]
-		for _, list := range namedLists(body, "visibility") {
-			if listHasPublic(list) {
-				targetPublic = true
-			}
-		}
-	}
-
-	if !packagePublic && !targetPublic {
-		violations = append(violations, fmt.Sprintf("%s: missing public visibility (package default_visibility or a rule visibility must include %q)", path, "//visibility:public"))
-	}
-
-	for _, token := range templateTokens(withStrings) {
-		if token != "{{version}}" && token != "{{version_patch}}" {
-			violations = append(violations, fmt.Sprintf("%s: unresolved template token %s", path, token))
-		}
-	}
-
-	if len(ruleCalls(code)) == 0 {
-		violations = append(violations, fmt.Sprintf("%s: missing a Bazel rule/macro invocation", path))
-	}
-	return violations
+	return file
 }
 
 func checkProject(path string, data []byte, required []string) []string {
@@ -278,6 +333,9 @@ func checkProject(path string, data []byte, required []string) []string {
 	}
 	if len(data) == 0 {
 		return append(violations, fmt.Sprintf("%s: file must not be empty", path))
+	}
+	if parseStarlark(path, data, &violations) == nil {
+		return violations
 	}
 
 	content := string(data)
@@ -360,44 +418,544 @@ func isLiteralFilename(name string) bool {
 	return true
 }
 
-func checkExtension(path string, data []byte, pinBase, overlayBase string) []string {
+func checkExtension(path string, data []byte, pinBase string) []string {
 	var violations []string
 
 	if len(data) == 0 {
 		return []string{fmt.Sprintf("%s: file must not be empty", path)}
 	}
 
+	file := parseStarlark(path, data, &violations)
+	if file == nil {
+		return violations
+	}
+
 	content := string(data)
 	code := sanitize(content, blankAllStrings)
-	literalCode := sanitize(content, blankTripleStrings)
+	tokens := tokenize(content)
+	aliases := collectAliases(tokens)
 
-	if len(findCalls(code, "module_extension")) == 0 {
+	if strings.Contains(code, "ctx.attr.build_file") {
+		violations = append(violations, fmt.Sprintf("%s: must generate the external BUILD from pin.json, not install a build_file/overlay", path))
+	}
+	if name := disallowedAttrRead(tokens, aliases); name != "" {
+		violations = append(violations, fmt.Sprintf("%s: must not read ctx.attr.%s; the external BUILD must be generated from pin.json", path, name))
+	}
+	for _, method := range []string{"symlink", "template"} {
+		for _, call := range findMethodCalls(tokens, "ctx", method) {
+			if callHasBuildPathArgument(tokens, content, call) {
+				violations = append(violations, fmt.Sprintf("%s: must not write BUILD.bazel with ctx.%s(...); generate it with ctx.file(...)", path, method))
+			}
+		}
+	}
+
+	// Validate every BUILD.bazel the implementation generates, not just the
+	// root one, so a broken subdirectory template cannot pass verification.
+	rootOK, rootHasBinary := generatedBuildFiles(tokens, content, path, &violations)
+	requiresBinaryBinding := rootOK && rootHasBinary
+	if !hasSyntaxCall(file, "module_extension") {
 		violations = append(violations, fmt.Sprintf("%s: missing module_extension(...) call", path))
 	}
-	if len(findCalls(code, "repository_rule")) == 0 {
+	if !hasSyntaxCall(file, "repository_rule") {
 		violations = append(violations, fmt.Sprintf("%s: missing repository_rule(...) declaration", path))
 	}
-	if !downloadExtractPattern.MatchString(code) {
-		violations = append(violations, fmt.Sprintf("%s: missing ctx.download_and_extract(...) call", path))
-	}
-	if !jsonDecodePattern.MatchString(code) {
+	violations = append(violations, checkFetch(tokens, content, path)...)
+	if !hasSyntaxCall(file, "json.decode") {
 		violations = append(violations, fmt.Sprintf("%s: missing json.decode(...) call", path))
 	}
-	if !ctxReadPattern.MatchString(code) {
+	if !hasSyntaxCall(file, "ctx.read") {
 		violations = append(violations, fmt.Sprintf("%s: missing ctx.read(...) call", path))
 	}
-	if !installsBuildFile(code, literalCode) {
-		violations = append(violations, fmt.Sprintf("%s: must install the overlay with ctx.file(\"BUILD.bazel\", ...)", path))
+	if problem := checkBuildInstall(tokens, content, requiresBinaryBinding); problem != "" {
+		violations = append(violations, fmt.Sprintf("%s: %s", path, problem))
 	}
 
 	quoted := extensionLiterals(content)
 	if !referencesBasename(quoted, pinBase) {
 		violations = append(violations, fmt.Sprintf("%s: does not reference pin basename %q as a quoted string literal", path, pinBase))
 	}
-	if !referencesBasename(quoted, overlayBase) {
-		violations = append(violations, fmt.Sprintf("%s: does not reference overlay basename %q as a quoted string literal", path, overlayBase))
+	return violations
+}
+
+// generatedTemplate extracts the template returned by the named renderer
+// function, evaluating only string literals, concatenation, and %s formatting
+// so the checks below see what the extension really emits.
+func generatedTemplate(tokens []token, content, path, name string, violations *[]string) (string, bool) {
+	defs := functionDefs(tokens, content, name)
+	if len(defs) != 1 {
+		if len(defs) == 0 {
+			*violations = append(*violations, fmt.Sprintf("%s: missing %s(...) definition", path, name))
+		} else {
+			*violations = append(*violations, fmt.Sprintf("%s: must define %s exactly once", path, name))
+		}
+		return "", false
+	}
+	expr, ok := returnExpression(tokens, content, defs[0])
+	if !ok {
+		*violations = append(*violations, fmt.Sprintf("%s: %s must contain exactly one return statement", path, name))
+		return "", false
+	}
+	template, ok := evaluateRenderTemplate(expr, defs[0].params)
+	if !ok {
+		*violations = append(*violations, fmt.Sprintf("%s: cannot statically evaluate the %s template", path, name))
+		return "", false
+	}
+	return template, true
+}
+
+// generatedBuildFiles finds every ctx.file("<path>", renderer(...)) install in
+// the repository implementation (including nested blocks) whose path resolves to
+// a BUILD.bazel, then validates the generated template for each. It also
+// reports whether the root BUILD template contains an actual native_binary(...)
+// call, so the caller can key the binary-binding requirement off the root BUILD.
+func generatedBuildFiles(tokens []token, content, path string, violations *[]string) (rootOK, rootHasBinary bool) {
+	implName, ok := repositoryImplementation(tokens)
+	if !ok {
+		return false, false
+	}
+	impls := functionDefs(tokens, content, implName)
+	if len(impls) != 1 {
+		return false, false
+	}
+	impl := impls[0]
+
+	for _, call := range findMethodCalls(tokens, "ctx", "file") {
+		if call.start < impl.bodyStart || call.start >= impl.bodyEnd {
+			continue
+		}
+		pathValue, hasPath, contentValue, hasContent := callPathAndContent(tokens, content, call)
+		if !hasPath {
+			continue
+		}
+		buildPath, ok := evaluateStringConcatenation(strings.TrimSpace(pathValue))
+		if !ok {
+			// A path that mentions BUILD.bazel but cannot be resolved statically
+			// must not silently escape validation.
+			if strings.Contains(sanitize(pathValue, keepStrings), "BUILD.bazel") {
+				*violations = append(*violations, fmt.Sprintf("%s: generated BUILD paths must be static literals, got %q", path, strings.TrimSpace(pathValue)))
+			}
+			continue
+		}
+		if buildPath != "BUILD.bazel" && !strings.HasSuffix(buildPath, "/BUILD.bazel") {
+			continue
+		}
+		if !hasContent {
+			*violations = append(*violations, fmt.Sprintf("%s: generated BUILD %q must be produced by a renderer function call", path, buildPath))
+			continue
+		}
+		renderer, ok := renderCallName(contentValue)
+		if !ok {
+			*violations = append(*violations, fmt.Sprintf("%s: generated BUILD %q must be produced by a renderer function call", path, buildPath))
+			continue
+		}
+		template, templateOK := generatedTemplate(tokens, content, path, renderer, violations)
+		if !templateOK {
+			continue
+		}
+		templateHasBinary := validateGeneratedBuild(path, buildPath, template, violations)
+		if buildPath == "BUILD.bazel" {
+			rootOK = true
+			rootHasBinary = templateHasBinary
+		}
+	}
+	return rootOK, rootHasBinary
+}
+
+// renderCallName extracts the function name from a simple renderer call such as
+// `_render_build_file(binary)`.
+func renderCallName(value string) (string, bool) {
+	value = strings.TrimSpace(value)
+	if value == "" || !isIdentStart(value[0]) {
+		return "", false
+	}
+	i := 0
+	for i < len(value) && isIdentPart(value[i]) {
+		i++
+	}
+	name := value[:i]
+	rest := strings.TrimSpace(value[i:])
+	if !strings.HasPrefix(rest, "(") {
+		return "", false
+	}
+	close, ok := matchParen(rest, 0)
+	if !ok || strings.TrimSpace(rest[close+1:]) != "" {
+		return "", false
+	}
+	return name, true
+}
+
+// validateGeneratedBuild applies the structural checks to one generated BUILD
+// template, keyed by the path it is installed at. It reports whether the parsed
+// template contains an actual native_binary(...) call. An unparseable template
+// reports false; the syntax violation is recorded separately.
+func validateGeneratedBuild(path, buildPath, template string, violations *[]string) bool {
+	file, err := parseStarlarkSource(template)
+	if err != nil {
+		// Only treat a {{...}} token as unresolved when it survives in code;
+		// tokens that live in comments or string literals must not mask the
+		// true syntax error.
+		if hasUnresolvedToken(sanitize(template, blankAllStrings)) {
+			*violations = append(*violations, fmt.Sprintf("%s: generated BUILD contains an unresolved {{...}} token", path))
+		} else {
+			*violations = append(*violations, fmt.Sprintf("%s: generated BUILD is not valid Starlark: %v", path, err))
+		}
+		return false
+	}
+	if fileContainsUnresolvedToken(file) {
+		*violations = append(*violations, fmt.Sprintf("%s: generated BUILD contains an unresolved {{...}} token", path))
+	}
+	if !templateIsPublic(file) {
+		*violations = append(*violations, fmt.Sprintf("%s: generated BUILD must expose the dependency with //visibility:public", path))
+	}
+	binaryCalls := findSyntaxCalls(file, "native_binary")
+	for i, call := range binaryCalls {
+		label := nativeBinaryCallLabel(call, i)
+		if value, ok := namedArgument(call, "src"); !ok || !isPlaceholderLiteral(value) {
+			*violations = append(*violations, fmt.Sprintf("%s: generated BUILD native_binary %s must set src = \"%%s\" so the pin-derived binary is used", path, label))
+		}
+		if value, ok := namedArgument(call, "out"); !ok || !isPlaceholderLiteral(value) {
+			*violations = append(*violations, fmt.Sprintf("%s: generated BUILD native_binary %s must set out = \"%%s\" so the pin-derived binary is used", path, label))
+		}
+	}
+
+	goCalls := findSyntaxCalls(file, "go_library")
+	if len(goCalls) > 0 {
+		validateGoLibrary(path, buildPath, goCalls, violations)
+	} else if buildPath != "BUILD.bazel" {
+		*violations = append(*violations, fmt.Sprintf("%s: generated BUILD %q must define a go_library(...)", path, buildPath))
+	}
+	return len(binaryCalls) > 0
+}
+
+// nativeBinaryCallLabel names a native_binary call for violation messages,
+// always including its 1-based position so duplicate names remain
+// distinguishable.
+func nativeBinaryCallLabel(call *syntax.CallExpr, index int) string {
+	if value, ok := namedArgument(call, "name"); ok {
+		if name, ok := stringLiteral(value); ok && name != "" {
+			return fmt.Sprintf("%q (#%d)", name, index+1)
+		}
+	}
+	return fmt.Sprintf("#%d", index+1)
+}
+
+// isPlaceholderLiteral reports whether expr is exactly the string "%s".
+func isPlaceholderLiteral(expr syntax.Expr) bool {
+	value, ok := stringLiteral(expr)
+	return ok && value == "%s"
+}
+
+// templateIsPublic structurally checks that the generated BUILD makes the
+// dependency public via either package(default_visibility = ...) or the
+// visibility attribute of a go_library/native_binary rule.
+func templateIsPublic(file *syntax.File) bool {
+	for _, call := range findSyntaxCalls(file, "package") {
+		if value, ok := namedArgument(call, "default_visibility"); ok && listContainsString(value, "//visibility:public") {
+			return true
+		}
+	}
+	for _, rule := range []string{"go_library", "native_binary"} {
+		for _, call := range findSyntaxCalls(file, rule) {
+			if value, ok := namedArgument(call, "visibility"); ok && listContainsString(value, "//visibility:public") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// validateGoLibrary requires a literal name/importpath and a srcs attribute
+// that keeps test files out of the generated library.
+func validateGoLibrary(path, buildPath string, calls []*syntax.CallExpr, violations *[]string) {
+	for _, call := range calls {
+		attrs := namedArguments(call)
+
+		nameValue, hasName := attrs["name"]
+		if !hasName {
+			*violations = append(*violations, fmt.Sprintf("%s: generated BUILD %q go_library must set name = \"...\"", path, buildPath))
+		} else if literal, ok := stringLiteral(nameValue); !ok || literal == "" {
+			*violations = append(*violations, fmt.Sprintf("%s: generated BUILD %q go_library must set name = \"...\"", path, buildPath))
+		}
+
+		importValue, hasImport := attrs["importpath"]
+		if !hasImport {
+			*violations = append(*violations, fmt.Sprintf("%s: generated BUILD %q go_library must set a literal, non-empty importpath = \"...\"", path, buildPath))
+		} else if literal, ok := stringLiteral(importValue); !ok || literal == "" {
+			*violations = append(*violations, fmt.Sprintf("%s: generated BUILD %q go_library must set a literal, non-empty importpath = \"...\"", path, buildPath))
+		}
+
+		srcsValue, hasSrcs := attrs["srcs"]
+		if !hasSrcs {
+			*violations = append(*violations, fmt.Sprintf("%s: generated BUILD %q go_library must set a srcs attribute", path, buildPath))
+			continue
+		}
+		includes, excludes, hasGlob, ok := srcsPatterns(srcsValue)
+		if !ok {
+			*violations = append(*violations, fmt.Sprintf("%s: generated BUILD %q go_library srcs must be a literal list or glob(...)", path, buildPath))
+			continue
+		}
+		if srcsIncludesUnmatchedTestFile(includes, excludes) {
+			if hasGlob {
+				*violations = append(*violations, fmt.Sprintf("%s: generated BUILD %q go_library srcs glob must exclude *_test.go files", path, buildPath))
+			} else {
+				*violations = append(*violations, fmt.Sprintf("%s: generated BUILD %q go_library srcs must not include _test.go files", path, buildPath))
+			}
+		}
+	}
+}
+
+// testFileCandidates are concrete paths used to reason about which test files a
+// srcs expression includes and excludes.
+var testFileCandidates = []string{
+	"_test.go",
+	"x_test.go",
+	"foo_test.go",
+	"pkg/x_test.go",
+	"pkg/foo_test.go",
+}
+
+// srcsIncludesUnmatchedTestFile reports whether the srcs patterns include a Go
+// test file that is not removed by a matching exclude pattern. Matching is done
+// per concrete candidate so a broad exclude cannot suppress a nested test file.
+func srcsIncludesUnmatchedTestFile(includes, excludes []string) bool {
+	for _, candidate := range testFileCandidates {
+		if !matchesAnyPattern(includes, candidate) {
+			continue
+		}
+		if !matchesAnyPattern(excludes, candidate) {
+			return true
+		}
+	}
+	return false
+}
+
+func matchesAnyPattern(patterns []string, candidate string) bool {
+	for _, pattern := range patterns {
+		if globMatchesCandidate(pattern, candidate) {
+			return true
+		}
+	}
+	return false
+}
+
+// globMatchesCandidate matches a candidate against a glob pattern, treating a
+// leading "**/" as also matching the candidate's basename.
+func globMatchesCandidate(pattern, candidate string) bool {
+	if ok, err := path.Match(pattern, candidate); err == nil && ok {
+		return true
+	}
+	if strings.HasPrefix(pattern, "**/") {
+		if ok, err := path.Match(strings.TrimPrefix(pattern, "**/"), path.Base(candidate)); err == nil && ok {
+			return true
+		}
+	}
+	return false
+}
+
+// checkBuildInstall requires the single live BUILD.bazel install to sit at the
+// top level of the repository implementation and to use the renderer output.
+func checkBuildInstall(tokens []token, content string, requireBinary bool) string {
+	implName, ok := repositoryImplementation(tokens)
+	if !ok {
+		return "repository_rule must name its implementation function"
+	}
+	impls := functionDefs(tokens, content, implName)
+	if len(impls) != 1 {
+		return fmt.Sprintf("repository implementation %s must be defined exactly once", implName)
+	}
+	impl := impls[0]
+
+	var installs []callSite
+	for _, call := range findMethodCalls(tokens, "ctx", "file") {
+		pathValue, hasPath, _, _ := callPathAndContent(tokens, content, call)
+		if !hasPath {
+			continue
+		}
+		if literal, ok := stringLiteralValue(strings.TrimSpace(pathValue)); ok && literal == "BUILD.bazel" {
+			installs = append(installs, call)
+		}
+	}
+	if len(installs) != 1 {
+		return fmt.Sprintf("must install BUILD.bazel exactly once with ctx.file(\"BUILD.bazel\", ...); found %d", len(installs))
+	}
+
+	install := installs[0]
+	if install.start < impl.bodyStart || install.start >= impl.bodyEnd {
+		return "must install BUILD.bazel from the repository implementation"
+	}
+	offset := tokens[install.start].start
+	if lineIndentAt(content, offset) != impl.indent || strings.TrimSpace(prefixOnLine(content, offset)) != "" {
+		return "must install BUILD.bazel as a top-level statement of the repository implementation"
+	}
+	_, _, contentValue, hasContent := callPathAndContent(tokens, content, install)
+	if !hasContent || !isRenderCall(contentValue, requireBinary) {
+		expected := "_render_build_file(...)"
+		if requireBinary {
+			expected = "_render_build_file(binary)"
+		}
+		return fmt.Sprintf("must install the generated BUILD with ctx.file(\"BUILD.bazel\", %s)", expected)
+	}
+	return ""
+}
+
+// checkFetch requires at least one artifact fetch anchored to the repository
+// implementation and checks each in-implementation fetch for integrity (and, for
+// bare downloads, executability). Fetches in dead helpers or outside the
+// implementation are ignored rather than flagged.
+func checkFetch(tokens []token, content, path string) []string {
+	implName, ok := repositoryImplementation(tokens)
+	if !ok {
+		// checkBuildInstall reports the missing implementation name.
+		return nil
+	}
+	impls := functionDefs(tokens, content, implName)
+	if len(impls) != 1 {
+		// checkBuildInstall reports the duplicate/missing definition.
+		return nil
+	}
+	impl := impls[0]
+
+	fetches := fetchCalls(tokens, impl.bodyStart, impl.bodyEnd)
+	var violations []string
+	if len(fetches) == 0 {
+		violations = append(violations, fmt.Sprintf(
+			"%s: missing ctx.download(...) or ctx.download_and_extract(...) call in repository implementation %s",
+			path, implName,
+		))
+	}
+	for _, fetch := range fetches {
+		sha256, hasSHA := callNamedArg(tokens, content, fetch.call, "sha256")
+		switch {
+		case !hasSHA || strings.TrimSpace(sha256) == "":
+			violations = append(violations, fmt.Sprintf(
+				"%s: ctx.%s(...) in repository implementation %s must pass a non-empty sha256 for integrity",
+				path, fetch.method, implName,
+			))
+		case !referencesPin(sha256):
+			violations = append(violations, fmt.Sprintf(
+				"%s: ctx.%s(...) in repository implementation %s must take sha256 from the pin",
+				path, fetch.method, implName,
+			))
+		}
+		if fetch.method == "download" {
+			executable, hasExecutable := callNamedArg(tokens, content, fetch.call, "executable")
+			if !hasExecutable || strings.TrimSpace(executable) != "True" {
+				violations = append(violations, fmt.Sprintf(
+					"%s: ctx.download(...) in repository implementation %s must pass executable = True",
+					path, implName,
+				))
+			}
+		}
 	}
 	return violations
+}
+
+// fetchCall is a ctx.download(...) or ctx.download_and_extract(...) call.
+type fetchCall struct {
+	call   callSite
+	method string
+}
+
+// fetchCalls returns fetch calls whose receiver token index lies in [start, end).
+func fetchCalls(tokens []token, start, end int) []fetchCall {
+	var fetches []fetchCall
+	for _, method := range []string{"download", "download_and_extract"} {
+		for _, call := range findMethodCalls(tokens, "ctx", method) {
+			if call.start >= start && call.start < end {
+				fetches = append(fetches, fetchCall{call: call, method: method})
+			}
+		}
+	}
+	return fetches
+}
+
+// callNamedArg returns the raw value of the named argument in a call.
+func callNamedArg(tokens []token, content string, call callSite, name string) (string, bool) {
+	args := content[tokens[call.open].end:tokens[call.close].start]
+	for _, raw := range splitArgs(args) {
+		if argName, value := splitNamedArg(raw); argName == name {
+			return value, true
+		}
+	}
+	return "", false
+}
+
+// referencesPin reports whether an argument expression mentions the pin binding.
+func referencesPin(value string) bool {
+	for _, t := range tokenize(value) {
+		if t.kind == tokIdent && t.text == "pin" {
+			return true
+		}
+	}
+	return false
+}
+
+// disallowedAttrRead returns the name of a repository-rule attribute passed to
+// ctx.read that is not the pin, or "" when every ctx.read(ctx.attr.*) uses pin.
+// Simple aliases such as `attrs = ctx.attr` are resolved first.
+func disallowedAttrRead(tokens []token, aliases map[string]string) string {
+	for _, call := range findMethodCalls(tokens, "ctx", "read") {
+		if name := attrReference(firstArgumentTokens(tokens, call), aliases); name != "" {
+			return name
+		}
+	}
+	return ""
+}
+
+// attrReference reports the non-pin attribute referenced by an argument, or ""
+// when the argument is the pin, a plain literal, or unrelated to ctx.attr.
+func attrReference(argTokens []token, aliases map[string]string) string {
+	var parts []string
+	for _, t := range argTokens {
+		if t.kind == tokIdent {
+			if alias, ok := aliases[t.text]; ok {
+				parts = append(parts, strings.Split(alias, ".")...)
+			} else {
+				parts = append(parts, t.text)
+			}
+			continue
+		}
+		if t.kind == tokOp && t.text == "." {
+			continue
+		}
+		parts = append(parts, "?")
+	}
+	joined := strings.Join(parts, ".")
+	if joined == "ctx.attr.pin" {
+		return ""
+	}
+	if strings.HasPrefix(joined, "ctx.attr.") {
+		return strings.TrimPrefix(joined, "ctx.attr.")
+	}
+	return ""
+}
+
+// collectAliases records simple `name = ctx.a.b` assignments so aliased
+// attribute objects can be resolved during the ctx.read check.
+func collectAliases(tokens []token) map[string]string {
+	aliases := make(map[string]string)
+	for i := 0; i+2 < len(tokens); i++ {
+		if tokens[i].kind != tokIdent || !opToken(tokens, i+1, "=") {
+			continue
+		}
+		var parts []string
+		for j := i + 2; j < len(tokens); {
+			if tokens[j].kind == tokIdent {
+				parts = append(parts, tokens[j].text)
+				j++
+				continue
+			}
+			if opToken(tokens, j, ".") {
+				j++
+				continue
+			}
+			break
+		}
+		if len(parts) >= 2 && parts[0] == "ctx" {
+			aliases[tokens[i].text] = strings.Join(parts, ".")
+		}
+	}
+	return aliases
 }
 
 // extensionLiterals returns quoted string literals that can legitimately
@@ -418,61 +976,657 @@ func extensionLiterals(content string) []string {
 	return quotedLiterals(string(literal))
 }
 
-func installsBuildFile(code, literalCode string) bool {
-	for _, match := range ctxFilePattern.FindAllStringIndex(code, -1) {
-		open := match[1] - 1
-		close, ok := matchParen(code, open)
-		if !ok || close <= open {
+// token is one lexical unit of the Starlark subset the verifier understands.
+// Triple-quoted strings are a single token, so newlines inside a template never
+// disturb the surrounding indentation analysis.
+type token struct {
+	kind  tokenKind
+	text  string
+	start int
+	end   int
+}
+
+type tokenKind int
+
+const (
+	tokIdent tokenKind = iota
+	tokString
+	tokOp
+	tokNewline
+	tokIndent
+	tokDedent
+)
+
+type callSite struct {
+	start int // index of the receiver identifier
+	open  int // index of '('
+	close int // index of ')'
+}
+
+type functionDef struct {
+	params    []string
+	bodyStart int // token index of the first body token
+	bodyEnd   int // token index of the matching DEDENT
+	indent    int // source column of the first body token
+}
+
+// tokenize lexes indentation-significant Starlark, treating strings (including
+// triple-quoted ones) as opaque tokens.
+func tokenize(content string) []token {
+	var tokens []token
+	indents := []int{0}
+	depth := 0
+	atLineStart := true
+	hasToken := false
+
+	for i := 0; i < len(content); {
+		if atLineStart && depth == 0 {
+			start := i
+			indent := 0
+			for i < len(content) && (content[i] == ' ' || content[i] == '\t') {
+				if content[i] == '\t' {
+					indent += 8
+				} else {
+					indent++
+				}
+				i++
+			}
+			if i >= len(content) || content[i] == '\n' || content[i] == '\r' || content[i] == '#' {
+				for i < len(content) && content[i] != '\n' {
+					i++
+				}
+				if i < len(content) {
+					i++
+				}
+				continue
+			}
+			switch {
+			case indent > indents[len(indents)-1]:
+				indents = append(indents, indent)
+				tokens = append(tokens, token{kind: tokIndent, start: start, end: i})
+			case indent < indents[len(indents)-1]:
+				for indent < indents[len(indents)-1] {
+					indents = indents[:len(indents)-1]
+					tokens = append(tokens, token{kind: tokDedent, start: start, end: i})
+				}
+			}
+			atLineStart = false
+			hasToken = false
 			continue
 		}
-		if firstArgumentIsBuildFile(literalCode[open+1 : close]) {
+
+		c := content[i]
+		if c == '\n' {
+			if depth == 0 && hasToken {
+				tokens = append(tokens, token{kind: tokNewline, start: i, end: i + 1})
+			}
+			i++
+			atLineStart = true
+			continue
+		}
+		if c == '\r' || c == ' ' || c == '\t' {
+			i++
+			continue
+		}
+		if c == '#' {
+			for i < len(content) && content[i] != '\n' {
+				i++
+			}
+			continue
+		}
+		if c == '"' || c == '\'' {
+			start := i
+			i = skipString(content, i)
+			tokens = append(tokens, token{kind: tokString, text: content[start:i], start: start, end: i})
+			atLineStart = false
+			hasToken = true
+			continue
+		}
+		if isIdentStart(c) {
+			start := i
+			for i < len(content) && isIdentPart(content[i]) {
+				i++
+			}
+			tokens = append(tokens, token{kind: tokIdent, text: content[start:i], start: start, end: i})
+			atLineStart = false
+			hasToken = true
+			continue
+		}
+		start := i
+		i++
+		if (c == '=' || c == '!' || c == '<' || c == '>') && i < len(content) && content[i] == '=' {
+			i++
+		}
+		switch c {
+		case '(', '[', '{':
+			depth++
+		case ')', ']', '}':
+			if depth > 0 {
+				depth--
+			}
+		}
+		tokens = append(tokens, token{kind: tokOp, text: content[start:i], start: start, end: i})
+		atLineStart = false
+		hasToken = true
+	}
+	if hasToken {
+		tokens = append(tokens, token{kind: tokNewline, start: len(content), end: len(content)})
+	}
+	for len(indents) > 1 {
+		indents = indents[:len(indents)-1]
+		tokens = append(tokens, token{kind: tokDedent, start: len(content), end: len(content)})
+	}
+	return tokens
+}
+
+func identToken(tokens []token, i int, text string) bool {
+	return i >= 0 && i < len(tokens) && tokens[i].kind == tokIdent && tokens[i].text == text
+}
+
+func opToken(tokens []token, i int, text string) bool {
+	return i >= 0 && i < len(tokens) && tokens[i].kind == tokOp && tokens[i].text == text
+}
+
+func matchingToken(tokens []token, open int) (int, bool) {
+	depth := 0
+	for i := open; i < len(tokens); i++ {
+		if tokens[i].kind != tokOp {
+			continue
+		}
+		switch tokens[i].text {
+		case "(", "[", "{":
+			depth++
+		case ")", "]", "}":
+			depth--
+			if depth == 0 {
+				return i, true
+			}
+		}
+	}
+	return 0, false
+}
+
+func functionDefs(tokens []token, content, name string) []functionDef {
+	var defs []functionDef
+	for i := 0; i < len(tokens); i++ {
+		if !identToken(tokens, i, "def") || !identToken(tokens, i+1, name) || !opToken(tokens, i+2, "(") {
+			continue
+		}
+		close, ok := matchingToken(tokens, i+2)
+		if !ok || !opToken(tokens, close+1, ":") || close+2 >= len(tokens) || tokens[close+2].kind != tokNewline {
+			continue
+		}
+		indentIdx := close + 3
+		if indentIdx >= len(tokens) || tokens[indentIdx].kind != tokIndent {
+			continue
+		}
+		bodyEnd, ok := matchingDedent(tokens, indentIdx)
+		if !ok {
+			continue
+		}
+		bodyStart := indentIdx + 1
+		indent := 0
+		if bodyStart < bodyEnd {
+			indent = lineIndentAt(content, tokens[bodyStart].start)
+		}
+		defs = append(defs, functionDef{
+			params:    parameterNames(tokens, i+2, close),
+			bodyStart: bodyStart,
+			bodyEnd:   bodyEnd,
+			indent:    indent,
+		})
+		i = bodyEnd
+	}
+	return defs
+}
+
+func matchingDedent(tokens []token, indentIdx int) (int, bool) {
+	depth := 0
+	for i := indentIdx; i < len(tokens); i++ {
+		switch tokens[i].kind {
+		case tokIndent:
+			depth++
+		case tokDedent:
+			depth--
+			if depth == 0 {
+				return i, true
+			}
+		}
+	}
+	return 0, false
+}
+
+func parameterNames(tokens []token, open, close int) []string {
+	var names []string
+	depth := 0
+	wantName := true
+	for i := open + 1; i < close; i++ {
+		if tokens[i].kind == tokOp {
+			switch tokens[i].text {
+			case "(", "[", "{":
+				depth++
+			case ")", "]", "}":
+				depth--
+			case ",":
+				if depth == 0 {
+					wantName = true
+				}
+			}
+			continue
+		}
+		if depth == 0 && wantName && tokens[i].kind == tokIdent {
+			names = append(names, tokens[i].text)
+			wantName = false
+		}
+	}
+	return names
+}
+
+func returnExpression(tokens []token, content string, def functionDef) (string, bool) {
+	returns := 0
+	returnIdx := -1
+	for i := def.bodyStart; i < def.bodyEnd; i++ {
+		if identToken(tokens, i, "return") {
+			returns++
+			returnIdx = i
+		}
+	}
+	if returns != 1 || returnIdx+1 >= def.bodyEnd {
+		return "", false
+	}
+
+	endIdx := returnIdx + 1
+	depth := 0
+	for ; endIdx < def.bodyEnd; endIdx++ {
+		t := tokens[endIdx]
+		if t.kind == tokOp {
+			switch t.text {
+			case "(", "[", "{":
+				depth++
+			case ")", "]", "}":
+				if depth > 0 {
+					depth--
+				}
+			}
+		}
+		if t.kind == tokNewline && depth == 0 {
+			break
+		}
+	}
+	if endIdx >= def.bodyEnd {
+		return "", false
+	}
+	start := tokens[returnIdx+1].start
+	return strings.TrimSpace(content[start:tokens[endIdx].start]), true
+}
+
+func repositoryImplementation(tokens []token) (string, bool) {
+	for i := 0; i < len(tokens); i++ {
+		if !identToken(tokens, i, "repository_rule") || !opToken(tokens, i+1, "(") {
+			continue
+		}
+		close, ok := matchingToken(tokens, i+1)
+		if !ok {
+			return "", false
+		}
+		for j := i + 2; j < close; j++ {
+			if identToken(tokens, j, "implementation") && opToken(tokens, j+1, "=") && j+2 < close && tokens[j+2].kind == tokIdent {
+				return tokens[j+2].text, true
+			}
+		}
+	}
+	return "", false
+}
+
+func findMethodCalls(tokens []token, receiver, method string) []callSite {
+	var sites []callSite
+	for i := 0; i+3 < len(tokens); i++ {
+		if identToken(tokens, i, receiver) && opToken(tokens, i+1, ".") && identToken(tokens, i+2, method) && opToken(tokens, i+3, "(") {
+			close, ok := matchingToken(tokens, i+3)
+			if !ok {
+				continue
+			}
+			sites = append(sites, callSite{start: i, open: i + 3, close: close})
+			i = close
+		}
+	}
+	return sites
+}
+
+func callPathAndContent(tokens []token, content string, call callSite) (string, bool, string, bool) {
+	args := content[tokens[call.open].end:tokens[call.close].start]
+	var pathValue, contentValue string
+	var hasPath, hasContent bool
+	for _, raw := range splitArgs(args) {
+		name, value := splitNamedArg(raw)
+		switch name {
+		case "path":
+			pathValue, hasPath = value, true
+		case "content":
+			contentValue, hasContent = value, true
+		case "":
+			if !hasPath {
+				pathValue, hasPath = value, true
+			} else if !hasContent {
+				contentValue, hasContent = value, true
+			}
+		}
+	}
+	return pathValue, hasPath, contentValue, hasContent
+}
+
+// callHasBuildPathArgument reports whether any argument is a literal path that
+// names a BUILD.bazel file, either at the root or in a subdirectory.
+func callHasBuildPathArgument(tokens []token, content string, call callSite) bool {
+	args := content[tokens[call.open].end:tokens[call.close].start]
+	for _, raw := range splitArgs(args) {
+		_, value := splitNamedArg(raw)
+		literal, ok := stringLiteralValue(strings.TrimSpace(value))
+		if ok && (literal == "BUILD.bazel" || strings.HasSuffix(literal, "/BUILD.bazel")) {
 			return true
 		}
 	}
 	return false
 }
 
-// firstArgumentIsBuildFile reports whether the first argument is the literal
-// "BUILD.bazel", either positionally or as the named path argument.
-func firstArgumentIsBuildFile(body string) bool {
-	i := 0
-	for i < len(body) && isSpace(body[i]) {
-		i++
+func firstArgumentTokens(tokens []token, call callSite) []token {
+	start, end := call.open+1, call.close
+	depth := 0
+	for i := start; i < end; i++ {
+		if tokens[i].kind != tokOp {
+			continue
+		}
+		switch tokens[i].text {
+		case "(", "[", "{":
+			depth++
+		case ")", "]", "}":
+			if depth > 0 {
+				depth--
+			}
+		case ",":
+			if depth == 0 {
+				return tokens[start:i]
+			}
+		}
 	}
-	if i >= len(body) {
-		return false
-	}
-	if isIdentStart(body[i]) {
-		start := i
-		for i < len(body) && isIdentPart(body[i]) {
-			i++
-		}
-		name := body[start:i]
-		j := i
-		for j < len(body) && isSpace(body[j]) {
-			j++
-		}
-		if j >= len(body) || body[j] != '=' {
-			return false
-		}
-		if name != "path" {
-			return false
-		}
-		i = j + 1
-		for i < len(body) && isSpace(body[i]) {
-			i++
-		}
-		return readLiteralAt(body, i) == "BUILD.bazel"
-	}
-	return readLiteralAt(body, i) == "BUILD.bazel"
+	return tokens[start:end]
 }
 
-func readLiteralAt(s string, start int) string {
-	if start < 0 || start >= len(s) || (s[start] != '"' && s[start] != '\'') {
-		return ""
+func lineIndentAt(content string, offset int) int {
+	if offset > len(content) {
+		offset = len(content)
 	}
-	literal, _ := readQuoted(s, start)
-	return literal
+	start := strings.LastIndexByte(content[:offset], '\n') + 1
+	indent := 0
+	for i := start; i < offset; i++ {
+		switch content[i] {
+		case ' ':
+			indent++
+		case '\t':
+			indent += 8
+		default:
+			return indent
+		}
+	}
+	return indent
+}
+
+func prefixOnLine(content string, offset int) string {
+	if offset > len(content) {
+		offset = len(content)
+	}
+	start := strings.LastIndexByte(content[:offset], '\n') + 1
+	return content[start:offset]
+}
+
+func evaluateRenderTemplate(expr string, params []string) (string, bool) {
+	expr = stripOuterParens(strings.TrimSpace(expr))
+	if expr == "" {
+		return "", false
+	}
+	if pct := topLevelOperator(expr, '%'); pct >= 0 {
+		template, ok := evaluateStringConcatenation(expr[:pct])
+		if !ok {
+			return "", false
+		}
+		args := formatArguments(expr[pct+1:])
+		placeholders := strings.Count(template, "%s")
+		if placeholders == 0 || len(args) != placeholders || len(params) != 1 {
+			return "", false
+		}
+		for _, arg := range args {
+			if strings.TrimSpace(arg) != params[0] {
+				return "", false
+			}
+		}
+		return template, true
+	}
+	return evaluateStringConcatenation(expr)
+}
+
+func evaluateStringConcatenation(s string) (string, bool) {
+	s = stripOuterParens(strings.TrimSpace(s))
+	if s == "" {
+		return "", false
+	}
+	var builder strings.Builder
+	rest := s
+	for {
+		plus := topLevelOperator(rest, '+')
+		part := rest
+		if plus >= 0 {
+			part, rest = rest[:plus], rest[plus+1:]
+		}
+		value, ok := stringLiteralValue(part)
+		if !ok {
+			return "", false
+		}
+		builder.WriteString(value)
+		if plus < 0 {
+			break
+		}
+	}
+	return builder.String(), true
+}
+
+func stringLiteralValue(s string) (string, bool) {
+	s = strings.TrimSpace(s)
+	if s == "" || (s[0] != '"' && s[0] != '\'') {
+		return "", false
+	}
+	end := skipString(s, 0)
+	if end <= 0 || end > len(s) || strings.TrimSpace(s[end:]) != "" {
+		return "", false
+	}
+	if isTripleQuoteStart(s, 0) {
+		if end < 6 {
+			return "", false
+		}
+		return s[3 : end-3], true
+	}
+	if end < 2 {
+		return "", false
+	}
+	return s[1 : end-1], true
+}
+
+func formatArguments(s string) []string {
+	s = strings.TrimSpace(s)
+	if strings.HasPrefix(s, "(") {
+		end, ok := matchParenAware(s, 0)
+		if !ok || strings.TrimSpace(s[end+1:]) != "" {
+			return nil
+		}
+		s = s[1:end]
+	}
+	var args []string
+	for _, part := range splitArgs(s) {
+		if part = strings.TrimSpace(part); part != "" {
+			args = append(args, part)
+		}
+	}
+	return args
+}
+
+func topLevelOperator(s string, target byte) int {
+	depth := 0
+	for i := 0; i < len(s); {
+		if isTripleQuoteStart(s, i) || s[i] == '"' || s[i] == '\'' {
+			i = skipString(s, i)
+			continue
+		}
+		switch s[i] {
+		case '(', '[', '{':
+			depth++
+		case ')', ']', '}':
+			if depth > 0 {
+				depth--
+			}
+		default:
+			if depth == 0 && s[i] == target {
+				return i
+			}
+		}
+		i++
+	}
+	return -1
+}
+
+func stripOuterParens(s string) string {
+	for strings.HasPrefix(s, "(") {
+		end, ok := matchParenAware(s, 0)
+		if !ok || strings.TrimSpace(s[end+1:]) != "" {
+			break
+		}
+		s = strings.TrimSpace(s[1:end])
+	}
+	return s
+}
+
+func matchParenAware(s string, open int) (int, bool) {
+	depth := 0
+	for i := open; i < len(s); {
+		if isTripleQuoteStart(s, i) || s[i] == '"' || s[i] == '\'' {
+			i = skipString(s, i)
+			continue
+		}
+		switch s[i] {
+		case '(':
+			depth++
+		case ')':
+			depth--
+			if depth == 0 {
+				return i, true
+			}
+		}
+		i++
+	}
+	return 0, false
+}
+
+// stripComments replaces comment text with spaces while preserving string
+// literals, newlines, and byte offsets, so argument splitting is not corrupted
+// by commas or equals signs inside comments.
+func stripComments(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); {
+		c := s[i]
+		if isTripleQuoteStart(s, i) || c == '"' || c == '\'' {
+			end := skipString(s, i)
+			b.WriteString(s[i:end])
+			i = end
+			continue
+		}
+		if c == '#' {
+			for i < len(s) && s[i] != '\n' {
+				b.WriteByte(' ')
+				i++
+			}
+			continue
+		}
+		b.WriteByte(c)
+		i++
+	}
+	return b.String()
+}
+
+// splitArgs splits a call argument list on top-level commas, preserving the
+// surrounding strings so literal arguments can still be inspected.
+func splitArgs(body string) []string {
+	body = stripComments(body)
+	var args []string
+	depth, start := 0, 0
+	for i := 0; i < len(body); {
+		if isTripleQuoteStart(body, i) {
+			i = skipString(body, i)
+			continue
+		}
+		switch body[i] {
+		case '"', '\'':
+			i = skipString(body, i)
+			continue
+		case '(', '[', '{':
+			depth++
+		case ')', ']', '}':
+			if depth > 0 {
+				depth--
+			}
+		case ',':
+			if depth == 0 {
+				args = append(args, body[start:i])
+				start = i + 1
+			}
+		}
+		i++
+	}
+	if strings.TrimSpace(body[start:]) != "" {
+		args = append(args, body[start:])
+	}
+	return args
+}
+
+// splitNamedArg separates `name = value` arguments, returning an empty name for
+// positional arguments.
+func splitNamedArg(arg string) (string, string) {
+	arg = strings.TrimSpace(stripComments(arg))
+	i := 0
+	if i < len(arg) && isIdentStart(arg[i]) {
+		start := i
+		for i < len(arg) && isIdentPart(arg[i]) {
+			i++
+		}
+		j := i
+		for j < len(arg) && isSpace(arg[j]) {
+			j++
+		}
+		if j < len(arg) && arg[j] == '=' && (j+1 >= len(arg) || arg[j+1] != '=') {
+			return arg[start:i], strings.TrimSpace(arg[j+1:])
+		}
+	}
+	return "", arg
+}
+
+// isRenderCall reports whether arg is exactly a _render_build_file(...) call
+// and, when requireBinary is set, that its sole argument is `binary`.
+func isRenderCall(arg string, requireBinary bool) bool {
+	const name = "_render_build_file"
+	arg = strings.TrimSpace(arg)
+	if !strings.HasPrefix(arg, name) {
+		return false
+	}
+	rest := strings.TrimSpace(arg[len(name):])
+	if !strings.HasPrefix(rest, "(") {
+		return false
+	}
+	close, ok := matchParen(rest, 0)
+	if !ok || strings.TrimSpace(rest[close+1:]) != "" {
+		return false
+	}
+	if !requireBinary {
+		return true
+	}
+	return strings.TrimSpace(rest[1:close]) == "binary"
 }
 
 func referencesBasename(literals []string, base string) bool {
@@ -486,31 +1640,41 @@ func referencesBasename(literals []string, base string) bool {
 	return false
 }
 
-// templateTokens returns every {{...}} token in s, including an unterminated
-// token that reaches the end of the file.
-func templateTokens(s string) []string {
-	var tokens []string
-	for i := 0; i < len(s); {
-		start := strings.Index(s[i:], "{{")
-		if start < 0 {
-			break
-		}
-		start += i
-		end := strings.Index(s[start+2:], "}}")
-		if end < 0 {
-			tokens = append(tokens, s[start:])
-			break
-		}
-		end += start + 4
-		tokens = append(tokens, s[start:end])
-		i = end
-	}
-	return tokens
-}
-
 type span struct {
 	open  int
 	close int
+}
+
+func matchSquare(s string, open int) (int, bool) {
+	depth := 0
+	for i := open; i < len(s); i++ {
+		switch s[i] {
+		case '"', '\'':
+			i = skipString(s, i) - 1
+		case '[':
+			depth++
+		case ']':
+			depth--
+			if depth == 0 {
+				return i, true
+			}
+		}
+	}
+	return 0, false
+}
+
+func firstListLiterals(args string) []string {
+	i := 0
+	for i < len(args) && isSpace(args[i]) {
+		i++
+	}
+	if i < len(args) && args[i] == '[' {
+		close, ok := matchSquare(args, i)
+		if ok {
+			return quotedLiterals(args[i+1 : close])
+		}
+	}
+	return nil
 }
 
 func findCalls(code, name string) []span {
@@ -558,135 +1722,6 @@ func matchParen(code string, open int) (int, bool) {
 		}
 	}
 	return 0, false
-}
-
-// ruleCalls returns the spans of rule/macro invocations: identifiers followed
-// by "(" that are not known non-rule helpers or field accesses.
-func ruleCalls(code string) []span {
-	var calls []span
-	for i := 0; i < len(code); {
-		if !isIdentStart(code[i]) {
-			i++
-			continue
-		}
-		start := i
-		for i < len(code) && isIdentPart(code[i]) {
-			i++
-		}
-		name := code[start:i]
-		j := i
-		for j < len(code) && isSpace(code[j]) {
-			j++
-		}
-		if j >= len(code) || code[j] != '(' {
-			continue
-		}
-		k := start - 1
-		for k >= 0 && isSpace(code[k]) {
-			k--
-		}
-		if k >= 0 && code[k] == '.' {
-			continue
-		}
-		if nonRuleHelpers[name] {
-			continue
-		}
-		close, ok := matchParen(code, j)
-		if !ok {
-			continue
-		}
-		calls = append(calls, span{open: j, close: close})
-		i = close + 1
-	}
-	return calls
-}
-
-func matchSquare(s string, open int) (int, bool) {
-	depth := 0
-	for i := open; i < len(s); i++ {
-		switch s[i] {
-		case '"', '\'':
-			i = skipString(s, i) - 1
-		case '[':
-			depth++
-		case ']':
-			depth--
-			if depth == 0 {
-				return i, true
-			}
-		}
-	}
-	return 0, false
-}
-
-// namedLists returns the bracketed list bodies assigned to name inside body.
-func namedLists(body, name string) []string {
-	var lists []string
-	for i := 0; i < len(body); {
-		if isTripleQuoteStart(body, i) {
-			i = skipString(body, i)
-			continue
-		}
-		if body[i] == '"' || body[i] == '\'' {
-			i = skipString(body, i)
-			continue
-		}
-		if !isIdentStart(body[i]) {
-			i++
-			continue
-		}
-		start := i
-		for i < len(body) && isIdentPart(body[i]) {
-			i++
-		}
-		if body[start:i] != name {
-			continue
-		}
-		j := i
-		for j < len(body) && isSpace(body[j]) {
-			j++
-		}
-		if j >= len(body) || body[j] != '=' {
-			continue
-		}
-		j++
-		for j < len(body) && isSpace(body[j]) {
-			j++
-		}
-		if j >= len(body) || body[j] != '[' {
-			continue
-		}
-		close, ok := matchSquare(body, j)
-		if !ok {
-			continue
-		}
-		lists = append(lists, body[j+1:close])
-		i = close + 1
-	}
-	return lists
-}
-
-func listHasPublic(list string) bool {
-	for _, literal := range quotedLiterals(list) {
-		if literal == "//visibility:public" {
-			return true
-		}
-	}
-	return false
-}
-
-func firstListLiterals(args string) []string {
-	i := 0
-	for i < len(args) && isSpace(args[i]) {
-		i++
-	}
-	if i < len(args) && args[i] == '[' {
-		close, ok := matchSquare(args, i)
-		if ok {
-			return quotedLiterals(args[i+1 : close])
-		}
-	}
-	return nil
 }
 
 func parseExportsCall(body string) (all, direct, globs []string) {

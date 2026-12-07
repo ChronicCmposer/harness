@@ -1,0 +1,11 @@
+{
+  "name": "bazelisk",
+  "version": "1.31.0",
+  "upstream": "https://github.com/bazelbuild/bazelisk/releases/download/v1.31.0/bazelisk-darwin-arm64",
+  "sha256": "c3e737c6728970d967a9b0a06d1314fe1b829224f13ffc2360b9b97dae8db0d8",
+  "owner_repo": "bazelbuild/bazelisk",
+  "asset": "bazelisk-darwin-arm64",
+  "binary": "bazelisk-darwin-arm64",
+  "binary_sha256": "c3e737c6728970d967a9b0a06d1314fe1b829224f13ffc2360b9b97dae8db0d8",
+  "format": "binary"
+}

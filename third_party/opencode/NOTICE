@@ -1,0 +1,5 @@
+opencode v2.4.5 is licensed under the MIT License (see LICENSE).
+
+The prebuilt binary bundles the Bun runtime and third-party npm packages.
+See the upstream repository (https://github.com/anomalyco/opencode) and the
+binary's embedded notices for the full set of third-party licenses.

@@ -1,0 +1,18 @@
+BusyBox (git.busybox.net/busybox) 1.38.0 is licensed under the GNU General
+Public License, version 2 only (see LICENSE).
+
+Project:  https://busybox.net/
+Release:  1.38.0 (released 2026-05-13)
+Archive:  https://busybox.net/downloads/busybox-1.38.0.tar.bz2
+SHA-256:  34f9ea6ff8636f2c9241153b9114eefa9e65674a45318ae1ef95bb5f31c53bb2
+
+This package source-vendors the BusyBox source tree from that release. The
+source archive is fetched at build time and verified against the pinned
+SHA-256; it is not committed to this repository. Only the extracted sources and
+the shipped configs/ examples are exposed to Bazel; no BusyBox binary is built
+or installed.
+
+Note: upstream labels initial x.y.0 releases "(unstable)", but 1.38.0 is the
+latest released tarball and the version packaged by current distributions
+(e.g. Debian/Ubuntu, FreeBSD, Buildroot). It is a final release, not an rc or
+pre-release.

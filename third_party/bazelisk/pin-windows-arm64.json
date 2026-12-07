@@ -1,0 +1,11 @@
+{
+  "name": "bazelisk",
+  "version": "1.31.0",
+  "upstream": "https://github.com/bazelbuild/bazelisk/releases/download/v1.31.0/bazelisk-windows-arm64.exe",
+  "sha256": "4fb1de3f6e66c88a33d7eb119350d32c229f058f6e50580891670781359d0e93",
+  "owner_repo": "bazelbuild/bazelisk",
+  "asset": "bazelisk-windows-arm64.exe",
+  "binary": "bazelisk-windows-arm64.exe",
+  "binary_sha256": "4fb1de3f6e66c88a33d7eb119350d32c229f058f6e50580891670781359d0e93",
+  "format": "binary"
+}

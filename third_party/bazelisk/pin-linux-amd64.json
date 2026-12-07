@@ -1,0 +1,11 @@
+{
+  "name": "bazelisk",
+  "version": "1.31.0",
+  "upstream": "https://github.com/bazelbuild/bazelisk/releases/download/v1.31.0/bazelisk-linux-amd64",
+  "sha256": "37c6c243a5a0d2cb6a16a74012c108c47ae9eb5c0455251881e66e7f393a4ce1",
+  "owner_repo": "bazelbuild/bazelisk",
+  "asset": "bazelisk-linux-amd64",
+  "binary": "bazelisk-linux-amd64",
+  "binary_sha256": "37c6c243a5a0d2cb6a16a74012c108c47ae9eb5c0455251881e66e7f393a4ce1",
+  "format": "binary"
+}

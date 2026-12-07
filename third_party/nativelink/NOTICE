@@ -1,0 +1,15 @@
+NativeLink v1.9.3 is Copyright Trace Machina, Inc.
+
+Upstream: https://github.com/TraceMachina/nativelink
+Release:  https://github.com/TraceMachina/nativelink/releases/tag/v1.9.3
+
+The root license is the Functional Source License 1.1 with an Apache 2.0
+future grant (SPDX: FSL-1.1-Apache-2.0), not Apache-2.0 and not MIT. See
+LICENSE for the full text.
+
+NativeLink is not uniformly licensed: parts of the shipped binary are under
+the Business Source License 1.1. See THIRD_PARTY_NOTICES.md for the specific
+BSL-licensed modules and their activation.
+
+The prebuilt binary embeds third-party Rust crates. Upstream is the authority
+for the full dependency set and their licenses.

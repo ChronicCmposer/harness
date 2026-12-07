@@ -1,0 +1,11 @@
+{
+  "name": "deepseek-harness",
+  "version": "0.2.3-alpha.3",
+  "upstream": "https://files.pythonhosted.org/packages/89/b5/1db551ffead3e52557b4911a3005ff50f57e95dd6b8f6408ea4360742ff3/deepseek_harness_runtime_bin-0.2.3a3-py3-none-manylinux_2_28_aarch64.whl",
+  "sha256": "93614ef2c0cf26cf812e98538739f6703cb96e45071508d39fbc26dbf99a9a97",
+  "owner_repo": "deepseek-ai/deepseek-harness",
+  "asset": "deepseek_harness_runtime_bin-0.2.3a3-py3-none-manylinux_2_28_aarch64.whl",
+  "binary": "deepseek-harness-sdk-runtime-linux-arm64",
+  "binary_sha256": "4cc34ecb2815e9dfcff4ae8ef93eaf06cb758e2b80329dd3c49b13d125589d6e",
+  "strip_prefix": "deepseek_harness_runtime/runtime"
+}

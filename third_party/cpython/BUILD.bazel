@@ -1,0 +1,68 @@
+# In-repo package for the pinned CPython binary distribution.
+# The archive itself is fetched by cpython-module-extension.bzl into an
+# external repo, where the extension generates that repo's BUILD.bazel from
+# code.
+
+load(":cpython-platform.bzl", "unsupported_platform")
+
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "cpython-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+exports_files(
+    glob(["LICENSE", "NOTICE", "README.md", "THIRD_PARTY_NOTICES.md"]),
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "linux_aarch64",
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+unsupported_platform(
+    name = "unsupported_platform",
+    tags = ["manual"],
+)
+
+# The alias is the supported boundary; depend on :cpython, never on
+# @cpython//:cpython directly. It is tagged "manual" so wildcard builds such as
+# `bazel build //...` skip it on every host, including unsupported ones where
+# the selected :unsupported_platform rule would fail at analysis. Explicit
+# builds of this target (and tools/verify.sh) still resolve the select and
+# enforce the platform gate.
+alias(
+    name = "cpython",
+    actual = select({
+        ":linux_aarch64": "@cpython//:cpython",
+        "//conditions:default": ":unsupported_platform",
+    }),
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)
+
+# Launcher alias for the extracted interpreter (bin/python3.15) is intentionally
+# not provided: the interpreter is only usable together with its lib/ tree, so
+# consumers use the whole :cpython filegroup and invoke bin/python3.15 inside it.
+
+# Smoke check: builds @cpython//:version_check, which runs the interpreter from
+# the staged install tree, imports the standard library, and writes its
+# sys.version. This proves the extracted tree executes and is usable.
+alias(
+    name = "check",
+    actual = select({
+        ":linux_aarch64": "@cpython//:version_check",
+        "//conditions:default": ":unsupported_platform",
+    }),
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)

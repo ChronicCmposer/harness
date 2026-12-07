@@ -1,0 +1,105 @@
+load(":bazelisk-platform.bzl", "unsupported_platform")
+
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "bazelisk-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+# Sibling platform pins are exported via glob rather than as literal entries:
+# the verifier stats literal exports_files names in its (canonical-pin-only)
+# test runfiles, where the siblings are intentionally absent. The glob still
+# makes every pin-*.json publicly visible so MODULE tag labels resolve.
+exports_files(
+    glob(["pin-*.json"]),
+    visibility = ["//visibility:public"],
+)
+
+exports_files(
+    glob(["LICENSE", "NOTICE", "README.md", "THIRD_PARTY_NOTICES.md"]),
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "linux_amd64",
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+config_setting(
+    name = "linux_aarch64",
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+config_setting(
+    name = "darwin_amd64",
+    constraint_values = [
+        "@platforms//os:macos",
+        "@platforms//cpu:x86_64",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+config_setting(
+    name = "darwin_arm64",
+    constraint_values = [
+        "@platforms//os:macos",
+        "@platforms//cpu:arm64",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+config_setting(
+    name = "windows_amd64",
+    constraint_values = [
+        "@platforms//os:windows",
+        "@platforms//cpu:x86_64",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+config_setting(
+    name = "windows_arm64",
+    constraint_values = [
+        "@platforms//os:windows",
+        "@platforms//cpu:arm64",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+unsupported_platform(
+    name = "unsupported_platform",
+    tags = ["manual"],
+)
+
+# The alias is the supported boundary; depend on :bazelisk, never on
+# @bazelisk_<platform>//:bazelisk_bin directly. It is tagged "manual" so
+# wildcard builds such as `bazel build //...` skip it on every host, including
+# unsupported ones where the selected :unsupported_platform rule would fail at
+# analysis. Explicit builds of this target (and tools/verify.sh) still resolve
+# the select and enforce the platform gate.
+alias(
+    name = "bazelisk",
+    actual = select({
+        ":linux_amd64": "@bazelisk_linux_amd64//:bazelisk_bin",
+        ":linux_aarch64": "@bazelisk_linux_aarch64//:bazelisk_bin",
+        ":darwin_amd64": "@bazelisk_darwin_amd64//:bazelisk_bin",
+        ":darwin_arm64": "@bazelisk_darwin_arm64//:bazelisk_bin",
+        ":windows_amd64": "@bazelisk_windows_amd64//:bazelisk_bin",
+        ":windows_arm64": "@bazelisk_windows_arm64//:bazelisk_bin",
+        "//conditions:default": ":unsupported_platform",
+    }),
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)

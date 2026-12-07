@@ -1,0 +1,11 @@
+{
+  "name": "nativelink",
+  "version": "1.9.3",
+  "upstream": "https://github.com/TraceMachina/nativelink/releases/download/v1.9.3/nativelink-1.9.3-aarch64-unknown-linux-musl.tar.gz",
+  "sha256": "ca830e18307565f9818d76ae26c1da3bcfc9de7cd9660975055d456cb269eda5",
+  "owner_repo": "TraceMachina/nativelink",
+  "asset": "nativelink-1.9.3-aarch64-unknown-linux-musl.tar.gz",
+  "binary": "nativelink",
+  "binary_sha256": "ab0042a2e51ec468666426d3562f9609ddc43c997c9a5fe8ad4cf5e2e2ab4f09",
+  "strip_prefix": ""
+}

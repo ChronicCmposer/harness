@@ -1,0 +1,10 @@
+# In-repo package for the third-party template. The archive itself is fetched
+# by template-module-extension.bzl into an external repo, where the extension
+# generates that repo's BUILD.bazel from code.
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "template-module-extension.bzl",
+])

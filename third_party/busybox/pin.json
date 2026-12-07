@@ -1,0 +1,10 @@
+{
+  "name": "busybox",
+  "version": "1.38.0",
+  "upstream": "https://busybox.net/downloads/busybox-1.38.0.tar.bz2",
+  "sha256": "34f9ea6ff8636f2c9241153b9114eefa9e65674a45318ae1ef95bb5f31c53bb2",
+  "owner_repo": "git.busybox.net/busybox",
+  "asset": "busybox-1.38.0.tar.bz2",
+  "source_only": true,
+  "strip_prefix": "busybox-1.38.0"
+}

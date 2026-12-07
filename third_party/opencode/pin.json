@@ -1,0 +1,11 @@
+{
+  "name": "opencode",
+  "version": "2.4.5",
+  "upstream": "https://github.com/anomalyco/opencode/releases/download/v2.4.5/opencode-linux-arm64.tar.gz",
+  "sha256": "d9728b00903624972871c9c19d5c66a1851f8499d532c93666acf5a465454a5e",
+  "owner_repo": "anomalyco/opencode",
+  "asset": "opencode-linux-arm64.tar.gz",
+  "binary": "opencode",
+  "binary_sha256": "13b0607f3bf1f062866a84e657d8654e82c534c3e0c45cb39e5f72858e607a4e",
+  "strip_prefix": ""
+}

@@ -1,0 +1,13 @@
+Bazelisk v1.31.0 is Copyright The Bazel Authors and is licensed under the
+Apache License, Version 2.0 (see LICENSE). Copyright The Bazel Authors.
+
+Project:  https://github.com/bazelbuild/bazelisk
+Release:  https://github.com/bazelbuild/bazelisk/releases/tag/v1.31.0
+Upstream: https://github.com/bazelbuild/bazelisk/blob/v1.31.0/LICENSE
+
+The upstream repository ships a LICENSE and has no NOTICE file. This notice
+records provenance only; it is not an upstream NOTICE.
+
+The raw release executables are fetched at build time and verified against the
+pinned SHA-256 in pin.json / pin-<platform>.json. They are not committed to
+this repository.

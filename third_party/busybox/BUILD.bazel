@@ -1,0 +1,36 @@
+# In-repo package for the source-vendored BusyBox dependency.
+# The archive itself is fetched by busybox-module-extension.bzl into an
+# external repo, where the extension generates that repo's BUILD.bazel from
+# code.
+
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "busybox-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+exports_files(
+    glob(["LICENSE", "NOTICE", "README.md", "THIRD_PARTY_NOTICES.md"]),
+    visibility = ["//visibility:public"],
+)
+
+# The aliases are the supported boundary; depend on them, never on @busybox//
+# directly. This is a platform-independent source dependency, so there is no
+# platform gating. @busybox//:busybox is the generated filegroup of the
+# extracted source tree; @busybox//:configs is the generated filegroup of the
+# shipped configs/** examples.
+alias(
+    name = "busybox",
+    actual = "@busybox//:busybox",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "configs",
+    actual = "@busybox//:configs",
+    visibility = ["//visibility:public"],
+)

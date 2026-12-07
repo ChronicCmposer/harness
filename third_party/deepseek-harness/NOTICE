@@ -1,0 +1,12 @@
+deepseek-harness 0.2.3-alpha.3 is licensed under the MIT License (see LICENSE).
+
+This package extracts the linux-arm64 runtime from the PyPI wheel
+deepseek_harness_runtime_bin-0.2.3a3-py3-none-manylinux_2_28_aarch64.whl
+(the PEP 440 spelling of the same release). The prebuilt binary embeds a
+closed Node.js dependency tree, and a sibling ripgrep sidecar
+(deepseek-harness-sdk-runtime-linux-arm64-rg) is bundled with a
+linux-arm64/downloads.json manifest.
+
+See THIRD_PARTY_NOTICES.md (taken from the wheel's dist-info/licenses/) and
+the upstream repository (https://github.com/deepseek-ai/deepseek-harness) for
+the full set of third-party licenses.

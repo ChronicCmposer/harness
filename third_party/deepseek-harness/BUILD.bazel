@@ -1,0 +1,46 @@
+load(":deepseek-harness-platform.bzl", "unsupported_platform")
+
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "deepseek-harness-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+exports_files(
+    glob(["LICENSE", "NOTICE", "README.md", "THIRD_PARTY_NOTICES.md"]),
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "linux_aarch64",
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+unsupported_platform(
+    name = "unsupported_platform",
+    tags = ["manual"],
+)
+
+# The alias is the supported boundary; depend on :deepseek-harness, never on
+# @deepseek_harness//:deepseek_harness_bin directly. It is tagged "manual" so
+# wildcard builds such as `bazel build //...` skip it on every host, including
+# unsupported ones where the selected :unsupported_platform rule would fail at
+# analysis. Explicit builds of this target (and tools/verify.sh) still resolve
+# the select and enforce the platform gate.
+alias(
+    name = "deepseek-harness",
+    actual = select({
+        ":linux_aarch64": "@deepseek_harness//:deepseek_harness_bin",
+        "//conditions:default": ":unsupported_platform",
+    }),
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)
