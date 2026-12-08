@@ -5,8 +5,9 @@ URL, sha256, asset, interpreter, interpreter sha256, and strip_prefix. The
 extension downloads the astral-sh/python-build-standalone install_only archive,
 strips its top-level directory, verifies the extracted interpreter, and
 generates the external repo's BUILD.bazel from code. The generated BUILD exposes
-the whole relocatable install tree (bin/, lib/, include/, share/) so the
-interpreter keeps working after extraction.
+the whole relocatable install tree (bin/, lib/, include/, share/) plus narrowed
+`:interpreter` and `:runtime_files` targets so the interpreter keeps working
+after extraction and can back a Bazel Python toolchain.
 
 Consumers wire this into MODULE.bazel:
 
@@ -134,16 +135,49 @@ def _sha256_of(ctx, path):
         return digest
     fail("third_party/cpython: unable to compute sha256 of %r" % path)
 
-def _render_build_file():
-    # The whole relocatable install tree is exposed: a native_binary wrapper
-    # would copy a single file and break bin/lib/include relocation, so the
-    # filegroup keeps the layout intact and bin/python3.15 is the launcher.
+def _versioned_lib_dir(pin):
+    # pin.json records the release version (e.g. "3.15.2+20261201"); the
+    # standard library lives under lib/python<major>.<minor>/.
+    version = pin["version"].split("+")[0]
+    parts = version.split(".")
+    if len(parts) < 2:
+        fail("third_party/cpython/pin.json: version %r is not major.minor[.micro]" % pin["version"])
+    return "lib/python%s.%s" % (parts[0], parts[1])
+
+def _render_build_file(binary, lib_dir):
+    # The relocatable install tree is exposed in three pieces:
+    #   * :interpreter  - exactly the launcher, so py_runtime can point at a
+    #     single-file interpreter.
+    #   * :runtime_files - only bin/ and the standard library. bin/ and lib/
+    #     stay siblings so the archive's $ORIGIN/../lib RPATH still resolves.
+    #   * :cpython       - the whole install tree, kept for existing consumers.
     #
     # The smoke genrule stages the whole tree so it can import from the standard
     # library (not just run --version). It executes a target-arch interpreter on
     # the exec host, so it is gated on linux/aarch64 for both exec and target:
     # cross-building must not select it.
     return """package(default_visibility = ["//visibility:public"])
+
+filegroup(
+    name = "interpreter",
+    srcs = ["bin/%s"],
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "runtime_files",
+    srcs = glob(
+        [
+            "bin/**",
+            "%s/**",
+        ],
+        exclude = [
+            "BUILD.bazel",
+            "REPO.bazel",
+        ],
+    ),
+    visibility = ["//visibility:public"],
+)
 
 filegroup(
     name = "cpython",
@@ -173,7 +207,7 @@ genrule(
         ],
     ),
     outs = ["version.txt"],
-    cmd = "PYTHONDONTWRITEBYTECODE=1 $(location bin/python3.15) -c 'import sys; print(sys.version)' > $@ && grep -qE '^3[.]15[.]2([^0-9]|$$)' $@",
+    cmd = "PYTHONDONTWRITEBYTECODE=1 $(location bin/%s) -c 'import sys; print(sys.version)' > $@ && grep -qE '^3[.]15[.]2([^0-9]|$$)' $@",
     exec_compatible_with = [
         "@platforms//os:linux",
         "@platforms//cpu:aarch64",
@@ -184,7 +218,7 @@ genrule(
     ],
     visibility = ["//visibility:public"],
 )
-"""
+""" % (binary, lib_dir, binary)
 
 def _cpython_archive_impl(ctx):
     pin = _parse_pin(ctx)
@@ -206,7 +240,13 @@ def _cpython_archive_impl(ctx):
             ),
         )
 
-    ctx.file("BUILD.bazel", _render_build_file())
+    ctx.file(
+        "BUILD.bazel",
+        _render_build_file(
+            binary = pin["binary"],
+            lib_dir = _versioned_lib_dir(pin),
+        ),
+    )
 
 _cpython_archive = repository_rule(
     implementation = _cpython_archive_impl,

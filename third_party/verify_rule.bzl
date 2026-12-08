@@ -16,7 +16,7 @@ def _third_party_verify_test_impl(ctx):
         ctx.file.pin,
         ctx.file.project,
         ctx.file.extension,
-    ]
+    ] + ctx.files.extra_srcs
 
     ctx.actions.symlink(
         output = ctx.outputs.executable,
@@ -37,6 +37,7 @@ third_party_verify_test = rule(
     test = True,
     attrs = {
         "srcs": attr.label_list(allow_files = True),
+        "extra_srcs": attr.label_list(allow_files = True),
         "pin": attr.label(allow_single_file = True, mandatory = True),
         "project": attr.label(allow_single_file = True, mandatory = True),
         "extension": attr.label(allow_single_file = True, mandatory = True),

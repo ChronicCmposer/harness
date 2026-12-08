@@ -1,0 +1,43 @@
+load(":glibc-userland-platform.bzl", "unsupported_platform")
+
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "glibc-userland-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+exports_files(
+    glob(["NOTICE", "README.md"]),
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "linux_aarch64",
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+unsupported_platform(
+    name = "unsupported_platform",
+    tags = ["manual"],
+)
+
+# Public boundary: the glibc userland is linux/arm64 only. Depend on :runtime,
+# never on @glibc_userland// directly. Tagged "manual" so wildcard builds skip
+# it on unsupported hosts; explicit image builds still enforce the gate.
+alias(
+    name = "runtime",
+    actual = select({
+        ":linux_aarch64": "@glibc_userland//:runtime",
+        "//conditions:default": ":unsupported_platform",
+    }),
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)

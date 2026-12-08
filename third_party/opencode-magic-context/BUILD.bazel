@@ -1,0 +1,30 @@
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "opencode-magic-context-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+exports_files(
+    glob([
+        "LICENSE",
+        "NOTICE",
+        "README.md",
+    ]),
+    visibility = ["//visibility:public"],
+)
+
+# Public boundary: the v2-only vendored npm package tree. `@opencode_magic_context//:tree`
+# carries the pruned `dist/v2/` OpenCode-2 lane, the adjusted `package.json`,
+# README.md, and the full pinned `node_modules/` closure; the module extension
+# copies LICENSE/NOTICE in beside them and prunes v1 `dist/`, `src/`, `tui.js`,
+# and type declarations. Depend on `:plugin`, never on
+# `@opencode_magic_context//` directly.
+filegroup(
+    name = "plugin",
+    srcs = ["@opencode_magic_context//:tree"],
+    visibility = ["//visibility:public"],
+)

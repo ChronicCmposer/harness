@@ -1,0 +1,61 @@
+opencode-magic-context runtime bundle
+=====================================
+
+Package: @cortexkit/opencode-magic-context 0.49.125
+Project: https://github.com/cortexkit/magic-context
+License: MIT (see LICENSE)
+
+This tree is vendored, not built. Bazel extracts the pinned npm tarball
+verbatim — including both published build trees, `dist/` (v1, ~141 files) and
+`dist/v2/` (OpenCode-2 lane, ~285 files), plus `src/`, `index.js`, `tui.js`,
+and `package.json` — applies the P1/P2/P3 patches in place, and extracts the
+complete pinned runtime `node_modules/` closure. No bundler, package manager,
+or Bun toolchain is involved.
+
+Vendored runtime packages (all individually sha256-pinned in pin.json):
+
+  onnxruntime-web        MIT            https://github.com/microsoft/onnxruntime
+  onnxruntime-common     MIT            https://github.com/microsoft/onnxruntime
+  ai-tokenizer           MIT            https://github.com/...
+  protobufjs             BSD-3-Clause   https://github.com/protobufjs/protobuf.js
+  @protobufjs/*          BSD-3-Clause   https://github.com/protobufjs/protobuf.js
+  flatbuffers            Apache-2.0     https://github.com/google/flatbuffers
+  long                   Apache-2.0     https://github.com/dcodeIO/long.js
+  platform               MIT            https://github.com/bestiejs/platform.js
+  guid-typescript        ISC            https://github.com/NicolasDeveloper/guid-typescript
+  @opencode-ai/plugin    MIT            https://github.com/sst/opencode
+  @opencode-ai/sdk       MIT            https://github.com/sst/opencode
+  zod                    MIT            https://github.com/colinhacks/zod
+  @cortexkit/subc-client MIT            https://github.com/cortexkit/subc
+  comment-json           MIT            https://github.com/kaelzhang/node-comment-json
+  esprima                BSD-2-Clause   https://github.com/jquery/esprima
+  array-timsort          MIT            https://github.com/kaelzhang/node-array-timsort
+  jsonc-parser           MIT            https://github.com/microsoft/node-jsonc-parser
+  quickjs-emscripten     MIT            https://github.com/justjake/quickjs-emscripten
+  quickjs-emscripten-core MIT           https://github.com/justjake/quickjs-emscripten
+  @jitl/quickjs-*        MIT            https://github.com/justjake/quickjs-emscripten
+  cross-spawn            MIT            https://github.com/moxystudio/node-cross-spawn
+  which                  ISC            https://github.com/npm/node-which
+  isexe                  ISC            https://github.com/isaacs/isexe
+  path-key               MIT            https://github.com/sindresorhus/path-key
+  shebang-command        MIT            https://github.com/kevva/shebang-command
+  shebang-regex          MIT            https://github.com/sindresorhus/shebang-regex
+
+onnxruntime-web ships no LICENSE file in its npm package; its MIT licence is the
+same as onnxruntime's. The plugin's own upstream MIT licence is reproduced in
+LICENSE. The embedding model is not part of this tree and is licenced
+separately (see third_party/magic-context-model).
+
+Note: the consumed `@opencode-ai/plugin` entry point (`dist/index.js` ->
+`dist/tool.js`) imports only `zod`. Its upstream package also declares
+`effect` and `@ai-sdk/provider` for unused v2 exports; those are not imported by
+the shipped plugin and are not vendored.
+
+Build provenance
+----------------
+Base tarball: https://registry.npmjs.org/@cortexkit/opencode-magic-context/-/opencode-magic-context-0.49.125.tgz
+Base sha256:  f248b0987a00facbb3eff5726f82a122333727b5e917dc603ae48bf80837ebc7
+
+Patches P1/P2/P3 are applied in place to every shipped file carrying the
+anchor, in both `dist/` and `dist/v2/`; the exact targets, anchors, and
+replacements are recorded in pin.json.

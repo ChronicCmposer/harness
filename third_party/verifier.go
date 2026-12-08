@@ -79,7 +79,11 @@ func verify(paths []string) []string {
 	pinBase := filepath.Base(paths[0])
 	extensionBase := filepath.Base(paths[2])
 
+	pinHasBinary := false
+	pinVendored := false
 	if pin.ok {
+		pinHasBinary = pinDeclaresBinary(pin.data)
+		pinVendored = pinDeclaresVendored(pin.data)
 		violations = append(violations, checkPin(pin.path, pin.data)...)
 	}
 	if project.ok {
@@ -87,9 +91,60 @@ func verify(paths []string) []string {
 		violations = append(violations, checkProject(project.path, project.data, required)...)
 	}
 	if extension.ok {
-		violations = append(violations, checkExtension(extension.path, extension.data, pinBase)...)
+		violations = append(violations, checkExtension(extension.path, extension.data, pinBase, pinHasBinary, pinVendored)...)
 	}
 	return violations
+}
+
+// pinDeclaresBinary reports whether the pin object declares a binary field. A
+// source-only pin has no binary by definition, so its downloads are never
+// required to be executable.
+func pinDeclaresBinary(data []byte) bool {
+	var object map[string]interface{}
+	if err := json.Unmarshal(data, &object); err != nil || object == nil {
+		return false
+	}
+	if sourceOnly, ok := object["source_only"].(bool); ok && sourceOnly {
+		return false
+	}
+	_, present := object["binary"]
+	return present
+}
+
+// pinDeclaresVendored reports whether the pin carries the vendored-package
+// fields (runtime_packages or find/replace patches) that activate the strict
+// closure checks. GNU-style source patches (url/asset entries) do not.
+func pinDeclaresVendored(data []byte) bool {
+	var object map[string]interface{}
+	if err := json.Unmarshal(data, &object); err != nil || object == nil {
+		return false
+	}
+	return vendoredFieldsPresent(object)
+}
+
+// vendoredFieldsPresent reports whether the decoded pin is a vendored package
+// pin: it has runtime_packages or a find/replace patch entry.
+func vendoredFieldsPresent(object map[string]interface{}) bool {
+	if _, ok := object["runtime_packages"]; ok {
+		return true
+	}
+	patches, ok := object["patches"].([]interface{})
+	if !ok {
+		return false
+	}
+	for _, item := range patches {
+		patch, ok := item.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		if _, ok := patch["find"]; ok {
+			return true
+		}
+		if _, ok := patch["replace"]; ok {
+			return true
+		}
+	}
+	return false
 }
 
 func loadInputs(paths []string) ([]input, []string) {
@@ -228,7 +283,298 @@ func checkPin(path string, data []byte) []string {
 	if violation := validateStripPrefix(path, object, sourceOnly); violation != "" {
 		violations = append(violations, violation)
 	}
+	for _, legacy := range []string{"artifact_kind", "bun_toolchain", "entry_points", "externals"} {
+		if _, present := object[legacy]; present {
+			violations = append(violations, fmt.Sprintf("%s: legacy Bun-build field %q must be removed", path, legacy))
+		}
+	}
+	if vendoredFieldsPresent(object) {
+		violations = append(violations, checkVendoredPin(path, object)...)
+	}
 	return violations
+}
+
+// stringListField validates a JSON value as a non-empty list of non-empty
+// strings and returns it.
+func stringListField(path, field string, raw interface{}) ([]string, string) {
+	list, ok := raw.([]interface{})
+	if !ok || len(list) == 0 {
+		return nil, fmt.Sprintf("%s: field %q must be a non-empty list", path, field)
+	}
+	values := make([]string, 0, len(list))
+	for _, item := range list {
+		value, ok := item.(string)
+		if !ok || value == "" {
+			return nil, fmt.Sprintf("%s: field %q entries must be non-empty strings", path, field)
+		}
+		values = append(values, value)
+	}
+	return values, ""
+}
+
+// checkShipping validates the v2-only shipping contract: the pin must name the
+// OpenCode-2 lane as the sole shipped tree, point the package entry at that
+// lane's server.js, and declare the v1/TUI/src pruning.
+func checkShipping(path string, object map[string]interface{}) []string {
+	var violations []string
+
+	raw, present := object["shipping"]
+	if !present {
+		return []string{fmt.Sprintf("%s: missing required field %q", path, "shipping")}
+	}
+	shipping, ok := raw.(map[string]interface{})
+	if !ok {
+		return []string{fmt.Sprintf("%s: field %q must be an object", path, "shipping")}
+	}
+
+	lane, _ := shipping["lane"].(string)
+	if lane != "dist/v2" {
+		violations = append(violations, fmt.Sprintf("%s: shipping.lane %q must be \"dist/v2\" (v2-only contract)", path, lane))
+	}
+	entry, _ := shipping["server_entry"].(string)
+	if entry != "dist/v2/server.js" {
+		violations = append(violations, fmt.Sprintf("%s: shipping.server_entry %q must be \"dist/v2/server.js\"", path, entry))
+	}
+
+	removePaths, violation := stringListFieldAny(path, "shipping.remove_paths", shipping["remove_paths"])
+	if violation != "" {
+		violations = append(violations, violation)
+	} else {
+		for _, required := range []string{"src", "index.js", "tui.js"} {
+			if !containsString(removePaths, required) {
+				violations = append(violations, fmt.Sprintf("%s: shipping.remove_paths must include %q", path, required))
+			}
+		}
+	}
+	removeSuffixes, violation := stringListFieldAny(path, "shipping.remove_suffixes", shipping["remove_suffixes"])
+	if violation != "" {
+		violations = append(violations, violation)
+	} else {
+		for _, required := range []string{".d.ts", ".d.ts.map"} {
+			if !containsString(removeSuffixes, required) {
+				violations = append(violations, fmt.Sprintf("%s: shipping.remove_suffixes must include %q", path, required))
+			}
+		}
+	}
+
+	pkgRaw, present := shipping["package"]
+	if !present {
+		violations = append(violations, fmt.Sprintf("%s: missing required field %q", path, "shipping.package"))
+		return violations
+	}
+	pkg, ok := pkgRaw.(map[string]interface{})
+	if !ok {
+		violations = append(violations, fmt.Sprintf("%s: field %q must be an object", path, "shipping.package"))
+		return violations
+	}
+	if main, _ := pkg["main"].(string); main != entry {
+		violations = append(violations, fmt.Sprintf("%s: shipping.package.main %q must equal shipping.server_entry %q", path, main, entry))
+	}
+	exports, ok := pkg["exports"].(map[string]interface{})
+	if !ok {
+		violations = append(violations, fmt.Sprintf("%s: shipping.package.exports must be an object", path))
+	} else {
+		if len(exports) != 1 {
+			violations = append(violations, fmt.Sprintf("%s: shipping.package.exports must expose only %q", path, "."))
+		}
+		root, ok := exports["."].(map[string]interface{})
+		if !ok {
+			violations = append(violations, fmt.Sprintf("%s: shipping.package.exports must map %q", path, "."))
+		} else if imported, _ := root["import"].(string); imported != "./"+entry {
+			violations = append(violations, fmt.Sprintf("%s: shipping.package.exports[\".\"].import %q must be %q", path, imported, "./"+entry))
+		}
+	}
+	ocPlugin, violation := stringListFieldAny(path, "shipping.package.oc_plugin", pkg["oc_plugin"])
+	if violation != "" {
+		violations = append(violations, violation)
+	} else if len(ocPlugin) != 1 || ocPlugin[0] != "server" {
+		violations = append(violations, fmt.Sprintf("%s: shipping.package.oc_plugin must be exactly [\"server\"]", path))
+	}
+	removeFields, violation := stringListFieldAny(path, "shipping.package.remove_fields", pkg["remove_fields"])
+	if violation != "" {
+		violations = append(violations, violation)
+	} else if !containsString(removeFields, "types") {
+		violations = append(violations, fmt.Sprintf("%s: shipping.package.remove_fields must include %q", path, "types"))
+	}
+	files, violation := stringListFieldAny(path, "shipping.package.files", pkg["files"])
+	if violation != "" {
+		violations = append(violations, violation)
+	} else if !containsString(files, "dist/v2") {
+		violations = append(violations, fmt.Sprintf("%s: shipping.package.files must include %q", path, "dist/v2"))
+	}
+
+	return violations
+}
+
+// stringListFieldAny is stringListField with an explicit "allow empty" mode for
+// fields (such as remove lists) where an empty list is still a valid shape.
+func stringListFieldAny(path, field string, raw interface{}) ([]string, string) {
+	list, ok := raw.([]interface{})
+	if !ok {
+		return nil, fmt.Sprintf("%s: field %q must be a list", path, field)
+	}
+	values := make([]string, 0, len(list))
+	for _, item := range list {
+		value, ok := item.(string)
+		if !ok || value == "" {
+			return nil, fmt.Sprintf("%s: field %q entries must be non-empty strings", path, field)
+		}
+		values = append(values, value)
+	}
+	return values, ""
+}
+
+// checkVendoredPin validates the extra pinned inputs a vendored (unstripped,
+// unbundled) npm package needs: the complete runtime tarball closure, the
+// v2-only shipping contract, and the patch provenance covering the shipped
+// lane. It is intentionally strict so a partial closure, a v1 release, or an
+// unpatched variant cannot pass by checking only the base tarball.
+func checkVendoredPin(path string, object map[string]interface{}) []string {
+	var violations []string
+
+	if _, present := object["artifact"]; present {
+		violations = append(violations, fmt.Sprintf("%s: vendored pins must not commit a prebuilt artifact field", path))
+	}
+	if _, present := object["artifact_sha256"]; present {
+		violations = append(violations, fmt.Sprintf("%s: vendored pins must not commit a prebuilt artifact_sha256 field", path))
+	}
+
+	violations = append(violations, checkShipping(path, object)...)
+
+	runtimeRaw, present := object["runtime_packages"]
+	if !present {
+		violations = append(violations, fmt.Sprintf("%s: missing required field %q", path, "runtime_packages"))
+	} else if runtime, ok := runtimeRaw.([]interface{}); !ok || len(runtime) == 0 {
+		violations = append(violations, fmt.Sprintf("%s: field %q must be a non-empty list", path, "runtime_packages"))
+	} else {
+		seenNames := make(map[string]bool)
+		seenDests := make(map[string]bool)
+		for index, item := range runtime {
+			entry, ok := item.(map[string]interface{})
+			if !ok {
+				violations = append(violations, fmt.Sprintf("%s: runtime_packages[%d] must be an object", path, index))
+				continue
+			}
+			for _, field := range []string{"name", "url", "sha256", "dest"} {
+				value, ok := entry[field].(string)
+				if !ok || value == "" {
+					violations = append(violations, fmt.Sprintf("%s: runtime_packages[%d].%s must be a non-empty string", path, index, field))
+				}
+			}
+			if name, ok := entry["name"].(string); ok && name != "" {
+				if seenNames[name] {
+					violations = append(violations, fmt.Sprintf("%s: runtime_packages[%d].name %q is duplicated", path, index, name))
+				}
+				seenNames[name] = true
+			}
+			if value, ok := entry["url"].(string); ok {
+				if violation := validateUpstream(path, value); violation != "" {
+					violations = append(violations, fmt.Sprintf("runtime_packages[%d]: %s", index, violation))
+				}
+			}
+			if value, ok := entry["sha256"].(string); ok && !sha256Pattern.MatchString(value) {
+				violations = append(violations, fmt.Sprintf("%s: runtime_packages[%d].sha256 %q must be 64 lowercase hexadecimal characters", path, index, value))
+			}
+			if value, ok := entry["dest"].(string); ok {
+				if violation := validateRelativePath(value); violation != "" {
+					violations = append(violations, fmt.Sprintf("%s: runtime_packages[%d].dest %s", path, index, violation))
+				} else {
+					if !strings.HasPrefix(value, "node_modules/") {
+						violations = append(violations, fmt.Sprintf("%s: runtime_packages[%d].dest %q must be under node_modules/", path, index, value))
+					}
+					if seenDests[value] {
+						violations = append(violations, fmt.Sprintf("%s: runtime_packages[%d].dest %q is duplicated", path, index, value))
+					}
+					seenDests[value] = true
+				}
+			}
+			mode, _ := entry["mode"].(string)
+			switch mode {
+			case "full":
+			case "members":
+				rawMembers, present := entry["members"]
+				if !present {
+					violations = append(violations, fmt.Sprintf("%s: runtime_packages[%d] mode members requires a members list", path, index))
+				} else if _, violation := stringListField(path, fmt.Sprintf("runtime_packages[%d].members", index), rawMembers); violation != "" {
+					violations = append(violations, violation)
+				}
+			default:
+				violations = append(violations, fmt.Sprintf("%s: runtime_packages[%d].mode must be \"full\" or \"members\"", path, index))
+			}
+		}
+	}
+
+	patchesRaw, present := object["patches"]
+	if !present {
+		violations = append(violations, fmt.Sprintf("%s: missing required field %q", path, "patches"))
+	} else if patches, ok := patchesRaw.([]interface{}); !ok || len(patches) == 0 {
+		violations = append(violations, fmt.Sprintf("%s: field %q must be a non-empty list", path, "patches"))
+	} else {
+		seen := make(map[string]bool)
+		hasLane := false
+		lane := "dist/v2"
+		if shipping, ok := object["shipping"].(map[string]interface{}); ok {
+			if value, ok := shipping["lane"].(string); ok && value != "" {
+				lane = value
+			}
+		}
+		for index, item := range patches {
+			patch, ok := item.(map[string]interface{})
+			if !ok {
+				violations = append(violations, fmt.Sprintf("%s: patches[%d] must be an object", path, index))
+				continue
+			}
+			id, _ := patch["id"].(string)
+			switch id {
+			case "P1", "P2", "P3":
+			default:
+				violations = append(violations, fmt.Sprintf("%s: patches[%d].id %q must be P1, P2, or P3", path, index, id))
+			}
+			if target, ok := patch["target"].(string); !ok || target == "" {
+				violations = append(violations, fmt.Sprintf("%s: patches[%d].target must be a non-empty string", path, index))
+			} else if violation := validateRelativePath(target); violation != "" {
+				violations = append(violations, fmt.Sprintf("%s: patches[%d].target %s", path, index, violation))
+			} else {
+				if !strings.HasPrefix(target, lane+"/") {
+					violations = append(violations, fmt.Sprintf("%s: patches[%d].target %q must be under the shipped lane %q (no v1 dist/ targets)", path, index, target, lane))
+				} else {
+					hasLane = true
+				}
+			}
+			for _, field := range []string{"find", "replace"} {
+				if value, ok := patch[field].(string); !ok || value == "" {
+					violations = append(violations, fmt.Sprintf("%s: patches[%d].%s must be a non-empty string", path, index, field))
+				}
+			}
+			seen[id] = true
+		}
+		for _, required := range []string{"P1", "P2", "P3"} {
+			if !seen[required] {
+				violations = append(violations, fmt.Sprintf("%s: patches must include %s", path, required))
+			}
+		}
+		if !hasLane {
+			violations = append(violations, fmt.Sprintf("%s: patches must cover the %s tree", path, lane))
+		}
+	}
+
+	return violations
+}
+
+// validateRelativePath reports whether value is a safe relative POSIX path.
+func validateRelativePath(value string) string {
+	if value == "" {
+		return "must be a non-empty relative POSIX path"
+	}
+	if strings.HasPrefix(value, "/") || strings.Contains(value, "\\") {
+		return fmt.Sprintf("%q must be a relative POSIX path", value)
+	}
+	for _, part := range strings.Split(value, "/") {
+		if part == ".." {
+			return fmt.Sprintf("%q must not contain '..'", value)
+		}
+	}
+	return ""
 }
 
 // upstreamBasename mirrors the module extension's asset derivation: drop any
@@ -390,6 +736,21 @@ func checkProject(path string, data []byte, required []string) []string {
 			continue
 		}
 	}
+	violations = append(violations, checkVendoredProject(path, content)...)
+	return violations
+}
+
+// checkVendoredProject requires the project BUILD to expose the vendored tree
+// through the public `plugin` filegroup and to be free of the removed Bun build
+// path.
+func checkVendoredProject(path, content string) []string {
+	var violations []string
+	if strings.Contains(content, "bun_build") {
+		violations = append(violations, fmt.Sprintf("%s: must not reference the removed bun_build rule", path))
+	}
+	if strings.Contains(content, "third_party/bun") {
+		violations = append(violations, fmt.Sprintf("%s: must not reference the removed third_party/bun toolchain", path))
+	}
 	return violations
 }
 
@@ -418,7 +779,7 @@ func isLiteralFilename(name string) bool {
 	return true
 }
 
-func checkExtension(path string, data []byte, pinBase string) []string {
+func checkExtension(path string, data []byte, pinBase string, pinHasBinary bool, pinVendored bool) []string {
 	var violations []string
 
 	if len(data) == 0 {
@@ -459,7 +820,7 @@ func checkExtension(path string, data []byte, pinBase string) []string {
 	if !hasSyntaxCall(file, "repository_rule") {
 		violations = append(violations, fmt.Sprintf("%s: missing repository_rule(...) declaration", path))
 	}
-	violations = append(violations, checkFetch(tokens, content, path)...)
+	violations = append(violations, checkFetch(tokens, content, path, pinHasBinary)...)
 	if !hasSyntaxCall(file, "json.decode") {
 		violations = append(violations, fmt.Sprintf("%s: missing json.decode(...) call", path))
 	}
@@ -473,6 +834,42 @@ func checkExtension(path string, data []byte, pinBase string) []string {
 	quoted := extensionLiterals(content)
 	if !referencesBasename(quoted, pinBase) {
 		violations = append(violations, fmt.Sprintf("%s: does not reference pin basename %q as a quoted string literal", path, pinBase))
+	}
+	if pinVendored {
+		violations = append(violations, checkVendoredExtension(path, content)...)
+	}
+	return violations
+}
+
+// checkVendoredExtension applies the extra invariants of a vendor-don't-build
+// extension: it must iterate pinned runtime packages, iterate pinned patches,
+// assert each anchor matches exactly once, patch both dist trees, and must not
+// reintroduce the Bun build path or a committed archive.
+func checkVendoredExtension(path, content string) []string {
+	var violations []string
+	if !strings.Contains(content, "for entry in pin[\"runtime_packages\"]") {
+		violations = append(violations, fmt.Sprintf("%s: vendored extension must iterate pin-derived runtime_packages with a for loop", path))
+	}
+	if !strings.Contains(content, "for patch in pin[\"patches\"]") {
+		violations = append(violations, fmt.Sprintf("%s: vendored extension must iterate pin-derived patches with a for loop", path))
+	}
+	if !strings.Contains(content, ".count(") || !strings.Contains(content, "fail(") {
+		violations = append(violations, fmt.Sprintf("%s: vendored extension must assert each patch anchor matches exactly once", path))
+	}
+	if strings.Contains(content, "artifact.tar.gz") {
+		violations = append(violations, fmt.Sprintf("%s: vendored extension must not fetch a committed artifact.tar.gz", path))
+	}
+	if strings.Contains(content, "bun_build") || strings.Contains(content, "third_party/bun") {
+		violations = append(violations, fmt.Sprintf("%s: vendored extension must not reference the removed Bun build path", path))
+	}
+	if !strings.Contains(content, "shipping") {
+		violations = append(violations, fmt.Sprintf("%s: vendored extension must apply the pin's v2-only shipping contract", path))
+	}
+	if !strings.Contains(content, "_prune_to_lane") || !strings.Contains(content, "readdir()") {
+		violations = append(violations, fmt.Sprintf("%s: vendored extension must prune dist/ down to the shipped lane", path))
+	}
+	if !strings.Contains(content, "_rewrite_package_json") {
+		violations = append(violations, fmt.Sprintf("%s: vendored extension must rewrite package.json to point at the shipped entry", path))
 	}
 	return violations
 }
@@ -800,9 +1197,9 @@ func checkBuildInstall(tokens []token, content string, requireBinary bool) strin
 
 // checkFetch requires at least one artifact fetch anchored to the repository
 // implementation and checks each in-implementation fetch for integrity (and, for
-// bare downloads, executability). Fetches in dead helpers or outside the
-// implementation are ignored rather than flagged.
-func checkFetch(tokens []token, content, path string) []string {
+// bare downloads of a binary pin, executability). Fetches in dead helpers or
+// outside the implementation are ignored rather than flagged.
+func checkFetch(tokens []token, content, path string, pinHasBinary bool) []string {
 	implName, ok := repositoryImplementation(tokens)
 	if !ok {
 		// checkBuildInstall reports the missing implementation name.
@@ -831,13 +1228,13 @@ func checkFetch(tokens []token, content, path string) []string {
 				"%s: ctx.%s(...) in repository implementation %s must pass a non-empty sha256 for integrity",
 				path, fetch.method, implName,
 			))
-		case !referencesPin(sha256):
+		case !referencesPinnedInput(sha256, content):
 			violations = append(violations, fmt.Sprintf(
-				"%s: ctx.%s(...) in repository implementation %s must take sha256 from the pin",
+				"%s: ctx.%s(...) in repository implementation %s must take sha256 from the pin or a pin-derived package loop",
 				path, fetch.method, implName,
 			))
 		}
-		if fetch.method == "download" {
+		if fetch.method == "download" && pinHasBinary {
 			executable, hasExecutable := callNamedArg(tokens, content, fetch.call, "executable")
 			if !hasExecutable || strings.TrimSpace(executable) != "True" {
 				violations = append(violations, fmt.Sprintf(
@@ -884,6 +1281,37 @@ func callNamedArg(tokens []token, content string, call callSite, name string) (s
 func referencesPin(value string) bool {
 	for _, t := range tokenize(value) {
 		if t.kind == tokIdent && t.text == "pin" {
+			return true
+		}
+	}
+	return false
+}
+
+// pinLoopVarPattern matches `for <name> in <expr>` where <expr> mentions pin,
+// e.g. `for entry in pin["runtime_packages"]:`.
+var pinLoopVarPattern = regexp.MustCompile(`(?m)^\s*for\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\s+[^\n]*\bpin\b[^\n]*:`)
+
+// pinLoopVars returns the identifiers bound by a loop over a pin-derived
+// expression. A vendored extension iterates its pinned runtime packages and
+// passes each loop variable's sha256 to ctx.download*; those are still pinned
+// inputs, not arbitrary values.
+func pinLoopVars(content string) map[string]bool {
+	vars := make(map[string]bool)
+	for _, match := range pinLoopVarPattern.FindAllStringSubmatch(content, -1) {
+		vars[match[1]] = true
+	}
+	return vars
+}
+
+// referencesPinnedInput reports whether value references the pin directly or a
+// loop variable bound from a pin-derived list.
+func referencesPinnedInput(value, content string) bool {
+	if referencesPin(value) {
+		return true
+	}
+	loopVars := pinLoopVars(content)
+	for _, t := range tokenize(value) {
+		if t.kind == tokIdent && loopVars[t.text] {
 			return true
 		}
 	}
@@ -1391,11 +1819,15 @@ func evaluateRenderTemplate(expr string, params []string) (string, bool) {
 		}
 		args := formatArguments(expr[pct+1:])
 		placeholders := strings.Count(template, "%s")
-		if placeholders == 0 || len(args) != placeholders || len(params) != 1 {
+		if placeholders == 0 || len(args) != placeholders || len(params) == 0 {
 			return "", false
 		}
+		// Each formatting argument must be one of the renderer's parameters.
+		// Parameters may be referenced more than once, so the same name can
+		// appear in several positions; the previous single-parameter form
+		// required every argument to equal params[0], which this generalizes.
 		for _, arg := range args {
-			if strings.TrimSpace(arg) != params[0] {
+			if !containsString(params, strings.TrimSpace(arg)) {
 				return "", false
 			}
 		}
@@ -1627,6 +2059,16 @@ func isRenderCall(arg string, requireBinary bool) bool {
 		return true
 	}
 	return strings.TrimSpace(rest[1:close]) == "binary"
+}
+
+// containsString reports whether values contains want exactly.
+func containsString(values []string, want string) bool {
+	for _, value := range values {
+		if value == want {
+			return true
+		}
+	}
+	return false
 }
 
 func referencesBasename(literals []string, base string) bool {

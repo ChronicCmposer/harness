@@ -34,5 +34,11 @@ go_test(
 
 third_party_verify_all(
     subpackages(include = ["*"]),
-    overrides = {},
+    overrides = {
+        # Aggregated license texts, not a fetched/pinned dependency.
+        "licenses": {"skip": True},
+        # The busybox BUILD exports applets.bzl next to itself; put it in the
+        # verifier runfiles so the exports_files existence check can see it.
+        "busybox": {"extra_srcs": ["applets.bzl"]},
+    },
 )

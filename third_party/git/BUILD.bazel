@@ -1,0 +1,36 @@
+# In-repo package for the source-vendored Git dependency.
+# The archive itself is fetched by git-module-extension.bzl into an external
+# repo, where the extension generates that repo's BUILD.bazel from code.
+
+package(default_visibility = ["//third_party:__pkg__"])
+
+# Headers upstream's Makefile would generate at build time, committed here so
+# the external repo's BUILD never has to run a generator. The extension installs
+# each file at the external repo root; see git-module-extension.bzl.
+filegroup(
+    name = "overlay",
+    srcs = glob(["overlay/**"]),
+)
+
+exports_files(
+    [
+        "git-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+# Wave 3 public boundary: depend on this alias, not @git// directly.
+alias(
+    name = "git",
+    actual = "@git//:git",
+    visibility = ["//visibility:public"],
+)
+
+# HTTPS/HTTP remote helper spawned by `git` via GIT_EXEC_PATH. Installed as
+# bin/git-remote-http, with bin/git-remote-https as a symlink to it.
+alias(
+    name = "git-remote-http",
+    actual = "@git//:git-remote-http",
+    visibility = ["//visibility:public"],
+)

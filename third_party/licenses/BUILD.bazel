@@ -1,0 +1,17 @@
+package(default_visibility = ["//visibility:public"])
+
+load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
+
+exports_files(glob(["*.txt", "README.md"]))
+
+# Aggregated license texts for the third-party components redistributed in
+# //core:opencode_image. Installed at /THIRD_PARTY_LICENSES/ in the image.
+pkg_tar(
+    name = "licenses_tar",
+    srcs = glob([
+        "*.txt",
+        "README.md",
+    ]),
+    package_dir = "THIRD_PARTY_LICENSES",
+    mode = "0644",
+)

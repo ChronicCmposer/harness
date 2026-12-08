@@ -47,6 +47,10 @@ def third_party_verify_all(packages, overrides = {}):
             pin = pin,
             project = project,
             extension = extension,
+            extra_srcs = [
+                _target_label(package_name, package, extra)
+                for extra in override.get("extra_srcs", [])
+            ],
             args = [
                 "$(location %s)" % pin,
                 "$(location %s)" % project,

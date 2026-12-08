@@ -22,6 +22,11 @@
     "https://bcr.bazel.build/modules/apple_support/2.8.0/MODULE.bazel": "c45f5176057092afba0be6c48a9ea02101666802f8be536947e099e94757f8ed",
     "https://bcr.bazel.build/modules/apple_support/2.9.1/MODULE.bazel": "fb209b83ed172af587419acb3340389cfe3260669e5f1c05e1ac3974aca614e0",
     "https://bcr.bazel.build/modules/apple_support/2.9.1/source.json": "247d9f86d94c546533fb01e6e18b018486f9a6dff5faccae8838ef12e659b2a7",
+    "https://bcr.bazel.build/modules/aspect_bazel_lib/2.14.0/MODULE.bazel": "2b31ffcc9bdc8295b2167e07a757dbbc9ac8906e7028e5170a3708cecaac119f",
+    "https://bcr.bazel.build/modules/aspect_bazel_lib/2.19.3/MODULE.bazel": "253d739ba126f62a5767d832765b12b59e9f8d2bc88cc1572f4a73e46eb298ca",
+    "https://bcr.bazel.build/modules/aspect_bazel_lib/2.21.1/MODULE.bazel": "07e3ce3eaaa50dbd0be7fa0094e36890478937adc780ec53e77fd9fe543af8b1",
+    "https://bcr.bazel.build/modules/aspect_bazel_lib/2.21.1/source.json": "cb7d22ce044efa47c6e251107a35b8a919f5cd35254190d825adff1b7ae21e6e",
+    "https://bcr.bazel.build/modules/aspect_bazel_lib/2.8.1/MODULE.bazel": "812d2dd42f65dca362152101fbec418029cc8fd34cbad1a2fde905383d705838",
     "https://bcr.bazel.build/modules/bazel_features/1.1.0/MODULE.bazel": "cfd42ff3b815a5f39554d97182657f8c4b9719568eb7fded2b9135f084bf760b",
     "https://bcr.bazel.build/modules/bazel_features/1.1.1/MODULE.bazel": "27b8c79ef57efe08efccbd9dd6ef70d61b4798320b8d3c134fd571f78963dbcd",
     "https://bcr.bazel.build/modules/bazel_features/1.10.0/MODULE.bazel": "f75e8807570484a99be90abcd52b5e1f390362c258bcb73106f4544957a48101",
@@ -32,23 +37,31 @@
     "https://bcr.bazel.build/modules/bazel_features/1.19.0/MODULE.bazel": "59adcdf28230d220f0067b1f435b8537dd033bfff8db21335ef9217919c7fb58",
     "https://bcr.bazel.build/modules/bazel_features/1.21.0/MODULE.bazel": "675642261665d8eea09989aa3b8afb5c37627f1be178382c320d1b46afba5e3b",
     "https://bcr.bazel.build/modules/bazel_features/1.23.0/MODULE.bazel": "fd1ac84bc4e97a5a0816b7fd7d4d4f6d837b0047cf4cbd81652d616af3a6591a",
+    "https://bcr.bazel.build/modules/bazel_features/1.24.0/MODULE.bazel": "4796b4c25b47053e9bbffa792b3792d07e228ff66cd0405faef56a978708acd4",
     "https://bcr.bazel.build/modules/bazel_features/1.27.0/MODULE.bazel": "621eeee06c4458a9121d1f104efb80f39d34deff4984e778359c60eaf1a8cb65",
     "https://bcr.bazel.build/modules/bazel_features/1.28.0/MODULE.bazel": "4b4200e6cbf8fa335b2c3f43e1d6ef3e240319c33d43d60cc0fbd4b87ece299d",
     "https://bcr.bazel.build/modules/bazel_features/1.3.0/MODULE.bazel": "cdcafe83ec318cda34e02948e81d790aab8df7a929cec6f6969f13a489ccecd9",
     "https://bcr.bazel.build/modules/bazel_features/1.30.0/MODULE.bazel": "a14b62d05969a293b80257e72e597c2da7f717e1e69fa8b339703ed6731bec87",
     "https://bcr.bazel.build/modules/bazel_features/1.33.0/MODULE.bazel": "8b8dc9d2a4c88609409c3191165bccec0e4cb044cd7a72ccbe826583303459f6",
+    "https://bcr.bazel.build/modules/bazel_features/1.34.0/MODULE.bazel": "e8475ad7c8965542e0c7aac8af68eb48c4af904be3d614b6aa6274c092c2ea1e",
     "https://bcr.bazel.build/modules/bazel_features/1.36.0/MODULE.bazel": "596cb62090b039caf1cad1d52a8bc35cf188ca9a4e279a828005e7ee49a1bec3",
     "https://bcr.bazel.build/modules/bazel_features/1.4.1/MODULE.bazel": "e45b6bb2350aff3e442ae1111c555e27eac1d915e77775f6fdc4b351b758b5d7",
+    "https://bcr.bazel.build/modules/bazel_features/1.42.0/MODULE.bazel": "e8ca15cb2639c5f12183db6dcb678735555d0cdd739b32a0418b6532b5e565f8",
     "https://bcr.bazel.build/modules/bazel_features/1.42.1/MODULE.bazel": "275a59b5406ff18c01739860aa70ad7ccb3cfb474579411decca11c93b951080",
     "https://bcr.bazel.build/modules/bazel_features/1.50.0/MODULE.bazel": "2083ef9c7a469f520890483ccf8e0189d6e71e2117e7752e15e6554433d5ae3e",
     "https://bcr.bazel.build/modules/bazel_features/1.55.0/MODULE.bazel": "6cd2e9a25e1f28957c87c94ebf7a5a730d2312582d97c24ec1e1e9a5e6aca596",
     "https://bcr.bazel.build/modules/bazel_features/1.55.0/source.json": "0bc67827e4a293029523788d7c0099a14fd6e55ec44f539731dad00edf9c5ddc",
+    "https://bcr.bazel.build/modules/bazel_features/1.9.0/MODULE.bazel": "885151d58d90d8d9c811eb75e3288c11f850e1d6b481a8c9f766adee4712358b",
     "https://bcr.bazel.build/modules/bazel_features/1.9.1/MODULE.bazel": "8f679097876a9b609ad1f60249c49d68bfab783dd9be012faf9d82547b14815a",
+    "https://bcr.bazel.build/modules/bazel_lib/3.0.0/MODULE.bazel": "22b70b80ac89ad3f3772526cd9feee2fa412c2b01933fea7ed13238a448d370d",
+    "https://bcr.bazel.build/modules/bazel_lib/3.2.2/MODULE.bazel": "e2c890c8a515d6bca9c66d47718aa9e44b458fde64ec7204b8030bf2d349058c",
+    "https://bcr.bazel.build/modules/bazel_lib/3.2.2/source.json": "9e84e115c20e14652c5c21401ae85ff4daa8702e265b5c0b3bf89353f17aa212",
     "https://bcr.bazel.build/modules/bazel_skylib/1.0.3/MODULE.bazel": "bcb0fd896384802d1ad283b4e4eb4d718eebd8cb820b0a2c3a347fb971afd9d8",
     "https://bcr.bazel.build/modules/bazel_skylib/1.1.1/MODULE.bazel": "1add3e7d93ff2e6998f9e118022c84d163917d912f5afafb3058e3d2f1545b5e",
     "https://bcr.bazel.build/modules/bazel_skylib/1.2.0/MODULE.bazel": "44fe84260e454ed94ad326352a698422dbe372b21a1ac9f3eab76eb531223686",
     "https://bcr.bazel.build/modules/bazel_skylib/1.2.1/MODULE.bazel": "f35baf9da0efe45fa3da1696ae906eea3d615ad41e2e3def4aeb4e8bc0ef9a7a",
     "https://bcr.bazel.build/modules/bazel_skylib/1.3.0/MODULE.bazel": "20228b92868bf5cfc41bda7afc8a8ba2a543201851de39d990ec957b513579c5",
+    "https://bcr.bazel.build/modules/bazel_skylib/1.4.0/MODULE.bazel": "2ab127ef8d56a739a99bb2ce00ec4c7d1ecc7977d4370c0ca6efd0d8f03d6d99",
     "https://bcr.bazel.build/modules/bazel_skylib/1.4.1/MODULE.bazel": "a0dcb779424be33100dcae821e9e27e4f2901d9dfd5333efe5ac6a8d7ab75e1d",
     "https://bcr.bazel.build/modules/bazel_skylib/1.4.2/MODULE.bazel": "3bd40978e7a1fac911d5989e6b09d8f64921865a45822d8b09e815eaa726a651",
     "https://bcr.bazel.build/modules/bazel_skylib/1.5.0/MODULE.bazel": "32880f5e2945ce6a03d1fbd588e9198c0a959bb42297b2cfaf1685b7bc32e138",
@@ -63,6 +76,9 @@
     "https://bcr.bazel.build/modules/bazel_skylib/1.9.2/source.json": "41cbde7546542dee2f26e3f10bf1c4ac57909943194b7ac48cc5238a01893aa8",
     "https://bcr.bazel.build/modules/buildozer/8.5.1/MODULE.bazel": "a35d9561b3fc5b18797c330793e99e3b834a473d5fbd3d7d7634aafc9bdb6f8f",
     "https://bcr.bazel.build/modules/buildozer/8.5.1/source.json": "e3386e6ff4529f2442800dee47ad28d3e6487f36a1f75ae39ae56c70f0cd2fbd",
+    "https://bcr.bazel.build/modules/gawk/5.3.2.bcr.1/MODULE.bazel": "cdf8cbe5ee750db04b78878c9633cc76e80dcf4416cbe982ac3a9222f80713c8",
+    "https://bcr.bazel.build/modules/gawk/5.3.2.bcr.3/MODULE.bazel": "f1b7bb2dd53e8f2ef984b39485ec8a44e9076dda5c4b8efd2fb4c6a6e856a31d",
+    "https://bcr.bazel.build/modules/gawk/5.3.2.bcr.3/source.json": "ebe931bfe362e4b41e59ee00a528db6074157ff2ced92eb9e970acab2e1089c9",
     "https://bcr.bazel.build/modules/gazelle/0.32.0/MODULE.bazel": "b499f58a5d0d3537f3cf5b76d8ada18242f64ec474d8391247438bf04f58c7b8",
     "https://bcr.bazel.build/modules/gazelle/0.33.0/MODULE.bazel": "a13a0f279b462b784fb8dd52a4074526c4a2afe70e114c7d09066097a46b3350",
     "https://bcr.bazel.build/modules/gazelle/0.34.0/MODULE.bazel": "abdd8ce4d70978933209db92e436deb3a8b737859e9354fb5fd11fb5c2004c8a",
@@ -76,15 +92,26 @@
     "https://bcr.bazel.build/modules/googletest/1.15.2/MODULE.bazel": "6de1edc1d26cafb0ea1a6ab3f4d4192d91a312fd2d360b63adaa213cd00b2108",
     "https://bcr.bazel.build/modules/googletest/1.17.0/MODULE.bazel": "dbec758171594a705933a29fcf69293d2468c49ec1f2ebca65c36f504d72df46",
     "https://bcr.bazel.build/modules/googletest/1.17.0/source.json": "38e4454b25fc30f15439c0378e57909ab1fd0a443158aa35aec685da727cd713",
+    "https://bcr.bazel.build/modules/jq.bzl/0.1.0/MODULE.bazel": "2ce69b1af49952cd4121a9c3055faa679e748ce774c7f1fda9657f936cae902f",
+    "https://bcr.bazel.build/modules/jq.bzl/0.1.0/source.json": "746bf13cac0860f091df5e4911d0c593971cd8796b5ad4e809b2f8e133eee3d5",
     "https://bcr.bazel.build/modules/jsoncpp/1.9.5/MODULE.bazel": "31271aedc59e815656f5736f282bb7509a97c7ecb43e927ac1a37966e0578075",
     "https://bcr.bazel.build/modules/jsoncpp/1.9.6/MODULE.bazel": "2f8d20d3b7d54143213c4dfc3d98225c42de7d666011528dc8fe91591e2e17b0",
     "https://bcr.bazel.build/modules/jsoncpp/1.9.6/source.json": "a04756d367a2126c3541682864ecec52f92cdee80a35735a3cb249ce015ca000",
     "https://bcr.bazel.build/modules/libpfm/4.11.0/MODULE.bazel": "45061ff025b301940f1e30d2c16bea596c25b176c8b6b3087e92615adbd52902",
+    "https://bcr.bazel.build/modules/libxml2/2.15.3/MODULE.bazel": "a6bffafd8aa8b0c13eaa4bf25d55be188ec8548549395f03e98c39bab264adaa",
+    "https://bcr.bazel.build/modules/libxml2/2.15.3/source.json": "fd7c420cb14981416c9fadd0db555bd1e249355e0e5b63b2ce15b92996b5fbfb",
+    "https://bcr.bazel.build/modules/llvm/0.8.27/MODULE.bazel": "1abc4db629a4b3c975682b8402a5e5b6885a5dfe8e07411917ecedaf6d9529f5",
+    "https://bcr.bazel.build/modules/llvm/0.8.27/source.json": "9172db076ba2be8df939e98adbe9624a46f4b6dc31171e87e4d1e3ef6a8d3e9f",
+    "https://bcr.bazel.build/modules/mimalloc/3.5.3/MODULE.bazel": "d4555726ceff5240bef25b0ec38b1c80c68337eec2b4b5df20cf611df1383e6a",
+    "https://bcr.bazel.build/modules/mimalloc/3.5.3/source.json": "e94e4baf53f881236b86b16c436c6ab4a338b37135e370154802a7111c0dda28",
     "https://bcr.bazel.build/modules/nlohmann_json/3.6.1/MODULE.bazel": "6f7b417dcc794d9add9e556673ad25cb3ba835224290f4f848f8e2db1e1fca74",
     "https://bcr.bazel.build/modules/nlohmann_json/3.6.1/source.json": "f448c6e8963fdfa7eb831457df83ad63d3d6355018f6574fb017e8169deb43a9",
+    "https://bcr.bazel.build/modules/package_metadata/0.0.2/MODULE.bazel": "fb8d25550742674d63d7b250063d4580ca530499f045d70748b1b142081ebb92",
     "https://bcr.bazel.build/modules/package_metadata/0.0.3/MODULE.bazel": "77890552ecea9e284b5424c9de827a58099348763a4359e975c359a83d4faa83",
     "https://bcr.bazel.build/modules/package_metadata/0.0.5/MODULE.bazel": "ef4f9439e3270fdd6b9fd4dbc3d2f29d13888e44c529a1b243f7a31dfbc2e8e4",
-    "https://bcr.bazel.build/modules/package_metadata/0.0.5/source.json": "2326db2f6592578177751c3e1f74786b79382cd6008834c9d01ec865b9126a85",
+    "https://bcr.bazel.build/modules/package_metadata/0.0.6/MODULE.bazel": "341dab6f417197494517d54c8e557c0baee1de7aec83543a4fbefe57900acb7e",
+    "https://bcr.bazel.build/modules/package_metadata/0.0.7/MODULE.bazel": "7adb03933fc8401f495800cf4eafcff0edc6da0ff55c7db223ef69d19f689486",
+    "https://bcr.bazel.build/modules/package_metadata/0.0.7/source.json": "50639625e937b56115012674c797cca7a05a96b4878c87d803c13dc2b31de8a0",
     "https://bcr.bazel.build/modules/platforms/0.0.10/MODULE.bazel": "8cb8efaf200bdeb2150d93e162c40f388529a25852b332cec879373771e48ed5",
     "https://bcr.bazel.build/modules/platforms/0.0.11/MODULE.bazel": "0daefc49732e227caa8bfa834d65dc52e8cc18a2faf80df25e8caea151a9413f",
     "https://bcr.bazel.build/modules/platforms/0.0.4/MODULE.bazel": "9b328e31ee156f53f3c416a64f8491f7eb731742655a47c9eec4703a71644aee",
@@ -138,46 +165,61 @@
     "https://bcr.bazel.build/modules/rules_cc/0.2.0/MODULE.bazel": "b5c17f90458caae90d2ccd114c81970062946f49f355610ed89bebf954f5783c",
     "https://bcr.bazel.build/modules/rules_cc/0.2.13/MODULE.bazel": "eecdd666eda6be16a8d9dc15e44b5c75133405e820f620a234acc4b1fdc5aa37",
     "https://bcr.bazel.build/modules/rules_cc/0.2.15/MODULE.bazel": "6a0a4a75a57aa6dc888300d848053a58c6b12a29f89d4304e1c41448514ec6e8",
+    "https://bcr.bazel.build/modules/rules_cc/0.2.16/MODULE.bazel": "9242fa89f950c6ef7702801ab53922e99c69b02310c39fb6e62b2bd30df2a1d4",
     "https://bcr.bazel.build/modules/rules_cc/0.2.17/MODULE.bazel": "1849602c86cb60da8613d2de887f9566a6d354a6df6d7009f9d04a14402f9a84",
     "https://bcr.bazel.build/modules/rules_cc/0.2.20/MODULE.bazel": "f5c07bce5ddcb99be21a0812ff5aadb439e688b7449c6542152363b2fd859c1a",
     "https://bcr.bazel.build/modules/rules_cc/0.2.25/MODULE.bazel": "4a3d4f3606d3b3190be495dbc497acca552807d1d5540661ef0d1658472882e3",
     "https://bcr.bazel.build/modules/rules_cc/0.2.29/MODULE.bazel": "181fc347b772916b7e93a5e9bdf1a5e6d76040d24d3a56a117009771b63dd589",
     "https://bcr.bazel.build/modules/rules_cc/0.2.29/source.json": "a32d68ea48bb89bd3159b2a56cb5688e098e0f72ba37c838c011556780b3d943",
+    "https://bcr.bazel.build/modules/rules_cc/0.2.4/MODULE.bazel": "1ff1223dfd24f3ecf8f028446d4a27608aa43c3f41e346d22838a4223980b8cc",
+    "https://bcr.bazel.build/modules/rules_cc/0.2.9/MODULE.bazel": "34263f1dca62ea664265438cef714d7db124c03e1ed55ebb4f1dc860164308d1",
     "https://bcr.bazel.build/modules/rules_foreign_cc/0.9.0/MODULE.bazel": "c9e8c682bf75b0e7c704166d79b599f93b72cfca5ad7477df596947891feeef6",
     "https://bcr.bazel.build/modules/rules_fuzzing/0.5.2/MODULE.bazel": "40c97d1144356f52905566c55811f13b299453a14ac7769dfba2ac38192337a8",
     "https://bcr.bazel.build/modules/rules_go/0.41.0/MODULE.bazel": "55861d8e8bb0e62cbd2896f60ff303f62ffcb0eddb74ecb0e5c0cbe36fc292c8",
     "https://bcr.bazel.build/modules/rules_go/0.42.0/MODULE.bazel": "8cfa875b9aa8c6fce2b2e5925e73c1388173ea3c32a0db4d2b4804b453c14270",
     "https://bcr.bazel.build/modules/rules_go/0.46.0/MODULE.bazel": "3477df8bdcc49e698b9d25f734c4f3a9f5931ff34ee48a2c662be168f5f2d3fd",
     "https://bcr.bazel.build/modules/rules_go/0.59.0/MODULE.bazel": "b7e43e7414a3139a7547d1b4909b29085fbe5182b6c58cbe1ed4c6272815aeae",
+    "https://bcr.bazel.build/modules/rules_go/0.62.0/MODULE.bazel": "8ee616065c3d2b2f7ac0880108316ce8d0c332b3a30aad24e95c0bc124ec853e",
     "https://bcr.bazel.build/modules/rules_go/0.65.0/MODULE.bazel": "9aedb8cc7186d99881b438b545334e6c8ea38619a43b79b4240d1181d5e88abe",
     "https://bcr.bazel.build/modules/rules_go/0.65.0/source.json": "36eb4ae1387d5f910968c277de3f8d91627c7b3a321f3b3de166ea7014fd00f3",
     "https://bcr.bazel.build/modules/rules_java/4.0.0/MODULE.bazel": "5a78a7ae82cd1a33cef56dc578c7d2a46ed0dca12643ee45edbb8417899e6f74",
     "https://bcr.bazel.build/modules/rules_java/5.3.5/MODULE.bazel": "a4ec4f2db570171e3e5eb753276ee4b389bae16b96207e9d3230895c99644b86",
+    "https://bcr.bazel.build/modules/rules_java/6.0.0/MODULE.bazel": "8a43b7df601a7ec1af61d79345c17b31ea1fedc6711fd4abfd013ea612978e39",
+    "https://bcr.bazel.build/modules/rules_java/6.3.0/MODULE.bazel": "a97c7678c19f236a956ad260d59c86e10a463badb7eb2eda787490f4c969b963",
+    "https://bcr.bazel.build/modules/rules_java/6.4.0/MODULE.bazel": "e986a9fe25aeaa84ac17ca093ef13a4637f6107375f64667a15999f77db6c8f6",
     "https://bcr.bazel.build/modules/rules_java/6.5.2/MODULE.bazel": "1d440d262d0e08453fa0c4d8f699ba81609ed0e9a9a0f02cd10b3e7942e61e31",
     "https://bcr.bazel.build/modules/rules_java/7.10.0/MODULE.bazel": "530c3beb3067e870561739f1144329a21c851ff771cd752a49e06e3dc9c2e71a",
     "https://bcr.bazel.build/modules/rules_java/7.12.2/MODULE.bazel": "579c505165ee757a4280ef83cda0150eea193eed3bef50b1004ba88b99da6de6",
     "https://bcr.bazel.build/modules/rules_java/7.2.0/MODULE.bazel": "06c0334c9be61e6cef2c8c84a7800cef502063269a5af25ceb100b192453d4ab",
+    "https://bcr.bazel.build/modules/rules_java/7.3.2/MODULE.bazel": "50dece891cfdf1741ea230d001aa9c14398062f2b7c066470accace78e412bc2",
     "https://bcr.bazel.build/modules/rules_java/7.6.1/MODULE.bazel": "2f14b7e8a1aa2f67ae92bc69d1ec0fa8d9f827c4e17ff5e5f02e91caa3b2d0fe",
     "https://bcr.bazel.build/modules/rules_java/8.3.2/MODULE.bazel": "7336d5511ad5af0b8615fdc7477535a2e4e723a357b6713af439fe8cf0195017",
     "https://bcr.bazel.build/modules/rules_java/8.5.1/MODULE.bazel": "d8a9e38cc5228881f7055a6079f6f7821a073df3744d441978e7a43e20226939",
+    "https://bcr.bazel.build/modules/rules_java/8.6.0/MODULE.bazel": "9c064c434606d75a086f15ade5edb514308cccd1544c2b2a89bbac4310e41c71",
     "https://bcr.bazel.build/modules/rules_java/8.6.1/MODULE.bazel": "f4808e2ab5b0197f094cabce9f4b006a27766beb6a9975931da07099560ca9c2",
     "https://bcr.bazel.build/modules/rules_java/9.1.0/MODULE.bazel": "ee63f27e36a3fada80342869361182f120a9819c74320e8e65b1e04ba0cd7a9d",
     "https://bcr.bazel.build/modules/rules_java/9.1.0/source.json": "da589573c1dee2c9ac4a568b301269a2e8191110ff0345c1a959fa7ea6c4dfd6",
     "https://bcr.bazel.build/modules/rules_jvm_external/4.4.2/MODULE.bazel": "a56b85e418c83eb1839819f0b515c431010160383306d13ec21959ac412d2fe7",
     "https://bcr.bazel.build/modules/rules_jvm_external/5.1/MODULE.bazel": "33f6f999e03183f7d088c9be518a63467dfd0be94a11d0055fe2d210f89aa909",
     "https://bcr.bazel.build/modules/rules_jvm_external/5.2/MODULE.bazel": "d9351ba35217ad0de03816ef3ed63f89d411349353077348a45348b096615036",
+    "https://bcr.bazel.build/modules/rules_jvm_external/5.3/MODULE.bazel": "bf93870767689637164657731849fb887ad086739bd5d360d90007a581d5527d",
+    "https://bcr.bazel.build/modules/rules_jvm_external/6.1/MODULE.bazel": "75b5fec090dbd46cf9b7d8ea08cf84a0472d92ba3585b476f44c326eda8059c4",
     "https://bcr.bazel.build/modules/rules_jvm_external/6.3/MODULE.bazel": "c998e060b85f71e00de5ec552019347c8bca255062c990ac02d051bb80a38df0",
     "https://bcr.bazel.build/modules/rules_jvm_external/6.7/MODULE.bazel": "e717beabc4d091ecb2c803c2d341b88590e9116b8bf7947915eeb33aab4f96dd",
     "https://bcr.bazel.build/modules/rules_jvm_external/6.7/source.json": "5426f412d0a7fc6b611643376c7e4a82dec991491b9ce5cb1cfdd25fe2e92be4",
+    "https://bcr.bazel.build/modules/rules_kotlin/1.9.0/MODULE.bazel": "ef85697305025e5a61f395d4eaede272a5393cee479ace6686dba707de804d59",
     "https://bcr.bazel.build/modules/rules_kotlin/1.9.6/MODULE.bazel": "d269a01a18ee74d0335450b10f62c9ed81f2321d7958a2934e44272fe82dcef3",
     "https://bcr.bazel.build/modules/rules_kotlin/1.9.6/source.json": "2faa4794364282db7c06600b7e5e34867a564ae91bda7cae7c29c64e9466b7d5",
     "https://bcr.bazel.build/modules/rules_license/0.0.3/MODULE.bazel": "627e9ab0247f7d1e05736b59dbb1b6871373de5ad31c3011880b4133cafd4bd0",
     "https://bcr.bazel.build/modules/rules_license/0.0.7/MODULE.bazel": "088fbeb0b6a419005b89cf93fe62d9517c0a2b8bb56af3244af65ecfe37e7d5d",
     "https://bcr.bazel.build/modules/rules_license/1.0.0/MODULE.bazel": "a7fda60eefdf3d8c827262ba499957e4df06f659330bbe6cdbdb975b768bb65c",
     "https://bcr.bazel.build/modules/rules_license/1.0.0/source.json": "a52c89e54cc311196e478f8382df91c15f7a2bfdf4c6cd0e2675cc2ff0b56efb",
+    "https://bcr.bazel.build/modules/rules_oci/2.3.5/MODULE.bazel": "3aa52163d51d1c18aceb90cff6a2222dd1413a894138af57acc5a6ac6ddc5bbd",
+    "https://bcr.bazel.build/modules/rules_oci/2.3.5/source.json": "24e6bc9d7b335b8f3edf3410396424a675e7f9ef269ed90b72d0eef1fe5cfed1",
     "https://bcr.bazel.build/modules/rules_pkg/0.7.0/MODULE.bazel": "df99f03fc7934a4737122518bb87e667e62d780b610910f0447665a7e2be62dc",
     "https://bcr.bazel.build/modules/rules_pkg/1.0.1/MODULE.bazel": "5b1df97dbc29623bccdf2b0dcd0f5cb08e2f2c9050aab1092fd39a41e82686ff",
-    "https://bcr.bazel.build/modules/rules_pkg/1.0.1/source.json": "bd82e5d7b9ce2d31e380dd9f50c111d678c3bdaca190cb76b0e1c71b05e1ba8a",
+    "https://bcr.bazel.build/modules/rules_pkg/1.3.0/MODULE.bazel": "ae0bdefbacc990c91f843206c90cf0f4be620639a5bf22119043599ba86d51a3",
+    "https://bcr.bazel.build/modules/rules_pkg/1.3.0/source.json": "58ae84c545141762f7c434c0ce78bfb55ef0be08d84863e7f0503fff135fe4e2",
     "https://bcr.bazel.build/modules/rules_proto/4.0.0/MODULE.bazel": "a7a7b6ce9bee418c1a760b3d84f83a299ad6952f9903c67f19e4edd964894e06",
     "https://bcr.bazel.build/modules/rules_proto/5.3.0-21.7/MODULE.bazel": "e8dff86b0971688790ae75528fe1813f71809b5afd57facb44dad9e8eca631b7",
     "https://bcr.bazel.build/modules/rules_proto/6.0.0-rc1/MODULE.bazel": "1e5b502e2e1a9e825eef74476a5a1ee524a92297085015a052510b09a1a09483",
@@ -196,11 +238,14 @@
     "https://bcr.bazel.build/modules/rules_python/1.4.1/MODULE.bazel": "8991ad45bdc25018301d6b7e1d3626afc3c8af8aaf4bc04f23d0b99c938b73a6",
     "https://bcr.bazel.build/modules/rules_python/1.6.0/MODULE.bazel": "7e04ad8f8d5bea40451cf80b1bd8262552aa73f841415d20db96b7241bd027d8",
     "https://bcr.bazel.build/modules/rules_python/1.7.0/MODULE.bazel": "d01f995ecd137abf30238ad9ce97f8fc3ac57289c8b24bd0bf53324d937a14f8",
-    "https://bcr.bazel.build/modules/rules_python/1.7.0/source.json": "028a084b65dcf8f4dc4f82f8778dbe65df133f234b316828a82e060d81bdce32",
+    "https://bcr.bazel.build/modules/rules_python/1.8.0/MODULE.bazel": "c151c025dbcc93d8f62ab68ecc313c9176a868a0e6386981bf2a12aec77cbe7b",
+    "https://bcr.bazel.build/modules/rules_python/1.8.0/source.json": "356397eed5b46971d8c585c92098d70495078a80bf18bebcb4209f44b495f3e6",
     "https://bcr.bazel.build/modules/rules_shell/0.2.0/MODULE.bazel": "fda8a652ab3c7d8fee214de05e7a9916d8b28082234e8d2c0094505c5268ed3c",
     "https://bcr.bazel.build/modules/rules_shell/0.3.0/MODULE.bazel": "de4402cd12f4cc8fda2354fce179fdb068c0b9ca1ec2d2b17b3e21b24c1a937b",
+    "https://bcr.bazel.build/modules/rules_shell/0.4.1/MODULE.bazel": "00e501db01bbf4e3e1dd1595959092c2fadf2087b2852d3f553b5370f5633592",
     "https://bcr.bazel.build/modules/rules_shell/0.6.1/MODULE.bazel": "72e76b0eea4e81611ef5452aa82b3da34caca0c8b7b5c0c9584338aa93bae26b",
-    "https://bcr.bazel.build/modules/rules_shell/0.6.1/source.json": "20ec05cd5e592055e214b2da8ccb283c7f2a421ea0dc2acbf1aa792e11c03d0c",
+    "https://bcr.bazel.build/modules/rules_shell/0.8.0/MODULE.bazel": "f6a89f1d6a669a26f28fe814503857055d76306b79cfc11d12399af08d0b80ae",
+    "https://bcr.bazel.build/modules/rules_shell/0.8.0/source.json": "eb53cc815bc503c6683c5fe12d943f98883f81fc22f51403ec8a95610cba4195",
     "https://bcr.bazel.build/modules/rules_swift/1.16.0/MODULE.bazel": "4a09f199545a60d09895e8281362b1ff3bb08bbde69c6fc87aff5b92fcc916ca",
     "https://bcr.bazel.build/modules/rules_swift/2.1.1/MODULE.bazel": "494900a80f944fc7aa61500c2073d9729dff0b764f0e89b824eb746959bc1046",
     "https://bcr.bazel.build/modules/rules_swift/2.4.0/MODULE.bazel": "1639617eb1ede28d774d967a738b4a68b0accb40650beadb57c21846beab5efd",
@@ -208,21 +253,54 @@
     "https://bcr.bazel.build/modules/rules_swift/3.1.2/source.json": "e85761f3098a6faf40b8187695e3de6d97944e98abd0d8ce579cb2daf6319a66",
     "https://bcr.bazel.build/modules/stardoc/0.5.1/MODULE.bazel": "1a05d92974d0c122f5ccf09291442580317cdd859f07a8655f1db9a60374f9f8",
     "https://bcr.bazel.build/modules/stardoc/0.5.3/MODULE.bazel": "c7f6948dae6999bf0db32c1858ae345f112cacf98f174c7a8bb707e41b974f1c",
+    "https://bcr.bazel.build/modules/stardoc/0.5.6/MODULE.bazel": "c43dabc564990eeab55e25ed61c07a1aadafe9ece96a4efabb3f8bf9063b71ef",
+    "https://bcr.bazel.build/modules/stardoc/0.6.2/MODULE.bazel": "7060193196395f5dd668eda046ccbeacebfd98efc77fed418dbe2b82ffaa39fd",
     "https://bcr.bazel.build/modules/stardoc/0.7.0/MODULE.bazel": "05e3d6d30c099b6770e97da986c53bd31844d7f13d41412480ea265ac9e8079c",
+    "https://bcr.bazel.build/modules/stardoc/0.7.1/MODULE.bazel": "3548faea4ee5dda5580f9af150e79d0f6aea934fc60c1cc50f4efdd9420759e7",
     "https://bcr.bazel.build/modules/stardoc/0.7.2/MODULE.bazel": "fc152419aa2ea0f51c29583fab1e8c99ddefd5b3778421845606ee628629e0e5",
     "https://bcr.bazel.build/modules/stardoc/0.7.2/source.json": "58b029e5e901d6802967754adf0a9056747e8176f017cfe3607c0851f4d42216",
     "https://bcr.bazel.build/modules/swift_argument_parser/1.3.1.1/MODULE.bazel": "5e463fbfba7b1701d957555ed45097d7f984211330106ccd1352c6e0af0dcf91",
     "https://bcr.bazel.build/modules/swift_argument_parser/1.3.1.2/MODULE.bazel": "75aab2373a4bbe2a1260b9bf2a1ebbdbf872d3bd36f80bff058dccd82e89422f",
     "https://bcr.bazel.build/modules/swift_argument_parser/1.3.1.2/source.json": "5fba48bbe0ba48761f9e9f75f92876cafb5d07c0ce059cc7a8027416de94a05b",
+    "https://bcr.bazel.build/modules/tar.bzl/0.10.4/MODULE.bazel": "e8f9ff79199e8d9eaad7f1b0a77ad74b30bb82d794b87d8ca942bead5de83ae9",
+    "https://bcr.bazel.build/modules/tar.bzl/0.10.4/source.json": "20143442376c03426f6135292ba02d825cb75308aa47e6bf42dd4cc5a435c2ff",
+    "https://bcr.bazel.build/modules/tar.bzl/0.2.1/MODULE.bazel": "52d1c00a80a8cc67acbd01649e83d8dd6a9dc426a6c0b754a04fe8c219c76468",
+    "https://bcr.bazel.build/modules/tar.bzl/0.5.1/MODULE.bazel": "7c2eb3dcfc53b0f3d6f9acdfd911ca803eaf92aadf54f8ca6e4c1f3aee288351",
+    "https://bcr.bazel.build/modules/tar.bzl/0.7.0/MODULE.bazel": "cc1acd85da33c80e430b65219a620d54d114628df24a618c3a5fa0b65e988da9",
     "https://bcr.bazel.build/modules/upb/0.0.0-20220923-a547704/MODULE.bazel": "7298990c00040a0e2f121f6c32544bab27d4452f80d9ce51349b1a28f3005c43",
+    "https://bcr.bazel.build/modules/windows_support/0.4.1/MODULE.bazel": "2287f95ac65c48ea05197f626a9b5711ea3c88cea61f2a5782882bdd55fdeb51",
+    "https://bcr.bazel.build/modules/windows_support/0.4.1/source.json": "bdb72e6717b00135e0a4a8512b3f6b626df0baea0bde74bf7312c7484f791287",
+    "https://bcr.bazel.build/modules/with_cfg.bzl/0.12.0/MODULE.bazel": "b573395fe63aef4299ba095173e2f62ccfee5ad9bbf7acaa95dba73af9fc2b38",
+    "https://bcr.bazel.build/modules/with_cfg.bzl/0.12.0/source.json": "3f3fbaeafecaf629877ad152a2c9def21f8d330d91aa94c5dc75bbb98c10b8b8",
+    "https://bcr.bazel.build/modules/yq.bzl/0.1.1/MODULE.bazel": "9039681f9bcb8958ee2c87ffc74bdafba9f4369096a2b5634b88abc0eaefa072",
+    "https://bcr.bazel.build/modules/yq.bzl/0.1.1/source.json": "2d2bad780a9f2b9195a4a370314d2c17ae95eaa745cefc2e12fbc49759b15aa3",
+    "https://bcr.bazel.build/modules/zlib-ng/2.3.3.bcr.2/MODULE.bazel": "86130924115bf8dfc4aba286fb49a2ec8d32430a21771db9ccf5381acf0d10cc",
+    "https://bcr.bazel.build/modules/zlib-ng/2.3.3.bcr.2/source.json": "7aa4112eb2fbb99757e97cf0b7a4e2bdb3464b2b3cfb351bc807ffcb34bd349f",
     "https://bcr.bazel.build/modules/zlib/1.2.11/MODULE.bazel": "07b389abc85fdbca459b69e2ec656ae5622873af3f845e1c9d80fe179f3effa0",
     "https://bcr.bazel.build/modules/zlib/1.2.12/MODULE.bazel": "3b1a8834ada2a883674be8cbd36ede1b6ec481477ada359cd2d3ddc562340b27",
     "https://bcr.bazel.build/modules/zlib/1.3.1.bcr.5/MODULE.bazel": "eec517b5bbe5492629466e11dae908d043364302283de25581e3eb944326c4ca",
     "https://bcr.bazel.build/modules/zlib/1.3.1.bcr.5/source.json": "22bc55c47af97246cfc093d0acf683a7869377de362b5d1c552c2c2e16b7a806",
-    "https://bcr.bazel.build/modules/zlib/1.3.1/MODULE.bazel": "751c9940dcfe869f5f7274e1295422a34623555916eb98c174c1e945594bf198"
+    "https://bcr.bazel.build/modules/zlib/1.3.1/MODULE.bazel": "751c9940dcfe869f5f7274e1295422a34623555916eb98c174c1e945594bf198",
+    "https://bcr.bazel.build/modules/zstd/1.5.7.bcr.1/MODULE.bazel": "c5977176dd8555be7a9d598512ae0cae11831259c06f00a5e5e0037d5db4e3f5",
+    "https://bcr.bazel.build/modules/zstd/1.5.7.bcr.1/source.json": "aa95e0b5aac9d80195b9047d223beaf26b1948be55d49f0e803e180e9ccc6e75"
   },
   "selectedYankedVersions": {},
   "moduleExtensions": {
+    "//third_party/bash:bash-module-extension.bzl%bash": {
+      "general": {
+        "bzlTransitiveDigest": "GjRxsmvhwFrX8f4oEVZ0pDAlzN5qACb62DNp/VCZMkg=",
+        "usagesDigest": "OHpLfwRVAU5+tgQCuRgsGZsCiTfuv5l70/oewGHaDkg=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "bash": {
+            "repoRuleId": "@@//third_party/bash:bash-module-extension.bzl%_bash_archive",
+            "attributes": {
+              "pin": "@@//third_party/bash:pin.json"
+            }
+          }
+        }
+      }
+    },
     "//third_party/bazelisk:bazelisk-module-extension.bzl%bazelisk": {
       "general": {
         "bzlTransitiveDigest": "UsFHRCrvJ2h/Yq15sOzteRWjIWuaVRn5rPteKblQoA0=",
@@ -270,14 +348,31 @@
     },
     "//third_party/busybox:busybox-module-extension.bzl%busybox": {
       "general": {
-        "bzlTransitiveDigest": "prPne7y1clmnKPLFmisjZJ7Oo0b3x3Zr4E6a84mTSS4=",
+        "bzlTransitiveDigest": "zGkHBZBmjJE98VroOPxXdDdqXivkWDDIexP7wNGfb1A=",
         "usagesDigest": "YEWLNBmw0ifEAR7vURJdccWXgGDh3fp76pZVLP5PsBM=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
           "busybox": {
             "repoRuleId": "@@//third_party/busybox:busybox-module-extension.bzl%_busybox_archive",
             "attributes": {
-              "pin": "@@//third_party/busybox:pin.json"
+              "pin": "@@//third_party/busybox:pin.json",
+              "overlay": "@@//third_party/busybox:overlay",
+              "applets_json": "[{\"help\":\"test\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"test\",\"name\":\"[\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"test\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"test\",\"name\":\"[[\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"acpid\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"acpid\",\"name\":\"acpid\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"add_shell\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"add_remove_shell\",\"name\":\"add-shell\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"addgroup\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"addgroup\",\"name\":\"addgroup\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"adduser\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"adduser\",\"name\":\"adduser\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"adjtimex\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"adjtimex\",\"name\":\"adjtimex\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"arch\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_BIN\",\"main\":\"uname\",\"name\":\"arch\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"arp\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"arp\",\"name\":\"arp\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"arping\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"arping\",\"name\":\"arping\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ascii\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"ascii\",\"name\":\"ascii\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"awk\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"awk\",\"name\":\"awk\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"base32\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_BIN\",\"main\":\"baseNUM\",\"name\":\"base32\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"base64\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_BIN\",\"main\":\"baseNUM\",\"name\":\"base64\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"basename\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"basename\",\"name\":\"basename\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"bc\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"bc\",\"name\":\"bc\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"beep\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"beep\",\"name\":\"beep\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"blkdiscard\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"blkdiscard\",\"name\":\"blkdiscard\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"blkid\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"blkid\",\"name\":\"blkid\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"blockdev\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"blockdev\",\"name\":\"blockdev\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"bootchartd\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"bootchartd\",\"name\":\"bootchartd\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"brctl\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"brctl\",\"name\":\"brctl\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"bunzip2\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"bunzip2\",\"name\":\"bunzip2\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"bzcat\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"bunzip2\",\"name\":\"bzcat\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"bzip2\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"bzip2\",\"name\":\"bzip2\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"cal\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"cal\",\"name\":\"cal\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"cat\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"cat\",\"name\":\"cat\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"chat\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"chat\",\"name\":\"chat\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"chattr\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"chattr\",\"name\":\"chattr\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"chgrp\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"chgrp\",\"name\":\"chgrp\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"chmod\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"chmod\",\"name\":\"chmod\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"chown\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"chown\",\"name\":\"chown\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"chpasswd\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"chpasswd\",\"name\":\"chpasswd\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"chpst\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"chpst\",\"name\":\"chpst\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"chroot\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"chroot\",\"name\":\"chroot\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"chrt\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"chrt\",\"name\":\"chrt\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"chvt\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"chvt\",\"name\":\"chvt\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"cksum\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"cksum\",\"name\":\"cksum\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"clear\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"clear\",\"name\":\"clear\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"cmp\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"cmp\",\"name\":\"cmp\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"comm\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"comm\",\"name\":\"comm\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"conspy\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"conspy\",\"name\":\"conspy\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"cp\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"cp\",\"name\":\"cp\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"cpio\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"cpio\",\"name\":\"cpio\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"cksum\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"cksum\",\"name\":\"crc32\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"crond\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"crond\",\"name\":\"crond\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"crontab\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"crontab\",\"name\":\"crontab\",\"suid\":\"BB_SUID_REQUIRE\"},{\"help\":\"cryptpw\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"cryptpw\",\"name\":\"cryptpw\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"cttyhack\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"cttyhack\",\"name\":\"cttyhack\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"cut\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"cut\",\"name\":\"cut\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"date\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"date\",\"name\":\"date\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"dc\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"dc\",\"name\":\"dc\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"dd\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"dd\",\"name\":\"dd\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"deallocvt\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"deallocvt\",\"name\":\"deallocvt\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"delgroup\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"deluser\",\"name\":\"delgroup\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"deluser\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"deluser\",\"name\":\"deluser\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"depmod\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"modprobe\",\"name\":\"depmod\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"devmem\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"devmem\",\"name\":\"devmem\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"df\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"df\",\"name\":\"df\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"dhcprelay\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"dhcprelay\",\"name\":\"dhcprelay\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"diff\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"diff\",\"name\":\"diff\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"dirname\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"dirname\",\"name\":\"dirname\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"dmesg\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"dmesg\",\"name\":\"dmesg\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"dnsd\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"dnsd\",\"name\":\"dnsd\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"dnsdomainname\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"hostname\",\"name\":\"dnsdomainname\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"dos2unix\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"dos2unix\",\"name\":\"dos2unix\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"dpkg\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"dpkg\",\"name\":\"dpkg\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"dpkg_deb\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"dpkg_deb\",\"name\":\"dpkg-deb\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"du\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"du\",\"name\":\"du\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"dumpkmap\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"dumpkmap\",\"name\":\"dumpkmap\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"dumpleases\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"dumpleases\",\"name\":\"dumpleases\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"echo\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_BIN\",\"main\":\"echo\",\"name\":\"echo\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ed\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"ed\",\"name\":\"ed\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"egrep\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_BIN\",\"main\":\"grep\",\"name\":\"egrep\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"eject\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"eject\",\"name\":\"eject\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"env\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"env\",\"name\":\"env\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"envdir\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"chpst\",\"name\":\"envdir\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"envuidgid\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"chpst\",\"name\":\"envuidgid\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ether_wake\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"ether_wake\",\"name\":\"ether-wake\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"expand\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"expand\",\"name\":\"expand\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"expr\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"expr\",\"name\":\"expr\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"factor\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"factor\",\"name\":\"factor\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"fakeidentd\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"fakeidentd\",\"name\":\"fakeidentd\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"fallocate\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"fallocate\",\"name\":\"fallocate\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"false\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_BIN\",\"main\":\"false\",\"name\":\"false\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"fatattr\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"fatattr\",\"name\":\"fatattr\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"fbset\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"fbset\",\"name\":\"fbset\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"fbsplash\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"fbsplash\",\"name\":\"fbsplash\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"fdflush\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_BIN\",\"main\":\"freeramdisk\",\"name\":\"fdflush\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"fdformat\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"fdformat\",\"name\":\"fdformat\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"fdisk\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"fdisk\",\"name\":\"fdisk\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"fgconsole\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"fgconsole\",\"name\":\"fgconsole\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"fgrep\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_BIN\",\"main\":\"grep\",\"name\":\"fgrep\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"find\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"find\",\"name\":\"find\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"findfs\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"findfs\",\"name\":\"findfs\",\"suid\":\"BB_SUID_MAYBE\"},{\"help\":\"flock\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"flock\",\"name\":\"flock\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"fold\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"fold\",\"name\":\"fold\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"free\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"free\",\"name\":\"free\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"freeramdisk\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"freeramdisk\",\"name\":\"freeramdisk\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"fsck\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"fsck\",\"name\":\"fsck\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"fsck_minix\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"fsck_minix\",\"name\":\"fsck.minix\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"fsfreeze\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"fsfreeze\",\"name\":\"fsfreeze\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"fstrim\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"fstrim\",\"name\":\"fstrim\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"fsync\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_BIN\",\"main\":\"fsync\",\"name\":\"fsync\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ftpd\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"ftpd\",\"name\":\"ftpd\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ftpget\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"ftpgetput\",\"name\":\"ftpget\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ftpput\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"ftpgetput\",\"name\":\"ftpput\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"fuser\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"fuser\",\"name\":\"fuser\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"getfattr\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"getfattr\",\"name\":\"getfattr\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"getopt\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"getopt\",\"name\":\"getopt\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"getty\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"getty\",\"name\":\"getty\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"grep\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"grep\",\"name\":\"grep\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"groups\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"id\",\"name\":\"groups\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"gunzip\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"gunzip\",\"name\":\"gunzip\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"gzip\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"gzip\",\"name\":\"gzip\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"halt\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"halt\",\"name\":\"halt\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"hd\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"hexdump\",\"name\":\"hd\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"hdparm\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"hdparm\",\"name\":\"hdparm\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"head\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"head\",\"name\":\"head\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"hexdump\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"hexdump\",\"name\":\"hexdump\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"hexedit\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"hexedit\",\"name\":\"hexedit\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"hostid\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"hostid\",\"name\":\"hostid\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"hostname\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"hostname\",\"name\":\"hostname\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"httpd\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"httpd\",\"name\":\"httpd\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"hwclock\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"hwclock\",\"name\":\"hwclock\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"i2cdetect\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"i2cdetect\",\"name\":\"i2cdetect\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"i2cdump\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"i2cdump\",\"name\":\"i2cdump\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"i2cget\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"i2cget\",\"name\":\"i2cget\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"i2cset\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"i2cset\",\"name\":\"i2cset\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"i2ctransfer\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"i2ctransfer\",\"name\":\"i2ctransfer\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"id\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"id\",\"name\":\"id\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ifconfig\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"ifconfig\",\"name\":\"ifconfig\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ifdown\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"ifupdown\",\"name\":\"ifdown\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ifenslave\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"ifenslave\",\"name\":\"ifenslave\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ifplugd\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"ifplugd\",\"name\":\"ifplugd\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ifup\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"ifupdown\",\"name\":\"ifup\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"inetd\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"inetd\",\"name\":\"inetd\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"init\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"init\",\"name\":\"init\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"insmod\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"modprobe\",\"name\":\"insmod\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"install\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"install\",\"name\":\"install\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ionice\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"ionice\",\"name\":\"ionice\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"iostat\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"iostat\",\"name\":\"iostat\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ip\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"ip\",\"name\":\"ip\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ipaddr\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"ipaddr\",\"name\":\"ipaddr\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ipcalc\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"ipcalc\",\"name\":\"ipcalc\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ipcrm\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"ipcrm\",\"name\":\"ipcrm\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ipcs\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"ipcs\",\"name\":\"ipcs\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"iplink\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"iplink\",\"name\":\"iplink\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ipneigh\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"ipneigh\",\"name\":\"ipneigh\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"iproute\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"iproute\",\"name\":\"iproute\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"iprule\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"iprule\",\"name\":\"iprule\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"iptunnel\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"iptunnel\",\"name\":\"iptunnel\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"kbd_mode\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"kbd_mode\",\"name\":\"kbd_mode\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"kill\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_BIN\",\"main\":\"kill\",\"name\":\"kill\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"killall\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"kill\",\"name\":\"killall\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"killall5\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"kill\",\"name\":\"killall5\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"klogd\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"klogd\",\"name\":\"klogd\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"last\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"last\",\"name\":\"last\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"less\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"less\",\"name\":\"less\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"link\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_BIN\",\"main\":\"link\",\"name\":\"link\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"linux32\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"setarch\",\"name\":\"linux32\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"linux64\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"setarch\",\"name\":\"linux64\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"linuxrc\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_ROOT\",\"main\":\"init\",\"name\":\"linuxrc\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ln\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"ln\",\"name\":\"ln\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"loadfont\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"loadfont\",\"name\":\"loadfont\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"loadkmap\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"loadkmap\",\"name\":\"loadkmap\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"logger\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"logger\",\"name\":\"logger\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"login\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"login\",\"name\":\"login\",\"suid\":\"BB_SUID_REQUIRE\"},{\"help\":\"logname\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"logname\",\"name\":\"logname\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"logread\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"logread\",\"name\":\"logread\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"losetup\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"losetup\",\"name\":\"losetup\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"lpd\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"lpd\",\"name\":\"lpd\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"lpq\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"lpqr\",\"name\":\"lpq\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"lpr\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"lpqr\",\"name\":\"lpr\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ls\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"ls\",\"name\":\"ls\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"lsattr\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"lsattr\",\"name\":\"lsattr\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"lsblk\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"lsblk\",\"name\":\"lsblk\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"lsmod\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"lsmod\",\"name\":\"lsmod\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"lsof\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"lsof\",\"name\":\"lsof\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"lspci\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"lspci\",\"name\":\"lspci\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"lsscsi\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"lsscsi\",\"name\":\"lsscsi\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"lsusb\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"lsusb\",\"name\":\"lsusb\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"lzcat\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"unlzma\",\"name\":\"lzcat\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"lzma\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"unlzma\",\"name\":\"lzma\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"lzop\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"lzop\",\"name\":\"lzop\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"makedevs\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"makedevs\",\"name\":\"makedevs\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"makemime\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"makemime\",\"name\":\"makemime\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"man\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"man\",\"name\":\"man\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"md5sum\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"md5_sha1_sum\",\"name\":\"md5sum\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"mdev\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"mdev\",\"name\":\"mdev\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"mesg\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"mesg\",\"name\":\"mesg\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"microcom\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"microcom\",\"name\":\"microcom\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"mim\",\"kind\":\"APPLET_SCRIPTED\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"scripted\",\"name\":\"mim\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"mkdir\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_BIN\",\"main\":\"mkdir\",\"name\":\"mkdir\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"mkfs_vfat\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"mkfs_vfat\",\"name\":\"mkdosfs\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"mkfs_ext2\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"mkfs_ext2\",\"name\":\"mke2fs\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"mkfifo\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"mkfifo\",\"name\":\"mkfifo\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"mkfs_ext2\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"mkfs_ext2\",\"name\":\"mkfs.ext2\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"mkfs_minix\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"mkfs_minix\",\"name\":\"mkfs.minix\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"mkfs_vfat\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"mkfs_vfat\",\"name\":\"mkfs.vfat\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"mknod\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"mknod\",\"name\":\"mknod\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"cryptpw\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"cryptpw\",\"name\":\"mkpasswd\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"mkswap\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"mkswap\",\"name\":\"mkswap\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"mktemp\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"mktemp\",\"name\":\"mktemp\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"modinfo\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"modinfo\",\"name\":\"modinfo\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"modprobe\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"modprobe\",\"name\":\"modprobe\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"more\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"more\",\"name\":\"more\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"mount\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"mount\",\"name\":\"mount\",\"suid\":\"BB_SUID_MAYBE\"},{\"help\":\"mountpoint\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"mountpoint\",\"name\":\"mountpoint\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"mpstat\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"mpstat\",\"name\":\"mpstat\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"mt\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"mt\",\"name\":\"mt\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"mv\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"mv\",\"name\":\"mv\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"nameif\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"nameif\",\"name\":\"nameif\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"nanddump\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"nandwrite\",\"name\":\"nanddump\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"nandwrite\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"nandwrite\",\"name\":\"nandwrite\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"nbdclient\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"nbdclient\",\"name\":\"nbd-client\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"nc\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"nc\",\"name\":\"nc\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"netstat\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"netstat\",\"name\":\"netstat\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"nice\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"nice\",\"name\":\"nice\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"nl\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"nl\",\"name\":\"nl\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"nmeter\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"nmeter\",\"name\":\"nmeter\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"nohup\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"nohup\",\"name\":\"nohup\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"nologin\",\"kind\":\"APPLET_SCRIPTED\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"scripted\",\"name\":\"nologin\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"nproc\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"nproc\",\"name\":\"nproc\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"nsenter\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"nsenter\",\"name\":\"nsenter\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"nslookup\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"nslookup\",\"name\":\"nslookup\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ntpd\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"ntpd\",\"name\":\"ntpd\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"od\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"od\",\"name\":\"od\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"openvt\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"openvt\",\"name\":\"openvt\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"partprobe\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"partprobe\",\"name\":\"partprobe\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"passwd\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"passwd\",\"name\":\"passwd\",\"suid\":\"BB_SUID_REQUIRE\"},{\"help\":\"paste\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"paste\",\"name\":\"paste\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"patch\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"patch\",\"name\":\"patch\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"pgrep\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"pgrep\",\"name\":\"pgrep\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"pidof\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"pidof\",\"name\":\"pidof\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ping\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"ping\",\"name\":\"ping\",\"suid\":\"BB_SUID_MAYBE\"},{\"help\":\"ping6\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"ping6\",\"name\":\"ping6\",\"suid\":\"BB_SUID_MAYBE\"},{\"help\":\"pipe_progress\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"pipe_progress\",\"name\":\"pipe_progress\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"pivot_root\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"pivot_root\",\"name\":\"pivot_root\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"pkill\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"pgrep\",\"name\":\"pkill\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"pmap\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"pmap\",\"name\":\"pmap\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"popmaildir\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"popmaildir\",\"name\":\"popmaildir\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"poweroff\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"halt\",\"name\":\"poweroff\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"powertop\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"powertop\",\"name\":\"powertop\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"printenv\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_BIN\",\"main\":\"printenv\",\"name\":\"printenv\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"printf\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"printf\",\"name\":\"printf\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ps\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"ps\",\"name\":\"ps\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"pscan\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"pscan\",\"name\":\"pscan\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"pstree\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"pstree\",\"name\":\"pstree\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"pwd\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_BIN\",\"main\":\"pwd\",\"name\":\"pwd\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"pwdx\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"pwdx\",\"name\":\"pwdx\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"raidautorun\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"raidautorun\",\"name\":\"raidautorun\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"rdate\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"rdate\",\"name\":\"rdate\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"rdev\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"rdev\",\"name\":\"rdev\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"readahead\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"readahead\",\"name\":\"readahead\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"readlink\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"readlink\",\"name\":\"readlink\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"readprofile\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"readprofile\",\"name\":\"readprofile\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"realpath\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"realpath\",\"name\":\"realpath\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"reboot\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"halt\",\"name\":\"reboot\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"reformime\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"reformime\",\"name\":\"reformime\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"remove_shell\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"add_remove_shell\",\"name\":\"remove-shell\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"renice\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"renice\",\"name\":\"renice\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"reset\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"reset\",\"name\":\"reset\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"resize\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"resize\",\"name\":\"resize\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"resume\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"resume\",\"name\":\"resume\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"rev\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"rev\",\"name\":\"rev\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"rm\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"rm\",\"name\":\"rm\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"rmdir\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_BIN\",\"main\":\"rmdir\",\"name\":\"rmdir\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"rmmod\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"modprobe\",\"name\":\"rmmod\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"route\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"route\",\"name\":\"route\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"rpm\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"rpm\",\"name\":\"rpm\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"rpm2cpio\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"rpm2cpio\",\"name\":\"rpm2cpio\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"rtcwake\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"rtcwake\",\"name\":\"rtcwake\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"run_init\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"switch_root\",\"name\":\"run-init\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"run_parts\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_BIN\",\"main\":\"run_parts\",\"name\":\"run-parts\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"runlevel\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"runlevel\",\"name\":\"runlevel\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"runsv\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"runsv\",\"name\":\"runsv\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"runsvdir\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"runsvdir\",\"name\":\"runsvdir\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"rx\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"rx\",\"name\":\"rx\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"script\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"script\",\"name\":\"script\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"scriptreplay\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"scriptreplay\",\"name\":\"scriptreplay\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"sed\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"sed\",\"name\":\"sed\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"seedrng\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"seedrng\",\"name\":\"seedrng\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"sendmail\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"sendmail\",\"name\":\"sendmail\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"seq\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"seq\",\"name\":\"seq\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"setarch\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"setarch\",\"name\":\"setarch\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"setconsole\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"setconsole\",\"name\":\"setconsole\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"setfattr\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"setfattr\",\"name\":\"setfattr\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"setfont\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"setfont\",\"name\":\"setfont\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"setkeycodes\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"setkeycodes\",\"name\":\"setkeycodes\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"setlogcons\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"setlogcons\",\"name\":\"setlogcons\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"setpriv\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"setpriv\",\"name\":\"setpriv\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"setserial\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"setserial\",\"name\":\"setserial\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"setsid\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"setsid\",\"name\":\"setsid\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"setuidgid\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"chpst\",\"name\":\"setuidgid\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"sha1sum\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"md5_sha1_sum\",\"name\":\"sha1sum\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"sha256sum\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"md5_sha1_sum\",\"name\":\"sha256sum\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"sha384sum\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"md5_sha1_sum\",\"name\":\"sha384sum\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"sha3sum\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"md5_sha1_sum\",\"name\":\"sha3sum\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"sha512sum\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"md5_sha1_sum\",\"name\":\"sha512sum\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"showkey\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"showkey\",\"name\":\"showkey\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"shred\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"shred\",\"name\":\"shred\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"shuf\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"shuf\",\"name\":\"shuf\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"slattach\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"slattach\",\"name\":\"slattach\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"sleep\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"sleep\",\"name\":\"sleep\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"smemcap\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"smemcap\",\"name\":\"smemcap\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"softlimit\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"chpst\",\"name\":\"softlimit\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"sort\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"sort\",\"name\":\"sort\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"split\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"split\",\"name\":\"split\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ssl_client\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"ssl_client\",\"name\":\"ssl_client\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ssl_server\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"ssl_server\",\"name\":\"ssl_server\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"start_stop_daemon\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"start_stop_daemon\",\"name\":\"start-stop-daemon\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"stat\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"stat\",\"name\":\"stat\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"strings\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"strings\",\"name\":\"strings\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"stty\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"stty\",\"name\":\"stty\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"su\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"su\",\"name\":\"su\",\"suid\":\"BB_SUID_REQUIRE\"},{\"help\":\"sulogin\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"sulogin\",\"name\":\"sulogin\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"sum\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"sum\",\"name\":\"sum\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"sv\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"sv\",\"name\":\"sv\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"svc\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"svc\",\"name\":\"svc\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"svlogd\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"svlogd\",\"name\":\"svlogd\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"svok\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"svok\",\"name\":\"svok\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"swapoff\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"swap_on_off\",\"name\":\"swapoff\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"swapon\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"swap_on_off\",\"name\":\"swapon\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"switch_root\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"switch_root\",\"name\":\"switch_root\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"sync\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_BIN\",\"main\":\"sync\",\"name\":\"sync\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"sysctl\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"sysctl\",\"name\":\"sysctl\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"syslogd\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"syslogd\",\"name\":\"syslogd\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"tac\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"tac\",\"name\":\"tac\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"tail\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"tail\",\"name\":\"tail\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"tar\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"tar\",\"name\":\"tar\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"taskset\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"taskset\",\"name\":\"taskset\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"tcpsvd\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"tcpudpsvd\",\"name\":\"tcpsvd\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"tee\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"tee\",\"name\":\"tee\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"telnet\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"telnet\",\"name\":\"telnet\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"telnetd\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"telnetd\",\"name\":\"telnetd\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"test\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"test\",\"name\":\"test\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"tftp\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"tftp\",\"name\":\"tftp\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"tftpd\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"tftpd\",\"name\":\"tftpd\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"time\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"time\",\"name\":\"time\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"timeout\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"timeout\",\"name\":\"timeout\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"top\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"top\",\"name\":\"top\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"touch\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_BIN\",\"main\":\"touch\",\"name\":\"touch\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"tr\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"tr\",\"name\":\"tr\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"traceroute\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"traceroute\",\"name\":\"traceroute\",\"suid\":\"BB_SUID_MAYBE\"},{\"help\":\"traceroute6\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"traceroute6\",\"name\":\"traceroute6\",\"suid\":\"BB_SUID_MAYBE\"},{\"help\":\"tree\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"tree\",\"name\":\"tree\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"true\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_BIN\",\"main\":\"true\",\"name\":\"true\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"truncate\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"truncate\",\"name\":\"truncate\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ts\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"ts\",\"name\":\"ts\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"tsort\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"tsort\",\"name\":\"tsort\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"tty\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"tty\",\"name\":\"tty\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ttysize\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"ttysize\",\"name\":\"ttysize\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"tunctl\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"tunctl\",\"name\":\"tunctl\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ubiattach\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"ubi_tools\",\"name\":\"ubiattach\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ubidetach\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"ubi_tools\",\"name\":\"ubidetach\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ubimkvol\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"ubi_tools\",\"name\":\"ubimkvol\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ubirename\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"ubirename\",\"name\":\"ubirename\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ubirmvol\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"ubi_tools\",\"name\":\"ubirmvol\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ubirsvol\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"ubi_tools\",\"name\":\"ubirsvol\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"ubiupdatevol\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"ubi_tools\",\"name\":\"ubiupdatevol\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"udhcpc\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"udhcpc\",\"name\":\"udhcpc\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"udhcpc6\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"udhcpc6\",\"name\":\"udhcpc6\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"udhcpd\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_SBIN\",\"main\":\"udhcpd\",\"name\":\"udhcpd\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"udpsvd\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"tcpudpsvd\",\"name\":\"udpsvd\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"uevent\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"uevent\",\"name\":\"uevent\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"umount\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_BIN\",\"main\":\"umount\",\"name\":\"umount\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"uname\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_BIN\",\"main\":\"uname\",\"name\":\"uname\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"unexpand\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"expand\",\"name\":\"unexpand\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"uniq\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"uniq\",\"name\":\"uniq\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"unix2dos\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"dos2unix\",\"name\":\"unix2dos\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"unlink\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"unlink\",\"name\":\"unlink\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"unlzma\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"unlzma\",\"name\":\"unlzma\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"unshare\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"unshare\",\"name\":\"unshare\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"unxz\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"unxz\",\"name\":\"unxz\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"unzip\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"unzip\",\"name\":\"unzip\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"uptime\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"uptime\",\"name\":\"uptime\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"users\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"who\",\"name\":\"users\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"usleep\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_BIN\",\"main\":\"usleep\",\"name\":\"usleep\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"uudecode\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"uudecode\",\"name\":\"uudecode\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"uuencode\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"uuencode\",\"name\":\"uuencode\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"uuidgen\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"uuidgen\",\"name\":\"uuidgen\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"vconfig\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"vconfig\",\"name\":\"vconfig\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"vi\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"vi\",\"name\":\"vi\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"vlock\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"vlock\",\"name\":\"vlock\",\"suid\":\"BB_SUID_REQUIRE\"},{\"help\":\"vmstat\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"vmstat\",\"name\":\"vmstat\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"volname\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"volname\",\"name\":\"volname\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"w\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"who\",\"name\":\"w\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"wall\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"wall\",\"name\":\"wall\",\"suid\":\"BB_SUID_REQUIRE\"},{\"help\":\"watch\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_BIN\",\"main\":\"watch\",\"name\":\"watch\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"watchdog\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"watchdog\",\"name\":\"watchdog\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"wc\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"wc\",\"name\":\"wc\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"wget\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"wget\",\"name\":\"wget\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"which\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"which\",\"name\":\"which\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"who\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"who\",\"name\":\"who\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"whoami\",\"kind\":\"APPLET_NOFORK\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"whoami\",\"name\":\"whoami\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"whois\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"whois\",\"name\":\"whois\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"xargs\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"xargs\",\"name\":\"xargs\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"xxd\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"xxd\",\"name\":\"xxd\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"xz\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"unxz\",\"name\":\"xz\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"xzcat\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"unxz\",\"name\":\"xzcat\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"yes\",\"kind\":\"APPLET_NOEXEC\",\"loc\":\"BB_DIR_USR_BIN\",\"main\":\"yes\",\"name\":\"yes\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"zcat\",\"kind\":\"APPLET_ODDNAME\",\"loc\":\"BB_DIR_BIN\",\"main\":\"gunzip\",\"name\":\"zcat\",\"suid\":\"BB_SUID_DROP\"},{\"help\":\"zcip\",\"kind\":\"APPLET\",\"loc\":\"BB_DIR_SBIN\",\"main\":\"zcip\",\"name\":\"zcip\",\"suid\":\"BB_SUID_DROP\"}]"
+            }
+          }
+        }
+      }
+    },
+    "//third_party/ca-certificates:ca-certificates-module-extension.bzl%ca_certificates": {
+      "general": {
+        "bzlTransitiveDigest": "QJqQpuk812zZ2GFE+gf5CxaugLrXjB78aAiiKD11HlQ=",
+        "usagesDigest": "eSxm5Rv/3weefkI3KghPDoYgj3Q1YPBbm3D6VxcuKdk=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "ca_certificates": {
+            "repoRuleId": "@@//third_party/ca-certificates:ca-certificates-module-extension.bzl%_ca_certificates_certdata",
+            "attributes": {
+              "pin": "@@//third_party/ca-certificates:pin.json"
             }
           }
         }
@@ -285,7 +380,7 @@
     },
     "//third_party/cpython:cpython-module-extension.bzl%cpython": {
       "general": {
-        "bzlTransitiveDigest": "sPrWVDp9QqoG6SRVJFJfskckqyfpLwEMkXjpl65A5oU=",
+        "bzlTransitiveDigest": "vbdjdPNgHx+1DprCIlTU0JN4Kl/1AWJn9rPdMQmEmgQ=",
         "usagesDigest": "AjUuJQSehAUVc8R7eqBYdHmd8y8wq4mF5q6WXqk1SEw=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -293,6 +388,22 @@
             "repoRuleId": "@@//third_party/cpython:cpython-module-extension.bzl%_cpython_archive",
             "attributes": {
               "pin": "@@//third_party/cpython:pin.json"
+            }
+          }
+        }
+      }
+    },
+    "//third_party/curl:curl-module-extension.bzl%curl": {
+      "general": {
+        "bzlTransitiveDigest": "lm1Le9pnvMNHG13B9wLe7vbVjB0fnRxpnokiRIgW2Mg=",
+        "usagesDigest": "NQw3VRlyRISMAX6LT13zvw2watzN18vcRZIVBNCIfYY=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "curl": {
+            "repoRuleId": "@@//third_party/curl:curl-module-extension.bzl%_curl_archive",
+            "attributes": {
+              "pin": "@@//third_party/curl:pin.json",
+              "overlay": "@@//third_party/curl:overlay"
             }
           }
         }
@@ -313,6 +424,98 @@
         }
       }
     },
+    "//third_party/expat:expat-module-extension.bzl%expat": {
+      "general": {
+        "bzlTransitiveDigest": "8hdd10eDd6E72gOT9NlhXJCPjOs7oS9+A+X4TobQ8h8=",
+        "usagesDigest": "nDWC1ZQIHp8iR5jIgrisJhAISIrtZ6QBS6zYmpC7NJ4=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "expat": {
+            "repoRuleId": "@@//third_party/expat:expat-module-extension.bzl%_expat_archive",
+            "attributes": {
+              "pin": "@@//third_party/expat:pin.json"
+            }
+          }
+        }
+      }
+    },
+    "//third_party/file:file-module-extension.bzl%file": {
+      "general": {
+        "bzlTransitiveDigest": "xJapS5PlSfbAikUpFnuC/rPv5kor8/SodDrZeGgeRz0=",
+        "usagesDigest": "NeP977TqX5+OqaQe9fqEaS7jlebVL03SvHc84biKJ4k=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "file": {
+            "repoRuleId": "@@//third_party/file:file-module-extension.bzl%_file_archive",
+            "attributes": {
+              "pin": "@@//third_party/file:pin.json",
+              "overlay": "@@//third_party/file:overlay"
+            }
+          }
+        }
+      }
+    },
+    "//third_party/git:git-module-extension.bzl%git": {
+      "general": {
+        "bzlTransitiveDigest": "RHceoaA+DPmSwU4xFuvif4VBFBoYrHnYf2Dn7gFNO3E=",
+        "usagesDigest": "yxqJZV0fX2umaIIZkk92zQWSsSQgHG5AEKdPMDRepN8=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "git": {
+            "repoRuleId": "@@//third_party/git:git-module-extension.bzl%_git_archive",
+            "attributes": {
+              "pin": "@@//third_party/git:pin.json"
+            }
+          }
+        }
+      }
+    },
+    "//third_party/glibc-userland:glibc-userland-module-extension.bzl%glibc_userland": {
+      "general": {
+        "bzlTransitiveDigest": "f92arAykvm/OyZY46v23UTbpZgLVnjlmXUIRsTCuu5I=",
+        "usagesDigest": "XQdvMdm9OIBXf9RObnXY9Uo54fQ/KyJslPx78fb71sY=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "glibc_userland": {
+            "repoRuleId": "@@//third_party/glibc-userland:glibc-userland-module-extension.bzl%_glibc_userland_archive",
+            "attributes": {
+              "pin": "@@//third_party/glibc-userland:pin.json"
+            }
+          }
+        }
+      }
+    },
+    "//third_party/jq:jq-module-extension.bzl%jq": {
+      "general": {
+        "bzlTransitiveDigest": "MMSX2nhJ/LCYjX6LfLhOrPtz2V/5W33p4Z3ItPZJDLs=",
+        "usagesDigest": "a6oYs5HqTcQQEcXI0/BHQZY6tocuyPjqixvUYsXPz+8=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "jq": {
+            "repoRuleId": "@@//third_party/jq:jq-module-extension.bzl%_jq_archive",
+            "attributes": {
+              "pin": "@@//third_party/jq:pin.json",
+              "overlay": "@@//third_party/jq:overlay"
+            }
+          }
+        }
+      }
+    },
+    "//third_party/magic-context-model:magic-context-model-module-extension.bzl%magic_context_model": {
+      "general": {
+        "bzlTransitiveDigest": "Gw+dtqHY5rofrx+oDVfvgMEx0cVLohLe0jmJ89TEC7Y=",
+        "usagesDigest": "iP4FvpbifqM8STE9dOn97kOGBVaBACvkK3CgvOPGbEo=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "magic_context_model": {
+            "repoRuleId": "@@//third_party/magic-context-model:magic-context-model-module-extension.bzl%_magic_context_model_archive",
+            "attributes": {
+              "pin": "@@//third_party/magic-context-model:pin.json"
+            }
+          }
+        }
+      }
+    },
     "//third_party/nativelink:nativelink-module-extension.bzl%nativelink": {
       "general": {
         "bzlTransitiveDigest": "80Wd1R77Yb2y+UH0YR1Y/DVmdeZhNxxrpGSItTKSbgI=",
@@ -323,6 +526,21 @@
             "repoRuleId": "@@//third_party/nativelink:nativelink-module-extension.bzl%_nativelink_archive",
             "attributes": {
               "pin": "@@//third_party/nativelink:pin.json"
+            }
+          }
+        }
+      }
+    },
+    "//third_party/onnxruntime-node:onnxruntime-node-module-extension.bzl%onnxruntime_node": {
+      "general": {
+        "bzlTransitiveDigest": "IWkqChFcbEsZE2FM5iZRm2TFShWMWANzcZurwF7/p6w=",
+        "usagesDigest": "ReH2k+0oPm+1h3dDqNvWfb3fLJ3LF7SziiMULDMxCto=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "onnxruntime_node": {
+            "repoRuleId": "@@//third_party/onnxruntime-node:onnxruntime-node-module-extension.bzl%_onnxruntime_node_archive",
+            "attributes": {
+              "pin": "@@//third_party/onnxruntime-node:pin.json"
             }
           }
         }
@@ -343,6 +561,51 @@
         }
       }
     },
+    "//third_party/opencode-magic-context:opencode-magic-context-module-extension.bzl%opencode_magic_context": {
+      "general": {
+        "bzlTransitiveDigest": "apvPnfFXOmdY/irLP8DoBewnf5JIRzFwFu5GUcOYwH8=",
+        "usagesDigest": "hog8jCHcLUwmhF/mPYFfqSFcz1CQXEUpc3T3p7nTw9Q=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "opencode_magic_context": {
+            "repoRuleId": "@@//third_party/opencode-magic-context:opencode-magic-context-module-extension.bzl%_opencode_magic_context_archive",
+            "attributes": {
+              "pin": "@@//third_party/opencode-magic-context:pin.json"
+            }
+          }
+        }
+      }
+    },
+    "//third_party/openssh-client:openssh-client-module-extension.bzl%openssh_client": {
+      "general": {
+        "bzlTransitiveDigest": "R+yenTanNFPn9lcd0XPRo/GkQJpeOwcHxgIHeR96RSs=",
+        "usagesDigest": "EUECJJB8KECivVNaIit30tpEOrmpBqoRE9UZbWx4WgY=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "openssh_client": {
+            "repoRuleId": "@@//third_party/openssh-client:openssh-client-module-extension.bzl%_openssh_client_archive",
+            "attributes": {
+              "pin": "@@//third_party/openssh-client:pin.json"
+            }
+          }
+        }
+      }
+    },
+    "//third_party/openssl:openssl-module-extension.bzl%openssl": {
+      "general": {
+        "bzlTransitiveDigest": "mzqbDUVp07wnmZHIbZdfppTvnqaxcDg86bsFfNGsc+s=",
+        "usagesDigest": "UiJn4yQtsWHXBoCEg0TZHViLCWozw0pbmBUTzlvw9As=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "openssl": {
+            "repoRuleId": "@@//third_party/openssl:openssl-module-extension.bzl%_openssl_archive",
+            "attributes": {
+              "pin": "@@//third_party/openssl:pin.json"
+            }
+          }
+        }
+      }
+    },
     "//third_party/starlark-go:starlark-go-module-extension.bzl%starlark_go": {
       "general": {
         "bzlTransitiveDigest": "HC4h7YTf0fy3WNE30gnSP9DQGBYXsKHmQSxyEEuVT0c=",
@@ -353,6 +616,36 @@
             "repoRuleId": "@@//third_party/starlark-go:starlark-go-module-extension.bzl%_starlark_go_archive",
             "attributes": {
               "pin": "@@//third_party/starlark-go:pin.json"
+            }
+          }
+        }
+      }
+    },
+    "//third_party/yq:yq-module-extension.bzl%yq": {
+      "general": {
+        "bzlTransitiveDigest": "2ajb5UZABtB8bWn5GHuHXv6q/pJZK9lf0W3WWU2ZXzo=",
+        "usagesDigest": "S6oGylbiw6gBMf0ndfUP5q/+DANL57dYLj7QfdKq9rs=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "yq": {
+            "repoRuleId": "@@//third_party/yq:yq-module-extension.bzl%_yq_archive",
+            "attributes": {
+              "pin": "@@//third_party/yq:pin.json"
+            }
+          }
+        }
+      }
+    },
+    "//third_party/zlib:zlib-module-extension.bzl%zlib": {
+      "general": {
+        "bzlTransitiveDigest": "7PT7aiFNtMCyr/HbRJFp7Bj3kSgpnRqed73Y9ppUO6M=",
+        "usagesDigest": "Ve0GF8VVq2pvw0TbM54P9LwfIeiuSh2vFSYwSqtjVKA=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "zlib": {
+            "repoRuleId": "@@//third_party/zlib:zlib-module-extension.bzl%_zlib_archive",
+            "attributes": {
+              "pin": "@@//third_party/zlib:pin.json"
             }
           }
         }
@@ -439,8 +732,8 @@
     },
     "@@rules_python+//python/extensions:config.bzl%config": {
       "general": {
-        "bzlTransitiveDigest": "L+2ZCpb7GIJqvWaXpzkfk/80d916sIFVmSPzrSm6of8=",
-        "usagesDigest": "ZVSXMAGpD+xzVNPuvF1IoLBkty7TROO0+akMapt1pAg=",
+        "bzlTransitiveDigest": "sJuhZihyVty+0xOVsXH1eSSGv2ufRPo9x8QCFFNs90s=",
+        "usagesDigest": "EocbSr4I3/Shk4QaFool8b8navUiUFqgzF9bOaaYfFk=",
         "recordedInputs": [
           "REPO_MAPPING:rules_python+,bazel_tools bazel_tools",
           "REPO_MAPPING:rules_python+,pypi__build rules_python++config+pypi__build",
@@ -608,7 +901,7 @@
     "@@rules_python+//python/uv:uv.bzl%uv": {
       "general": {
         "bzlTransitiveDigest": "IgkgxNrtlAec7OnaFrWoCC5NQhHcY/aIz4jsqcNMm8Y=",
-        "usagesDigest": "H8dQoNZcoqP+Mu0tHZTi4KHATzvNkM5ePuEqoQdklIU=",
+        "usagesDigest": "yXvWfXAzpBeW71mWgwU3AqAzXX/dFACnx12eYvBsJ8w=",
         "recordedInputs": [
           "REPO_MAPPING:rules_python+,bazel_tools bazel_tools",
           "REPO_MAPPING:rules_python+,platforms platforms"
@@ -632,6 +925,80 @@
               "toolchain_target_settings": {}
             }
           }
+        }
+      }
+    },
+    "@@windows_support+//windows:extensions.bzl%msvc_runtime": {
+      "general": {
+        "bzlTransitiveDigest": "/fpjACapwytnUWPsK9hfNxq/3i0vYEbGgvEFP3etVEA=",
+        "usagesDigest": "CnU6rkr4VWmpZfYkjacUA6xZDFYbdJE1CwhRxOgYcDo=",
+        "recordedInputs": [
+          "REPO_MAPPING:windows_support+,bazel_tools bazel_tools"
+        ],
+        "generatedRepoSpecs": {
+          "msvc_runtime": {
+            "repoRuleId": "@@windows_support+//windows/private/extensions:msvc_runtime.bzl%_msvc_runtime_repository",
+            "attributes": {
+              "msvc_version": "14.50.35717",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "installer_manifest_url": "https://download.visualstudio.microsoft.com/download/pr/fdc37f6e-59f6-4054-838a-b476eeaa6ec3/1d82370739911457e0a2f6be15d8b5f569531b352b2eabb961429eea1e99e356/VisualStudio.vsman",
+              "installer_manifest_integrity": "sha256-qOhU+p8/uurCfXME4pfxZg1xN0ATid61fPeYPzPBb+8="
+            }
+          }
+        },
+        "moduleExtensionMetadata": {
+          "explicitRootModuleDirectDeps": [],
+          "explicitRootModuleDirectDevDeps": [
+            "msvc_runtime"
+          ],
+          "useAllRepos": "NO",
+          "reproducible": false
+        }
+      }
+    },
+    "@@windows_support+//windows:extensions.bzl%windows_sdk": {
+      "general": {
+        "bzlTransitiveDigest": "/fpjACapwytnUWPsK9hfNxq/3i0vYEbGgvEFP3etVEA=",
+        "usagesDigest": "1kl1FrgrJQlIGd5Z/4/mPY40BMI415pP35mSjtfHumg=",
+        "recordedInputs": [
+          "REPO_MAPPING:windows_support+,bazel_tools bazel_tools"
+        ],
+        "generatedRepoSpecs": {
+          "windows_sdk": {
+            "repoRuleId": "@@windows_support+//windows/private/extensions:windows_sdk.bzl%_windows_sdk_repository",
+            "attributes": {
+              "windows_sdk_version": "10.0.26100.7705",
+              "windows_sdk_integrity": {
+                "Microsoft.Windows.SDK.CPP": "sha256-/0VWYL7gcadEcVqWZWZvopwHaBV509gVlZqe7FpVZCQ=",
+                "Microsoft.Windows.SDK.CPP.x64": "sha256-rWzpD/lAEGmdKVSLPCseUsieuBFD4hmRVdmlw4ABtSs=",
+                "Microsoft.Windows.SDK.CPP.arm64": "sha256-A7wMA9Q5zvhQdLvNQl+dXTptO0Z5Z6zSHaO6bf7q+mc="
+              },
+              "transformations": {
+                "base/c/Include/10.0.26100.0/shared/driverspecs.h": "base/c/Include/10.0.26100.0/shared/DriverSpecs.h",
+                "base/c/Include/10.0.26100.0/shared/specstrings.h": "base/c/Include/10.0.26100.0/shared/SpecStrings.h",
+                "base/c/Include/10.0.26100.0/um/ole2.h": "base/c/Include/10.0.26100.0/um/Ole2.h",
+                "base/c/Include/10.0.26100.0/um/olectl.h": "base/c/Include/10.0.26100.0/um/OleCtl.h",
+                "**/*.h": "lowercase",
+                "**/*.lib": "lowercase",
+                "**/*.Lib": "lowercase"
+              },
+              "architectures": [
+                "x64",
+                "arm64"
+              ]
+            }
+          }
+        },
+        "moduleExtensionMetadata": {
+          "explicitRootModuleDirectDeps": [],
+          "explicitRootModuleDirectDevDeps": [
+            "windows_sdk"
+          ],
+          "useAllRepos": "NO",
+          "reproducible": false
         }
       }
     }
@@ -953,6 +1320,17 @@
           "go1.27.4.windows-arm64.zip",
           "9e7a72565792b8ab370b37ac9ac109799237abacb39ff2f541c438b963c0cc64"
         ]
+      }
+    },
+    "@@windows_support+//windows:extensions.bzl%msvc_runtime": {
+      "visual_studio_installer_manifest_v1": {
+        "integrity": "sha256-qOhU+p8/uurCfXME4pfxZg1xN0ATid61fPeYPzPBb+8=",
+        "request": {
+          "visual_studio_channel_url": "https://aka.ms/vs/stable/channel",
+          "visual_studio_installer_manifest_integrity": "sha256-qOhU+p8/uurCfXME4pfxZg1xN0ATid61fPeYPzPBb+8=",
+          "visual_studio_installer_manifest_url": "https://download.visualstudio.microsoft.com/download/pr/fdc37f6e-59f6-4054-838a-b476eeaa6ec3/1d82370739911457e0a2f6be15d8b5f569531b352b2eabb961429eea1e99e356/VisualStudio.vsman"
+        },
+        "url": "https://download.visualstudio.microsoft.com/download/pr/fdc37f6e-59f6-4054-838a-b476eeaa6ec3/1d82370739911457e0a2f6be15d8b5f569531b352b2eabb961429eea1e99e356/VisualStudio.vsman"
       }
     }
   },

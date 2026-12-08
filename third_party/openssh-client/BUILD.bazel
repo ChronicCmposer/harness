@@ -1,0 +1,51 @@
+# In-repo package for the source-vendored OpenSSH client dependency.
+#
+# The source archive is fetched by openssh-client-module-extension.bzl into an
+# external repo. The extension installs the committed overlay (the configure-
+# generated config.h and openbsd-compat include shims) and generates that
+# repo's BUILD.bazel from code. This package exports the pin, the extension,
+# and the overlay to //third_party, and provides the public binary aliases.
+
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "openssh-client-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+exports_files(
+    glob(["README.md"]),
+    visibility = ["//visibility:public"],
+)
+
+# Configure-generated config.h and openbsd-compat include shims captured once
+# outside the repo. The repository rule installs each file under its
+# overlay/-relative path, so a build never has to run configure.
+filegroup(
+    name = "overlay",
+    srcs = glob(["overlay/**"]),
+    visibility = ["//third_party:__pkg__"],
+)
+
+# Public boundary: depend on these aliases, not @openssh_client// directly.
+# Exactly the seven client binaries are shipped. sshd, sftp-server, and every
+# helper (including ssh-keysign, ssh-pkcs11-helper, and ssh-sk-helper) are not.
+[
+    alias(
+        name = name,
+        actual = "@openssh_client//:" + name,
+        visibility = ["//visibility:public"],
+    )
+    for name in [
+        "ssh",
+        "scp",
+        "sftp",
+        "ssh-add",
+        "ssh-agent",
+        "ssh-keygen",
+        "ssh-keyscan",
+    ]
+]

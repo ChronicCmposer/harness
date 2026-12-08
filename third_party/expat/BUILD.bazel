@@ -1,0 +1,29 @@
+# In-repo package for the source-vendored Expat dependency.
+# The archive itself is fetched by expat-module-extension.bzl into an external
+# repo, where the extension generates that repo's BUILD.bazel from code.
+# Wave 3 adds alias(name = "expat", actual = "@expat//:expat"); no alias here.
+
+package(default_visibility = ["//third_party:__pkg__"])
+
+# Expat's lib/*.c unconditionally include "expat_config.h". The config header
+# is a committed overlay (not generated at fetch time); the extension installs
+# every file here at its overlay/-relative path in the external repo.
+filegroup(
+    name = "overlay",
+    srcs = glob(["overlay/**"]),
+)
+
+exports_files(
+    [
+        "expat-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+# Wave 3 public boundary: depend on this alias, not @expat// directly.
+alias(
+    name = "expat",
+    actual = "@expat//:expat",
+    visibility = ["//visibility:public"],
+)

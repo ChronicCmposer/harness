@@ -1,0 +1,17 @@
+glibc-userland vendored runtime
+================================
+
+This image redistributes the following Debian bookworm arm64 binaries:
+
+  libc6       2.36-9+deb12u14   Debian g/glibc     LGPL-2.1-or-later
+  libstdc++6  12.2.0-14+deb12u1 Debian gcc-12      GPL-3.0-or-later WITH GCC-exception
+  libgcc-s1   12.2.0-14+deb12u1 Debian gcc-12      GPL-3.0-or-later WITH GCC-exception
+
+Source:
+  https://deb.debian.org/debian/pool/main/g/glibc/
+  https://deb.debian.org/debian/pool/main/g/gcc-12/
+
+The runtime-library exception permits redistribution of the shared libraries.
+The complete license texts are available from Debian's /usr/share/common-licenses
+and the upstream GNU projects. This NOTICE is a provenance record, not legal
+advice.

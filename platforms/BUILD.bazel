@@ -1,0 +1,16 @@
+# Thin alias to the hermetic LLVM module's static-musl aarch64 platform.
+alias(
+    name = "linux_aarch64_musl",
+    actual = "@llvm//platforms:linux_aarch64_musl",
+    visibility = ["//visibility:public"],
+)
+
+# Glibc aarch64 platform, used as the execution platform for host-side tools.
+# The pinned CPython runtime is dynamically linked glibc and must not be
+# declared to execute on the musl target platform.
+alias(
+    name = "linux_aarch64_gnu",
+    actual = "@llvm//platforms:linux_aarch64",
+    visibility = ["//visibility:public"],
+)
+

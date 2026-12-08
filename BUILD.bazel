@@ -1,5 +1,1 @@
-alias(
-    name = "harness",
-    actual = "//core:harness",
-    visibility = ["//visibility:public"],
-)
+# Intentionally empty. Package targets live in core/ and third_party/.

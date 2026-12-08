@@ -1,0 +1,48 @@
+# In-repo package for the source-vendored file/libmagic dependency.
+#
+# The pinned file release tarball (which ships the magic/Magdir sources but not
+# a compiled magic.mgc) is fetched by file-module-extension.bzl into an
+# external repo. The extension installs the committed configure outputs
+# (config.h and the generated src/magic.h) and renders that repo's
+# BUILD.bazel from code. No configure or make runs at build time.
+#
+# The extension builds a static libmagic and a static `file`, then a genrule
+# runs that same `file` against the pinned magic/Magdir sources to compile
+# magic.mgc. The binary's compiled-in magic path is /usr/share/misc/magic.mgc,
+# which core/BUILD.bazel installs into the rootfs.
+
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "file-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+exports_files(
+    glob(["README.md"]),
+    visibility = ["//visibility:public"],
+)
+
+# Configure-generated headers captured once outside the repo and committed
+# here. The repository rule installs each file under its overlay/-relative path.
+filegroup(
+    name = "overlay",
+    srcs = glob(["overlay/**"]),
+    visibility = ["//third_party:__pkg__"],
+)
+
+# Public boundaries: depend on these aliases, not @file// directly.
+alias(
+    name = "file",
+    actual = "@file//:file",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "magic.mgc",
+    actual = "@file//:magic.mgc",
+    visibility = ["//visibility:public"],
+)

@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -193,7 +194,7 @@ func TestCheckExtensionFetch(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			violations := checkExtension("third_party/test/test-module-extension.bzl", []byte(test.src), "pin.json")
+			violations := checkExtension("third_party/test/test-module-extension.bzl", []byte(test.src), "pin.json", true, false)
 			for _, want := range test.want {
 				if hasAny(violations, []string{want}) == "" {
 					t.Errorf("expected a violation containing %q, got %v", want, violations)
@@ -201,6 +202,85 @@ func TestCheckExtensionFetch(t *testing.T) {
 			}
 			if got := hasAny(violations, test.reject); got != "" {
 				t.Errorf("unexpected violation %q; all violations: %v", got, violations)
+			}
+		})
+	}
+}
+
+// TestVerifyExecutableRequirement exercises the pin-driven executable rule end
+// to end: only a pin that declares a binary field requires executable = True on
+// its bare ctx.download(...) calls. Raw-file/patch downloads (no binary) must
+// be accepted without an executable bit.
+func TestVerifyExecutableRequirement(t *testing.T) {
+	const downloadWithoutExecutable = `    ctx.download(
+        url = pin["upstream"],
+        sha256 = pin["sha256"],
+        output = binary,
+    )`
+	const downloadWithExecutable = `    ctx.download(
+        url = pin["upstream"],
+        sha256 = pin["sha256"],
+        executable = True,
+        output = binary,
+    )`
+
+	tests := []struct {
+		name           string
+		binaryPin      bool
+		fetch          string
+		wantExecutable bool
+	}{
+		{
+			name:           "non-binary pin without executable passes",
+			binaryPin:      false,
+			fetch:          downloadWithoutExecutable,
+			wantExecutable: false,
+		},
+		{
+			name:           "binary pin without executable fails",
+			binaryPin:      true,
+			fetch:          downloadWithoutExecutable,
+			wantExecutable: true,
+		},
+		{
+			name:           "binary pin with executable passes",
+			binaryPin:      true,
+			fetch:          downloadWithExecutable,
+			wantExecutable: false,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			dir := t.TempDir()
+			pin := pinObject()
+			if test.binaryPin {
+				pin["binary"] = "starlark"
+			}
+			pinPath := filepath.Join(dir, "pin.json")
+			extensionPath := filepath.Join(dir, "test-module-extension.bzl")
+			projectPath := filepath.Join(dir, "BUILD.bazel")
+
+			files := map[string]string{
+				pinPath:       string(pinBytes(pin)),
+				extensionPath: extensionSource(test.fetch, ""),
+				projectPath:   `exports_files(["pin.json", "test-module-extension.bzl"])`,
+			}
+			for path, content := range files {
+				if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+					t.Fatalf("write %s: %v", path, err)
+				}
+			}
+
+			violations := verify([]string{pinPath, projectPath, extensionPath})
+			got := hasAny(violations, []string{"must pass executable = True"})
+			switch {
+			case test.wantExecutable && got == "":
+				t.Fatalf("expected an executable violation, got %v", violations)
+			case !test.wantExecutable && got != "":
+				t.Fatalf("unexpected executable violation %q; all: %v", got, violations)
+			case !test.wantExecutable && len(violations) != 0:
+				t.Fatalf("expected no violations, got %v", violations)
 			}
 		})
 	}
@@ -462,7 +542,7 @@ package(default_visibility = ["//visibility:private"])`, 1)
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			violations := checkExtension("third_party/test/test-module-extension.bzl", []byte(test.src), "pin.json")
+			violations := checkExtension("third_party/test/test-module-extension.bzl", []byte(test.src), "pin.json", true, false)
 			for _, want := range test.want {
 				if hasAny(violations, []string{want}) == "" {
 					t.Errorf("expected a violation containing %q, got %v", want, violations)
@@ -533,7 +613,7 @@ native_binary (
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			src := extensionWithRootBuild(test.template, test.install)
-			violations := checkExtension("third_party/test/test-module-extension.bzl", []byte(src), "pin.json")
+			violations := checkExtension("third_party/test/test-module-extension.bzl", []byte(src), "pin.json", true, false)
 			for _, want := range test.want {
 				if hasAny(violations, []string{want}) == "" {
 					t.Errorf("expected a violation containing %q, got %v", want, violations)
@@ -577,12 +657,124 @@ def _test_archive_impl(ctx):
     )
     ctx.file("BUILD.bazel", _render_build_file(binary))
 `
-	violations := checkExtension("third_party/test/test-module-extension.bzl", []byte(src), "pin.json")
+	violations := checkExtension("third_party/test/test-module-extension.bzl", []byte(src), "pin.json", true, false)
 	if got := hasAny(violations, []string{"missing module_extension(...) call"}); got == "" {
 		t.Errorf("comment/string module_extension satisfied requirement; all: %v", violations)
 	}
 	if got := hasAny(violations, []string{"missing repository_rule(...) declaration"}); got == "" {
 		t.Errorf("comment/string repository_rule satisfied requirement; all: %v", violations)
+	}
+}
+
+// TestCheckExtensionMultiParamRenderer proves the static evaluator accepts a
+// renderer that takes more than one parameter, provided every %s argument names
+// one of those parameters. The cpython extension uses this form
+// (_render_build_file(binary, lib_dir)).
+func TestCheckExtensionMultiParamRenderer(t *testing.T) {
+	const multiParam = `"""Test module extension."""
+
+_PIN = Label("//third_party/test:pin.json")
+
+def _render_build_file(binary, lib_dir):
+    return """package(default_visibility = ["//visibility:public"])
+
+filegroup(
+    name = "interpreter",
+    srcs = ["bin/%s"],
+)
+
+filegroup(
+    name = "runtime",
+    srcs = ["%s/**", "bin/%s"],
+)
+""" % (binary, lib_dir, binary)
+
+def _test_archive_impl(ctx):
+    pin = json.decode(ctx.read(ctx.attr.pin))
+    binary = pin.get("binary", pin["name"])
+    lib_dir = "lib"
+    ctx.download_and_extract(
+        url = pin["upstream"],
+        sha256 = pin["sha256"],
+        stripPrefix = pin["name"],
+    )
+    ctx.file("BUILD.bazel", _render_build_file(binary = binary, lib_dir = lib_dir))
+
+_test_archive = repository_rule(
+    implementation = _test_archive_impl,
+    attrs = {
+        "pin": attr.label(default = _PIN, allow_single_file = True),
+    },
+)
+
+def _test_impl(module_ctx):
+    for mod in module_ctx.modules:
+        for tag in mod.tags.archive:
+            _test_archive(name = tag.name, pin = tag.pin)
+
+test = module_extension(
+    implementation = _test_impl,
+    tag_classes = {
+        "archive": tag_class(attrs = {"name": attr.string(mandatory = True)}),
+    },
+)
+`
+	violations := checkExtension("third_party/test/test-module-extension.bzl", []byte(multiParam), "pin.json", true, false)
+	if got := hasAny(violations, []string{"cannot statically evaluate"}); got != "" {
+		t.Errorf("multi-parameter renderer was rejected: %q; all: %v", got, violations)
+	}
+}
+
+// TestCheckExtensionRenderArgMustBeParam rejects a formatting argument that is
+// not among the renderer's parameters, so multi-parameter support does not let
+// arbitrary expressions through.
+func TestCheckExtensionRenderArgMustBeParam(t *testing.T) {
+	const badArg = `"""Test module extension."""
+
+_PIN = Label("//third_party/test:pin.json")
+
+def _render_build_file(binary, lib_dir):
+    return """package(default_visibility = ["//visibility:public"])
+
+filegroup(
+    name = "interpreter",
+    srcs = ["bin/%s"],
+)
+""" % (mystery)
+
+def _test_archive_impl(ctx):
+    pin = json.decode(ctx.read(ctx.attr.pin))
+    binary = pin.get("binary", pin["name"])
+    lib_dir = "lib"
+    ctx.download_and_extract(
+        url = pin["upstream"],
+        sha256 = pin["sha256"],
+        stripPrefix = pin["name"],
+    )
+    ctx.file("BUILD.bazel", _render_build_file(binary = binary, lib_dir = lib_dir))
+
+_test_archive = repository_rule(
+    implementation = _test_archive_impl,
+    attrs = {
+        "pin": attr.label(default = _PIN, allow_single_file = True),
+    },
+)
+
+def _test_impl(module_ctx):
+    for mod in module_ctx.modules:
+        for tag in mod.tags.archive:
+            _test_archive(name = tag.name, pin = tag.pin)
+
+test = module_extension(
+    implementation = _test_impl,
+    tag_classes = {
+        "archive": tag_class(attrs = {"name": attr.string(mandatory = True)}),
+    },
+)
+`
+	violations := checkExtension("third_party/test/test-module-extension.bzl", []byte(badArg), "pin.json", true, false)
+	if got := hasAny(violations, []string{"cannot statically evaluate"}); got == "" {
+		t.Errorf("renderer with a non-parameter argument was accepted; all: %v", violations)
 	}
 }
 
@@ -1136,5 +1328,318 @@ func TestValidateGoLibraryAST(t *testing.T) {
 	extraPositionalGlobArg := strings.Replace(valid, `srcs = glob(["*.go"], exclude = ["*_test.go"])`, `srcs = glob(["*.go"], ["*_test.go"], ["ignored"])`, 1)
 	if got := hasAny(validateTemplate(extraPositionalGlobArg), []string{"srcs glob must exclude *_test.go", "srcs must be a literal list or glob"}); got != "" {
 		t.Errorf("extra positional glob argument changed include/exclude handling: %q", got)
+	}
+}
+
+func vendoredPinObject() map[string]interface{} {
+	return map[string]interface{}{
+		"name":         "opencode-magic-context",
+		"version":      "0.49.125",
+		"upstream":     "https://registry.npmjs.org/@cortexkit/opencode-magic-context/-/opencode-magic-context-0.49.125.tgz",
+		"sha256":       strings.Repeat("a", 64),
+		"owner_repo":   "cortexkit/magic-context",
+		"asset":        "opencode-magic-context-0.49.125.tgz",
+		"source_only":  true,
+		"strip_prefix": "package",
+		"shipping": map[string]interface{}{
+			"lane":            "dist/v2",
+			"server_entry":    "dist/v2/server.js",
+			"remove_paths":    []interface{}{"index.js", "tui.js", "src"},
+			"remove_suffixes": []interface{}{".d.ts", ".d.ts.map"},
+			"package": map[string]interface{}{
+				"main": "dist/v2/server.js",
+				"exports": map[string]interface{}{
+					".": map[string]interface{}{"import": "./dist/v2/server.js"},
+				},
+				"oc_plugin":     []interface{}{"server"},
+				"remove_fields": []interface{}{"types"},
+				"files":         []interface{}{"dist/v2", "README.md"},
+			},
+		},
+		"runtime_packages": []interface{}{
+			map[string]interface{}{
+				"name":   "zod",
+				"url":    "https://registry.npmjs.org/zod/-/zod-4.1.8.tgz",
+				"sha256": strings.Repeat("c", 64),
+				"dest":   "node_modules/zod",
+				"mode":   "full",
+			},
+		},
+		"patches": []interface{}{
+			map[string]interface{}{
+				"id":      "P1",
+				"target":  "dist/v2/node.js",
+				"find":    "old-p1",
+				"replace": "new-p1",
+			},
+			map[string]interface{}{
+				"id":      "P2",
+				"target":  "dist/v2/node.js",
+				"find":    "old-p2",
+				"replace": "new-p2",
+			},
+			map[string]interface{}{
+				"id":      "P3",
+				"target":  "dist/v2/node.js",
+				"find":    "old-p3",
+				"replace": "new-p3",
+			},
+		},
+	}
+}
+
+func TestCheckVendoredPin(t *testing.T) {
+	valid := vendoredPinObject()
+	if violations := checkPin("pin.json", pinBytes(valid)); len(violations) != 0 {
+		t.Fatalf("valid vendored pin rejected: %v", violations)
+	}
+
+	cases := []struct {
+		name   string
+		mutate func(map[string]interface{})
+		want   string
+	}{
+		{
+			name:   "missing runtime_packages",
+			mutate: func(p map[string]interface{}) { delete(p, "runtime_packages") },
+			want:   `missing required field "runtime_packages"`,
+		},
+		{
+			name: "missing required patch id",
+			mutate: func(p map[string]interface{}) {
+				p["patches"] = []interface{}{p["patches"].([]interface{})[0]}
+			},
+			want: "patches must include P2",
+		},
+		{
+			name:   "unknown patch id",
+			mutate: func(p map[string]interface{}) { p["patches"].([]interface{})[0].(map[string]interface{})["id"] = "P9" },
+			want:   `must be P1, P2, or P3`,
+		},
+		{
+			name: "no dist/v2 coverage",
+			mutate: func(p map[string]interface{}) {
+				for _, item := range p["patches"].([]interface{}) {
+					item.(map[string]interface{})["target"] = "dist/node.js"
+				}
+			},
+			want: "patches must cover the dist/v2 tree",
+		},
+		{
+			name: "v1 patch target rejected",
+			mutate: func(p map[string]interface{}) {
+				p["patches"].([]interface{})[0].(map[string]interface{})["target"] = "dist/node.js"
+			},
+			want: "must be under the shipped lane \"dist/v2\" (no v1 dist/ targets)",
+		},
+		{
+			name:   "shipping lane must be v2",
+			mutate: func(p map[string]interface{}) { p["shipping"].(map[string]interface{})["lane"] = "dist" },
+			want:   `shipping.lane "dist" must be "dist/v2"`,
+		},
+		{
+			name: "server entry must be v2 server",
+			mutate: func(p map[string]interface{}) {
+				p["shipping"].(map[string]interface{})["server_entry"] = "dist/v2/index.js"
+			},
+			want: `shipping.server_entry "dist/v2/index.js" must be "dist/v2/server.js"`,
+		},
+		{
+			name: "tui export rejected",
+			mutate: func(p map[string]interface{}) {
+				exports := p["shipping"].(map[string]interface{})["package"].(map[string]interface{})["exports"].(map[string]interface{})
+				exports["./tui"] = map[string]interface{}{"import": "./src/tui/entry.mjs"}
+			},
+			want: "shipping.package.exports must expose only",
+		},
+		{
+			name: "tui oc-plugin member rejected",
+			mutate: func(p map[string]interface{}) {
+				pkg := p["shipping"].(map[string]interface{})["package"].(map[string]interface{})
+				pkg["oc_plugin"] = []interface{}{"server", "tui"}
+			},
+			want: `shipping.package.oc_plugin must be exactly ["server"]`,
+		},
+		{
+			name: "missing tui.js prune",
+			mutate: func(p map[string]interface{}) {
+				p["shipping"].(map[string]interface{})["remove_paths"] = []interface{}{"index.js", "src"}
+			},
+			want: `shipping.remove_paths must include "tui.js"`,
+		},
+		{
+			name: "missing declaration prune",
+			mutate: func(p map[string]interface{}) {
+				p["shipping"].(map[string]interface{})["remove_suffixes"] = []interface{}{".d.ts"}
+			},
+			want: `shipping.remove_suffixes must include ".d.ts.map"`,
+		},
+		{
+			name:   "committed artifact field",
+			mutate: func(p map[string]interface{}) { p["artifact"] = "artifact.tar.gz" },
+			want:   "must not commit a prebuilt artifact",
+		},
+		{
+			name: "bad runtime sha",
+			mutate: func(p map[string]interface{}) {
+				p["runtime_packages"].([]interface{})[0].(map[string]interface{})["sha256"] = "nope"
+			},
+			want: "must be 64 lowercase hexadecimal characters",
+		},
+		{
+			name: "runtime outside node_modules",
+			mutate: func(p map[string]interface{}) {
+				p["runtime_packages"].([]interface{})[0].(map[string]interface{})["dest"] = "vendor/zod"
+			},
+			want: "must be under node_modules/",
+		},
+		{
+			name:   "legacy bun toolchain field",
+			mutate: func(p map[string]interface{}) { p["bun_toolchain"] = "//third_party/bun:bun_linux_aarch64" },
+			want:   `legacy Bun-build field "bun_toolchain" must be removed`,
+		},
+		{
+			name:   "legacy artifact kind field",
+			mutate: func(p map[string]interface{}) { p["artifact_kind"] = "bun_build" },
+			want:   `legacy Bun-build field "artifact_kind" must be removed`,
+		},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			pin := vendoredPinObject()
+			test.mutate(pin)
+			violations := checkPin("pin.json", pinBytes(pin))
+			if got := hasAny(violations, []string{test.want}); got == "" {
+				t.Fatalf("expected %q, got %v", test.want, violations)
+			}
+		})
+	}
+}
+
+const vendoredExtension = `"""Vendored extension."""
+
+_PIN = Label("//third_party/test:pin.json")
+
+def _render_build_file():
+    return """package(default_visibility = ["//visibility:public"])
+
+filegroup(name = "tree", srcs = glob(["**"], exclude = ["BUILD.bazel"]))
+"""
+
+def _patch(ctx, target, old, new, label):
+    content = ctx.read(target)
+    if content.count(old) != 1:
+        fail("expected exactly one anchor")
+
+def _prune_to_lane(ctx, shipping):
+    for child in ctx.path("dist").readdir():
+        if child.basename != "v2":
+            ctx.delete(child)
+
+def _rewrite_package_json(ctx, shipping):
+    ctx.file("package.json", json.encode(shipping["package"]))
+
+def _impl(ctx):
+    pin = json.decode(ctx.read(ctx.attr.pin))
+    ctx.download_and_extract(
+        url = pin["upstream"],
+        sha256 = pin["sha256"],
+        stripPrefix = pin["strip_prefix"],
+    )
+    _prune_to_lane(ctx, pin["shipping"])
+    _rewrite_package_json(ctx, pin["shipping"])
+    for patch in pin["patches"]:
+        _patch(ctx, patch["target"], patch["find"], patch["replace"], patch["id"])
+    for entry in pin["runtime_packages"]:
+        ctx.download(
+            url = entry["url"],
+            sha256 = entry["sha256"],
+            output = entry["dest"] + ".tgz",
+        )
+    ctx.file("BUILD.bazel", _render_build_file())
+
+_archive = repository_rule(implementation = _impl)
+
+def _extension(module_ctx):
+    pass
+
+test = module_extension(implementation = _extension)
+`
+
+func TestCheckVendoredExtension(t *testing.T) {
+	if violations := checkExtension("test-module-extension.bzl", []byte(vendoredExtension), "pin.json", false, true); len(violations) != 0 {
+		t.Fatalf("valid vendored extension rejected: %v", violations)
+	}
+
+	noRuntimeLoop := strings.Replace(vendoredExtension, `for entry in pin["runtime_packages"]:`, "for entry in [1]:", 1)
+	if got := hasAny(checkExtension("e.bzl", []byte(noRuntimeLoop), "pin.json", false, true), []string{"pin-derived runtime_packages"}); got == "" {
+		t.Error("extension without a pin-derived runtime loop was accepted")
+	}
+
+	noPatchLoop := strings.Replace(vendoredExtension, `for patch in pin["patches"]:`, "for patch in [1]:", 1)
+	if got := hasAny(checkExtension("e.bzl", []byte(noPatchLoop), "pin.json", false, true), []string{"pin-derived patches"}); got == "" {
+		t.Error("extension without a pin-derived patch loop was accepted")
+	}
+
+	noAssertion := strings.Replace(vendoredExtension, "content.count(old) != 1", "False", 1)
+	if got := hasAny(checkExtension("e.bzl", []byte(noAssertion), "pin.json", false, true), []string{"assert each patch anchor matches exactly once"}); got == "" {
+		t.Error("extension without an exactly-once patch assertion was accepted")
+	}
+
+	unpinnedRuntime := strings.Replace(vendoredExtension, `sha256 = entry["sha256"]`, `sha256 = "deadbeef"`, 1)
+	if got := hasAny(checkExtension("e.bzl", []byte(unpinnedRuntime), "pin.json", false, true), []string{"must take sha256 from the pin or a pin-derived package loop"}); got == "" {
+		t.Error("runtime download with a literal sha256 was accepted")
+	}
+
+	withBun := vendoredExtension + "\n_BUN = \"//third_party/bun:bun_linux_aarch64\"\n"
+	if got := hasAny(checkExtension("e.bzl", []byte(withBun), "pin.json", false, true), []string{"must not reference the removed Bun build path"}); got == "" {
+		t.Error("extension referencing the removed Bun path was accepted")
+	}
+}
+
+func TestCheckVendoredProject(t *testing.T) {
+	valid := `exports_files(["pin.json", "test-module-extension.bzl"])
+
+filegroup(
+    name = "plugin",
+    srcs = ["@opencode_magic_context//:tree"],
+    visibility = ["//visibility:public"],
+)`
+	if violations := checkVendoredProject("BUILD.bazel", valid); len(violations) != 0 {
+		t.Fatalf("valid vendored project rejected: %v", violations)
+	}
+	if got := hasAny(checkVendoredProject("BUILD.bazel", valid+"\nload(\"//third_party/bun:bun_build.bzl\", \"bun_build\")"), []string{"must not reference the removed bun_build rule"}); got == "" {
+		t.Error("project referencing bun_build was accepted")
+	}
+	if got := hasAny(checkVendoredProject("BUILD.bazel", valid+"\n# //third_party/bun"), []string{"must not reference the removed third_party/bun toolchain"}); got == "" {
+		t.Error("project referencing third_party/bun was accepted")
+	}
+}
+
+func TestVerifyVendoredIntegration(t *testing.T) {
+	dir := t.TempDir()
+	pinPath := filepath.Join(dir, "pin.json")
+	extensionPath := filepath.Join(dir, "test-module-extension.bzl")
+	projectPath := filepath.Join(dir, "BUILD.bazel")
+
+	project := `exports_files(["pin.json", "test-module-extension.bzl"])
+
+filegroup(
+    name = "plugin",
+    srcs = ["@opencode_magic_context//:tree"],
+    visibility = ["//visibility:public"],
+)`
+	files := map[string]string{
+		pinPath:       string(pinBytes(vendoredPinObject())),
+		extensionPath: vendoredExtension,
+		projectPath:   project,
+	}
+	for path, content := range files {
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatalf("write %s: %v", path, err)
+		}
+	}
+	if violations := verify([]string{pinPath, projectPath, extensionPath}); len(violations) != 0 {
+		t.Fatalf("valid vendored integration rejected: %v", violations)
 	}
 }

@@ -15,13 +15,16 @@ A minimal Bazel 9 C++ project using bzlmod.
 
 - Bazel 9.3.3 (pinned in `.bazelversion`; Bazelisk is recommended)
 - A C++ toolchain available on `PATH` (`gcc` or `clang`)
+- Host archive tools used by repository rules: GNU-compatible `tar` for
+  `third_party/onnxruntime-node`, and `dpkg-deb` (or `ar` + `tar` + `sh`) for
+  `third_party/glibc-userland`. All downloads are SHA-256-verified; see each
+  package's README.
 
 ## Commands
 
 ```sh
-bazel build //:harness
-bazel test //core:hello_test
-bazel run //:harness
+bazel build //...
+bazel test //third_party/...
 ./tools/verify.sh
 ```
 

@@ -1,0 +1,11 @@
+# NativeLink remote cache + execution. Bazel cannot expand environment
+# variables in rc files, so /bin/entrypoint writes the endpoint from
+# $NATIVELINK_HOST and $NATIVELINK_PORT to /root/.bazelrc.remote at startup.
+# The import is optional: without those variables builds run locally.
+try-import /root/.bazelrc.remote
+
+# Match NativeLink's default digest function; a mismatch silently misses cache.
+startup --digest_function=sha256
+
+# Keep remote failures visible instead of silently rebuilding locally.
+build --noremote_local_fallback

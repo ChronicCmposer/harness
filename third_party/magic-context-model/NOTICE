@@ -1,0 +1,17 @@
+magic-context-model
+===================
+
+The bundled model is an ONNX conversion of
+sentence-transformers/all-MiniLM-L6-v2, published by Xenova:
+
+  Model:  Xenova/all-MiniLM-L6-v2
+  Commit: 751bff37182d3f1213fa05d7196b954e230abad9
+  URL:    https://huggingface.co/Xenova/all-MiniLM-L6-v2
+  Base:   sentence-transformers/all-MiniLM-L6-v2
+  License: Apache-2.0 (declared on the model card)
+
+The upstream model repository does not contain a LICENSE file at the pinned
+commit. Redistribution here relies on the model card's declared Apache-2.0
+license. Per-file SHA-256 values are recorded in pin.json.
+
+This NOTICE is a provenance record, not legal advice.

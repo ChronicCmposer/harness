@@ -1,24 +1,415 @@
-load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
-load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("@rules_cc//cc:cc_test.bzl", "cc_test")
+# Core images: a minimal static-musl rootfs assembled from the pinned
+# third_party binaries, plus one C entrypoint per application.
+#
+# The rootfs is built once (rootfs_base) and reused by both images. Every
+# executable lives at /bin; /bin/sh is bash (busybox is built without its sh
+# applet, so its --list never contains sh). Git is static and paired with its
+# static git-remote-http HTTPS helper (plus a git-remote-https symlink); git
+# templates live under share/git-core/templates and /etc/gitconfig points
+# libcurl at the shipped CA bundle. Each application image adds only its own
+# binary and /bin/entrypoint.
 
-cc_library(
-    name = "hello",
-    srcs = ["hello.cc"],
-    hdrs = ["hello.h"],
-    visibility = ["//visibility:public"],
+load("@bazel_skylib//rules:write_file.bzl", "write_file")
+load("@rules_cc//cc:defs.bzl", "cc_binary")
+load("@rules_oci//oci:defs.bzl", "oci_image", "oci_load")
+load("@rules_pkg//pkg:mappings.bzl", "pkg_files")
+load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//third_party/busybox:applets.bzl", "APPLETS", "applet_names")
+
+package(default_visibility = ["//visibility:public"])
+
+# OpenCode loads plugin package directories discovered under the global
+# config's plugins/ directory. The magic-context bundle lives there with its
+# own models/ and node_modules/ subtrees.
+_PLUGIN_ROOT = "root/.config/opencode/plugins/opencode-magic-context"
+_MODEL_ROOT = _PLUGIN_ROOT + "/models/Xenova/all-MiniLM-L6-v2"
+
+# Applet data lives in //third_party/busybox:applets.bzl, the same data the
+# BusyBox overlay headers are generated from. busybox is built with
+# CONFIG_SH_IS_NONE, so there is no sh applet to leak in.
+_APPLET_NAMES = applet_names(APPLETS)
+
+_APPLET_SYMLINKS = dict(
+    [("bin/" + applet, "/bin/busybox") for applet in _APPLET_NAMES] +
+    [
+        ("bin/git-remote-https", "/bin/git-remote-http"),
+        ("bin/sh", "/bin/bash"),
+    ],
+)
+
+# Upstream's installed hook samples (templates/hooks/*.sample). Listed
+# explicitly because pkg_tar cannot infer a destination tree for files drawn
+# from an external repository.
+_GIT_HOOK_SAMPLES = [
+    "applypatch-msg.sample",
+    "commit-msg.sample",
+    "fsmonitor-watchman.sample",
+    "post-update.sample",
+    "pre-applypatch.sample",
+    "pre-commit.sample",
+    "pre-merge-commit.sample",
+    "prepare-commit-msg.sample",
+    "pre-push.sample",
+    "pre-rebase.sample",
+    "pre-receive.sample",
+    "push-to-checkout.sample",
+    "sendemail-validate.sample",
+    "update.sample",
+]
+
+cc_binary(
+    name = "opencode_entrypoint",
+    srcs = [
+        "entrypoint_common.h",
+        "opencode_entrypoint.c",
+    ],
+    linkstatic = True,
+    linkopts = ["-static"],
 )
 
 cc_binary(
-    name = "harness",
-    srcs = ["main.cc"],
-    deps = [":hello"],
-    visibility = ["//visibility:public"],
+    name = "harness_entrypoint",
+    srcs = [
+        "entrypoint_common.h",
+        "harness_entrypoint.c",
+    ],
+    linkstatic = True,
+    linkopts = ["-static"],
 )
 
-cc_test(
-    name = "hello_test",
+# Minimal identity files. /bin/bash is the only shell, matching the busybox
+# build's deliberate lack of an sh applet.
+write_file(
+    name = "passwd_file",
+    out = "passwd",
+    content = [
+        "root:x:0:0:root:/root:/bin/bash",
+        "nobody:x:65534:65534:nobody:/nonexistent:/bin/false",
+    ],
+)
+
+write_file(
+    name = "group_file",
+    out = "group",
+    content = [
+        "root:x:0:",
+        "nobody:x:65534:",
+    ],
+)
+
+# libcurl is built without a default CA bundle, so point Git's system config at
+# the CA file the rootfs installs. The remote helper inherits this via the
+# config environment the `git` frontend passes to it.
+write_file(
+    name = "gitconfig_file",
+    out = "gitconfig",
+    content = [
+        "[http]",
+        "\tsslCAInfo = /etc/ssl/certs/ca-certificates.crt",
+    ],
+)
+
+# Upstream's installed template payload. Hooks are executable; data files are
+# not. `git init` copies these into a new repository's .git directory.
+pkg_tar(
+    name = "git_templates",
+    files = dict(
+        [(
+            "@git//:templates/hooks/" + hook,
+            "share/git-core/templates/hooks/" + hook,
+        ) for hook in _GIT_HOOK_SAMPLES] + [
+            (
+                "@git//:templates/description",
+                "share/git-core/templates/description",
+            ),
+            (
+                "@git//:templates/info/exclude",
+                "share/git-core/templates/info/exclude",
+            ),
+        ]
+    ),
+    mode = "0644",
+    modes = dict([(
+        "share/git-core/templates/hooks/" + hook,
+        "0755",
+    ) for hook in _GIT_HOOK_SAMPLES]),
+)
+
+# Ship a minimal Bazel config for builds run inside the image.
+exports_files([".bazelrc"])
+
+pkg_tar(
+    name = "rootfs_base",
+    empty_dirs = ["tmp"],
+    deps = [":git_templates"],
+    files = {
+        "//core:.bazelrc": "root/.bazelrc",
+        "//third_party/bash:bash": "bin/bash",
+        "//third_party/busybox:busybox": "bin/busybox",
+        "//third_party/ca-certificates:ca-certificates.crt": "etc/ssl/certs/ca-certificates.crt",
+        "//third_party/file:file": "bin/file",
+        "//third_party/file:magic.mgc": "usr/share/misc/magic.mgc",
+        "//third_party/git:git": "bin/git",
+        "//third_party/git:git-remote-http": "bin/git-remote-http",
+        "//third_party/jq:jq": "bin/jq",
+        "//third_party/openssh-client:scp": "bin/scp",
+        "//third_party/openssh-client:sftp": "bin/sftp",
+        "//third_party/openssh-client:ssh": "bin/ssh",
+        "//third_party/openssh-client:ssh-add": "bin/ssh-add",
+        "//third_party/openssh-client:ssh-agent": "bin/ssh-agent",
+        "//third_party/openssh-client:ssh-keygen": "bin/ssh-keygen",
+        "//third_party/openssh-client:ssh-keyscan": "bin/ssh-keyscan",
+        "//third_party/yq:yq": "bin/yq",
+        ":gitconfig_file": "etc/gitconfig",
+        ":group_file": "etc/group",
+        ":passwd_file": "etc/passwd",
+    },
+    mode = "0555",
+    modes = {
+        "etc/gitconfig": "0644",
+        "etc/group": "0644",
+        "etc/passwd": "0644",
+        "etc/ssl/certs/ca-certificates.crt": "0644",
+        "root/.bazelrc": "0644",
+        "tmp": "01777",
+        "usr/share/misc/magic.mgc": "0644",
+    },
+    symlinks = _APPLET_SYMLINKS,
+)
+
+sh_test(
+    name = "rootfs_git_test",
+    srcs = ["rootfs_test.sh"],
+    args = ["$(rootpath :rootfs_base)"],
+    data = [":rootfs_base"],
     size = "small",
-    srcs = ["hello_test.cc"],
-    deps = [":hello"],
+)
+
+# The applet symlinks and the BusyBox binary are both derived from
+# //third_party/busybox:applets.bzl, so `busybox --list` must match the tar's
+# bin/<applet> symlink set exactly. Gated to linux/aarch64 because it executes
+# the static aarch64 BusyBox binary.
+sh_test(
+    name = "rootfs_applets_test",
+    srcs = ["rootfs_applets_test.sh"],
+    args = ["$(rootpath :rootfs_base)"],
+    data = [":rootfs_base"],
+    size = "small",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
+)
+
+# Image-level smoke test: compose opencode_rootfs + the magic-context layers and
+# run /bin/opencode --version plus a native onnxruntime-node session under
+# bwrap. The tars are the same artifacts oci_image consumes, so this exercises
+# the real image contents. Gated to linux/aarch64 because the pinned OpenCode
+# asset and the ORT addon are arm64/glibc only.
+sh_test(
+    name = "opencode_image_test",
+    srcs = ["opencode_image_test.sh"],
+    args = [
+        "$(rootpath :opencode_rootfs)",
+        "$(rootpath :magic_context_plugin_tar)",
+        "$(rootpath :magic_context_onnxruntime_tar)",
+        "$(rootpath :magic_context_model_tar)",
+        "$(rootpath :magic_context_config_tar)",
+    ],
+    data = [
+        ":magic_context_config_tar",
+        ":magic_context_model_tar",
+        ":magic_context_onnxruntime_tar",
+        ":magic_context_plugin_tar",
+        ":opencode_rootfs",
+    ],
+    size = "medium",
+    tags = ["local", "no-sandbox"],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
+)
+
+# The pinned opencode release asset is a glibc executable
+# (PT_INTERP=/lib/ld-linux-aarch64.so.1). Map the minimal glibc/libstdc++/
+# libgcc userland from third_party/glibc-userland to the paths the loader and
+# onnxruntime-node search. The loader path itself is a symlink under /lib.
+write_file(
+    name = "nsswitch_conf",
+    out = "nsswitch.conf",
+    content = [
+        "passwd: files",
+        "group: files",
+        "hosts: files dns",
+        "networks: files dns",
+        "services: files",
+        "protocols: files",
+    ],
+)
+
+pkg_tar(
+    name = "opencode_rootfs",
+    deps = [":rootfs_base"],
+    extension = "tar.gz",
+    files = {
+        "@glibc_userland//:lib/aarch64-linux-gnu/ld-linux-aarch64.so.1": "lib/aarch64-linux-gnu/ld-linux-aarch64.so.1",
+        "@glibc_userland//:lib/aarch64-linux-gnu/libc.so.6": "lib/aarch64-linux-gnu/libc.so.6",
+        "@glibc_userland//:lib/aarch64-linux-gnu/libdl.so.2": "lib/aarch64-linux-gnu/libdl.so.2",
+        "@glibc_userland//:lib/aarch64-linux-gnu/libgcc_s.so.1": "lib/aarch64-linux-gnu/libgcc_s.so.1",
+        "@glibc_userland//:lib/aarch64-linux-gnu/libm.so.6": "lib/aarch64-linux-gnu/libm.so.6",
+        "@glibc_userland//:lib/aarch64-linux-gnu/libpthread.so.0": "lib/aarch64-linux-gnu/libpthread.so.0",
+        "@glibc_userland//:lib/aarch64-linux-gnu/librt.so.1": "lib/aarch64-linux-gnu/librt.so.1",
+        "@glibc_userland//:lib/aarch64-linux-gnu/libresolv.so.2": "lib/aarch64-linux-gnu/libresolv.so.2",
+        "@glibc_userland//:lib/aarch64-linux-gnu/libnss_dns.so.2": "lib/aarch64-linux-gnu/libnss_dns.so.2",
+        "@glibc_userland//:lib/aarch64-linux-gnu/libnss_files.so.2": "lib/aarch64-linux-gnu/libnss_files.so.2",
+        "@glibc_userland//:lib/aarch64-linux-gnu/libnss_compat.so.2": "lib/aarch64-linux-gnu/libnss_compat.so.2",
+        ":nsswitch_conf": "etc/nsswitch.conf",
+        "@glibc_userland//:usr/lib/aarch64-linux-gnu/libstdc++.so.6.0.30": "usr/lib/aarch64-linux-gnu/libstdc++.so.6",
+        "//third_party/opencode:opencode": "bin/opencode",
+        ":opencode_entrypoint": "bin/entrypoint",
+    },
+    mode = "0555",
+    modes = {
+        "etc/nsswitch.conf": "0644",
+    },
+    symlinks = {
+        "lib/ld-linux-aarch64.so.1": "/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1",
+    },
+)
+
+pkg_tar(
+    name = "harness_rootfs",
+    deps = [":rootfs_base"],
+    extension = "tar.gz",
+    files = {
+        "//third_party/deepseek-harness:deepseek-harness": "bin/harness",
+        ":harness_entrypoint": "bin/entrypoint",
+    },
+    mode = "0555",
+)
+
+# Self-contained magic-context plugin tree (v2-only dist/v2/ OpenCode-2 lane,
+# adjusted package metadata, and the complete pinned runtime node_modules
+# closure). v1 dist/, src/, tui.js, and type declarations are pruned upstream.
+# `:plugin` is a filegroup over the external repo tree; each file keeps its
+# repo-relative path (dist/..., node_modules/..., etc.) under the plugin root.
+pkg_files(
+    name = "magic_context_plugin_files",
+    srcs = ["//third_party/opencode-magic-context:plugin"],
+    prefix = _PLUGIN_ROOT,
+    strip_prefix = "/",
+)
+
+pkg_tar(
+    name = "magic_context_plugin_tar",
+    srcs = [":magic_context_plugin_files"],
+    mode = "0644",
+)
+
+# linux/arm64 onnxruntime-node + onnxruntime-common under the plugin's
+# node_modules. pkg_files preserves onnxruntime-node/ and onnxruntime-common/
+# as separate package roots.
+pkg_files(
+    name = "magic_context_onnxruntime_files",
+    srcs = ["//third_party/onnxruntime-node:onnxruntime"],
+    prefix = _PLUGIN_ROOT + "/node_modules",
+    strip_prefix = "/",
+)
+
+pkg_tar(
+    name = "magic_context_onnxruntime_tar",
+    srcs = [":magic_context_onnxruntime_files"],
+    mode = "0644",
+)
+
+# q8 MiniLM model. An explicit files mapping is required: srcs from an external
+# repository flatten to basenames and would drop the onnx/ subdirectory.
+pkg_tar(
+    name = "magic_context_model_tar",
+    files = {
+        "@magic_context_model//:Xenova/all-MiniLM-L6-v2/config.json": _MODEL_ROOT + "/config.json",
+        "@magic_context_model//:Xenova/all-MiniLM-L6-v2/onnx/model_quantized.onnx": _MODEL_ROOT + "/onnx/model_quantized.onnx",
+        "@magic_context_model//:Xenova/all-MiniLM-L6-v2/tokenizer.json": _MODEL_ROOT + "/tokenizer.json",
+        "@magic_context_model//:Xenova/all-MiniLM-L6-v2/tokenizer_config.json": _MODEL_ROOT + "/tokenizer_config.json",
+    },
+    mode = "0644",
+)
+
+# User-level magic-context settings. q8 is mandatory because only the
+# quantized weights are bundled; auto_update is disabled so the plugin does not
+# try to replace the baked, patched bundle from npm.
+write_file(
+    name = "magic_context_config",
+    out = "magic-context.jsonc",
+    content = [
+        "{",
+        '  "$schema": "https://raw.githubusercontent.com/cortexkit/magic-context/master/assets/magic-context.schema.json",',
+        '  "auto_update": false,',
+        '  "embedding": {',
+        '    "provider": "local",',
+        '    "local_runtime": "native",',
+        '    "local_dtype": "q8",',
+        '    "max_input_tokens": 512',
+        "  }",
+        "}",
+    ],
+)
+
+pkg_tar(
+    name = "magic_context_config_tar",
+    files = {
+        ":magic_context_config": "root/.config/cortexkit/magic-context.jsonc",
+    },
+    mode = "0644",
+)
+
+oci_image(
+    name = "opencode_image",
+    architecture = "arm64",
+    # MAGIC_CONTEXT_STORAGE_DIR routes the plugin's SQLite state, locks, and
+    # model cache to the writable /data volume. HOME and XDG_CONFIG_HOME make
+    # the global plugin and config paths resolve to /root/.config even if the
+    # runtime changes HOME. ORT_DISABLE_TELEMETRY stops the native ONNX runtime
+    # from emitting usage telemetry.
+    env = {
+        "HOME": "/root",
+        "MAGIC_CONTEXT_STORAGE_DIR": "/data",
+        "ORT_DISABLE_TELEMETRY": "1",
+        "XDG_CONFIG_HOME": "/root/.config",
+    },
+    entrypoint = ["/bin/entrypoint"],
+    os = "linux",
+    tars = [
+        ":opencode_rootfs",
+        ":magic_context_plugin_tar",
+        ":magic_context_onnxruntime_tar",
+        ":magic_context_model_tar",
+        ":magic_context_config_tar",
+        "//third_party/licenses:licenses_tar",
+    ],
+)
+
+oci_image(
+    name = "harness_image",
+    architecture = "arm64",
+    entrypoint = ["/bin/entrypoint"],
+    os = "linux",
+    tars = [":harness_rootfs"],
+)
+
+# Inspectable OCI/docker tarballs. The default target output is an mtree spec;
+# the .tar is in the +tarball output group:
+#   bazel build //core:opencode_tarball --output_groups=+tarball
+oci_load(
+    name = "opencode_tarball",
+    image = ":opencode_image",
+    repo_tags = ["harness/opencode:latest"],
+)
+
+oci_load(
+    name = "harness_tarball",
+    image = ":harness_image",
+    repo_tags = ["harness/deepseek-harness:latest"],
 )

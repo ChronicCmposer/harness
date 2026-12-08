@@ -1,0 +1,24 @@
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "magic-context-model-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+exports_files(
+    glob(["LICENSE", "NOTICE", "README.md"]),
+    visibility = ["//visibility:public"],
+)
+
+# Public boundary: depend on :model, never on @magic_context_model// directly.
+# Tagged "manual" so wildcard builds do not fetch the ~23.7 MiB model; the
+# opencode image pulls it explicitly.
+alias(
+    name = "model",
+    actual = "@magic_context_model//:model",
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)

@@ -1,0 +1,24 @@
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "onnxruntime-node-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+exports_files(
+    glob(["NOTICE", "README.md"]),
+    visibility = ["//visibility:public"],
+)
+
+# Public boundary: depend on :onnxruntime, never on @onnxruntime_node// directly.
+# Tagged "manual" so wildcard builds do not download the npm tarballs; the
+# opencode image pulls it explicitly.
+alias(
+    name = "onnxruntime",
+    actual = "@onnxruntime_node//:onnxruntime",
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)

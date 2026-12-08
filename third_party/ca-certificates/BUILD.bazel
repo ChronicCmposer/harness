@@ -1,0 +1,57 @@
+# In-repo package for the pinned Mozilla certdata.txt dependency.
+#
+# The raw certdata.txt file is fetched by ca-certificates-module-extension.bzl
+# into an external repo, where the extension generates that repo's BUILD.bazel
+# from code. This package exports the pin and the extension to //third_party so
+# wave 3 can wire the module extension and add the public alias.
+#
+# The Go converter below turns certdata.txt into a trust-filtered PEM bundle.
+# The certificate_bundle rule in convert.bzl consumes @ca_certificates//:certdata.txt
+# and is tagged "manual" so wildcard builds stay green before wave 3 wires the
+# external repo; build it explicitly as
+# //third_party/ca-certificates:ca-certificates.crt once wired.
+
+load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
+load(":convert.bzl", "certificate_bundle")
+
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "ca-certificates-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+go_library(
+    name = "convert_lib",
+    srcs = ["convert.go"],
+    importpath = "harness/third_party/ca_certificates/convert",
+)
+
+go_binary(
+    name = "convert",
+    embed = [":convert_lib"],
+    pure = "on",
+)
+
+go_test(
+    name = "convert_test",
+    srcs = ["convert_test.go"],
+    embed = [":convert_lib"],
+    pure = "on",
+    size = "small",
+)
+
+# Emits the trust-filtered PEM bundle consumed by the image at
+# /etc/ssl/certs/ca-certificates.crt. The output file target is
+# //third_party/ca-certificates:ca-certificates.crt. Tagged "manual" because the
+# external @ca_certificates label is not wired until wave 3.
+certificate_bundle(
+    name = "ca-certificates.crt",
+    src = "@ca_certificates//:certdata.txt",
+    tool = ":convert",
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)

@@ -1,0 +1,13 @@
+onnxruntime-node / onnxruntime-common
+=====================================
+
+Copyright (c) Microsoft Corporation. All rights reserved.
+
+Licensed under the MIT License.
+
+Source: https://github.com/microsoft/onnxruntime
+Packages: https://www.npmjs.com/package/onnxruntime-node
+          https://www.npmjs.com/package/onnxruntime-common
+
+The linux/arm64 native slice is redistributed unmodified. The full MIT license
+is available at https://github.com/microsoft/onnxruntime/blob/main/LICENSE.

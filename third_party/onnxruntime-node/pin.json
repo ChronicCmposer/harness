@@ -1,0 +1,23 @@
+{
+  "name": "onnxruntime-node",
+  "version": "1.30.0",
+  "upstream": "https://registry.npmjs.org/onnxruntime-node/-/onnxruntime-node-1.30.0.tgz",
+  "sha256": "6e3390d6b783e7be946fad629292799da28d0b42f84856e50d2c1b0383291e75",
+  "owner_repo": "microsoft/onnxruntime",
+  "asset": "onnxruntime-node-1.30.0.tgz",
+  "binary_sha256": "6e3390d6b783e7be946fad629292799da28d0b42f84856e50d2c1b0383291e75",
+  "files": [
+    {
+      "url": "https://registry.npmjs.org/onnxruntime-node/-/onnxruntime-node-1.30.0.tgz",
+      "sha256": "6e3390d6b783e7be946fad629292799da28d0b42f84856e50d2c1b0383291e75",
+      "dest": "onnxruntime-node.tgz",
+      "layout": "node-slice"
+    },
+    {
+      "url": "https://registry.npmjs.org/onnxruntime-common/-/onnxruntime-common-1.30.0.tgz",
+      "sha256": "7906c439e0d3e0f4048caa23b64cdfadc0f455c377f579ce1ab2a4b778f07d5f",
+      "dest": "onnxruntime-common.tgz",
+      "layout": "package"
+    }
+  ]
+}

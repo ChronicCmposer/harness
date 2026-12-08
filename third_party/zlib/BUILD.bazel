@@ -1,0 +1,23 @@
+# In-repo package for the pinned zlib dependency.
+#
+# The source archive is fetched by zlib-module-extension.bzl into an external
+# repo, where the extension generates that repo's BUILD.bazel from code. This
+# package only exports the pin and the extension to //third_party so Wave 3 can
+# wire the module extension and add the public alias.
+
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "zlib-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+# Wave 3 public boundary: depend on this alias, not @zlib// directly.
+alias(
+    name = "zlib",
+    actual = "@zlib//:zlib",
+    visibility = ["//visibility:public"],
+)

@@ -50,9 +50,32 @@ alias(
     visibility = ["//visibility:public"],
 )
 
-# Launcher alias for the extracted interpreter (bin/python3.15) is intentionally
-# not provided: the interpreter is only usable together with its lib/ tree, so
-# consumers use the whole :cpython filegroup and invoke bin/python3.15 inside it.
+# Single-file interpreter alias, for py_runtime's `interpreter` attribute. The
+# runtime still needs the standard library, which :runtime_files supplies; the
+# two aliases are kept separate so py_runtime can point at exactly one launcher.
+alias(
+    name = "interpreter",
+    actual = select({
+        ":linux_aarch64": "@cpython//:interpreter",
+        "//conditions:default": ":unsupported_platform",
+    }),
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)
+
+# Narrowed runtime filegroup (bin/ + lib/python3.15/), for py_runtime's `files`
+# attribute. bin/ and lib/ stay siblings so the interpreter's $ORIGIN/../lib
+# RPATH resolves. Keeping this narrowed avoids staging include/ and share/ in
+# every Python runfiles tree.
+alias(
+    name = "runtime_files",
+    actual = select({
+        ":linux_aarch64": "@cpython//:runtime_files",
+        "//conditions:default": ":unsupported_platform",
+    }),
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)
 
 # Smoke check: builds @cpython//:version_check, which runs the interpreter from
 # the staged install tree, imports the standard library, and writes its

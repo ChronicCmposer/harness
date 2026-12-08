@@ -1,0 +1,33 @@
+# In-repo package for the source-vendored GNU Bash dependency.
+# The archive is fetched and patched by bash-module-extension.bzl into an
+# external repo. The configure/make outputs the C build needs are committed
+# under overlay/ and installed by the extension, so the generated external
+# BUILD is a real cc_binary with no build-time configure, make, or generated-rule execution.
+
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "bash-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+exports_files(
+    glob(["README.md"]),
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "overlay",
+    srcs = glob(["overlay/**"]),
+    visibility = ["//visibility:public"],
+)
+
+# Wave 3 public boundary: depend on this alias, not @bash// directly.
+alias(
+    name = "bash",
+    actual = "@bash//:bash",
+    visibility = ["//visibility:public"],
+)

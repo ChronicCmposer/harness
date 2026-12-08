@@ -3,3 +3,11 @@ test --test_output=errors
 
 # Machine-local overrides; ignored by git.
 try-import %workspace%/.bazelrc.user
+
+# Hermetic LLVM static-musl aarch64 target platform.
+build --platforms=//platforms:linux_aarch64_musl
+# Execute tools on a glibc platform. The pinned CPython runtime is a dynamically
+# linked aarch64-unknown-linux-gnu artifact, so it must not be declared to run
+# on the musl target platform. The target stays musl for statically linked
+# C/C++ output; only the execution platform changes.
+build --extra_execution_platforms=//platforms:linux_aarch64_gnu,//platforms:linux_aarch64_musl

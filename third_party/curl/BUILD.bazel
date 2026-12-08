@@ -1,0 +1,31 @@
+# In-repo package for the source-vendored curl dependency.
+# The archive itself is fetched by curl-module-extension.bzl into an external
+# repo. The extension installs the committed overlay files (the configure-
+# generated lib/curl_config.h) and generates that repo's BUILD.bazel from code.
+# Wave 3 adds alias(name = "curl", actual = "@curl//:curl"); no alias here.
+
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "curl-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+# Configure-generated headers captured once outside the repo and committed
+# here. The repository rule installs each file under its overlay/-relative
+# path, so a build never has to run configure/make.
+filegroup(
+    name = "overlay",
+    srcs = glob(["overlay/**"]),
+    visibility = ["//third_party:__pkg__"],
+)
+
+# Wave 3 public boundary: depend on this alias, not @curl// directly.
+alias(
+    name = "curl",
+    actual = "@curl//:curl",
+    visibility = ["//visibility:public"],
+)

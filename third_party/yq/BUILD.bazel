@@ -1,0 +1,43 @@
+load(":yq-platform.bzl", "unsupported_platform")
+
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "yq-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+exports_files(
+    glob(["README.md"]),
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "linux_aarch64",
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+unsupported_platform(
+    name = "unsupported_platform",
+    tags = ["manual"],
+)
+
+# Public boundary: depend on ::yq, never on @yq//:yq_bin directly.
+# Tagged "manual" so wildcard builds skip it on every host, including
+# unsupported ones; explicit builds still enforce the platform gate.
+alias(
+    name = "yq",
+    actual = select({
+        ":linux_aarch64": "@yq//:yq_bin",
+        "//conditions:default": ":unsupported_platform",
+    }),
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)

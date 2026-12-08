@@ -1,0 +1,42 @@
+# In-repo package for the source-vendored jq dependency.
+#
+# The pinned jq release tarball (which already ships the generated
+# src/parser.c and src/lexer.c as well as the bundled modules/oniguruma
+# sources) is fetched by jq-module-extension.bzl into an external repo. The
+# extension installs the committed overlay files (the make-generated
+# src/builtin.inc and src/config_opts.inc and the configure-generated
+# oniguruma config.h) and renders that repo's BUILD.bazel from code. No
+# configure, make, bison, or flex runs at build time.
+#
+# jq is built with its bundled oniguruma, so all jq regex functions
+# (test/match/capture/scan/sub/gsub/splits) are available.
+
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "jq-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+exports_files(
+    glob(["README.md"]),
+    visibility = ["//visibility:public"],
+)
+
+# Make/configure outputs captured once outside the repo and committed here.
+# The repository rule installs each file under its overlay/-relative path.
+filegroup(
+    name = "overlay",
+    srcs = glob(["overlay/**"]),
+    visibility = ["//third_party:__pkg__"],
+)
+
+# Public boundary: depend on this alias, not @jq// directly.
+alias(
+    name = "jq",
+    actual = "@jq//:jq",
+    visibility = ["//visibility:public"],
+)

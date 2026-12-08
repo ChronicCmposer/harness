@@ -1,0 +1,34 @@
+# In-repo package for the pinned OpenSSL dependency.
+#
+# The source archive is fetched by openssl-module-extension.bzl into an
+# external repo, where the extension generates that repo's BUILD.bazel from
+# code. This package exports the pin, the extension, and the committed overlay
+# of Configure/make-generated headers and sources to //third_party so Wave 3 can
+# wire the module extension and add the public alias.
+
+package(default_visibility = ["//third_party:__pkg__"])
+
+# Every file upstream's Configure/make steps would generate (configuration.h,
+# buildinf.h, the generated public headers, provider DER tables, params_idx.c)
+# is committed under overlay/ so the external BUILD is a plain cc_library and
+# never runs a generator. The extension installs each file at its path relative
+# to overlay/.
+filegroup(
+    name = "overlay",
+    srcs = glob(["overlay/**"]),
+)
+
+exports_files(
+    [
+        "openssl-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+# Wave 3 public boundary: depend on this alias, not @openssl// directly.
+alias(
+    name = "openssl",
+    actual = "@openssl//:openssl",
+    visibility = ["//visibility:public"],
+)

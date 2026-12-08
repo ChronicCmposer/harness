@@ -1,0 +1,27 @@
+# Third-party licenses shipped in the opencode image
+
+These texts are installed at `/THIRD_PARTY_LICENSES/` in `//core:opencode_image`.
+
+| Component | Version / commit | License | Text |
+| --- | --- | --- | --- |
+| Debian `libc6` (glibc) | `2.36-9+deb12u14` | LGPL-2.1-or-later | `LGPL-2.1-or-later.txt` |
+| Debian `libstdc++6`, `libgcc-s1` | `12.2.0-14+deb12u1` | GPL-3.0-or-later WITH GCC-exception-3.1 | `GPL-3.0-or-later.txt`, `GCC-exception-3.1.txt` |
+| `onnxruntime-node`, `onnxruntime-common` | `1.30.0` | MIT (Microsoft) | `MIT.txt` |
+| `@cortexkit/opencode-magic-context` | `0.49.125` | MIT | `MIT.txt` |
+| `Xenova/all-MiniLM-L6-v2` (q8 ONNX) | `751bff37...abad9` | Apache-2.0 (declared on the model card) | `Apache-2.0.txt` |
+
+The per-package `NOTICE` files under `third_party/` remain the provenance
+records. The plugin bundle also carries its own `THIRD_PARTY_LICENSES/`.
+
+## Model license: legal review required
+
+The upstream `Xenova/all-MiniLM-L6-v2` repository at the pinned commit has **no
+`LICENSE` file**. Redistribution here relies on the Apache-2.0 declaration on
+the model card and the `sentence-transformers/all-MiniLM-L6-v2` base model's
+Apache-2.0 license. `Apache-2.0.txt` is included for convenience, but the model
+component should be reviewed by legal before distribution.
+
+## Source of license texts
+
+The canonical texts were retrieved from the SPDX license-list-data repository
+(`https://github.com/spdx/license-list-data`). They are verbatim license texts.
