@@ -1,8 +1,3 @@
-# In-repo package for the pinned CPython binary distribution.
-# The archive itself is fetched by cpython-module-extension.bzl into an
-# external repo, where the extension generates that repo's BUILD.bazel from
-# code.
-
 load(":cpython-platform.bzl", "unsupported_platform")
 
 package(default_visibility = ["//third_party:__pkg__"])
@@ -34,12 +29,6 @@ unsupported_platform(
     tags = ["manual"],
 )
 
-# The alias is the supported boundary; depend on :cpython, never on
-# @cpython//:cpython directly. It is tagged "manual" so wildcard builds such as
-# `bazel build //...` skip it on every host, including unsupported ones where
-# the selected :unsupported_platform rule would fail at analysis. Explicit
-# builds of this target (and tools/verify.sh) still resolve the select and
-# enforce the platform gate.
 alias(
     name = "cpython",
     actual = select({
@@ -50,9 +39,6 @@ alias(
     visibility = ["//visibility:public"],
 )
 
-# Single-file interpreter alias, for py_runtime's `interpreter` attribute. The
-# runtime still needs the standard library, which :runtime_files supplies; the
-# two aliases are kept separate so py_runtime can point at exactly one launcher.
 alias(
     name = "interpreter",
     actual = select({
@@ -63,10 +49,6 @@ alias(
     visibility = ["//visibility:public"],
 )
 
-# Narrowed runtime filegroup (bin/ + lib/python3.15/), for py_runtime's `files`
-# attribute. bin/ and lib/ stay siblings so the interpreter's $ORIGIN/../lib
-# RPATH resolves. Keeping this narrowed avoids staging include/ and share/ in
-# every Python runfiles tree.
 alias(
     name = "runtime_files",
     actual = select({
@@ -77,9 +59,6 @@ alias(
     visibility = ["//visibility:public"],
 )
 
-# Smoke check: builds @cpython//:version_check, which runs the interpreter from
-# the staged install tree, imports the standard library, and writes its
-# sys.version. This proves the extracted tree executes and is usable.
 alias(
     name = "check",
     actual = select({
@@ -89,3 +68,4 @@ alias(
     tags = ["manual"],
     visibility = ["//visibility:public"],
 )
+

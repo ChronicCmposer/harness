@@ -45,7 +45,7 @@ Only linux/aarch64 is pinned. The aliases `select` on a linux/aarch64
 `config_setting` and fall through to `:unsupported_platform`, which fails at
 analysis time with a descriptive message on any other host/target. The aliases
 are tagged `manual` so wildcard builds skip them; explicit builds (and
-`tools/verify.sh`) still resolve the select and enforce the gate. Add a
+`bazel run //tools:verify`) still resolve the select and enforce the gate. Add a
 platform-specific pin and extend the select before consuming this package on a
 new platform.
 
@@ -92,7 +92,7 @@ tar xzf <asset> && sha256sum python/bin/python3.15
 
 That value must equal `binary_sha256`. There is no overlay file: the module
 extension constructs the external `BUILD.bazel` in code from `pin.json`. After
-editing the pin, rerun `bazel test //third_party/...` (or `tools/verify.sh`) and
+editing the pin, rerun `bazel test //third_party/...` (or `bazel run //tools:verify`) and
 build `//third_party/cpython:cpython` and `//third_party/cpython:check` to
 confirm the new hashes and pin are consistent.
 

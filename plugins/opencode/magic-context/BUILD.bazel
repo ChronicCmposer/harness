@@ -1,0 +1,71 @@
+load("@bazel_skylib//rules:write_file.bzl", "write_file")
+load("@rules_pkg//pkg:mappings.bzl", "pkg_files")
+load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
+
+package(default_visibility = ["//visibility:public"])
+
+_PLUGIN_ROOT = "config/opencode/plugins/opencode-magic-context"
+_MODEL_ROOT = _PLUGIN_ROOT + "/models/Xenova/all-MiniLM-L6-v2"
+
+pkg_files(
+    name = "magic_context_plugin_files",
+    srcs = ["//third_party/opencode-magic-context:plugin"],
+    prefix = _PLUGIN_ROOT,
+    strip_prefix = "/",
+)
+
+pkg_tar(
+    name = "magic_context_plugin_tar",
+    srcs = [":magic_context_plugin_files"],
+    mode = "0644",
+)
+
+pkg_files(
+    name = "magic_context_onnxruntime_files",
+    srcs = ["//third_party/onnxruntime-node:onnxruntime"],
+    prefix = _PLUGIN_ROOT + "/node_modules",
+    strip_prefix = "/",
+)
+
+pkg_tar(
+    name = "magic_context_onnxruntime_tar",
+    srcs = [":magic_context_onnxruntime_files"],
+    mode = "0644",
+)
+
+pkg_tar(
+    name = "magic_context_model_tar",
+    files = {
+        "@magic_context_model//:Xenova/all-MiniLM-L6-v2/config.json": _MODEL_ROOT + "/config.json",
+        "@magic_context_model//:Xenova/all-MiniLM-L6-v2/onnx/model_quantized.onnx": _MODEL_ROOT + "/onnx/model_quantized.onnx",
+        "@magic_context_model//:Xenova/all-MiniLM-L6-v2/tokenizer.json": _MODEL_ROOT + "/tokenizer.json",
+        "@magic_context_model//:Xenova/all-MiniLM-L6-v2/tokenizer_config.json": _MODEL_ROOT + "/tokenizer_config.json",
+    },
+    mode = "0644",
+)
+
+write_file(
+    name = "magic_context_config",
+    out = "magic-context.jsonc",
+    content = [
+        "{",
+        '  "$schema": "https://raw.githubusercontent.com/cortexkit/magic-context/master/assets/magic-context.schema.json",',
+        '  "auto_update": false,',
+        '  "embedding": {',
+        '    "provider": "local",',
+        '    "local_runtime": "native",',
+        '    "local_dtype": "q8",',
+        '    "max_input_tokens": 512',
+        "  }",
+        "}",
+    ],
+)
+
+pkg_tar(
+    name = "magic_context_config_tar",
+    files = {
+        ":magic_context_config": "config/cortexkit/magic-context.jsonc",
+    },
+    mode = "0644",
+)
+

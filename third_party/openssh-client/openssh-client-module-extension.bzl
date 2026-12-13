@@ -37,9 +37,6 @@ used for the openbsd-compat sources.
 _PIN = Label("//third_party/openssh-client:pin.json")
 _HEX_DIGITS = "0123456789abcdef"
 
-# Committed configure-generated files, installed at these paths relative to
-# overlay/. config.h is the primary artifact; the openbsd-compat/include shims
-# are the empty/replacement headers configure emits for this musl target.
 _OVERLAY_FILES = [
     "config.h",
     "openbsd-compat/include/glob.h",
@@ -111,10 +108,6 @@ def _parse_pin(ctx):
     return pin
 
 def _render_build_file():
-    # Static string. srcs are explicit object-group expansions, not globs, so
-    # the generated BUILD compiles exactly the upstream translation units for
-    # this configuration. The overlay installs config.h and the
-    # openbsd-compat/include shims before analysis.
     return """load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
@@ -529,9 +522,6 @@ def _openssh_client_archive_impl(ctx):
         stripPrefix = pin["strip_prefix"],
     )
 
-    # Install each committed configure-generated file at its overlay/-relative
-    # path. This restores config.h and the openbsd-compat/include shims without
-    # running configure at build time.
     overlay_root = ctx.path(ctx.attr.overlay)
     if not overlay_root.is_dir:
         fail("third_party/openssh-client: overlay must resolve to a directory")

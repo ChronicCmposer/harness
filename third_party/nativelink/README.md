@@ -14,7 +14,7 @@ implementation detail and must not be depended on directly.
 
 `:nativelink` is tagged `manual`, so wildcard builds such as `bazel build //...`
 skip it (and therefore do not fail on unsupported hosts). Build it explicitly
-(`bazel build //third_party/nativelink:nativelink`) or via `tools/verify.sh`.
+(`bazel build //third_party/nativelink:nativelink`) or via `bazel run //tools:verify`.
 The platform caveat above still applies: on unsupported hosts the alias fails
 at analysis time when built explicitly.
 
@@ -30,7 +30,7 @@ whose `src` and `out` are the pin-derived `binary`, so the exported target is
 structurally identical to the hash-verified file. Only linux/aarch64 is
 currently pinned; add a platform-specific pin before consuming nativelink on
 another host. After editing the pin, rerun `bazel test //third_party/...` (or
-`tools/verify.sh`) and rebuild the alias to confirm the new hashes and pin are
+`bazel run //tools:verify`) and rebuild the alias to confirm the new hashes and pin are
 consistent.
 
 ## License and provenance

@@ -1,8 +1,3 @@
-# In-repo package for the source-vendored go.starlark.net/syntax dependency.
-# The archive itself is fetched by starlark-go-module-extension.bzl into an
-# external repo, where the extension generates that repo's BUILD.bazel files
-# from code.
-
 load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 package(default_visibility = ["//third_party:__pkg__"])
@@ -20,19 +15,12 @@ exports_files(
     visibility = ["//visibility:public"],
 )
 
-# The alias is the supported boundary; depend on :starlark-go, never on
-# @starlark_go//syntax directly. This is a platform-independent source
-# dependency, so there is no platform gating.
 alias(
     name = "starlark-go",
     actual = "@starlark_go//syntax",
     visibility = ["//visibility:public"],
 )
 
-# Public parser entrypoint: Parse(src string) (*syntax.File, error).
-# Depend on //third_party/starlark-go:ast from downstream go_library and
-# go_binary rules. This is the only supported way to obtain a Starlark AST
-# without depending on @starlark_go//syntax directly.
 go_library(
     name = "ast",
     srcs = ["parse.go"],
@@ -50,3 +38,4 @@ go_test(
         ":starlark-go",
     ],
 )
+

@@ -1,0 +1,20 @@
+load("@starlark_lint_files//:map.bzl", "FILES")
+load("//tools/lint/starlark:lint.bzl", "starlark_lint_test")
+
+starlark_lint_test(
+    name = "no_comments",
+    size = "small",
+    srcs = [f.label for f in FILES],
+    names = [f.path for f in FILES],
+    tool = "//tools/lint/starlark:no_comments",
+    runner = "//tools/lint/starlark:lint_test_runner",
+)
+
+starlark_lint_test(
+    name = "no_sh",
+    size = "small",
+    srcs = [f.label for f in FILES],
+    names = [f.path for f in FILES],
+    tool = "//tools/lint/starlark:no_sh",
+    runner = "//tools/lint/starlark:lint_test_runner",
+)

@@ -9,6 +9,7 @@ These texts are installed at `/THIRD_PARTY_LICENSES/` in `//core:opencode_image`
 | `onnxruntime-node`, `onnxruntime-common` | `1.30.0` | MIT (Microsoft) | `MIT.txt` |
 | `@cortexkit/opencode-magic-context` | `0.49.125` | MIT | `MIT.txt` |
 | `Xenova/all-MiniLM-L6-v2` (q8 ONNX) | `751bff37...abad9` | Apache-2.0 (declared on the model card) | `Apache-2.0.txt` |
+| `direnv` | `2.37.1` | MIT | `MIT.txt` |
 
 The per-package `NOTICE` files under `third_party/` remain the provenance
 records. The plugin bundle also carries its own `THIRD_PARTY_LICENSES/`.

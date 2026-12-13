@@ -24,9 +24,12 @@ A minimal Bazel 9 C++ project using bzlmod.
 
 ```sh
 bazel build //...
-bazel test //third_party/...
-./tools/verify.sh
+bazel test //third_party/... //core/... //tools/...
+bazel run //tools:verify
 ```
+
+`//core:opencode_image_test` needs `bwrap` and unprivileged user namespaces on a
+linux/aarch64 host; CI validating host state should pass `--nocache_test_results`.
 
 The project is bzlmod-only; there is no `WORKSPACE` file. Add external
 dependencies to `MODULE.bazel` and load rule symbols explicitly in each

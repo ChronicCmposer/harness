@@ -1,3 +1,9 @@
+load("@rules_go//go:def.bzl", "go_binary")
+
 package(default_visibility = ["//visibility:public"])
 
-exports_files(["verify.sh"])
+go_binary(
+    name = "verify",
+    srcs = ["verify.go"],
+)
+

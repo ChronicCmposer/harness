@@ -102,11 +102,6 @@ def _extract_deb(ctx, deb, label):
             fail("third_party/glibc-userland: dpkg-deb -x %s failed: %s" % (deb, result.stderr))
         return
 
-    # Fallback: a .deb is an ar archive whose data member is a compressed tar.
-    # `ar p` streams that member and GNU tar auto-detects its compression.
-    # Starlark cannot decode the ar container or the xz payload, so this path
-    # depends on the host's ar and tar. Fail early with an actionable message
-    # rather than a cryptic shell error.
     for tool in ["ar", "tar", "sh"]:
         if ctx.which(tool) == None:
             fail(

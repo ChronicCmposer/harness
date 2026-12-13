@@ -1,0 +1,11 @@
+{
+  "name": "direnv",
+  "version": "2.37.1",
+  "upstream": "https://github.com/direnv/direnv/releases/download/v2.37.1/direnv.linux-arm64",
+  "sha256": "2a9cef8d73521d6a3ec3f2871c4b747b8c4cc038628c1b57a7efa42b393a2d82",
+  "owner_repo": "direnv/direnv",
+  "asset": "direnv.linux-arm64",
+  "binary": "direnv",
+  "binary_sha256": "2a9cef8d73521d6a3ec3f2871c4b747b8c4cc038628c1b57a7efa42b393a2d82",
+  "strip_prefix": ""
+}

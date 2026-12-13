@@ -1,0 +1,7 @@
+[global]
+load_dotenv = true
+
+# Whitelist prefixes are deployment-specific; the image runs as root and
+# workspaces live under /root/dev.
+[whitelist]
+prefix = ["/root/dev/"]

@@ -39,10 +39,6 @@ _PIN = Label("//third_party/jq:pin.json")
 _OVERLAY = Label("//third_party/jq:overlay")
 _HEX_DIGITS = "0123456789abcdef"
 
-# Feature macros configure detects on the hermetic linux/aarch64 musl target.
-# Only macros whose math symbol musl actually provides are listed, so jq's
-# LIBM_DD_NO fallbacks stay in effect for the legacy symbols musl omits
-# (drem, exp10, gamma, pow10, scalb, significand).
 
 
 

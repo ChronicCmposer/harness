@@ -288,7 +288,7 @@
   "moduleExtensions": {
     "//third_party/bash:bash-module-extension.bzl%bash": {
       "general": {
-        "bzlTransitiveDigest": "GjRxsmvhwFrX8f4oEVZ0pDAlzN5qACb62DNp/VCZMkg=",
+        "bzlTransitiveDigest": "dvVE0PVeYeRBYsguouTHdXXpCciyE5pYHEvao7PiVj4=",
         "usagesDigest": "OHpLfwRVAU5+tgQCuRgsGZsCiTfuv5l70/oewGHaDkg=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -303,52 +303,20 @@
     },
     "//third_party/bazelisk:bazelisk-module-extension.bzl%bazelisk": {
       "general": {
-        "bzlTransitiveDigest": "UsFHRCrvJ2h/Yq15sOzteRWjIWuaVRn5rPteKblQoA0=",
-        "usagesDigest": "De/4O3Zwr2vrRbF6kwHqF9DLc3rIELgRbNgS+oVXT/c=",
+        "bzlTransitiveDigest": "yn17V2rbr1yA4xXt35AJtW/+CJjEw7L9nohBRLKer/o=",
+        "usagesDigest": "jUZfzVKY75BEJ06u5uhSgQm4nSr1LQSyFO0suL4F6NY=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
-          "bazelisk_linux_amd64": {
-            "repoRuleId": "@@//third_party/bazelisk:bazelisk-module-extension.bzl%_bazelisk_archive",
-            "attributes": {
-              "pin": "@@//third_party/bazelisk:pin-linux-amd64.json"
-            }
-          },
           "bazelisk_linux_aarch64": {
             "repoRuleId": "@@//third_party/bazelisk:bazelisk-module-extension.bzl%_bazelisk_archive",
-            "attributes": {
-              "pin": "@@//third_party/bazelisk:pin.json"
-            }
-          },
-          "bazelisk_darwin_amd64": {
-            "repoRuleId": "@@//third_party/bazelisk:bazelisk-module-extension.bzl%_bazelisk_archive",
-            "attributes": {
-              "pin": "@@//third_party/bazelisk:pin-darwin-amd64.json"
-            }
-          },
-          "bazelisk_darwin_arm64": {
-            "repoRuleId": "@@//third_party/bazelisk:bazelisk-module-extension.bzl%_bazelisk_archive",
-            "attributes": {
-              "pin": "@@//third_party/bazelisk:pin-darwin-arm64.json"
-            }
-          },
-          "bazelisk_windows_amd64": {
-            "repoRuleId": "@@//third_party/bazelisk:bazelisk-module-extension.bzl%_bazelisk_archive",
-            "attributes": {
-              "pin": "@@//third_party/bazelisk:pin-windows-amd64.json"
-            }
-          },
-          "bazelisk_windows_arm64": {
-            "repoRuleId": "@@//third_party/bazelisk:bazelisk-module-extension.bzl%_bazelisk_archive",
-            "attributes": {
-              "pin": "@@//third_party/bazelisk:pin-windows-arm64.json"
-            }
+            "attributes": {}
           }
         }
       }
     },
     "//third_party/busybox:busybox-module-extension.bzl%busybox": {
       "general": {
-        "bzlTransitiveDigest": "zGkHBZBmjJE98VroOPxXdDdqXivkWDDIexP7wNGfb1A=",
+        "bzlTransitiveDigest": "mMd7W92jj5ZprZPux6C7taOsdhxKi2k+XRsw++W63RM=",
         "usagesDigest": "YEWLNBmw0ifEAR7vURJdccWXgGDh3fp76pZVLP5PsBM=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -365,7 +333,7 @@
     },
     "//third_party/ca-certificates:ca-certificates-module-extension.bzl%ca_certificates": {
       "general": {
-        "bzlTransitiveDigest": "QJqQpuk812zZ2GFE+gf5CxaugLrXjB78aAiiKD11HlQ=",
+        "bzlTransitiveDigest": "1cRTWXzbQHMptRxKVaRlmaK2fjcn5rstiesOn3zUMzA=",
         "usagesDigest": "eSxm5Rv/3weefkI3KghPDoYgj3Q1YPBbm3D6VxcuKdk=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -380,7 +348,7 @@
     },
     "//third_party/cpython:cpython-module-extension.bzl%cpython": {
       "general": {
-        "bzlTransitiveDigest": "vbdjdPNgHx+1DprCIlTU0JN4Kl/1AWJn9rPdMQmEmgQ=",
+        "bzlTransitiveDigest": "tmdwAJWYvBzYwxFcY4z1jOTtN1/3X//gmIuIBflDYsQ=",
         "usagesDigest": "AjUuJQSehAUVc8R7eqBYdHmd8y8wq4mF5q6WXqk1SEw=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -395,7 +363,7 @@
     },
     "//third_party/curl:curl-module-extension.bzl%curl": {
       "general": {
-        "bzlTransitiveDigest": "lm1Le9pnvMNHG13B9wLe7vbVjB0fnRxpnokiRIgW2Mg=",
+        "bzlTransitiveDigest": "8z/dqVJ1/kDCYYhBFPrRcv0pwbOMKeCJLJ0Mgwf0xlQ=",
         "usagesDigest": "NQw3VRlyRISMAX6LT13zvw2watzN18vcRZIVBNCIfYY=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -424,9 +392,24 @@
         }
       }
     },
+    "//third_party/direnv:direnv-module-extension.bzl%direnv": {
+      "general": {
+        "bzlTransitiveDigest": "HzivJ7hD5vDjDq0qgnobQiRkSfhoKufO+yM9BRVVjTw=",
+        "usagesDigest": "a2HoTV/5NUEmZ7zl1fs4BP5V30fNtNTBZX7uGt0mqL8=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "direnv": {
+            "repoRuleId": "@@//third_party/direnv:direnv-module-extension.bzl%_direnv_archive",
+            "attributes": {
+              "pin": "@@//third_party/direnv:pin.json"
+            }
+          }
+        }
+      }
+    },
     "//third_party/expat:expat-module-extension.bzl%expat": {
       "general": {
-        "bzlTransitiveDigest": "8hdd10eDd6E72gOT9NlhXJCPjOs7oS9+A+X4TobQ8h8=",
+        "bzlTransitiveDigest": "3GH4p0Az8DZlr6V2LRIuvflj6JuIT0H60XVCLc09rAQ=",
         "usagesDigest": "nDWC1ZQIHp8iR5jIgrisJhAISIrtZ6QBS6zYmpC7NJ4=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -457,7 +440,7 @@
     },
     "//third_party/git:git-module-extension.bzl%git": {
       "general": {
-        "bzlTransitiveDigest": "RHceoaA+DPmSwU4xFuvif4VBFBoYrHnYf2Dn7gFNO3E=",
+        "bzlTransitiveDigest": "cJl1dAu8rlGYEHKC3CjAI1DaL874mTynSHK7wVOyDXw=",
         "usagesDigest": "yxqJZV0fX2umaIIZkk92zQWSsSQgHG5AEKdPMDRepN8=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -472,7 +455,7 @@
     },
     "//third_party/glibc-userland:glibc-userland-module-extension.bzl%glibc_userland": {
       "general": {
-        "bzlTransitiveDigest": "f92arAykvm/OyZY46v23UTbpZgLVnjlmXUIRsTCuu5I=",
+        "bzlTransitiveDigest": "NEe+hiTElR/6LYVKBovQgt57ww8AcMgCRG2bJ+mro0s=",
         "usagesDigest": "XQdvMdm9OIBXf9RObnXY9Uo54fQ/KyJslPx78fb71sY=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -487,7 +470,7 @@
     },
     "//third_party/jq:jq-module-extension.bzl%jq": {
       "general": {
-        "bzlTransitiveDigest": "MMSX2nhJ/LCYjX6LfLhOrPtz2V/5W33p4Z3ItPZJDLs=",
+        "bzlTransitiveDigest": "3jnzQbI/PZ7m5XVYI0rU8l4AVwwWiByQcaQkz4pGyXo=",
         "usagesDigest": "a6oYs5HqTcQQEcXI0/BHQZY6tocuyPjqixvUYsXPz+8=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -563,7 +546,7 @@
     },
     "//third_party/opencode-magic-context:opencode-magic-context-module-extension.bzl%opencode_magic_context": {
       "general": {
-        "bzlTransitiveDigest": "apvPnfFXOmdY/irLP8DoBewnf5JIRzFwFu5GUcOYwH8=",
+        "bzlTransitiveDigest": "uaf7kNtZbbvn3qg8oDMDztAx/r1eDB7flQShXgcc2kg=",
         "usagesDigest": "hog8jCHcLUwmhF/mPYFfqSFcz1CQXEUpc3T3p7nTw9Q=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -578,7 +561,7 @@
     },
     "//third_party/openssh-client:openssh-client-module-extension.bzl%openssh_client": {
       "general": {
-        "bzlTransitiveDigest": "R+yenTanNFPn9lcd0XPRo/GkQJpeOwcHxgIHeR96RSs=",
+        "bzlTransitiveDigest": "ZUpg9/sdqPIch1//kTJdEyIsfOKBzYttbpJMKOYPZ7c=",
         "usagesDigest": "EUECJJB8KECivVNaIit30tpEOrmpBqoRE9UZbWx4WgY=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -593,7 +576,7 @@
     },
     "//third_party/openssl:openssl-module-extension.bzl%openssl": {
       "general": {
-        "bzlTransitiveDigest": "mzqbDUVp07wnmZHIbZdfppTvnqaxcDg86bsFfNGsc+s=",
+        "bzlTransitiveDigest": "cvagpu9S5J5gp/n2qZmC1d7mXiR/5jcUzENGWw6VPFM=",
         "usagesDigest": "UiJn4yQtsWHXBoCEg0TZHViLCWozw0pbmBUTzlvw9As=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -638,7 +621,7 @@
     },
     "//third_party/zlib:zlib-module-extension.bzl%zlib": {
       "general": {
-        "bzlTransitiveDigest": "7PT7aiFNtMCyr/HbRJFp7Bj3kSgpnRqed73Y9ppUO6M=",
+        "bzlTransitiveDigest": "HKky1CbpDgeFB5xyj4meE1ecnlYqKu5pSJV2Il0EjVE=",
         "usagesDigest": "Ve0GF8VVq2pvw0TbM54P9LwfIeiuSh2vFSYwSqtjVKA=",
         "recordedInputs": [],
         "generatedRepoSpecs": {

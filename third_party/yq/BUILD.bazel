@@ -29,9 +29,6 @@ unsupported_platform(
     tags = ["manual"],
 )
 
-# Public boundary: depend on ::yq, never on @yq//:yq_bin directly.
-# Tagged "manual" so wildcard builds skip it on every host, including
-# unsupported ones; explicit builds still enforce the platform gate.
 alias(
     name = "yq",
     actual = select({
@@ -41,3 +38,4 @@ alias(
     tags = ["manual"],
     visibility = ["//visibility:public"],
 )
+

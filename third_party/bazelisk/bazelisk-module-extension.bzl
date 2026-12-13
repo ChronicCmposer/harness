@@ -5,7 +5,7 @@ sha256, asset, and binary_sha256. Bazelisk publishes raw executables (not
 archives), so the extension downloads the pinned file directly, verifies it as
 it lands, and generates the external repo's BUILD.bazel from code.
 
-Consumers wire this into MODULE.bazel (one archive tag per platform pin):
+Consumers wire this into MODULE.bazel:
 
        bazelisk = use_extension(
            "//third_party/bazelisk:bazelisk-module-extension.bzl",
@@ -14,7 +14,8 @@ Consumers wire this into MODULE.bazel (one archive tag per platform pin):
        bazelisk.archive(name = "bazelisk_linux_aarch64")
        use_repo(bazelisk, "bazelisk_linux_aarch64")
 
-Consumers then depend on //third_party/bazelisk:bazelisk;
+The pin (pin.json) is private to this extension and is never a consumer-supplied
+value. Consumers depend on //third_party/bazelisk:bazelisk;
 @bazelisk_linux_aarch64//:bazelisk_bin is an implementation detail.
 """
 
@@ -117,10 +118,7 @@ _bazelisk_archive = repository_rule(
 def _bazelisk_impl(module_ctx):
     for mod in module_ctx.modules:
         for tag in mod.tags.archive:
-            _bazelisk_archive(
-                name = tag.name,
-                pin = tag.pin,
-            )
+            _bazelisk_archive(name = tag.name)
 
 bazelisk = module_extension(
     implementation = _bazelisk_impl,
@@ -128,7 +126,6 @@ bazelisk = module_extension(
         "archive": tag_class(
             attrs = {
                 "name": attr.string(mandatory = True),
-                "pin": attr.label(default = _PIN, allow_single_file = True),
             },
         ),
     },

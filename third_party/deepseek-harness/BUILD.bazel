@@ -29,12 +29,6 @@ unsupported_platform(
     tags = ["manual"],
 )
 
-# The alias is the supported boundary; depend on :deepseek-harness, never on
-# @deepseek_harness//:deepseek_harness_bin directly. It is tagged "manual" so
-# wildcard builds such as `bazel build //...` skip it on every host, including
-# unsupported ones where the selected :unsupported_platform rule would fail at
-# analysis. Explicit builds of this target (and tools/verify.sh) still resolve
-# the select and enforce the platform gate.
 alias(
     name = "deepseek-harness",
     actual = select({
@@ -44,3 +38,4 @@ alias(
     tags = ["manual"],
     visibility = ["//visibility:public"],
 )
+

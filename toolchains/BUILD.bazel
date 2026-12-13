@@ -3,23 +3,12 @@ load("@rules_python//python:py_runtime.bzl", "py_runtime")
 load("@rules_python//python:py_runtime_pair.bzl", "py_runtime_pair")
 load("@rules_python//python:py_test.bzl", "py_test")
 
-# Thin alias to the concrete toolchain registered by the llvm module extension.
 alias(
     name = "aarch64_musl",
     actual = "@llvm_toolchains//:linux_aarch64_to_linux_aarch64",
     visibility = ["//visibility:public"],
 )
 
-# Pinned CPython 3.15.2 (aarch64-unknown-linux-gnu) as a Bazel Python runtime.
-#
-# CAVEAT (platform/libc): the pinned artifact is dynamically linked glibc, but
-# .bazelrc targets //platforms:linux_aarch64_musl (a static-musl *target*). The
-# execution-platform list therefore prefers a glibc platform (see .bazelrc), so
-# this runtime resolves onto glibc first; musl stays listed only so the default
-# test toolchain can execute tests for the musl target. This runtime is not
-# hermetic: it uses the exec host's aarch64 glibc loader and system libs.
-# Do NOT add a target_settings gate here: root register_toolchains() in
-# MODULE.bazel is what makes this outrank rules_python's dependency toolchains.
 py_runtime(
     name = "python_3_15_2_linux_aarch64_gnu_runtime",
     interpreter = "//third_party/cpython:interpreter",
@@ -40,9 +29,6 @@ py_runtime_pair(
     visibility = ["//visibility:public"],
 )
 
-# No target_settings and no exec_compatible_with: registered from the root
-# module, so it is preferred over the transitive rules_python toolchains for
-# every compatible linux/aarch64 PY3 target.
 toolchain(
     name = "python_3_15_2_linux_aarch64_gnu_toolchain",
     toolchain = ":python_3_15_2_linux_aarch64_gnu_runtime_pair",
@@ -65,3 +51,4 @@ cc_binary(
     name = "smoke",
     srcs = ["smoke.c"],
 )
+

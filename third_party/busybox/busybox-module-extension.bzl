@@ -110,10 +110,6 @@ def _parse_pin(ctx):
     return pin
 
 def _render_build_file():
-    # srcs is the exact set of translation units the upstream defconfig's
-    # `make V=1` compiles into BusyBox; the committed overlay supplies every
-    # generated header those units include. hdrs globs the pinned include/ and
-    # libbb/ headers plus the installed overlay headers.
     return '''load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
@@ -811,9 +807,6 @@ def _overlay_files(root):
         fail("third_party/busybox overlay: directory nesting exceeds 32 levels")
     return files
 
-# These three headers are rendered from APPLETS. They are not installed from
-# the committed overlay even if an old copy is present, so generated output
-# always wins (the repository rule writes them again after the overlay).
 _GENERATED_HEADERS = [
     "include/applets.h",
     "include/applet_tables.h",
@@ -821,16 +814,6 @@ _GENERATED_HEADERS = [
 ]
 
 def _install_overlay(ctx):
-    # The overlay target is a filegroup whose directory mirrors the source
-    # tree. Walk it so every committed file lands at its path relative to
-    # overlay/ without hardcoding the file list. The walk also yields the
-    # autoconf.h text used to derive applet-table feature flags.
-    #
-    # Residual risk: ctx.path(filegroup) returns a directory and the walk uses
-    # readdir, which Bazel does not model as declared inputs. If the overlay is
-    # replaced on disk without a watch-fs event, run
-    # `bazel sync --only=busybox` to force a refetch. The applet data itself is
-    # keyed by the applets_json attribute below and is not affected.
     root = ctx.path(ctx.attr.overlay)
     if not root.is_dir:
         fail("third_party/busybox overlay: %s is not a directory" % root)

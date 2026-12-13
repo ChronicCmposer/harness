@@ -2,4 +2,7 @@
 
 Developer tooling and repository scripts.
 
-- `./tools/verify.sh` builds the harness and runs the core test.
+- `bazel run //tools:verify` runs the canonical gate from the workspace root:
+  `bazel build //...` followed by
+  `bazel test //third_party/... //core/... //tools/...`. It stops at the first
+  failing command and exits non-zero.

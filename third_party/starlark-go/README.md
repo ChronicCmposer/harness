@@ -61,7 +61,7 @@ either: the verifier rejects a `source_only` pin that also carries `binary`.
 If `binary_sha256` is present it is still format-checked, but it is not required
 for source-only pins. There is no overlay file: the module extension constructs
 the external `BUILD.bazel` files in code from `pin.json`. After editing the pin,
-rerun `bazel test //third_party/...` (or `tools/verify.sh`) and rebuild the
+rerun `bazel test //third_party/...` (or `bazel run //tools:verify`) and rebuild the
 alias to confirm the new hash and pin are consistent.
 
 ## Reproducibility

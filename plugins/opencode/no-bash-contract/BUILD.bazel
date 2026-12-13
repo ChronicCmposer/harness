@@ -1,0 +1,16 @@
+load("@rules_pkg//pkg:mappings.bzl", "pkg_files")
+load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
+
+package(default_visibility = ["//visibility:public"])
+
+pkg_files(
+    name = "no_bash_contract_plugin_files",
+    srcs = ["no-bash-contract.ts"],
+    prefix = "config/opencode/plugins",
+)
+
+pkg_tar(
+    name = "no_bash_contract_plugin_tar",
+    srcs = [":no_bash_contract_plugin_files"],
+    mode = "0644",
+)

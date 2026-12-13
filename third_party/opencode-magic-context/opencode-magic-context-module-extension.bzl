@@ -32,8 +32,6 @@ _TGZ_DIR = "_pkgs"
 _PATCH_IDS = ["P1", "P2", "P3"]
 _RUNTIME_MODES = ["full", "members"]
 
-# Fields that belonged to the removed Bun-rebuild design. Their presence would
-# mean a stale pin is still driving the old build path.
 _LEGACY_FIELDS = ["artifact_kind", "bun_toolchain", "entry_points", "externals"]
 
 

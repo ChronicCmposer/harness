@@ -1,0 +1,41 @@
+load(":direnv-platform.bzl", "unsupported_platform")
+
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "direnv-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+exports_files(
+    glob(["README.md"]),
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "linux_aarch64",
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+unsupported_platform(
+    name = "unsupported_platform",
+    tags = ["manual"],
+)
+
+alias(
+    name = "direnv",
+    actual = select({
+        ":linux_aarch64": "@direnv//:direnv_bin",
+        "//conditions:default": ":unsupported_platform",
+    }),
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)
+

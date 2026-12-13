@@ -101,9 +101,6 @@ def _parse_pin(ctx):
     return pin
 
 def _render_build_file():
-    # Static string: glob() resolves against the extracted source tree plus the
-    # installed overlay at analysis time, so the cc_library compiles exactly the
-    # pinned lib/ translation units and exposes the public headers.
     return """load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:public"])
@@ -171,9 +168,6 @@ def _overlay_files(root):
     return files
 
 def _install_overlay(ctx):
-    # The overlay target is a filegroup whose directory mirrors the source
-    # tree. Walk it so every committed file lands at its path
-    # relative to overlay/ without hardcoding the file list.
     root = ctx.path(ctx.attr.overlay)
     if not root.is_dir:
         fail("third_party/curl overlay: %s is not a directory" % root)

@@ -14,7 +14,7 @@ implementation detail and must not be depended on directly.
 
 `:opencode` is tagged `manual`, so wildcard builds such as `bazel build //...`
 skip it (and therefore do not fail on unsupported hosts). Build it explicitly
-(`bazel build //third_party/opencode:opencode`) or via `tools/verify.sh`. The
+(`bazel build //third_party/opencode:opencode`) or via `bazel run //tools:verify`. The
 platform caveat above still applies: on unsupported hosts the alias fails at
 analysis time when built explicitly.
 

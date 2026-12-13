@@ -50,8 +50,6 @@ def _is_lower_hex(value):
     return True
 
 def _upstream_basename(upstream):
-    # Drop any query or fragment before taking the final path segment, matching
-    # the verifier's upstreamBasename.
     for separator in ["?", "#"]:
         index = upstream.find(separator)
         if index >= 0:
@@ -120,8 +118,6 @@ def _parse_pin(ctx):
     return pin
 
 def _render_build_file():
-    # The configure/make outputs are installed by this extension, so this is a
-    # plain cc_binary over the pinned plus committed generated sources.
     return '''load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 

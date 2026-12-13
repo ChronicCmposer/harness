@@ -68,10 +68,6 @@ def _parse_pin(ctx):
     return pin
 
 def _render_build_file():
-    # A raw-file repository: expose the pinned certdata.txt. The trust-filtered
-    # PEM is produced by this repository's Go converter after wave 3 wires the
-    # @ca_certificates//:certdata.txt label into the in-repo certificate_bundle
-    # rule.
     return """package(default_visibility = ["//visibility:public"])
 
 # The raw Mozilla NSS certdata.txt at the frozen gecko-dev commit.

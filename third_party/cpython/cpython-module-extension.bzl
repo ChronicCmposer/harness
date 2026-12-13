@@ -57,8 +57,6 @@ def _first_token(value):
     return value
 
 def _upstream_basename(upstream):
-    # Drop any query or fragment before taking the final path segment, matching
-    # the verifier's upstreamBasename.
     for separator in ["?", "#"]:
         index = upstream.find(separator)
         if index >= 0:
@@ -136,8 +134,6 @@ def _sha256_of(ctx, path):
     fail("third_party/cpython: unable to compute sha256 of %r" % path)
 
 def _versioned_lib_dir(pin):
-    # pin.json records the release version (e.g. "3.15.2+20261201"); the
-    # standard library lives under lib/python<major>.<minor>/.
     version = pin["version"].split("+")[0]
     parts = version.split(".")
     if len(parts) < 2:
@@ -145,17 +141,6 @@ def _versioned_lib_dir(pin):
     return "lib/python%s.%s" % (parts[0], parts[1])
 
 def _render_build_file(binary, lib_dir):
-    # The relocatable install tree is exposed in three pieces:
-    #   * :interpreter  - exactly the launcher, so py_runtime can point at a
-    #     single-file interpreter.
-    #   * :runtime_files - only bin/ and the standard library. bin/ and lib/
-    #     stay siblings so the archive's $ORIGIN/../lib RPATH still resolves.
-    #   * :cpython       - the whole install tree, kept for existing consumers.
-    #
-    # The smoke genrule stages the whole tree so it can import from the standard
-    # library (not just run --version). It executes a target-arch interpreter on
-    # the exec host, so it is gated on linux/aarch64 for both exec and target:
-    # cross-building must not select it.
     return """package(default_visibility = ["//visibility:public"])
 
 filegroup(

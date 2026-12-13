@@ -36,7 +36,6 @@ are produced (linkstatic, no-shared configuration).
 _PIN = Label("//third_party/openssl:pin.json")
 _HEX_DIGITS = "0123456789abcdef"
 
-# Committed generated files, installed at these paths relative to overlay/.
 _OVERLAY_FILES = [
     "crypto/buildinf.h",
     "crypto/params_idx.c",
@@ -156,11 +155,6 @@ def _parse_pin(ctx):
 
 
 def _render_build_file():
-    # The template is a static string. The srcs list is the exact set of C
-    # translation units OpenSSL's own build compiled into libcrypto.a and
-    # libssl.a for this configuration (derived from the scratch build's object
-    # list with no test/app sources). The ten generated .c files in that list
-    # are installed from overlay/ before this BUILD is rendered.
     return """load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:public"])
@@ -1330,12 +1324,6 @@ def _openssl_archive_impl(ctx):
         stripPrefix = pin["strip_prefix"],
     )
 
-    # Install each committed generated file at its path relative to overlay/.
-    # This restores include/openssl/configuration.h, crypto/buildinf.h, the
-    # provider DER headers, and the generated .c files that make would normally
-    # produce, without running Configure or make at build time. Repository-rule
-    # label attributes yield a Label (not a Target) in this Bazel version, so
-    # walk the overlay directory the label resolves to instead of using .files.
     overlay_root = ctx.path(ctx.attr.overlay)
     if not overlay_root.is_dir:
         fail("third_party/openssl:overlay must resolve to a directory")

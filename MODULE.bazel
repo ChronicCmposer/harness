@@ -9,13 +9,13 @@ bazel_dep(name = "bazel_skylib", version = "1.9.2")
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_pkg", version = "1.3.0")
 bazel_dep(name = "rules_python", version = "1.8.0")
-bazel_dep(name = "rules_shell", version = "0.8.0")
 bazel_dep(name = "rules_oci", version = "2.3.5")
 
-# Hermetic zero-sysroot LLVM C/C++ toolchain (static musl, linux/aarch64).
 bazel_dep(name = "llvm", version = "0.8.27")
 
-# Go SDK: download a pinned toolchain via the rules_go go_sdk extension.
+starlark_files = use_repo_rule("//tools/lint/starlark:discover.bzl", "starlark_files_repo")
+starlark_files(name = "starlark_lint_files")
+
 go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk")
 go_sdk.download(version = "1.27.4")
 
@@ -79,6 +79,10 @@ yq = use_extension("//third_party/yq:yq-module-extension.bzl", "yq")
 yq.archive(name = "yq")
 use_repo(yq, "yq")
 
+direnv = use_extension("//third_party/direnv:direnv-module-extension.bzl", "direnv")
+direnv.archive(name = "direnv")
+use_repo(direnv, "direnv")
+
 file = use_extension("//third_party/file:file-module-extension.bzl", "file")
 file.archive(name = "file")
 use_repo(file, "file")
@@ -104,38 +108,11 @@ opencode_magic_context.archive(name = "opencode_magic_context")
 use_repo(opencode_magic_context, "opencode_magic_context")
 
 bazelisk = use_extension("//third_party/bazelisk:bazelisk-module-extension.bzl", "bazelisk")
-bazelisk.archive(
-    name = "bazelisk_linux_amd64",
-    pin = "//third_party/bazelisk:pin-linux-amd64.json",
-)
-bazelisk.archive(
-    name = "bazelisk_linux_aarch64",
-    pin = "//third_party/bazelisk:pin.json",
-)
-bazelisk.archive(
-    name = "bazelisk_darwin_amd64",
-    pin = "//third_party/bazelisk:pin-darwin-amd64.json",
-)
-bazelisk.archive(
-    name = "bazelisk_darwin_arm64",
-    pin = "//third_party/bazelisk:pin-darwin-arm64.json",
-)
-bazelisk.archive(
-    name = "bazelisk_windows_amd64",
-    pin = "//third_party/bazelisk:pin-windows-amd64.json",
-)
-bazelisk.archive(
-    name = "bazelisk_windows_arm64",
-    pin = "//third_party/bazelisk:pin-windows-arm64.json",
-)
-use_repo(bazelisk, "bazelisk_darwin_amd64", "bazelisk_darwin_arm64", "bazelisk_linux_aarch64", "bazelisk_linux_amd64", "bazelisk_windows_amd64", "bazelisk_windows_arm64")
+bazelisk.archive(name = "bazelisk_linux_aarch64")
+use_repo(bazelisk, "bazelisk_linux_aarch64")
 
-# Hermetic zero-sysroot LLVM C/C++ toolchain (static musl, linux/aarch64).
 toolchain = use_extension("@llvm//extensions:toolchain.bzl", "toolchain")
 use_repo(toolchain, "llvm_toolchains")
 register_toolchains("@llvm_toolchains//:linux_aarch64_to_linux_aarch64")
 
-# Pinned CPython 3.15.2 as the PY3 toolchain. Root-module registration outranks
-# the transitively registered rules_python toolchains, so no flag/target_settings
-# gate is needed.
 register_toolchains("//toolchains:python_3_15_2_linux_aarch64_gnu_toolchain")

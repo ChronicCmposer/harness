@@ -82,9 +82,6 @@ def _parse_pin(ctx):
     return pin
 
 def _render_build_file():
-    # The template is a static string. The glob() calls see the extracted
-    # source tree at analysis time, so the cc_library compiles exactly the
-    # pinned zlib sources and exposes zlib.h/zconf.h as public headers.
     return """load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:public"])

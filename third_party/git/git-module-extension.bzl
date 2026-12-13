@@ -285,16 +285,30 @@ cc_binary(
 # hook samples. Build-system files (Makefile, meson.build) and .gitignore are
 # not part of an installed Git.
 filegroup(
-    name = "templates",
-    srcs = glob(["templates/hooks/*.sample"]) + [
+    name = "hook_samples",
+    srcs = glob(["templates/hooks/*.sample"]),
+)
+
+filegroup(
+    name = "template_data",
+    srcs = [
         "templates/description",
         "templates/info/exclude",
     ],
 )
 
-# Export the individual template files so the rootfs packaging rules can map
-# each one to its installed path without depending on the repo's canonical
-# external path (which `strip_prefix` cannot express for external sources).
+filegroup(
+    name = "templates",
+    srcs = [
+        ":hook_samples",
+        ":template_data",
+    ],
+)
+
+# Keep the individual template files exported as a stable label surface for
+# external consumers. The rootfs packaging itself consumes the filegroups above
+# through pkg_files with strip_prefix.from_root("templates"), which handles the
+# external workspace root.
 exports_files(
     glob(["templates/hooks/*.sample"]) + [
         "templates/description",
@@ -313,10 +327,6 @@ def _git_archive_impl(ctx):
         stripPrefix = pin["strip_prefix"],
     )
 
-    # Install the committed generated headers at the external repo root so the
-    # rendered BUILD's `hdrs = glob(["**/*.h"])` picks them up. Repository-rule
-    # label attributes yield a Label (not a Target) in this Bazel version, so
-    # enumerate the overlay directory the label points at rather than .files.
     overlay_root = ctx.path(ctx.attr.overlay)
     if not overlay_root.is_dir:
         fail("third_party/git:overlay must resolve to a directory of headers")

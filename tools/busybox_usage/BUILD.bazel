@@ -21,3 +21,4 @@ go_test(
     srcs = ["main_test.go"],
     embed = [":busybox_usage_lib"],
 )
+

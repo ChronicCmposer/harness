@@ -111,11 +111,6 @@ def _overlay_files(root):
     return files
 
 def _install_overlay(ctx):
-    # The overlay target is a filegroup whose directory mirrors the source
-    # tree. Walk it so every committed file lands at its path relative to
-    # overlay/ without hardcoding the file list. Repository-rule label
-    # attributes yield a Label (not a Target) in this Bazel version, so
-    # enumerate/readdir the directory the label resolves to instead of .files.
     root = ctx.path(ctx.attr.overlay)
     if not root.is_dir:
         fail("third_party/expat:overlay must resolve to a directory")
@@ -123,8 +118,6 @@ def _install_overlay(ctx):
         ctx.file(relative, ctx.read(file))
 
 def _render_build_file():
-    # A single static string: compile the pinned lib/*.c units into a static
-    # cc_library. No prebuilt archive is shipped or downloaded.
     return """load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:public"])

@@ -29,7 +29,7 @@ extern char **environ;
  * transformers runtime already resolves here, but seeding a /data symlink lets
  * consumers that look under the storage dir find the model too. */
 #define MC_BUNDLED_MODEL \
-    "/root/.config/opencode/plugins/opencode-magic-context/" \
+    "/config/opencode/plugins/opencode-magic-context/" \
     "models/Xenova/all-MiniLM-L6-v2"
 #define MC_DATA_MODEL_LINK "/data/models/Xenova/all-MiniLM-L6-v2"
 
