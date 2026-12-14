@@ -146,6 +146,29 @@ func TestMalformedManifest(t *testing.T) {
 	}
 }
 
+func TestEmptyManifestIsAnError(t *testing.T) {
+	tests := []struct {
+		name    string
+		content string
+	}{
+		{name: "empty-file", content: ""},
+		{name: "blank-lines", content: "\n\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root, manifest := setup(t)
+			writeTestFile(t, root, "manifest.txt", tt.content)
+			var stdout, stderr bytes.Buffer
+			if got := run([]string{"--manifest", manifest, "--root", root}, &stdout, &stderr); got != 2 {
+				t.Fatalf("run = %d, want 2", got)
+			}
+			if !strings.Contains(stderr.String(), "empty manifest") {
+				t.Errorf("stderr = %q, want empty-manifest error", stderr.String())
+			}
+		})
+	}
+}
+
 func TestMissingManifest(t *testing.T) {
 	root := t.TempDir()
 	var stdout, stderr bytes.Buffer

@@ -27,12 +27,16 @@ type step struct {
 func main() {
 	if err := run(os.Stdout, os.Stderr); err != nil {
 		fmt.Fprintln(os.Stderr, "verify:", err)
-		os.Exit(1)
+		os.Exit(exitCode(err))
 	}
 }
 
 func run(stdout, stderr *os.File) error {
 	root, err := findRepoRoot()
+	if err != nil {
+		return err
+	}
+	bazel, err := findBazel()
 	if err != nil {
 		return err
 	}
@@ -42,7 +46,7 @@ func run(stdout, stderr *os.File) error {
 		{"test", []string{"test", "//third_party/...", "//core/...", "//tools/..."}},
 	}
 	for _, step := range steps {
-		cmd := exec.Command("bazel", step.args...)
+		cmd := exec.Command(bazel, step.args...)
 		cmd.Dir = root
 		cmd.Stdin = os.Stdin
 		cmd.Stdout = stdout
@@ -52,6 +56,28 @@ func run(stdout, stderr *os.File) error {
 		}
 	}
 	return nil
+}
+
+// exitCode propagates a child process's status, falling back to 1 for errors
+// that did not come from an executed command (for example, no repository root).
+func exitCode(err error) int {
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) {
+		if code := exitErr.ExitCode(); code >= 0 {
+			return code
+		}
+	}
+	return 1
+}
+
+// findBazel prefers the bazel launcher on PATH and falls back to bazelisk.
+func findBazel() (string, error) {
+	for _, name := range []string{"bazel", "bazelisk"} {
+		if path, err := exec.LookPath(name); err == nil {
+			return path, nil
+		}
+	}
+	return "", errors.New("cannot find bazel or bazelisk on PATH")
 }
 
 // findRepoRoot resolves the Bazel workspace root without relying on the

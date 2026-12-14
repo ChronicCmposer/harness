@@ -106,6 +106,10 @@ go_test(
     args = ["$(rootpath :rootfs_base)"],
     data = [":rootfs_base"],
     size = "small",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
 )
 
 go_test(

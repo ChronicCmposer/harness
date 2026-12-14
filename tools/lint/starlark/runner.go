@@ -94,7 +94,8 @@ func defaultRoot() string {
 	return filepath.Join(srcdir, workspace)
 }
 
-// readManifest parses one tab-separated entry per non-empty line.
+// readManifest parses one tab-separated entry per non-empty line and rejects
+// a manifest with no entries, because it would silently lint nothing.
 func readManifest(path string) ([]entry, error) {
 	file, err := os.Open(path)
 	if err != nil {
@@ -118,6 +119,9 @@ func readManifest(path string) ([]entry, error) {
 	}
 	if err := scanner.Err(); err != nil {
 		return nil, fmt.Errorf("read manifest: %w", err)
+	}
+	if len(entries) == 0 {
+		return nil, fmt.Errorf("empty manifest: %s has no entries", path)
 	}
 	return entries, nil
 }
