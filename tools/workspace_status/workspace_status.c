@@ -1,16 +1,3 @@
-/*
- * Bazel workspace status command (--workspace_status_command).
- *
- * Emits STABLE_GIT_TAG and STABLE_GIT_COMMIT. The default (no arguments) is
- * the unstamped placeholder used by ordinary builds. `--stamped` runs the
- * strict provenance preflight (clean `main` worktree, exactly one annotated
- * tag at HEAD, every remote synced) through //third_party/git:provenance and
- * emits the validated tag and commit.
- *
- * Bazel runs this executable through a shell with the workspace root as its
- * working directory. The library never prints; this CLI owns stderr
- * diagnostics and returns a nonzero exit status on any failure.
- */
 #ifndef _POSIX_C_SOURCE
 #define _POSIX_C_SOURCE 200809L
 #endif
@@ -23,7 +10,7 @@
 #include "provenance.h"
 
 #define UNSTAMPED_TAG "v0.0.0"
-/* Exactly 40 zeros: the SHA-1 "no commit" placeholder. */
+
 #define UNSTAMPED_COMMIT "0000000000000000000000000000000000000000"
 #define TAG_BUFFER_SIZE 1024
 #define COMMIT_BUFFER_SIZE 64

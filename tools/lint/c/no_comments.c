@@ -1,4 +1,4 @@
-#include <clang-c/Index.h>
+#include "comment_scanner.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -64,16 +64,6 @@ static int parse_args(int argc, char **argv, struct options *opts) {
   return 1;
 }
 
-static char *take_string(CXString string) {
-  const char *raw = clang_getCString(string);
-  char *copy = NULL;
-  if (raw != NULL) {
-    copy = strdup(raw);
-  }
-  clang_disposeString(string);
-  return copy;
-}
-
 static int file_is_readable(const char *path) {
   FILE *file = fopen(path, "rb");
   if (file == NULL) {
@@ -83,67 +73,15 @@ static int file_is_readable(const char *path) {
   return 1;
 }
 
-static int find_first_comment(const char *path, struct comment_location *result,
-                              char **error_message) {
-  CXIndex index = clang_createIndex(0, 0);
-  if (index == NULL) {
-    *error_message = strdup("cannot create clang index");
-    return 2;
-  }
-
-  const char *arguments[] = {"-std=c23", "-x", "c"};
-  CXTranslationUnit unit = NULL;
-  enum CXErrorCode error = clang_parseTranslationUnit2(
-      index, path, arguments, 3, NULL, 0, CXTranslationUnit_KeepGoing, &unit);
-  if (error != CXError_Success || unit == NULL) {
-    clang_disposeIndex(index);
-    *error_message = strdup("cannot parse translation unit");
-    return 2;
-  }
-
-  CXFile main_file = clang_getFile(unit, path);
-  CXCursor root = clang_getTranslationUnitCursor(unit);
-  CXSourceRange range = clang_getCursorExtent(root);
-  CXToken *tokens = NULL;
-  unsigned token_count = 0;
-  clang_tokenize(unit, range, &tokens, &token_count);
-
-  int status = 0;
-  for (unsigned i = 0; i < token_count; i++) {
-    if (clang_getTokenKind(tokens[i]) != CXToken_Comment) {
-      continue;
-    }
-    CXSourceLocation location = clang_getTokenLocation(unit, tokens[i]);
-    CXFile token_file = NULL;
-    unsigned line = 0;
-    unsigned column = 0;
-    unsigned offset = 0;
-    clang_getExpansionLocation(location, &token_file, &line, &column, &offset);
-    if (main_file != NULL && !clang_File_isEqual(token_file, main_file)) {
-      continue;
-    }
-    result->line = line;
-    result->column = column;
-    status = 1;
-    break;
-  }
-
-  if (tokens != NULL) {
-    clang_disposeTokens(unit, tokens, token_count);
-  }
-  clang_disposeTranslationUnit(unit);
-  clang_disposeIndex(index);
-  return status;
-}
-
 static int write_verdict(const char *log_path, const char *exit_path, int code,
                          const char *message) {
   FILE *log = fopen(log_path, "wb");
   if (log == NULL) {
     return 0;
   }
-  if (message != NULL) {
-    fputs(message, log);
+  if (message != NULL && fputs(message, log) == EOF) {
+    fclose(log);
+    return 0;
   }
   if (fclose(log) != 0) {
     return 0;
@@ -153,7 +91,10 @@ static int write_verdict(const char *log_path, const char *exit_path, int code,
   if (exit_file == NULL) {
     return 0;
   }
-  fprintf(exit_file, "%d\n", code);
+  if (fprintf(exit_file, "%d\n", code) < 0) {
+    fclose(exit_file);
+    return 0;
+  }
   if (fclose(exit_file) != 0) {
     return 0;
   }
@@ -180,7 +121,8 @@ int run(int argc, char **argv, FILE *out, FILE *err) {
   } else {
     struct comment_location location;
     char *parse_error = NULL;
-    code = find_first_comment(opts.file, &location, &parse_error);
+    code = find_first_comment(opts.file, &location.line, &location.column,
+                              &parse_error);
     if (code == 1) {
       size_t length = strlen(opts.display) + 64;
       message = malloc(length);
@@ -199,6 +141,16 @@ int run(int argc, char **argv, FILE *out, FILE *err) {
     }
   }
 
+  if (code == 0) {
+    if (opts.log_path != NULL) {
+      if (!write_verdict(opts.log_path, opts.exit_path, 0, "")) {
+        fprintf(err, "no_comments: %s\n", strerror(errno));
+        return 2;
+      }
+    }
+    return 0;
+  }
+
   if (message == NULL) {
     fputs("no_comments: out of memory\n", err);
     return 2;
@@ -214,10 +166,6 @@ int run(int argc, char **argv, FILE *out, FILE *err) {
     return 0;
   }
 
-  if (code == 0) {
-    free(message);
-    return 0;
-  }
   if (code == 1) {
     fputs(message, out);
     free(message);

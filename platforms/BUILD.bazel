@@ -10,3 +10,9 @@ alias(
     actual = "@llvm//platforms:linux_aarch64",
     visibility = ["//visibility:public"],
 )
+
+alias(
+    name = "musl_libc",
+    actual = "@llvm//constraints/libc:musl",
+    visibility = ["//visibility:public"],
+)

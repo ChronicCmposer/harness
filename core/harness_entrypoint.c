@@ -1,12 +1,3 @@
-/*
- * PID 1 replacement for the deepseek-harness image.
- *
- * The contract fixes the exec path: this process must become /bin/harness and
- * hand it the container's argv and environment unchanged. Before that, write
- * the optional NativeLink rc fragment derived from the container environment.
- * If execve fails there is nothing left to run, so report one line on stderr and
- * exit 127 rather than returning a misleading success.
- */
 #include "entrypoint_common.h"
 
 #include <unistd.h>

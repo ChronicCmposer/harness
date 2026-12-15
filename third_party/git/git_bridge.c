@@ -181,12 +181,6 @@ static char *make_absolute_path(const char *path, const char *cwd)
 	return xstrfmt("%s/%s", cwd, path);
 }
 
-/*
- * Git's discovery leaves gitdir/commondir relative to the worktree root and
- * builds the object database from those relative paths. The bridge restores
- * the caller's working directory, so make every repository path absolute and
- * rebuild the object database before leaving the worktree.
- */
 static int normalize_repository_paths(void)
 {
 	struct strbuf cwd = STRBUF_INIT;
@@ -824,10 +818,7 @@ static int make_stderr_file(char *path, size_t path_size)
 	fd = mkstemp(path);
 	if (fd < 0)
 		return -1;
-	/*
-	 * Unlink immediately: the open descriptor remains usable, and no path
-	 * is left behind regardless of how the child exits.
-	 */
+
 	unlink(path);
 	return fd;
 }

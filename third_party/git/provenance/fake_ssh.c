@@ -1,17 +1,3 @@
-/*
- * Test-only fake ssh transport for the provenance adapter tests.
- *
- * Git invokes this executable through GIT_SSH (the no-shell SSH variant) for
- * ssh:// remotes. The final argument is the remote command, e.g.
- *
- *     git-upload-pack '/absolute/path/to/repo.git'
- *
- * This helper extracts the repository path and directly execs the vendored
- * Git binary as `git <service> <path>`, so the whole exchange stays local and
- * hermetic: no shell, no host ssh, no network.
- *
- * The vendored Git binary is supplied through PROVENANCE_FAKE_SSH_GIT.
- */
 
 #include <errno.h>
 #include <limits.h>
@@ -32,11 +18,7 @@ static int append_char(char *out, size_t size, size_t *length, char ch)
 	return 0;
 }
 
-/*
- * Parse the shell-quoted repository path out of a remote command string such
- * as `git-upload-pack '/tmp/repo with space.git'`. Git always runs this
- * helper without a shell, so the command arrives as one argv element.
- */
+
 static int extract_path(const char *command, char *path, size_t path_size,
 			const char **service)
 {
@@ -115,21 +97,17 @@ int main(int argc, char **argv)
 		return 127;
 	}
 
-	/*
-	 * Skip SSH options, the host argument, and any trailing remote
-	 * command arguments, mirroring what the real ssh client would hand to
-	 * the remote side.
-	 */
+
 	while (index < argc) {
 		const char *arg = argv[index];
 
 		if (strcmp(arg, "-G") == 0)
-			return 0; /* Git's SSH variant probe */
+			return 0;
 
 		if (arg[0] == '-' && arg[1] != '\0') {
 			size_t arg_len = strlen(arg);
 
-			/* Options whose value is a separate argv element. */
+
 			if (arg_len == 2 &&
 			    strchr("opliFJLRDWbcEeImOQS", arg[1])) {
 				index += 2;
@@ -139,7 +117,7 @@ int main(int argc, char **argv)
 			continue;
 		}
 
-		/* First non-option argument is the host. */
+
 		index++;
 		break;
 	}

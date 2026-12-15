@@ -499,11 +499,6 @@ int harness_git_preflight(char *error, size_t error_size)
 	}
 
 	check_worktree_is_clean(&errors);
-	/*
-	 * Remote checks run even when local checks failed: URL configuration
-	 * and transport reachability are still reported, while ref
-	 * comparisons that need an unavailable local value are skipped.
-	 */
 	check_remotes(&errors, commit_hex, have_head, tag_name, tag_oid,
 		      have_tag);
 

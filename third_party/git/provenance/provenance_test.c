@@ -1196,11 +1196,6 @@ static char *resolve_fake_ssh_binary(int argc, char **argv)
 	return NULL;
 }
 
-/*
- * The vendored Git binary is compiled with GIT_EXEC_PATH=/bin. Point child
- * subcommand lookups at the vendored binary's directory so no host git is
- * ever executed.
- */
 static void set_vendored_exec_path(const char *git_binary)
 {
 	char *directory = strdup(git_binary);
@@ -1281,11 +1276,7 @@ int main(int argc, char **argv)
 	setenv("GIT_SSH_VARIANT", "ssh", 1);
 	setenv("PROVENANCE_FAKE_SSH_GIT", git_binary, 1);
 	set_vendored_exec_path(git_binary);
-	/*
-	 * Prove the fixtures and adapter never fall back to host git/ssh:
-	 * every Git child resolves binaries by absolute path (vendored git,
-	 * fake SSH helper, vendored upload-pack/receive-pack).
-	 */
+
 	setenv("PATH", "/nonexistent", 1);
 
 	for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {

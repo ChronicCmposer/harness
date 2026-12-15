@@ -140,8 +140,9 @@ bazelisk = use_extension("//third_party/bazelisk:bazelisk-module-extension.bzl",
 bazelisk.archive(name = "bazelisk_linux_aarch64")
 use_repo(bazelisk, "bazelisk_linux_aarch64")
 
-llvm_parser = use_extension("@llvm//extensions:llvm.bzl", "llvm")
-use_repo(llvm_parser, "llvm-project")
+llvm_clang = use_extension("//third_party/llvm-clang:llvm-clang-module-extension.bzl", "llvm_clang")
+llvm_clang.archive(name = "llvm_clang")
+use_repo(llvm_clang, "llvm_clang")
 
 toolchain = use_extension("@llvm//extensions:toolchain.bzl", "toolchain")
 use_repo(toolchain, "llvm_toolchains")

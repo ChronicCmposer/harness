@@ -5,21 +5,12 @@
 #include <stdlib.h>
 #include <unistd.h>
 
-/*
- * Bazel does not expand environment variables in .bazelrc files, so the
- * NativeLink endpoint is materialized from the container environment before
- * the image's real entrypoint runs. /root/.bazelrc imports this file, and the
- * import is optional: when NATIVELINK_HOST or NATIVELINK_PORT is unset any
- * stale file is removed and Bazel builds locally. NATIVELINK_SCHEME overrides
- * the default "grpc" scheme when the listener uses TLS ("grpcs").
- */
 static void write_nativelink_bazelrc(void) {
     const char *host = getenv("NATIVELINK_HOST");
     const char *port = getenv("NATIVELINK_PORT");
     const char *generated = "/root/.bazelrc.remote";
     if (host == NULL || host[0] == '\0' || port == NULL || port[0] == '\0') {
-        /* Remove a fragment left by an earlier start so a restart without the
-         * variables cannot silently keep pointing at a stale endpoint. */
+
         (void)unlink(generated);
         return;
     }
@@ -48,5 +39,4 @@ static void write_nativelink_bazelrc(void) {
         (void)write(2, warning, sizeof(warning) - 1);
     }
 }
-
-#endif /* CORE_ENTRYPOINT_COMMON_H_ */
+#endif

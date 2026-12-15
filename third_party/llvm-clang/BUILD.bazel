@@ -1,0 +1,14 @@
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "llvm-clang-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+exports_files(
+    glob(["overlay/**"]),
+    visibility = ["//third_party:__pkg__"],
+)

@@ -1,11 +1,3 @@
-/*
- * Hermetic CLI tests for the Bazel workspace status adapter.
- *
- * Each case runs the compiled //tools/workspace_status:workspace_status binary
- * against temporary repositories created with the vendored Git binary and
- * synchronised to local bare remotes through the fake SSH helper. The child
- * environment isolates Git configuration and forbids host git/ssh lookups.
- */
 #define _GNU_SOURCE
 
 #include <dirent.h>
@@ -336,15 +328,13 @@ static void read_pipe(int fd, char *buf, size_t size)
 	close(fd);
 }
 
-/* Run the status CLI in `dir`. `arg` is an optional single argument (NULL for
- * no arguments - the unstamped default). */
+
 static int run_status(const char *dir, const char *arg, char *out,
 		      size_t out_size, char *err, size_t err_size,
 		      int *exit_code)
 {
 	int out_pipe[2], err_pipe[2];
 	pid_t pid;
-
 	if (pipe(out_pipe) < 0)
 		return -1;
 	if (pipe(err_pipe) < 0) {
@@ -573,11 +563,7 @@ static char *resolve_binary(const char *env_name, const char *suffix)
 	return NULL;
 }
 
-/*
- * The vendored Git binary is compiled with GIT_EXEC_PATH=/bin. Point child
- * subcommand lookups at the vendored binary's directory so no host git is
- * ever executed.
- */
+
 static void set_vendored_exec_path(const char *git_binary)
 {
 	char *directory = strdup(git_binary);
@@ -653,7 +639,7 @@ int main(void)
 	setenv("GIT_SSH_VARIANT", "ssh", 1);
 	setenv("PROVENANCE_FAKE_SSH_GIT", git_binary, 1);
 	set_vendored_exec_path(git_binary);
-	/* Prove fixtures and adapter never fall back to host git/ssh. */
+
 	setenv("PATH", "/nonexistent", 1);
 
 	for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {

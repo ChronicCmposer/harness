@@ -1,5 +1,5 @@
 load("@rules_go//go:def.bzl", "go_binary")
-load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_test")
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
 load("@c_no_comments_targets//:targets.bzl", "TARGETS")
 load(":lint.bzl", "no_comments_test")
 
@@ -8,10 +8,27 @@ exports_files([
     "lint.bzl",
 ])
 
+cc_library(
+    name = "comment_scanner",
+    srcs = [
+        "comment_scanner.cpp",
+        "lexer_stubs.cpp",
+    ],
+    hdrs = ["comment_scanner.h"],
+    copts = [
+        "-std=c++17",
+        "-DNDEBUG",
+    ],
+    linkstatic = True,
+    deps = ["@llvm_clang//:clang_lexer_min"],
+)
+
 cc_binary(
     name = "no_comments_tool",
     srcs = ["no_comments.c"],
-    deps = ["@llvm-project//clang:libclang"],
+    linkstatic = True,
+    linkopts = ["-static"],
+    deps = [":comment_scanner"],
 )
 
 cc_test(
@@ -22,7 +39,9 @@ cc_test(
         "no_comments_test.c",
     ],
     local_defines = ["NO_COMMENTS_TEST"],
-    deps = ["@llvm-project//clang:libclang"],
+    linkstatic = True,
+    linkopts = ["-static"],
+    deps = [":comment_scanner"],
 )
 
 go_binary(
@@ -32,5 +51,6 @@ go_binary(
 
 no_comments_test(
     name = "no_comments",
+    exec_compatible_with = ["//platforms:musl_libc"],
     targets = TARGETS,
 )
