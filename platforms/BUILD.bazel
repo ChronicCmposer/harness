@@ -1,6 +1,7 @@
-alias(
+platform(
     name = "linux_aarch64_musl",
-    actual = "@llvm//platforms:linux_aarch64_musl",
+    parents = ["@llvm//platforms:linux_aarch64_musl"],
+    constraint_values = ["@rules_rs//rs/platforms/constraints:musl"],
     visibility = ["//visibility:public"],
 )
 
@@ -9,4 +10,3 @@ alias(
     actual = "@llvm//platforms:linux_aarch64",
     visibility = ["//visibility:public"],
 )
-

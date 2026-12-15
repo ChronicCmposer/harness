@@ -3,10 +3,11 @@
  *
  * The contract fixes the exec path: this process must become /bin/opencode and
  * hand it the container's argv and environment unchanged. Before that, write
- * the optional NativeLink rc fragment derived from the container environment
- * and seed the magic-context model-cache metadata under /data. If execve fails
- * there is nothing left to run, so report one line on stderr and exit 127
- * rather than returning a misleading success.
+ * the optional NativeLink rc fragment derived from the container environment,
+ * seed the magic-context model-cache metadata under /data, and export the CPU
+ * limit. If execve fails there is
+ * nothing left to run, so report one line on stderr and exit 127 rather than
+ * returning a misleading success.
  */
 #include "entrypoint_common.h"
 
@@ -29,7 +30,7 @@ extern char **environ;
  * transformers runtime already resolves here, but seeding a /data symlink lets
  * consumers that look under the storage dir find the model too. */
 #define MC_BUNDLED_MODEL \
-    "/config/opencode/plugins/opencode-magic-context/" \
+    "/config/opencode/plugins/magic-context/" \
     "models/Xenova/all-MiniLM-L6-v2"
 #define MC_DATA_MODEL_LINK "/data/models/Xenova/all-MiniLM-L6-v2"
 

@@ -1,4 +1,66 @@
+load("@rules_rs//rs:rust_library.bzl", "rust_library")
+load("@rules_rs//rs:rust_test.bzl", "rust_test")
+load("//rules:deploy.bzl", "deploy_binary")
+
 package(default_visibility = ["//visibility:public"])
 
-exports_files(["README.md"])
+rust_library(
+    name = "deploy_api",
+    srcs = [
+        "api.rs",
+        "logging.rs",
+    ],
+    crate_name = "deploy_api",
+    crate_root = "api.rs",
+    edition = "2024",
+    deps = ["//third_party/log:log"],
+)
 
+deploy_binary(
+    name = "deploy",
+    srcs = [
+        "archive.rs",
+        "cli.rs",
+        "containerd_check.rs",
+        "index.rs",
+        "main.rs",
+        "merge.rs",
+        "pipeline.rs",
+        "sha256.rs",
+        "staging.rs",
+    ],
+    checks = [
+        "//plugins/opencode/brave-search:brave_search_deploy_check",
+    ],
+    deps = [
+        ":deploy_api",
+        "//third_party/flate2:flate2",
+        "//third_party/tar:tar",
+    ],
+    edition = "2024",
+)
+
+rust_test(
+    name = "deploy_test",
+    srcs = [
+        "archive.rs",
+        "cli.rs",
+        "containerd_check.rs",
+        "index.rs",
+        "logging.rs",
+        "merge.rs",
+        "pipeline.rs",
+        "sha256.rs",
+        "staging.rs",
+        "tests.rs",
+    ],
+    crate_name = "deploy_test",
+    crate_root = "tests.rs",
+    edition = "2024",
+    deps = [
+        ":deploy_api",
+        "//third_party/flate2:flate2",
+        "//third_party/log:log",
+        "//third_party/tar:tar",
+    ],
+)

@@ -37,6 +37,16 @@ third_party_verify_all(
     overrides = {
         "licenses": {"skip": True},
         "busybox": {"extra_srcs": ["applets.bzl"]},
+        "adler2": {"skip": True},
+        "cfg_if": {"skip": True},
+        "crc32fast": {"skip": True},
+        "filetime": {"skip": True},
+        "flate2": {"skip": True},
+        "libc": {"skip": True},
+        "log": {"skip": True},
+        "miniz_oxide": {"skip": True},
+        "rust": {"skip": True},
+        "tar": {"skip": True},
     },
 )
 

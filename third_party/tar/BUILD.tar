@@ -1,0 +1,16 @@
+load("@rules_rs//rs:rust_library.bzl", "rust_library")
+
+package(default_visibility = ["//visibility:public"])
+
+rust_library(
+    name = "tar",
+    srcs = glob(["src/**/*.rs"]),
+    crate_features = [],
+    crate_name = "tar",
+    edition = "2021",
+    version = "{{version}}",
+    deps = [
+        "@filetime//:filetime",
+        "@libc//:libc",
+    ],
+)

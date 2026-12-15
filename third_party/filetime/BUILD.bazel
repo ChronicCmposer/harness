@@ -1,0 +1,8 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files(["BUILD.filetime"])
+
+alias(
+    name = "filetime",
+    actual = "@filetime//:filetime",
+)

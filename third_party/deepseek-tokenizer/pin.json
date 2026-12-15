@@ -1,0 +1,10 @@
+{
+  "name": "deepseek-tokenizer",
+  "version": "525044c24386953b542ef5262d0c69d309a5d67f",
+  "upstream": "https://github.com/AndersonBY/deepseek-tokenizer/archive/525044c24386953b542ef5262d0c69d309a5d67f.tar.gz",
+  "sha256": "08c85ddeef39707f79b2dee6a56dbc7c93625a92754fff143acb0edc50f7bf0b",
+  "owner_repo": "AndersonBY/deepseek-tokenizer",
+  "asset": "525044c24386953b542ef5262d0c69d309a5d67f.tar.gz",
+  "source_only": true,
+  "strip_prefix": "deepseek-tokenizer-525044c24386953b542ef5262d0c69d309a5d67f"
+}

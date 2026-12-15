@@ -1,0 +1,48 @@
+load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
+load("@rules_python//python:py_binary.bzl", "py_binary")
+load("@rules_python//python:py_test.bzl", "py_test")
+
+package(default_visibility = ["//visibility:public"])
+
+pkg_tar(
+    name = "count_deepseek_tokens_plugin_archive",
+    files = {
+        "index.ts": "index.ts",
+        "count_tokens.py": "count_tokens.py",
+        "count_tokens_in_files.py": "count_tokens_in_files.py",
+        "__init__.py": "__init__.py",
+        "@deepseek_tokenizer//:src/deepseek_tokenizer/__init__.py": "deepseek_tokenizer/__init__.py",
+        "@deepseek_tokenizer//:src/deepseek_tokenizer/py_tokenizer.py": "deepseek_tokenizer/py_tokenizer.py",
+        "@deepseek_tokenizer//:src/deepseek_tokenizer/tokenizer.json": "deepseek_tokenizer/tokenizer.json",
+        "@deepseek_tokenizer//:src/deepseek_tokenizer/tokenizer_config.json": "deepseek_tokenizer/tokenizer_config.json",
+    },
+    extension = "tar.gz",
+    mode = "0644",
+)
+
+py_binary(
+    name = "count_tokens",
+    srcs = [
+        "__init__.py",
+        "count_tokens.py",
+    ],
+    main = "count_tokens.py",
+    deps = ["//third_party/deepseek-tokenizer:deepseek_tokenizer"],
+)
+
+py_binary(
+    name = "count_tokens_in_files",
+    srcs = [
+        "__init__.py",
+        "count_tokens_in_files.py",
+    ],
+    main = "count_tokens_in_files.py",
+    deps = ["//third_party/deepseek-tokenizer:deepseek_tokenizer"],
+)
+
+py_test(
+    name = "tokenizer_test",
+    srcs = ["tokenizer_test.py"],
+    main = "tokenizer_test.py",
+    deps = ["//third_party/deepseek-tokenizer:deepseek_tokenizer"],
+)

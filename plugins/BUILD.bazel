@@ -1,0 +1,22 @@
+load("//rules:deploy.bzl", "plugin_index")
+
+package(default_visibility = ["//visibility:public"])
+
+plugin_index(
+    name = "plugins_index",
+    out = "plugins_index.json",
+    names = [
+        "current-time",
+        "direnv",
+        "no-bash-contract",
+        "count-deepseek-tokens",
+        "magic-context",
+    ],
+    plugins = [
+        "//plugins/opencode/current-time:current_time_plugin_archive",
+        "//plugins/opencode/direnv:direnv_plugin_archive",
+        "//plugins/opencode/no-bash-contract:no_bash_contract_plugin_archive",
+        "//plugins/opencode/count-deepseek-tokens:count_deepseek_tokens_plugin_archive",
+        "//plugins/opencode/magic-context:magic_context_plugin_archive",
+    ],
+)

@@ -1,0 +1,10 @@
+load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
+
+package(default_visibility = ["//visibility:public"])
+
+pkg_tar(
+    name = "current_time_plugin_archive",
+    files = {"index.ts": "index.ts"},
+    extension = "tar.gz",
+    mode = "0644",
+)

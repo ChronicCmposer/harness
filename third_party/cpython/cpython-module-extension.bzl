@@ -2,8 +2,8 @@
 
 pin.json is the single source of truth for the distribution's name, version,
 URL, sha256, asset, interpreter, interpreter sha256, and strip_prefix. The
-extension downloads the astral-sh/python-build-standalone install_only archive,
-strips its top-level directory, verifies the extracted interpreter, and
+extension downloads the astral-sh/python-build-standalone static-full archive,
+selects its install tree, verifies the extracted interpreter, and
 generates the external repo's BUILD.bazel from code. The generated BUILD exposes
 the whole relocatable install tree (bin/, lib/, include/, share/) plus narrowed
 `:interpreter` and `:runtime_files` targets so the interpreter keeps working
@@ -150,6 +150,12 @@ filegroup(
 )
 
 filegroup(
+    name = "stdlib",
+    srcs = glob(["%s/**"]),
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
     name = "runtime_files",
     srcs = glob(
         [
@@ -179,9 +185,9 @@ filegroup(
 # Runs the interpreter against the staged install tree so a build proves both
 # that the launcher loads and that the standard library is present and usable.
 # PYTHONDONTWRITEBYTECODE keeps the extracted tree free of __pycache__ writes.
-# Caveat: the pinned interpreter is dynamically linked against the exec host's
-# aarch64 glibc/loader, which is not vendored here, so this smoke is not fully
-# hermetic; it must run on a compatible aarch64 exec host.
+# The pinned interpreter is statically linked (musl libc, no PT_INTERP or
+# NEEDED entries), so this smoke does not depend on the exec host's glibc or
+# dynamic loader; it still requires an aarch64 exec host.
 genrule(
     name = "version_check",
     srcs = glob(
@@ -203,7 +209,7 @@ genrule(
     ],
     visibility = ["//visibility:public"],
 )
-""" % (binary, lib_dir, binary)
+""" % (binary, lib_dir, lib_dir, binary)
 
 def _cpython_archive_impl(ctx):
     pin = _parse_pin(ctx)

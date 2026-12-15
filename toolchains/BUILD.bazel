@@ -50,5 +50,6 @@ py_test(
 cc_binary(
     name = "smoke",
     srcs = ["smoke.c"],
+    visibility = ["//tools/lint/c:__pkg__"],
 )
 

@@ -1,0 +1,8 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files(["BUILD.flate2"])
+
+alias(
+    name = "flate2",
+    actual = "@flate2//:flate2",
+)

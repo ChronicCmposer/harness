@@ -12,9 +12,34 @@ bazel_dep(name = "rules_python", version = "1.8.0")
 bazel_dep(name = "rules_oci", version = "2.3.5")
 
 bazel_dep(name = "llvm", version = "0.8.27")
+bazel_dep(name = "rules_rs", version = "0.2.5")
+
+rust_toolchains = use_extension("@rules_rs//rs/toolchains:module_extension.bzl", "toolchains")
+rust_toolchains.toolchain(
+    edition = "2024",
+    version = "1.92.0",
+)
+use_repo(rust_toolchains, "default_rust_toolchains")
+
+rules_rust = use_extension("@rules_rs//rs:rules_rust.bzl", "rules_rust")
+use_repo(rules_rust, "rules_rust")
+
+rust_crate = use_repo_rule("//third_party/rust:rust_crate.bzl", "rust_crate")
+rust_crate(name = "adler2")
+rust_crate(name = "cfg_if")
+rust_crate(name = "crc32fast")
+rust_crate(name = "filetime")
+rust_crate(name = "flate2")
+rust_crate(name = "libc")
+rust_crate(name = "log")
+rust_crate(name = "miniz_oxide")
+rust_crate(name = "tar")
 
 starlark_files = use_repo_rule("//tools/lint/starlark:discover.bzl", "starlark_files_repo")
 starlark_files(name = "starlark_lint_files")
+
+c_no_comments_targets = use_repo_rule("//tools/lint/c:discover.bzl", "c_no_comments_targets_repo")
+c_no_comments_targets(name = "c_no_comments_targets")
 
 go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk")
 go_sdk.download(version = "1.27.4")
@@ -38,6 +63,10 @@ use_repo(starlark_go, "starlark_go")
 cpython = use_extension("//third_party/cpython:cpython-module-extension.bzl", "cpython")
 cpython.archive(name = "cpython")
 use_repo(cpython, "cpython")
+
+deepseek_tokenizer = use_extension("//third_party/deepseek-tokenizer:deepseek-tokenizer-module-extension.bzl", "deepseek_tokenizer")
+deepseek_tokenizer.archive(name = "deepseek_tokenizer")
+use_repo(deepseek_tokenizer, "deepseek_tokenizer")
 
 busybox = use_extension("//third_party/busybox:busybox-module-extension.bzl", "busybox")
 busybox.archive(name = "busybox")
@@ -111,8 +140,12 @@ bazelisk = use_extension("//third_party/bazelisk:bazelisk-module-extension.bzl",
 bazelisk.archive(name = "bazelisk_linux_aarch64")
 use_repo(bazelisk, "bazelisk_linux_aarch64")
 
+llvm_parser = use_extension("@llvm//extensions:llvm.bzl", "llvm")
+use_repo(llvm_parser, "llvm-project")
+
 toolchain = use_extension("@llvm//extensions:toolchain.bzl", "toolchain")
 use_repo(toolchain, "llvm_toolchains")
 register_toolchains("@llvm_toolchains//:linux_aarch64_to_linux_aarch64")
+register_toolchains("@default_rust_toolchains//rustc:default_linux_aarch64_to_non_bpf_targets_1_92_0")
 
 register_toolchains("//toolchains:python_3_15_2_linux_aarch64_gnu_toolchain")

@@ -1,0 +1,24 @@
+load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
+
+package(default_visibility = ["//visibility:public"])
+
+go_library(
+    name = "plugin_index_lib",
+    srcs = ["main.go"],
+    importpath = "harness/tools/plugin_index",
+    visibility = ["//visibility:private"],
+)
+
+go_binary(
+    name = "plugin_index",
+    embed = [":plugin_index_lib"],
+    pure = "on",
+)
+
+go_test(
+    name = "plugin_index_test",
+    size = "small",
+    srcs = ["main_test.go"],
+    embed = [":plugin_index_lib"],
+    pure = "on",
+)

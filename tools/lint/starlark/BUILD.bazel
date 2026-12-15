@@ -1,7 +1,9 @@
 load("@rules_go//go:def.bzl", "go_binary", "go_test")
+load("@starlark_lint_files//:map.bzl", "FILES")
+load(":lint.bzl", "starlark_lint_test")
 
 go_binary(
-    name = "no_comments",
+    name = "no_comments_tool",
     srcs = ["no_comments.go"],
     visibility = ["//tools/lint:__pkg__"],
     deps = [
@@ -50,4 +52,13 @@ go_test(
     name = "lint_test_runner_test",
     size = "small",
     srcs = ["runner.go", "runner_test.go"],
+)
+
+starlark_lint_test(
+    name = "no_comments",
+    size = "small",
+    srcs = [f.label for f in FILES],
+    names = [f.path for f in FILES],
+    tool = "//tools/lint/starlark:no_comments_tool",
+    runner = "//tools/lint/starlark:lint_test_runner",
 )

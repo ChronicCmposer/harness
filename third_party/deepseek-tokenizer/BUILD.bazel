@@ -1,0 +1,15 @@
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "deepseek-tokenizer-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+alias(
+    name = "deepseek_tokenizer",
+    actual = "@deepseek_tokenizer//:deepseek_tokenizer",
+    visibility = ["//visibility:public"],
+)

@@ -1,0 +1,15 @@
+load("@rules_rs//rs:rust_library.bzl", "rust_library")
+
+package(default_visibility = ["//visibility:public"])
+
+rust_library(
+    name = "filetime",
+    srcs = glob(["src/**/*.rs"]),
+    crate_name = "filetime",
+    edition = "2018",
+    version = "{{version}}",
+    deps = [
+        "@cfg_if//:cfg_if",
+        "@libc//:libc",
+    ],
+)

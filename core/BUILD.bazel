@@ -58,7 +58,7 @@ pkg_tar(
     srcs = [":git_hook_samples", ":git_template_data"],
 )
 
-exports_files([".bazelrc"])
+exports_files([".bazelrc", "direnv.toml"])
 
 pkg_tar(
     name = "rootfs_base",
@@ -127,29 +127,65 @@ go_test(
 
 go_test(
     name = "opencode_image_test",
-    srcs = ["opencode_image_test.go"],
+    srcs = [
+        "opencode_image_test.go",
+        "opencode_image_test_helpers.go",
+    ],
     pure = "on",
     args = [
         "$(rootpath :opencode_rootfs)",
-        "$(rootpath //plugins/opencode/magic-context:magic_context_plugin_tar)",
-        "$(rootpath //plugins/opencode/magic-context:magic_context_onnxruntime_tar)",
-        "$(rootpath //plugins/opencode/magic-context:magic_context_model_tar)",
-        "$(rootpath //plugins/opencode/magic-context:magic_context_config_tar)",
-        "$(rootpath //plugins/opencode/direnv:direnv_plugin_tar)",
-        "$(rootpath //plugins/opencode/direnv:direnv_config_tar)",
-        "$(rootpath //plugins/opencode/no-bash-contract:no_bash_contract_plugin_tar)",
+        "$(rootpath //third_party/cpython:cpython_runtime_tar)",
+        "$(rootpath //third_party/licenses:licenses_tar)",
         "$(rootpath :opencode_image)",
     ],
     data = [
-        "//plugins/opencode/direnv:direnv_config_tar",
-        "//plugins/opencode/direnv:direnv_plugin_tar",
-        "//plugins/opencode/no-bash-contract:no_bash_contract_plugin_tar",
-        "//plugins/opencode/magic-context:magic_context_config_tar",
-        "//plugins/opencode/magic-context:magic_context_model_tar",
-        "//plugins/opencode/magic-context:magic_context_onnxruntime_tar",
-        "//plugins/opencode/magic-context:magic_context_plugin_tar",
         ":opencode_image",
         ":opencode_rootfs",
+        "//third_party/cpython:cpython_runtime_tar",
+        "//third_party/licenses:licenses_tar",
+    ],
+    size = "medium",
+    tags = ["local", "no-sandbox"],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
+)
+
+go_test(
+    name = "opencode_mount_test",
+    srcs = [
+        "opencode_mount_test.go",
+        "opencode_image_test_helpers.go",
+    ],
+    pure = "on",
+    args = [
+        "$(rootpath :opencode_rootfs)",
+        "$(rootpath //third_party/cpython:cpython_runtime_tar)",
+        "$(rootpath //third_party/licenses:licenses_tar)",
+        "$(rootpath //deploy:deploy)",
+        "$(rootpath //plugins:plugins_index)",
+        "$(rootpath //plugins/opencode/current-time:current_time_plugin_archive)",
+        "$(rootpath //plugins/opencode/direnv:direnv_plugin_archive)",
+        "$(rootpath //plugins/opencode/no-bash-contract:no_bash_contract_plugin_archive)",
+        "$(rootpath //plugins/opencode/count-deepseek-tokens:count_deepseek_tokens_plugin_archive)",
+        "$(rootpath //plugins/opencode/magic-context:magic_context_plugin_archive)",
+        "$(rootpath :direnv.toml)",
+        "$(rootpath //plugins/opencode/magic-context:magic-context.jsonc)",
+    ],
+    data = [
+        ":direnv.toml",
+        ":opencode_rootfs",
+        "//deploy:deploy",
+        "//plugins:plugins_index",
+        "//plugins/opencode/count-deepseek-tokens:count_deepseek_tokens_plugin_archive",
+        "//plugins/opencode/current-time:current_time_plugin_archive",
+        "//plugins/opencode/direnv:direnv_plugin_archive",
+        "//plugins/opencode/magic-context:magic-context.jsonc",
+        "//plugins/opencode/magic-context:magic_context_plugin_archive",
+        "//plugins/opencode/no-bash-contract:no_bash_contract_plugin_archive",
+        "//third_party/cpython:cpython_runtime_tar",
+        "//third_party/licenses:licenses_tar",
     ],
     size = "medium",
     tags = ["local", "no-sandbox"],
@@ -223,13 +259,7 @@ oci_image(
     os = "linux",
     tars = [
         ":opencode_rootfs",
-        "//plugins/opencode/magic-context:magic_context_plugin_tar",
-        "//plugins/opencode/magic-context:magic_context_onnxruntime_tar",
-        "//plugins/opencode/magic-context:magic_context_model_tar",
-        "//plugins/opencode/magic-context:magic_context_config_tar",
-        "//plugins/opencode/direnv:direnv_plugin_tar",
-        "//plugins/opencode/direnv:direnv_config_tar",
-        "//plugins/opencode/no-bash-contract:no_bash_contract_plugin_tar",
+        "//third_party/cpython:cpython_runtime_tar",
         "//third_party/licenses:licenses_tar",
     ],
 )

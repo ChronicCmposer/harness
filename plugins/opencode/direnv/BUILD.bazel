@@ -1,22 +1,10 @@
-load("@rules_pkg//pkg:mappings.bzl", "pkg_files")
 load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
 
 package(default_visibility = ["//visibility:public"])
 
-pkg_files(
-    name = "direnv_plugin_files",
-    srcs = ["direnv.ts"],
-    prefix = "config/opencode/plugins",
-)
-
 pkg_tar(
-    name = "direnv_plugin_tar",
-    srcs = [":direnv_plugin_files"],
-    mode = "0644",
-)
-
-pkg_tar(
-    name = "direnv_config_tar",
-    files = {"direnv.toml": "config/direnv/direnv.toml"},
+    name = "direnv_plugin_archive",
+    files = {"index.ts": "index.ts"},
+    extension = "tar.gz",
     mode = "0644",
 )

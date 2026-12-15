@@ -1,0 +1,8 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files(["BUILD.adler2"])
+
+alias(
+    name = "adler2",
+    actual = "@adler2//:adler2",
+)

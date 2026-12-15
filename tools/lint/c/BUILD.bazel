@@ -1,0 +1,36 @@
+load("@rules_go//go:def.bzl", "go_binary")
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_test")
+load("@c_no_comments_targets//:targets.bzl", "TARGETS")
+load(":lint.bzl", "no_comments_test")
+
+exports_files([
+    "discover.bzl",
+    "lint.bzl",
+])
+
+cc_binary(
+    name = "no_comments_tool",
+    srcs = ["no_comments.c"],
+    deps = ["@llvm-project//clang:libclang"],
+)
+
+cc_test(
+    name = "no_comments_tool_test",
+    size = "small",
+    srcs = [
+        "no_comments.c",
+        "no_comments_test.c",
+    ],
+    local_defines = ["NO_COMMENTS_TEST"],
+    deps = ["@llvm-project//clang:libclang"],
+)
+
+go_binary(
+    name = "gate_runner",
+    srcs = ["gate_runner.go"],
+)
+
+no_comments_test(
+    name = "no_comments",
+    targets = TARGETS,
+)

@@ -21,17 +21,19 @@ the extracted tree, for example under
 `lib/python3.15/site-packages/pip/_vendor/**/LICENSE*`. Upstream is
 authoritative for those terms.
 
-The `install_only_stripped` interpreter also statically embeds third-party code:
+The `musl-lto+static-full` interpreter is statically linked against musl libc
+and statically embeds third-party code:
 
+- musl libc
 - OpenSSL
 - zlib
 - expat
 - libmpdec
 - libffi
 
-In addition, Tcl/Tk and their extensions are redistributed as shared libraries
-in the archive under `lib/`, specifically `lib/libtcl9.0.so`,
-`lib/libtcl9tk9.0.so`, `lib/itcl4.3.8/`, and `lib/thread3.0.6/`.
+In addition, Tcl/Tk support files are included in the selected install tree
+under `lib/` (`tcl9/`, `tcl9.0/`, `tk9.0/`, `itcl4.3.8/`, and
+`thread3.0.6/`).
 
 The shipped `lib/python3.15/LICENSE.txt` contains no license text for those
 components, so the archive does not carry their licenses. Their license terms

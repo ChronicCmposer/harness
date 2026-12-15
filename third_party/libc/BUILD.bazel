@@ -1,0 +1,8 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files(["BUILD.libc"])
+
+alias(
+    name = "libc",
+    actual = "@libc//:libc",
+)

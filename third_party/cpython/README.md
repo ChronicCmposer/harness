@@ -1,17 +1,21 @@
 # cpython
 
-This package pins and downloads a prebuilt **CPython 3.15.2** binary
-distribution for linux/aarch64 from the
+This package pins and downloads a prebuilt **statically linked CPython 3.15.2**
+binary distribution for linux/aarch64 from the
 [`astral-sh/python-build-standalone`](https://github.com/astral-sh/python-build-standalone)
 release `20261201`, as recorded in `pin.json`. It does not vendor the archive
 bytes; Bazel fetches them at build time from the pinned URL and verifies both
 the tarball and the extracted interpreter against `pin.json`.
 
-The archive is an `install_only_stripped` layout with a single top-level
-`python/` directory containing `bin/`, `lib/`, `include/`, and `share/`.
-`strip_prefix` removes that leading `python/`, and the whole relocatable install
-tree is exposed to Bazel as a `filegroup`. The interpreter is
-`bin/python3.15`.
+The archive is the `musl-lto+static-full` layout with a top-level `python/`
+directory containing `build/` and `install/`. `strip_prefix` selects
+`python/install`; only that relocatable install tree (`bin/`, `lib/`,
+`include/`, `share/`) is materialized and exposed to Bazel as a `filegroup`.
+The interpreter is `bin/python3.15`.
+
+The interpreter is statically linked against musl libc: it has no `PT_INTERP`
+program interpreter and no `DT_NEEDED` library dependencies. It runs in a
+scratch image without glibc, a dynamic loader, or `/lib` runtime libraries.
 
 The whole tree is exposed deliberately. A `native_binary` wrapper would copy a
 single file out of the tree and break the `bin`/`lib`/`include` relocation that
@@ -56,11 +60,9 @@ There is no cross-build support; building an aarch64 target from a non-aarch64
 exec host still resolves the alias to the smoke target, but Bazel marks it
 exec-incompatible and never executes it.
 
-The smoke executes a dynamically linked aarch64 ELF and therefore needs an
-aarch64 exec host whose glibc/loader is compatible with the
-python-build-standalone build; it is not fully hermetic because it does not
-vendor glibc. An older-glibc exec host can fail `:check` even when the pin is
-valid. Once the target container exists, running `:check` inside it is the
+The smoke executes a statically linked aarch64 ELF, so it does not depend on
+the exec host's glibc or dynamic loader. It still requires an aarch64 exec
+host. Once the target container exists, running `:check` inside it is the
 authoritative check.
 
 ## Bumping the pin
@@ -129,11 +131,11 @@ extracted verbatim from `python/lib/python3.15/LICENSE.txt` in the pinned
 archive. See `NOTICE` for provenance and `THIRD_PARTY_NOTICES.md` for the
 license acknowledgements.
 
-The `install_only_stripped` interpreter statically embeds OpenSSL, zlib, expat,
-libmpdec, and libffi, and the archive redistributes Tcl/Tk as shared libraries
-(`lib/libtcl9.0.so`, `lib/libtcl9tk9.0.so`, `lib/itcl4.3.8/`,
-`lib/thread3.0.6/`). The shipped `lib/python3.15/LICENSE.txt` contains no
-license text for those components, so the archive does not carry their licenses.
-Their terms remain upstream's and must be consulted from the respective projects
-or python-build-standalone's release licensing information (or vendored
-separately if redistribution compliance requires it).
+The `musl-lto+static-full` interpreter statically links musl libc and embeds
+OpenSSL, zlib, expat, libmpdec, and libffi. The selected install tree also
+contains Tcl/Tk support files under `lib/` (`tcl9/`, `tcl9.0/`, `tk9.0/`,
+`itcl4.3.8/`, `thread3.0.6/`). The shipped `lib/python3.15/LICENSE.txt` contains
+no license text for those components, so the archive does not carry their
+licenses. Their terms remain upstream's and must be consulted from the
+respective projects or python-build-standalone's release licensing information
+(or vendored separately if redistribution compliance requires it).

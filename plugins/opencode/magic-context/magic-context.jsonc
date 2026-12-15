@@ -1,0 +1,10 @@
+{
+  "$schema": "https://raw.githubusercontent.com/cortexkit/magic-context/master/assets/magic-context.schema.json",
+  "auto_update": false,
+  "embedding": {
+    "provider": "local",
+    "local_runtime": "native",
+    "local_dtype": "q8",
+    "max_input_tokens": 512
+  }
+}

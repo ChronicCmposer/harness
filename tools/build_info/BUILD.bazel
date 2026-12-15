@@ -1,0 +1,8 @@
+load("@rules_go//go:def.bzl", "go_binary")
+
+package(default_visibility = ["//visibility:public"])
+
+go_binary(
+    name = "build_info_writer",
+    srcs = ["build_info_writer.go"],
+)
