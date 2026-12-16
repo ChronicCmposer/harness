@@ -1,64 +1,11 @@
-load("@rules_go//go:def.bzl", "go_binary", "go_test")
 load("@starlark_lint_files//:map.bzl", "FILES")
-load(":lint.bzl", "starlark_lint_test")
-
-go_binary(
-    name = "no_comments_tool",
-    srcs = ["no_comments.go"],
-    visibility = ["//tools/lint:__pkg__"],
-    deps = [
-        "//third_party/starlark-go:ast",
-        "//third_party/starlark-go:starlark-go",
-    ],
-)
-
-go_test(
-    name = "no_comments_test",
-    size = "small",
-    srcs = ["no_comments.go", "no_comments_test.go"],
-    deps = [
-        "//third_party/starlark-go:ast",
-        "//third_party/starlark-go:starlark-go",
-    ],
-)
-
-go_binary(
-    name = "no_sh",
-    srcs = ["no_sh.go"],
-    visibility = ["//tools/lint:__pkg__"],
-    deps = [
-        "//third_party/starlark-go:ast",
-        "//third_party/starlark-go:starlark-go",
-    ],
-)
-
-go_test(
-    name = "no_sh_test",
-    size = "small",
-    srcs = ["no_sh.go", "no_sh_test.go"],
-    deps = [
-        "//third_party/starlark-go:ast",
-        "//third_party/starlark-go:starlark-go",
-    ],
-)
-
-go_binary(
-    name = "lint_test_runner",
-    srcs = ["runner.go"],
-    visibility = ["//tools/lint:__pkg__"],
-)
-
-go_test(
-    name = "lint_test_runner_test",
-    size = "small",
-    srcs = ["runner.go", "runner_test.go"],
-)
+load("@linters_starlark_aarch64//:rules/starlark/lint.bzl", "starlark_lint_test")
 
 starlark_lint_test(
     name = "no_comments",
     size = "small",
     srcs = [f.label for f in FILES],
     names = [f.path for f in FILES],
-    tool = "//tools/lint/starlark:no_comments_tool",
-    runner = "//tools/lint/starlark:lint_test_runner",
+    tool = "//third_party/linters:starlark_no_comments_tool",
+    runner = "//third_party/linters:starlark_lint_test_runner",
 )

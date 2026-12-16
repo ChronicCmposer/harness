@@ -36,6 +36,7 @@ third_party_verify_all(
     subpackages(include = ["*"]),
     overrides = {
         "licenses": {"skip": True},
+        "linters": {"skip": True},
         "busybox": {"extra_srcs": ["applets.bzl"]},
         "adler2": {"skip": True},
         "cfg_if": {"skip": True},
