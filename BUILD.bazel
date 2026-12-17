@@ -10,6 +10,7 @@ build_info(
 pkg_tar(
     name = "harness_opencode_arm64_deployment",
     extension = "tar.gz",
+    package_file_name = "harness-opencode-arm64-deployment.tar.gz",
     files = {
         "//deploy:deploy": "deploy",
         "//plugins:plugins_index": "plugins/index.json",

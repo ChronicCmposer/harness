@@ -7,7 +7,7 @@ release tar onto host directories; the release deployment tar
 
 ## Release tar layout
 
-`//:harness_opencode_arm64_deployment` (`harness_opencode_arm64_deployment.tar.gz`)
+`//:harness_opencode_arm64_deployment` (`harness-opencode-arm64-deployment.tar.gz`)
 contains:
 
 | Entry | Mode | Purpose |
