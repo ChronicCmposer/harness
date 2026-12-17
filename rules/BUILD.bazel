@@ -4,5 +4,4 @@ exports_files([
     "build_info.bzl",
     "deploy.bzl",
     "publish.bzl",
-    "publish.go",
 ])

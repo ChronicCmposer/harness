@@ -1,6 +1,3 @@
-load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
-load(":git_copts.bzl", "GIT_COMMON_COPTS")
-
 package(default_visibility = ["//third_party:__pkg__"])
 
 filegroup(
@@ -14,15 +11,6 @@ exports_files(
         "pin.json",
     ],
     visibility = ["//third_party:__pkg__"],
-)
-
-exports_files(
-    [
-        "git_copts.bzl",
-        "provenance/provenance.c",
-        "provenance/provenance.h",
-    ],
-    visibility = ["//visibility:public"],
 )
 
 alias(
@@ -48,50 +36,3 @@ alias(
     actual = "@git//:git-remote-http",
     visibility = ["//visibility:public"],
 )
-
-cc_library(
-    name = "git_bridge",
-    srcs = ["git_bridge.c"],
-    hdrs = ["git_bridge.h"],
-    copts = GIT_COMMON_COPTS,
-    includes = ["."],
-    linkstatic = True,
-    deps = ["@git//:git_lib"],
-    visibility = ["//visibility:public"],
-)
-
-alias(
-    name = "provenance",
-    actual = "//tools/workspace_status:provenance",
-    visibility = ["//visibility:public"],
-)
-
-cc_binary(
-    name = "provenance_fake_ssh",
-    srcs = ["provenance/fake_ssh.c"],
-    linkstatic = True,
-    linkopts = ["-static"],
-    visibility = [
-        "//third_party:__pkg__",
-        "//tools/workspace_status:__pkg__",
-        "//tools/lint/c:__pkg__",
-    ],
-)
-
-cc_test(
-    name = "provenance_test",
-    srcs = ["provenance/provenance_test.c"],
-    visibility = ["//tools/lint/c:__pkg__"],
-    data = [
-        "//third_party/git:git",
-        "//third_party/git:provenance_fake_ssh",
-    ],
-    deps = ["//tools/workspace_status:provenance"],
-    linkstatic = True,
-    linkopts = ["-static"],
-    env = {
-        "PROVENANCE_TEST_GIT_RLOCATION": "$(rlocationpath //third_party/git:git)",
-        "PROVENANCE_FAKE_SSH_RLOCATION": "$(rlocationpath //third_party/git:provenance_fake_ssh)",
-    },
-)
-

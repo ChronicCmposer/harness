@@ -12,11 +12,12 @@ build --platforms=//platforms:linux_aarch64_musl
 # C/C++ output; only the execution platform changes.
 build --extra_execution_platforms=//platforms:linux_aarch64_gnu,//platforms:linux_aarch64_musl
 
-# Build provenance: emit STABLE_GIT_TAG / STABLE_GIT_COMMIT through the
-# provenance adapter. Default builds are unstamped (placeholder tag/commit);
-# `bazel build --config=release ...` runs the strict preflight and stamps the
+# Build provenance: emit STABLE_GIT_TAG / STABLE_GIT_COMMIT through the pinned
+# workspace-tools binary. Default builds are unstamped (placeholder tag/commit);
+# `bazel build --config=release ...` runs the strict preflight (clean tree,
+# branch main, annotated vX.Y.Z tag at HEAD, all remotes synced) and stamps the
 # validated annotated tag and commit.
 # Bootstrap (once, after checkout; no Rust and no vendored Git frontend needed):
-#   bazel build --workspace_status_command=/bin/true //tools/workspace_status:workspace_status
-build --workspace_status_command=./bazel-bin/tools/workspace_status/workspace_status
-build:release --workspace_status_command="./bazel-bin/tools/workspace_status/workspace_status --stamped"
+#   bazel build --workspace_status_command=/bin/true //third_party/workspace-tools:workspace_status
+build --workspace_status_command=./bazel-bin/third_party/workspace-tools/workspace_status
+build:release --workspace_status_command="./bazel-bin/third_party/workspace-tools/workspace_status --stamped --branch main"

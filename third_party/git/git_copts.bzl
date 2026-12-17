@@ -1,9 +1,8 @@
-"""Shared compile options for Git sources and the current-repo Git bridge.
+"""Shared compile options for the pinned Git module extension.
 
-The generated @git targets and the main-repository bridge must compile Git code
-with identical defines, include behavior, and ABI. Keeping the list in the main
-repository lets both the module extension and root BUILD.bazel load one source
-of truth.
+The module extension renders these options into the generated @git BUILD so
+every generated Git target compiles with the same defines, include behavior,
+and ABI from one source of truth.
 """
 
 GIT_COMMON_COPTS = [

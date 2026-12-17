@@ -48,6 +48,15 @@ use_repo(
     "linters_starlark_x86_64",
 )
 
+workspace_tools = use_extension("//third_party/workspace-tools:workspace-tools-module-extension.bzl", "workspace_tools")
+workspace_tools.archive(name = "workspace-tools-amd64", pin = "//third_party/workspace-tools:pin_amd64.json")
+workspace_tools.archive(name = "workspace-tools-arm64", pin = "//third_party/workspace-tools:pin_arm64.json")
+use_repo(
+    workspace_tools,
+    "workspace-tools-amd64",
+    "workspace-tools-arm64",
+)
+
 starlark_files = use_repo_rule("@linters_starlark_aarch64//:rules/starlark/discover.bzl", "starlark_files_repo")
 starlark_files(name = "starlark_lint_files")
 

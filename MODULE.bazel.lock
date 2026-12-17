@@ -469,7 +469,7 @@
     },
     "//third_party/git:git-module-extension.bzl%git": {
       "general": {
-        "bzlTransitiveDigest": "vGDxXEw4Xz9LwFad88/bBeAVgBr/MJNkx2QqEbjDnRE=",
+        "bzlTransitiveDigest": "MRK3fqHJeJX4pBa7spb1AslG0kAdmVQRbF1cRQWWrUQ=",
         "usagesDigest": "yxqJZV0fX2umaIIZkk92zQWSsSQgHG5AEKdPMDRepN8=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -661,6 +661,27 @@
             "repoRuleId": "@@//third_party/starlark-go:starlark-go-module-extension.bzl%_starlark_go_archive",
             "attributes": {
               "pin": "@@//third_party/starlark-go:pin.json"
+            }
+          }
+        }
+      }
+    },
+    "//third_party/workspace-tools:workspace-tools-module-extension.bzl%workspace_tools": {
+      "general": {
+        "bzlTransitiveDigest": "Z57qCQRkQ0vyKOi+tWKA1i72B9wbhrZgp8f9wOpkCQU=",
+        "usagesDigest": "or3InxfDvaHNNSkCPADX9FTCsjvPAkGZBKivhgfTsWI=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "workspace-tools-amd64": {
+            "repoRuleId": "@@//third_party/workspace-tools:workspace-tools-module-extension.bzl%_workspace_tools_archive",
+            "attributes": {
+              "pin": "@@//third_party/workspace-tools:pin_amd64.json"
+            }
+          },
+          "workspace-tools-arm64": {
+            "repoRuleId": "@@//third_party/workspace-tools:workspace-tools-module-extension.bzl%_workspace_tools_archive",
+            "attributes": {
+              "pin": "@@//third_party/workspace-tools:pin_arm64.json"
             }
           }
         }

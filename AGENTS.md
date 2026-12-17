@@ -18,3 +18,17 @@ image layers (the mount test also stages and mounts plugins/config) and run
 them under `bwrap`, so they need `bwrap` plus unprivileged user namespaces on a
 linux/aarch64 host. When validating host state, run CI with `--nocache_test_results` so a
 cached pass cannot mask a broken host.
+
+## Provenance, releases, and publish
+
+- `workspace_status` and `publish` come from the pinned shared
+  `workspace-tools` `v0.1.1` archives under `third_party/workspace-tools/`;
+  bootstrap with
+  `bazel build --workspace_status_command=/bin/true //third_party/workspace-tools:workspace_status`
+  after checkout.
+- Default builds are unstamped (`GIT_TAG=v0.0.0`, 40-zero commit). Stamped
+  builds use `--config=release` (strict preflight: clean tree, branch `main`,
+  annotated `vX.Y.Z` tag at HEAD, and all remotes synced at the tag and `main`).
+- `//:publish` wraps the pinned strict `publish` binary. Harness has no release
+  tag yet, so `bazel run //:publish` is expected to fail the strict tag
+  preflight; never fake a tag or bypass the checks.

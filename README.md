@@ -36,6 +36,36 @@ The release deployment tar is built at
 `//:harness_opencode_arm64_deployment`; see `deploy/README.md` for its layout,
 deploy binary contract, and host paths.
 
+## Workspace tools and releases
+
+`third_party/workspace-tools/` pins the shared `workspace-tools` `v0.1.1`
+release archives (`pin_amd64.json`, `pin_arm64.json`, SHA-256 verified) and
+materializes the matching host-architecture `workspace_status` and `publish`
+binaries at `bazel-bin/third_party/workspace-tools/`.
+
+Bootstrap the workspace status tool once after checkout (it is a generated
+Bazel output, not checked in):
+
+```sh
+bazel build --workspace_status_command=/bin/true //third_party/workspace-tools:workspace_status
+```
+
+Default builds emit placeholder provenance (`GIT_TAG=v0.0.0` and a 40-zero
+commit) in `BUILD-INFO.txt`. Strict release stamping requires a clean tree on
+branch `main`, an annotated `vX.Y.Z` tag at HEAD, and matching `main` and tag
+refs on every configured remote:
+
+```sh
+bazel build --config=release //:harness_opencode_arm64_deployment
+```
+
+`bazel run //:publish` runs the pinned strict `publish` tool over the release
+archives. It verifies provenance and target freshness before copying versioned
+archives to `~/Downloads` and printing SHA-256 checksums. Harness currently has
+no release tag, so this command is expected to fail the strict tag preflight
+until a release tag is created and pushed to all remotes; do not fake a tag or
+bypass the preflight.
+
 `//core:opencode_image_test` and `//core:opencode_mount_test` need `bwrap` and
 unprivileged user namespaces on a linux/aarch64 host; CI validating host state
 should pass `--nocache_test_results`.
