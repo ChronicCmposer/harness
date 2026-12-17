@@ -284,3 +284,15 @@ oci_load(
     repo_tags = ["harness/deepseek-harness:latest"],
 )
 
+filegroup(
+    name = "opencode_image_tar_file",
+    srcs = [":opencode_tarball"],
+    output_group = "tarball",
+)
+
+filegroup(
+    name = "harness_image_tar_file",
+    srcs = [":harness_tarball"],
+    output_group = "tarball",
+)
+

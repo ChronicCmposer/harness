@@ -7,19 +7,19 @@ release `20261201`.
 ## License
 
 CPython is distributed under the PSF License Agreement. The full text is in
-`LICENSE`, extracted verbatim from `python/lib/python3.15/LICENSE.txt` inside
-the pinned archive.
+`LICENSE`, extracted verbatim from `python/install/lib/python3.15/LICENSE.txt`
+inside the pinned archive.
 
 ## Bundled components
 
-The extracted tree is a complete, relocatable CPython install. It includes the
-CPython standard library, the CPython license text at
-`lib/python3.15/LICENSE.txt`, and a bundled `pip` with its vendored
-dependencies. Those vendored components carry their own license files inside
-the extracted tree, for example under
-`lib/python3.15/site-packages/pip-*.dist-info/licenses/` and
-`lib/python3.15/site-packages/pip/_vendor/**/LICENSE*`. Upstream is
-authoritative for those terms.
+The upstream archive is a complete, relocatable CPython install. It contains
+the CPython standard library, the CPython license text at
+`lib/python3.15/LICENSE.txt`, and an upstream `pip` with its vendored
+dependencies (with their own license files in the archive's site-packages
+metadata and vendor directories). This package prunes `site-packages` and
+`ensurepip` and does not expose or package that upstream `pip`/vendored content
+or its license files in the runtime or image. Upstream is authoritative for
+those terms.
 
 The `musl-lto+static-full` interpreter is statically linked against musl libc
 and statically embeds third-party code:
@@ -31,11 +31,11 @@ and statically embeds third-party code:
 - libmpdec
 - libffi
 
-In addition, Tcl/Tk support files are included in the selected install tree
-under `lib/` (`tcl9/`, `tcl9.0/`, `tk9.0/`, `itcl4.3.8/`, and
-`thread3.0.6/`).
+In addition, Tcl/Tk support files are present under `lib/` in the fetched tree
+(`tcl9/`, `tcl9.0/`, `tk9.0/`, `itcl4.3.8/`, and `thread3.0.6/`), but they are
+not packaged in the image.
 
-The shipped `lib/python3.15/LICENSE.txt` contains no license text for those
+The upstream `lib/python3.15/LICENSE.txt` contains no license text for those
 components, so the archive does not carry their licenses. Their license terms
 are upstream's and must be consulted from the respective projects or from
 python-build-standalone's release licensing information; vendor them separately

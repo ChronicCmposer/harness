@@ -164,7 +164,15 @@ use_repo(bazelisk, "bazelisk_linux_aarch64")
 
 toolchain = use_extension("@llvm//extensions:toolchain.bzl", "toolchain")
 use_repo(toolchain, "llvm_toolchains")
+llvm_toolchain_minimal = use_extension(
+    "@llvm//extensions:llvm_toolchain_minimal.bzl",
+    "llvm_toolchain_minimal",
+)
+use_repo(
+    llvm_toolchain_minimal,
+    "llvm-toolchain-minimal-linux-arm64",
+)
 register_toolchains("@llvm_toolchains//:linux_aarch64_to_linux_aarch64")
 register_toolchains("@default_rust_toolchains//rustc:default_linux_aarch64_to_non_bpf_targets_1_92_0")
 
-register_toolchains("//toolchains:python_3_15_2_linux_aarch64_gnu_toolchain")
+register_toolchains("//toolchains:python_3_15_2_linux_aarch64_musl_toolchain")

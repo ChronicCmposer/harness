@@ -49,6 +49,7 @@ third_party_verify_all(
         "miniz_oxide": {"skip": True},
         "rust": {"skip": True},
         "tar": {"skip": True},
+        "llvm-strip": {"skip": True},
     },
 )
 

@@ -2,24 +2,33 @@ CPython 3.15.2 is licensed under the PSF License Agreement (see LICENSE).
 
 This package pins a prebuilt binary distribution produced by astral-sh/python-build-standalone.
 
-Project:        https://github.com/astral-sh/python-build-standalone
-Release:        20261201
-CPython:        3.15.2
-Archive:        https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.15.2+20261201-aarch64-unknown-linux-musl-lto+static-full.tar.zst
-SHA-256:        b8be56e2d2f68caff135343c71e856115d3740211abcbd95296284ce4a7a2433
-Interpreter:    bin/python3.15 (ELF aarch64, statically linked, musl)
-Binary SHA-256: 645150b284c15771ef33759501d60346d867fdd24550bd7e38ffd0d9a7c1557f
+Project:                 https://github.com/astral-sh/python-build-standalone
+Release:                 20261201
+CPython:                 3.15.2
+Archive:                 https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.15.2+20261201-aarch64-unknown-linux-musl-lto+static-full.tar.zst
+SHA-256:                 b8be56e2d2f68caff135343c71e856115d3740211abcbd95296284ce4a7a2433
+Interpreter:             bin/python3.15 (ELF aarch64, statically linked, musl)
+Binary SHA-256:          645150b284c15771ef33759501d60346d867fdd24550bd7e38ffd0d9a7c1557f
+Stripped binary SHA-256: 54b42cb1cbdcb2ae625c5c25b84b01aa878c12f009d38e46da84ffba40e09dc5
 
 The archive is fetched at build time and verified against the pinned SHA-256;
 it is not committed to this repository. The extracted interpreter is verified
-against the pinned binary SHA-256. The whole relocatable install tree is
-exposed to Bazel; the interpreter is bin/python3.15.
+against the pinned upstream binary SHA-256, then stripped with
+//third_party/llvm-strip:strip --strip-all and verified against the pinned
+stripped binary SHA-256.
 
-LICENSE is extracted verbatim from python/lib/python3.15/LICENSE.txt in that
-archive.
+This package exposes only the trimmed runtime targets
+(//third_party/cpython:interpreter, :runtime_files, :stdlib, and
+:cpython_runtime_tar). The fetched standard library is pruned to the Option C
+allowlist, and the image packages only /usr/bin/python3.15 and
+/usr/lib/python3.15/...; upstream pip/site-packages and Tcl/Tk support files
+are not packaged.
+
+LICENSE is extracted verbatim from python/install/lib/python3.15/LICENSE.txt in
+that archive.
 
 The interpreter statically links musl libc and embeds OpenSSL, zlib, expat,
-libmpdec, and libffi. The selected install tree also contains Tcl/Tk support
-files; the archive's LICENSE.txt does not contain their license texts, so
-consult those upstream projects or python-build-standalone's release licensing
-information. See THIRD_PARTY_NOTICES.md for details.
+libmpdec, and libffi. The archive's LICENSE.txt does not contain license texts
+for Tcl/Tk support files, so consult those upstream projects or
+python-build-standalone's release licensing information. See
+THIRD_PARTY_NOTICES.md for details.

@@ -362,7 +362,7 @@
     },
     "//third_party/cpython:cpython-module-extension.bzl%cpython": {
       "general": {
-        "bzlTransitiveDigest": "8pTrV4I56cA+dkT1e79DomUNAw+lzT+YvFJ2bPFDzDw=",
+        "bzlTransitiveDigest": "/9BW19MuevcC2gED0q+7Uz1fb3usG8A+qYkmEWqWMP0=",
         "usagesDigest": "AjUuJQSehAUVc8R7eqBYdHmd8y8wq4mF5q6WXqk1SEw=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -469,7 +469,7 @@
     },
     "//third_party/git:git-module-extension.bzl%git": {
       "general": {
-        "bzlTransitiveDigest": "MRK3fqHJeJX4pBa7spb1AslG0kAdmVQRbF1cRQWWrUQ=",
+        "bzlTransitiveDigest": "gRBxbZhQ1iPUfo3NJkCa23D8CyOsBOYLXj6tWJWEbls=",
         "usagesDigest": "yxqJZV0fX2umaIIZkk92zQWSsSQgHG5AEKdPMDRepN8=",
         "recordedInputs": [],
         "generatedRepoSpecs": {

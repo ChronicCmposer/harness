@@ -7,5 +7,6 @@
   "asset": "cpython-3.15.2+20261201-aarch64-unknown-linux-musl-lto+static-full.tar.zst",
   "binary": "python3.15",
   "binary_sha256": "645150b284c15771ef33759501d60346d867fdd24550bd7e38ffd0d9a7c1557f",
+  "stripped_binary_sha256": "54b42cb1cbdcb2ae625c5c25b84b01aa878c12f009d38e46da84ffba40e09dc5",
   "strip_prefix": "python/install"
 }

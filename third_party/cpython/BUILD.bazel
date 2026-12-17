@@ -32,16 +32,6 @@ unsupported_platform(
 )
 
 alias(
-    name = "cpython",
-    actual = select({
-        ":linux_aarch64": "@cpython//:cpython",
-        "//conditions:default": ":unsupported_platform",
-    }),
-    tags = ["manual"],
-    visibility = ["//visibility:public"],
-)
-
-alias(
     name = "interpreter",
     actual = select({
         ":linux_aarch64": "@cpython//:interpreter",
@@ -71,21 +61,10 @@ alias(
     visibility = ["//visibility:public"],
 )
 
-alias(
-    name = "check",
-    actual = select({
-        ":linux_aarch64": "@cpython//:version_check",
-        "//conditions:default": ":unsupported_platform",
-    }),
-    tags = ["manual"],
-    visibility = ["//visibility:public"],
-)
-
-
 pkg_files(
     name = "interpreter_pkg",
     srcs = [":interpreter"],
-    prefix = "opt/cpython/bin",
+    prefix = "usr/bin",
     attributes = pkg_attributes(mode = "0755"),
     visibility = ["//visibility:public"],
 )
@@ -93,7 +72,7 @@ pkg_files(
 pkg_files(
     name = "stdlib_pkg",
     srcs = [":stdlib"],
-    prefix = "opt/cpython/lib/python3.15",
+    prefix = "usr/lib/python3.15",
     strip_prefix = strip_prefix.from_root("lib/python3.15"),
     attributes = pkg_attributes(mode = "0644"),
     visibility = ["//visibility:public"],

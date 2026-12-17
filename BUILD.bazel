@@ -2,12 +2,6 @@ load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
 load("//rules:publish.bzl", "publish")
 load("//rules:build_info.bzl", "build_info")
 
-filegroup(
-    name = "harness_opencode_arm64_deployment_files",
-    srcs = ["//core:opencode_tarball"],
-    output_group = "tarball",
-)
-
 build_info(
     name = "harness_opencode_arm64_deployment_build_info",
     out = "BUILD-INFO.txt",
@@ -26,6 +20,8 @@ pkg_tar(
         "//plugins/opencode/magic-context:magic_context_plugin_archive": "plugins/magic-context.tar.gz",
         "//core:direnv.toml": "config/direnv/direnv.toml",
         "//plugins/opencode/magic-context:magic-context.jsonc": "config/cortexkit/magic-context.jsonc",
+        "//core:opencode_image_tar_file": "opencode-container.tar",
+        "//core:harness_image_tar_file": "deepseek-harness-container.tar",
     },
     mode = "0644",
     modes = {
@@ -33,7 +29,6 @@ pkg_tar(
     },
     srcs = [
         ":harness_opencode_arm64_deployment_build_info",
-        ":harness_opencode_arm64_deployment_files",
     ],
 )
 

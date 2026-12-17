@@ -29,6 +29,7 @@ cached pass cannot mask a broken host.
 - Default builds are unstamped (`GIT_TAG=v0.0.0`, 40-zero commit). Stamped
   builds use `--config=release` (strict preflight: clean tree, branch `main`,
   annotated `vX.Y.Z` tag at HEAD, and all remotes synced at the tag and `main`).
-- `//:publish` wraps the pinned strict `publish` binary. Harness has no release
-  tag yet, so `bazel run //:publish` is expected to fail the strict tag
-  preflight; never fake a tag or bypass the checks.
+- `//:publish` wraps the pinned strict `publish` binary. The planned release
+  state for the commit containing this work is an annotated `v0.1.0` tag on
+  `main`, with `main` and the tag pushed to all configured remotes. Publish
+  preflight expects that tag state; never fake a tag or bypass the checks.

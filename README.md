@@ -61,10 +61,10 @@ bazel build --config=release //:harness_opencode_arm64_deployment
 
 `bazel run //:publish` runs the pinned strict `publish` tool over the release
 archives. It verifies provenance and target freshness before copying versioned
-archives to `~/Downloads` and printing SHA-256 checksums. Harness currently has
-no release tag, so this command is expected to fail the strict tag preflight
-until a release tag is created and pushed to all remotes; do not fake a tag or
-bypass the preflight.
+archives to `~/Downloads` and printing SHA-256 checksums. The planned release
+state for the commit containing this work is an annotated `v0.1.0` tag on
+`main` with `main` and the tag pushed to all configured remotes. Publish
+preflight expects that tag state; do not fake a tag or bypass the preflight.
 
 `//core:opencode_image_test` and `//core:opencode_mount_test` need `bwrap` and
 unprivileged user namespaces on a linux/aarch64 host; CI validating host state

@@ -246,7 +246,7 @@ console.log("RESOLUTION=" + fs.existsSync("/data/models/.pooling-metadata/6f1b7d
 	// DeepSeek tokenizer runs from the mounted plugin using the image's CPython.
 	tokenizerOut, tokenizerErr := runMountedWithInput("Hello, DeepSeek!\n",
 		"--setenv", "PYTHONDONTWRITEBYTECODE", "1",
-		"/opt/cpython/bin/python3.15", "/config/opencode/plugins/count-deepseek-tokens/count_tokens.py")
+		"/usr/bin/python3.15", "/config/opencode/plugins/count-deepseek-tokens/count_tokens.py")
 	if tokenizerErr != nil {
 		t.Fatalf("mounted DeepSeek tokenizer failed (err=%v): %s", tokenizerErr, tokenizerOut)
 	}

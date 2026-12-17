@@ -30,7 +30,7 @@
 //     repaired by re-running the entrypoint.
 //  9. Version: /bin/opencode --version reports opencode v2.4.5.
 //  10. Direnv: /bin/direnv version reports 2.37.1.
-//  11. CPython: /opt/cpython/bin/python3.15 reports Python 3.15.
+//  11. CPython: /usr/bin/python3.15 reports Python 3.15.
 //
 // bwrap needs user namespaces and mount privileges, which the Bazel sandbox
 // can deny, so this target is tagged no-sandbox/local and gated to
@@ -109,8 +109,8 @@ func TestOpencodeImage(t *testing.T) {
 		}
 	}
 
-	if _, err := os.Stat(filepath.Join(root, "opt/cpython/bin/python3.15")); err != nil {
-		t.Fatalf("CPython runtime /opt/cpython/bin/python3.15 is missing from the image: %v", err)
+	if _, err := os.Stat(filepath.Join(root, "usr/bin/python3.15")); err != nil {
+		t.Fatalf("CPython runtime /usr/bin/python3.15 is missing from the image: %v", err)
 	}
 
 	direnvInfo, err := os.Stat(filepath.Join(root, "bin/direnv"))
@@ -218,9 +218,9 @@ func TestOpencodeImage(t *testing.T) {
 		t.Fatalf("/bin/direnv version = %q, want 2.37.1 (err=%v)", got, direnvErr)
 	}
 
-	pythonOut, pythonErr := runBwrap(t, root, "/opt/cpython/bin/python3.15", "--version")
+	pythonOut, pythonErr := runBwrap(t, root, "/usr/bin/python3.15", "--version")
 	if !pythonRe.MatchString(pythonOut) {
-		t.Fatalf("/opt/cpython/bin/python3.15 --version did not report Python 3.15 (err=%v): %s", pythonErr, pythonOut)
+		t.Fatalf("/usr/bin/python3.15 --version did not report Python 3.15 (err=%v): %s", pythonErr, pythonOut)
 	}
 
 	t.Logf("image smoke test passed: %s", versionRe.FindString(versionOut))

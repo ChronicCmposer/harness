@@ -2,7 +2,7 @@ import { open } from "node:fs/promises"
 import path from "node:path"
 import { tool, type Plugin } from "@opencode-ai/plugin"
 
-const DEFAULT_PYTHON = "/opt/cpython/bin/python3.15"
+const DEFAULT_PYTHON = "/usr/bin/python3.15"
 const DEFAULT_SCRIPT = "/config/opencode/plugins/count-deepseek-tokens/count_tokens.py"
 const TIMEOUT_MS = 300_000
 const STDERR_METADATA_LIMIT = 4_000

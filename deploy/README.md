@@ -21,7 +21,8 @@ contains:
 | `plugins/magic-context.tar.gz` | `0644` | Plugin archive (includes model and onnxruntime-node) |
 | `config/direnv/direnv.toml` | `0644` | Direnv config (source `core/direnv.toml`) |
 | `config/cortexkit/magic-context.jsonc` | `0644` | Magic Context config |
-| `tarball.tar` | `0644` | The opencode OCI image tarball |
+| `opencode-container.tar` | `0644` | The OpenCode OCI image tarball |
+| `deepseek-harness-container.tar` | `0644` | The DeepSeek Harness OCI image tarball |
 | `BUILD-INFO.txt` | `0644` | Build provenance metadata |
 
 Each plugin archive is root-relative: entries such as `index.ts` sit at the
