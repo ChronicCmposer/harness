@@ -1,0 +1,10 @@
+{
+  "name": "yt-dlp",
+  "version": "2026.12.12",
+  "upstream": "https://files.pythonhosted.org/packages/70/4b/123639aafe53ea7809ab37f48ffbaaa455335aa519f48d1bc255119a684b/yt_dlp-2026.12.12.tar.gz",
+  "sha256": "972667be758bdcecc53a45bd8cadd16b90f36acc8d8e3678bda3edbb7fe44b0a",
+  "owner_repo": "yt-dlp/yt-dlp",
+  "asset": "yt_dlp-2026.12.12.tar.gz",
+  "strip_prefix": "yt_dlp-2026.12.12",
+  "source_only": true
+}

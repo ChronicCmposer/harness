@@ -1,0 +1,38 @@
+{
+  "kind": "youtube#videoListResponse",
+  "etag": "synth-published-premiere-1",
+  "pageInfo": {
+    "totalResults": 1,
+    "resultsPerPage": 1
+  },
+  "items": [
+    {
+      "kind": "youtube#video",
+      "etag": "synth-published-premiere",
+      "id": "SYNTH000073",
+      "snippet": {
+        "publishedAt": "2025-04-20T19:00:00Z",
+        "channelId": "UCSYNTH000000000000073",
+        "title": "Synthetic Premiered Video",
+        "description": "publishedAt reflects the premiere/scheduled time; the video was uploaded earlier.",
+        "channelTitle": "Synthetic Channel Kappa",
+        "liveBroadcastContent": "none"
+      },
+      "contentDetails": {
+        "duration": "PT1H2M"
+      },
+      "statistics": {
+        "viewCount": "50000"
+      },
+      "status": {
+        "uploadStatus": "processed",
+        "privacyStatus": "public"
+      },
+      "liveStreamingDetails": {
+        "actualStartTime": "2025-04-20T19:00:05Z",
+        "actualEndTime": "2025-04-20T20:02:05Z",
+        "scheduledStartTime": "2025-04-20T19:00:00Z"
+      }
+    }
+  ]
+}

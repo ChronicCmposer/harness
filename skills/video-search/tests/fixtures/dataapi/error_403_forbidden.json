@@ -1,0 +1,14 @@
+{
+  "error": {
+    "code": 403,
+    "message": "The request is not properly authorized.",
+    "errors": [
+      {
+        "message": "Forbidden",
+        "domain": "youtube.header",
+        "reason": "forbidden"
+      }
+    ],
+    "status": "PERMISSION_DENIED"
+  }
+}

@@ -6,12 +6,16 @@ A minimal Bazel 9 C++ project using bzlmod.
 
 | Path | Purpose |
 | --- | --- |
-| `core/` | Core library, image/rootfs build, and tests |
-| `deploy/` | Deployment staging binary, README, and release packaging |
+| `agents/` | OpenCode Assistant Agent definition (`assistant.md`) |
+| `core/` | Core library, OpenCode/Playwright image and rootfs builds, wrappers, and tests |
+| `deploy/` | Deployment staging binary, README, credentials/systemd staging, and release packaging |
 | `plugins/` | Plugin sources, per-plugin archives, and `plugins_index` |
 | `rules/` | Repo-local Bazel rules (`deploy_binary`, `plugin_index`, `publish`, `build_info`) |
-| `third_party/` | Vendored source code and third-party integration points |
+| `skills/` | Selected OpenCode skills and their runtime packaging |
+| `systemd/` | `harness-opencode.service` and `harness-playwright.service` units |
+| `third_party/` | Vendored source code and third-party integration points (including pinned `brave-search-mcp`, `playwright`, `playwright-browser`, and `yt-dlp`) |
 | `tools/` | Developer scripts, plugin index, build info, and verification tooling |
+| `docs/` | Migration inventory (`opencode-config-migration.md`) and defect logs |
 
 ## Prerequisites
 
@@ -35,7 +39,18 @@ bazel run //tools:verify
 The release deployment tars are built at
 `//:harness_opencode_arm64_deployment` and
 `//:harness_deepseek_arm64_deployment`; see `deploy/README.md` for each
-archive's layout, deploy binary contract, and host paths.
+archive's layout, deploy binary contract, systemd/credential staging, preflight
+checks, and host paths. See `docs/opencode-config-migration.md` for the global
+config inventory, migration/omission decisions, runtime/secrets contract, and
+known limitations.
+
+Targeted runtime checks:
+
+```sh
+bazel test //deploy:deploy_test --nocache_test_results
+bazel test //core:opencode_mount_test //core:opencode_image_test //core:playwright_image_test --nocache_test_results
+bazel test //third_party/brave-search-mcp:runtime_test //third_party:third_party_verification --nocache_test_results
+```
 
 ## Workspace tools and releases
 
@@ -60,16 +75,26 @@ refs on every configured remote:
 bazel build --config=release //:harness_opencode_arm64_deployment //:harness_deepseek_arm64_deployment
 ```
 
-`bazel run //:publish` runs the pinned strict `publish` tool over both
-deployment archives. It verifies provenance and target freshness before
-copying versioned archives to `~/Downloads` and printing SHA-256 checksums.
-The planned release state for the commit containing this work is an annotated
-`v0.2.0` tag on `main`, with `main` and the tag pushed to all configured
-remotes. Publish preflight expects that tag state; do not fake a tag or bypass
-the preflight.
+The canonical release publish invocation is:
 
-`//core:opencode_image_test` and `//core:opencode_mount_test` need `bwrap` and
-unprivileged user namespaces on a linux/aarch64 host; CI validating host state
+```sh
+bazel run --config=release //:publish
+```
+
+`//:publish` runs the pinned strict `publish` tool over both deployment
+archives. It verifies provenance and target freshness before copying versioned
+archives to `~/Downloads` and printing SHA-256 checksums. Plain
+`bazel run //:publish` uses the default build configuration, which is
+unstamped (`GIT_TAG=v0.0.0` and a 40-zero commit); it can publish an unstamped
+artifact and must not be used as the release invocation. The release state
+for this commit is an annotated `v0.2.0` tag on `main`, with `main` and the
+tag pushed to all configured remotes. Publish preflight expects that tag
+state; do not fake a tag or bypass the preflight.
+
+`//core:opencode_image_test`, `//core:opencode_mount_test`, and
+`//core:playwright_image_test` need `bwrap` and unprivileged user namespaces on
+a linux/aarch64 host; the mount test also stages the real config/plugins/units
+through `deploy` with shimmed `ctr`/`systemd-creds`. CI validating host state
 should pass `--nocache_test_results`.
 
 The project is bzlmod-only; there is no `WORKSPACE` file. Add external

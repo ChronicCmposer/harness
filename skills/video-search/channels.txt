@@ -1,0 +1,98 @@
+# video-search channel list
+# grammar: <channel_id> <tag>...   # <name> — added <YYYY-MM-DD> from <slug>
+# a line starting with '#' is a comment; the comment part starts at the first
+# whitespace-preceded '#'. Tags are lowercase and never start with '#'.
+# Tags are matched token-for-token against the job term set (design §4.1 source 3).
+UC33n-zWRgO613Qwt4TQx6LQ lean theorem formal verification proof  # Lean FRO — added 2026-11-17 from seed
+UCSp-OaMpsO8K0KkOqyBl7_w rust programming language systems  # Let's Get Rusty — added 2026-11-17 from seed
+UCkQX1tChV7Z7l1LFF4L9j_g software engineering architecture ai  # InfoQ — added 2026-11-17 from seed
+UCLKPca3kwwd-B59HNr-_lvA ai llm agents engineering software trend 2026 future  # AI Engineer — added 2026-11-17 from seed
+UCtYLUTtgS3k1Fg4y5tAhLbw machine learning statistics data science  # StatQuest — added 2026-11-17 from seed
+UCYO_jab_esuFRV4b17AJtAw math mathematics neural networks linear algebra  # 3Blue1Brown — added 2026-11-17 from seed
+UCwG9512Wm7jSS6Iqshz4Dpg programming languages compilers formal verification clang compiler llvm love  # ACM SIGPLAN — added 2026-11-17 from seed
+UCT-nPlVzJI-ccQXlxjSvJmw aws cloud serverless  # AWS Developers — added 2026-11-17 from seed
+UC9rJrMVgcXTfa8xuMnbhAEA ai llm news  # Pivot to AI — added 2026-11-17 from seed
+UCzIiBGCjhGMf24i1C-skgEw audio digital analog conversion dac  # HiFi Huff  — added 2026-11-18 from boundary-between-digital-and-analog-audio-tech
+UCq45fRHZ3xQPYryZl_Z_r0A audio digital analog conversion dac  # Hi-Fi Riff — added 2026-11-18 from boundary-between-digital-and-analog-audio-tech
+UCtdbv230MIk87uoXTkYqsnA audio digital analog conversion dac  # Midi-Fi — added 2026-11-18 from boundary-between-digital-and-analog-audio-tech
+UCnXGgtaGLaY-xsKYgndyuAQ audio digital analog conversion dac  # Old Guy Hifi — added 2026-11-18 from boundary-between-digital-and-analog-audio-tech
+UC6mzA8J7n0ylf0RnDpj-vrg audio digital analog conversion dac  # Paul McGowan, PS Audio — added 2026-11-18 from boundary-between-digital-and-analog-audio-tech
+UCWhYtUlSiWO-ICraVUiRiEQ audio digital analog conversion dac  # The Forgotten Signal — added 2026-11-18 from boundary-between-digital-and-analog-audio-tech
+UC9EqdhwdpmxZxzNxEC42FOg audio digital analog conversion dac  # Amplify Audio Reviews — added 2026-11-18 from boundary-between-digital-and-analog-audio-tech
+UCr_y-inCFaUvSK5JJqDRS8g audio digital analog conversion dac  # Consumer Tech Check — added 2026-11-18 from boundary-between-digital-and-analog-audio-tech
+UC5_Bn0xo_AWm-QodRfzdGXA audio digital analog conversion dac  # SON HD SALON PRIVE — added 2026-11-18 from boundary-between-digital-and-analog-audio-tech
+UCwx6RzMckmZrdI54NfeCarw audio digital analog conversion dac  # Prime Legit Reviews — added 2026-11-18 from boundary-between-digital-and-analog-audio-tech
+UCAY9R1d26HSDsMRLFujpfdQ audio digital analog conversion dac  # Integrated Software Technologies — added 2026-11-18 from boundary-between-digital-and-analog-audio-tech
+UCXCXxhRVYvBOX45_gxr0iHA audio digital analog conversion dac  # CROW HILL — added 2026-11-18 from boundary-between-digital-and-analog-audio-tech
+UCL4LlnayiiGpiHKVcYPA5DA audio digital analog conversion dac  # True Gadget — added 2026-11-18 from boundary-between-digital-and-analog-audio-tech
+UC8F6V02LJE74Ms3TGmPXsEQ audio digital analog conversion dac  # ふぐみかんラヂオ — added 2026-11-18 from boundary-between-digital-and-analog-audio-tech
+UCBT2VwD3DRFgny7YADQjlEg audio digital analog conversion dac  # My Audio Test — added 2026-11-18 from boundary-between-digital-and-analog-audio-tech
+UCVtYo5Gjso0bHAezHGH0BIQ audio digital analog conversion dac  # iiWi Reviews — added 2026-11-18 from boundary-between-digital-and-analog-audio-tech
+UClEhO-4_6xzQ_Y9Xo22KGjA piano jazz standard top down  # Piano With Jonny — added 2026-11-18 from top-down-piano-jazz-standards
+UCBM_LYIHVYhz6GuYz14Durw piano jazz standard top down  # Pierre Piscitelli — added 2026-11-18 from top-down-piano-jazz-standards
+UCDse7eSUwLfHgfddehWWVhA piano jazz standard top down  # The Sound Kitchen — added 2026-11-18 from top-down-piano-jazz-standards
+UCZWqaBf6VLuD0cSKF4cukPg piano jazz standard top down  # London Contemporary School of Piano — added 2026-11-18 from top-down-piano-jazz-standards
+UCHvCvXWBSo9PBBfGFcjL2wQ piano jazz standard top down  # Christian Fuchs — added 2026-11-18 from top-down-piano-jazz-standards
+UCBCch4Wd-JAuyURvmmA1oyQ piano jazz standard top down  # mDecks Music – Piano & Harmony Tutorials — added 2026-11-18 from top-down-piano-jazz-standards
+UCqYNl8xkpytJtxKzxiQkw7g piano jazz standard top down  # Pamela York — added 2026-11-18 from top-down-piano-jazz-standards
+UCjnYCUIym8wNRjLtZCc6gNg true crime documentary case story  # Dr Insanity — added 2026-11-18 from true-crime
+UChRH-kn7h8L45CFIEFc-jWA true crime documentary case story  # The Black File — added 2026-11-18 from true-crime
+UC7htuVs06oduI3xSfTdcxPA true crime documentary case story  # 48 Hours — added 2026-11-18 from true-crime
+UCiciOsypkXcqSFqSPd-NRVA true crime documentary case story  # Kallmekris — added 2026-11-18 from true-crime
+UCmgpjm53OGZd8a2z859a9vw true crime documentary case story  # True Crime Fix — added 2026-11-18 from true-crime
+UCz8K1occVvDTYDfFo7N5EZw true crime documentary case story  # Law&Crime Network — added 2026-11-18 from true-crime
+UCNIFiHaLZkYASaWDdkC1njg true crime documentary case story  # A&E — added 2026-11-18 from true-crime
+UCiE86yS_VM7qjiICqRPmwLQ true crime documentary case story  # Scary Mysteries — added 2026-11-18 from true-crime
+UCgUfJoPtkt7-RiiuYh4vmGA token llm  # Kai — added 2026-11-19 from tokens
+UCkVfrGwV-iG9bSsgCbrNPxQ token llm  # Better Stack — added 2026-11-19 from tokens
+UCOmjR-JVOshlZbUoQYOCxWg psychology interrogation body language  # Dr. G Explains — added 2026-11-19 from strategic-psychology-interrogation-psychotherapy
+UCtcZjqb3O-Z98E8_1wXX-_Q psychology interrogation confession  # Real Crime Psychology — added 2026-11-19 from strategic-psychology-interrogation-psychotherapy
+UC0f18JAAoGbO-OtYFNIUuZA psychology interrogation technique  # Mildly Curious — added 2026-11-19 from strategic-psychology-interrogation-psychotherapy
+UCtTqJA1bdG9N_n6HzZAFReg psychology interrogation technique  # Chill Dude Pro — added 2026-11-19 from strategic-psychology-interrogation-psychotherapy
+UCN3bMiv5b8-9VOkhfmolKeg psychology interrogation technique  # Cogstick — added 2026-11-19 from strategic-psychology-interrogation-psychotherapy
+UCEvwHkopKHHAbrc0IxB5glg psychology interrogation technique  # Inklist — added 2026-11-19 from strategic-psychology-interrogation-psychotherapy
+UCQoy-PDYQgUvqkxlorlNCdA psychology interrogation confession  # Controversial Crimes Media — added 2026-11-19 from strategic-psychology-interrogation-psychotherapy
+UCT6EdOwB-zSUd2jEl7wIUXw psychology interrogation confession  # Absolute Crime — added 2026-11-19 from strategic-psychology-interrogation-psychotherapy
+UCMBE8CgN3iRTw7yeyAXN4pw psychology interrogation deception  # Dormant cases — added 2026-11-19 from strategic-psychology-interrogation-psychotherapy
+UCN21JQr6neDmAVyLd0zs9tA psychotherapy trauma  # Developmental Trauma — added 2026-11-19 from strategic-psychology-interrogation-psychotherapy
+UCWl13LiWwV5UjorHquGH8Yg ytp remix youtube poop  # Balamander Scrambleton — added 2026-11-20 from ytp-remix
+UCHUcU1A9KhO9Sf4-8E5-ArA ytp remix youtube poop  # PAW YTP — added 2026-11-20 from ytp-remix
+UCPd46rZJF4uDUfHWwxtlsQg ytp remix youtube poop  # DaThings — added 2026-11-20 from ytp-remix
+UCR4ZfzZgoEfSXbZtHfkqPsQ ytp remix youtube poop  # ytp pawtoon — added 2026-11-20 from ytp-remix
+UCFdnm2c7cmj1e3Xlnz7iZYg ytp remix youtube poop  # Bamboo Studio — added 2026-11-20 from ytp-remix
+UCgEGoXgYf1f7IsLuMmslOXQ ytp remix youtube poop  # Kiki Ash — added 2026-11-20 from ytp-remix
+UCzdWqORjO3yTA2RThcdiv1g ytp remix youtube poop  # Pichu's Fundamentals — added 2026-11-20 from ytp-remix
+UC4H0cmgTsb0E4xeBBtd7jaQ software engineering trend 2026 future  # Alex - a1crew — added 2026-11-20 from software-engineering-trends
+UCPbwhExawYrn9xxI21TFfyw software engineering trend 2026 future  # The Pragmatic Engineer — added 2026-11-20 from software-engineering-trends
+UC7zZ2-Q_oxbUaoMVL0z51wg software engineering trend 2026 future  # Sajjaad Khader — added 2026-11-20 from software-engineering-trends
+UChBI9ihBC13z07kXMUxIOKg software engineering trend 2026 future  # Paras Thakur — added 2026-11-20 from software-engineering-trends
+UCOZMPD9TMk0C4yipWBaPZ7w software engineering trend 2026 future  # Kushal Vijay — added 2026-11-20 from software-engineering-trends
+UCUGwVgtUewevtLvu7NaxVrw history lecture # Dr. Roy Casagranda — added 2026-11-23 from diverse-lecturers
+UC7q-GcHyjCHkTpXCUTLzy7Q philosophy lecture language # Philosophy Overdose — added 2026-11-23 from diverse-lecturers
+UCQi6-30wTMF7xbioD4h5h-g psychology lecture # GRCCtv — added 2026-11-23 from diverse-lecturers
+UC2N2VVLUDfpaQ-m_K91T7cA lecture philosophy history # Ergo — added 2026-11-23 from diverse-lecturers
+UC5--wS0Ljbin1TjWQX6eafA programming clang compiler llvm love  # bigboxSWE — added 2026-11-26 from c-programming-and-clang-compiler
+UCCikJ01yX5HENcTNKi0Emew programming clang compiler llvm love  # Gabe Sampson — added 2026-11-26 from c-programming-and-clang-compiler
+UC3ussjZgTCjUf7xF2h8sL6w programming clang compiler llvm love  # anitamaxcode — added 2026-11-26 from c-programming-and-clang-compiler
+UCGcmLuW-vextL3E-VMdSbuQ programming clang compiler llvm love  # notrobinnot — added 2026-11-26 from c-programming-and-clang-compiler
+UCMV3pzWIhJGLYzoHyxBjjNw interrogation police skilled interrogator detective confession psychology  # Law&Crime BodyCam — added 2026-12-02 from skilled-police-interrogators
+UCspoJk-Gco-OA0onwQPxC0g interrogation police skilled interrogator detective confession psychology  # The Crime Seen — added 2026-12-02 from skilled-police-interrogators
+UCZ1q3ZqXAFCvym4jrGozdRg video essay satirical comedic satire  # The Elephant Graveyard — added 2026-12-06 from satirical-comedic-video-essays
+UCy6Mn_nWPJi6uBGBpng0Wxg video essay satirical comedic satire  # Pentex Productions — added 2026-12-06 from satirical-comedic-video-essays
+UCBtRmjO0GicVjReaeo9-eBQ video essay satirical comedic satire  # Media Munchies — added 2026-12-06 from satirical-comedic-video-essays
+UCy-WuwJGiYpcBqkON-O3yRQ video essay satirical comedic satire  # fredster2000 — added 2026-12-06 from satirical-comedic-video-essays
+UC-mP1nlk0qOutA08zuQHORA video essay satirical comedic satire  # Patrick Cc: — added 2026-12-06 from satirical-comedic-video-essays
+UCi0wDDu2Kw_r6rcAXlYeLFQ video essay satirical comedic satire  # Joseph Fisher — added 2026-12-06 from satirical-comedic-video-essays
+UCKUm503onGg3NatpBtTWHkQ video essay satirical comedic satire  # Skip Intro — added 2026-12-06 from satirical-comedic-video-essays
+UC8rLcwA54BVLI66wGuyA6nw video essay satirical comedic satire  # Samuraibar — added 2026-12-06 from satirical-comedic-video-essays
+UCoV5rqQ-ZwLahX1Q0aEsneA interrogation psychology police confession technique  # STAYAWAKE - Crime & Psychology — added 2026-12-08 from police-interrogation-psychology
+UCkmMgYQqShA4khYZd-wqR7Q interrogation confession police psychology detective  # Red Case — added 2026-12-08 from police-interrogation-psychology
+UCleAIIK5r67k4ihjlAXR0dg interrogation confession police psychology detective  # SquadRoom Files — added 2026-12-08 from police-interrogation-psychology
+UCXbjVRbkuXFeFBdwVzQtleg bazel build internals skyframe action graph toolchain hermetic platform tooling # BazelCon — added 2026-12-12 from bazel-internals
+UCdw5gvKgRfOCAvc74HPM_-w bazel build remote execution internals graph toolchain hermetic platform tooling # EngFlow — added 2026-12-12 from bazel-internals
+UCI1Z201n-8OelkSg0DVOsng bazel nix build internals evaluation # Tweag — added 2026-12-12 from bazel-internals
+UCvClhveoEjokKIuBAsSjEwQ build tool gradle bazel dpe graph # Gradle — added 2026-12-12 from bazel-internals
+UCW9VUV2SeFUhfFRc6GCz2MQ rust compiler assembly memory ordering unsafe  # AI Edge Flow — added 2026-12-14 from rust-programming-language
+UCMXbTSH1NNrT2JnPpAXsm6g rust compiler assembly performance  # Stratumstack systems — added 2026-12-14 from rust-programming-language
+UCRtRst2DchsXJ_VCsskRnOg rust compiler mir codegen  # nihalpasham — added 2026-12-14 from rust-programming-language
+UCSu98W3wGxdbR8npshY-L-A rust compiler assembly codegen  # Step Into — added 2026-12-14 from rust-programming-language

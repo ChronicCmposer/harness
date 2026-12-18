@@ -86,6 +86,22 @@ cpython = use_extension("//third_party/cpython:cpython-module-extension.bzl", "c
 cpython.archive(name = "cpython")
 use_repo(cpython, "cpython")
 
+yt_dlp = use_extension("//third_party/yt-dlp:yt-dlp-module-extension.bzl", "yt_dlp")
+yt_dlp.archive(name = "yt_dlp")
+use_repo(yt_dlp, "yt_dlp")
+
+brave_search_mcp = use_extension("//third_party/brave-search-mcp:brave-search-mcp-module-extension.bzl", "brave_search_mcp")
+brave_search_mcp.archive(name = "brave_search_mcp")
+use_repo(brave_search_mcp, "brave_search_mcp")
+
+playwright = use_extension("//third_party/playwright:playwright-module-extension.bzl", "playwright")
+playwright.archive(name = "playwright")
+use_repo(playwright, "playwright")
+
+playwright_browser = use_extension("//third_party/playwright-browser:playwright-browser-module-extension.bzl", "playwright_browser")
+playwright_browser.archive(name = "playwright_browser")
+use_repo(playwright_browser, "playwright_browser")
+
 deepseek_tokenizer = use_extension("//third_party/deepseek-tokenizer:deepseek-tokenizer-module-extension.bzl", "deepseek_tokenizer")
 deepseek_tokenizer.archive(name = "deepseek_tokenizer")
 use_repo(deepseek_tokenizer, "deepseek_tokenizer")

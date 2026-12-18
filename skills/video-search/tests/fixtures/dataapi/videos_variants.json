@@ -1,0 +1,100 @@
+{
+  "kind": "youtube#videoListResponse",
+  "etag": "synth-videos-variants-1",
+  "pageInfo": {
+    "totalResults": 4,
+    "resultsPerPage": 4
+  },
+  "items": [
+    {
+      "kind": "youtube#video",
+      "etag": "synth-variant-p0d",
+      "id": "SYNTH000041",
+      "snippet": {
+        "publishedAt": "2025-01-10T00:00:00Z",
+        "channelId": "UCSYNTH000000000000041",
+        "title": "Zero Duration P0D (hidden view count)",
+        "description": "",
+        "channelTitle": "Synthetic Channel Epsilon",
+        "liveBroadcastContent": "none"
+      },
+      "contentDetails": {
+        "duration": "P0D"
+      },
+      "statistics": {},
+      "status": {
+        "uploadStatus": "processed",
+        "privacyStatus": "public"
+      }
+    },
+    {
+      "kind": "youtube#video",
+      "etag": "synth-variant-pt0s",
+      "id": "SYNTH000042",
+      "snippet": {
+        "publishedAt": "2025-01-11T00:00:00Z",
+        "channelId": "UCSYNTH000000000000041",
+        "title": "Zero Duration PT0S (zero view count)",
+        "description": "",
+        "channelTitle": "Synthetic Channel Epsilon",
+        "liveBroadcastContent": "none"
+      },
+      "contentDetails": {
+        "duration": "PT0S"
+      },
+      "statistics": {
+        "viewCount": "0"
+      },
+      "status": {
+        "uploadStatus": "processed",
+        "privacyStatus": "public"
+      }
+    },
+    {
+      "kind": "youtube#video",
+      "etag": "synth-variant-pt1m",
+      "id": "SYNTH000043",
+      "snippet": {
+        "publishedAt": "2025-01-12T00:00:00Z",
+        "channelId": "UCSYNTH000000000000041",
+        "title": "One Minute PT1M (non-numeric view count)",
+        "description": "",
+        "channelTitle": "Synthetic Channel Epsilon",
+        "liveBroadcastContent": "none"
+      },
+      "contentDetails": {
+        "duration": "PT1M"
+      },
+      "statistics": {
+        "viewCount": "N/A"
+      },
+      "status": {
+        "uploadStatus": "processed",
+        "privacyStatus": "public"
+      }
+    },
+    {
+      "kind": "youtube#video",
+      "etag": "synth-variant-p1dt0s",
+      "id": "SYNTH000044",
+      "snippet": {
+        "publishedAt": "2025-01-13T00:00:00Z",
+        "channelId": "UCSYNTH000000000000041",
+        "title": "One Day P1DT0S",
+        "description": "",
+        "channelTitle": "Synthetic Channel Epsilon",
+        "liveBroadcastContent": "none"
+      },
+      "contentDetails": {
+        "duration": "P1DT0S"
+      },
+      "statistics": {
+        "viewCount": "42"
+      },
+      "status": {
+        "uploadStatus": "processed",
+        "privacyStatus": "public"
+      }
+    }
+  ]
+}

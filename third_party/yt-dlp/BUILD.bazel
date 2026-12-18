@@ -1,0 +1,41 @@
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
+load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files(
+    [
+        "pin.json",
+        "yt-dlp-module-extension.bzl",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+exports_files(
+    glob(["LICENSE", "NOTICE", "README.md", "yt-dlp"]),
+    visibility = ["//visibility:public"],
+)
+
+pkg_files(
+    name = "launcher_pkg",
+    srcs = ["yt-dlp"],
+    prefix = "usr/bin",
+    attributes = pkg_attributes(mode = "0755"),
+)
+
+pkg_files(
+    name = "site_packages_pkg",
+    srcs = ["@yt_dlp//:yt_dlp"],
+    prefix = "usr/lib/python3.15/site-packages",
+    strip_prefix = "/",
+    attributes = pkg_attributes(mode = "0644"),
+)
+
+pkg_tar(
+    name = "yt_dlp_runtime_tar",
+    srcs = [
+        ":launcher_pkg",
+        ":site_packages_pkg",
+    ],
+    visibility = ["//visibility:public"],
+)

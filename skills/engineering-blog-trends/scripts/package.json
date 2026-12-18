@@ -1,0 +1,13 @@
+{
+  "name": "engineering-blog-trends-scripts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "RSS-first engineering-blog trend collector with a Playwright fallback",
+  "type": "module",
+  "scripts": {
+    "collect": "node collect.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.65.1"
+  }
+}

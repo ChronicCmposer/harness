@@ -120,3 +120,14 @@ entries.
 No Phase 3 code, packaging, or documentation defects were found. No Phase 4
 action was taken: no commit, tag, push, strict `--config=release` build, or
 `//:publish` run.
+
+## Follow-up documentation fix (2026-12-18)
+
+Scope: documentation-only follow-up on HEAD
+`de1ae8af9912334ceb70d3d9b553b5b18873fe2c` (`v0.2.0` already pushed) to make
+the canonical release publish invocation
+`bazel run --config=release //:publish`.
+
+| ID | severity | category | status | evidence | description | resolution/next step |
+| --- | --- | --- | --- | --- | --- | --- |
+| PD-D2 | Minor | documentation/staleness | resolved | Pre-fix grep (exit 0) matched `README.md:63` with `` `bazel run //:publish` runs the pinned strict `publish` tool `` and `AGENTS.md:32` with only `//:publish` (no release-config invocation). Post-fix canonical grep `grep -R -n ... -E 'bazel run --config=release //:publish' README.md AGENTS.md deploy/README.md docs` (exit 0) matched `README.md:66` and `AGENTS.md:33`. Post-fix live-doc invocation grep (exit 0) shows plain `bazel run //:publish` only in the explicit warnings at `README.md:72` and `AGENTS.md:35`. | Live release docs documented plain `bazel run //:publish`, which uses the default build configuration and can publish an unstamped (`GIT_TAG=v0.0.0`, 40-zero commit) artifact, not the release invocation. | Updated `README.md` and `AGENTS.md` to document `bazel run --config=release //:publish` as canonical and warn that plain `bazel run //:publish` can publish an unstamped artifact and must not be used for releases; strict-preflight, never-fake-a-tag, and no-bypass language preserved. Review also flagged the stale `planned` release-state wording in both live docs; updated to state that the annotated `v0.2.0` tag is pushed to all configured remotes. Historical defect quotations (including P8-D4 and the CPython cleanup Phase 7 note) were left unchanged. The CPython cleanup log currently has no `CP-D15` entry; this follow-up is recorded here as `PD-D2`. `git diff --check` exit 0; `git status --short` showed only `M AGENTS.md`, `M README.md`, and `M docs/defects/2026-12-18-parallel-deployments.md`. No build, tag, push, or publish was run. |

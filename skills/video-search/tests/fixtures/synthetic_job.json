@@ -1,0 +1,6 @@
+{
+  "topic": "migrating legacy code with llms",
+  "queries": ["migrating legacy code with llms", "LLM legacy code migration", "AI code modernization"],
+  "window": {"after": "2026-11-02", "before": "2026-11-16"},
+  "max_per_query": 40
+}

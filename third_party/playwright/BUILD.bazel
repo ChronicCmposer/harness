@@ -1,0 +1,35 @@
+load("@rules_pkg//pkg:mappings.bzl", "pkg_files")
+load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files(
+    [
+        "pin.json",
+        "playwright-module-extension.bzl",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+exports_files(
+    glob([
+        "LICENSE",
+        "NOTICE",
+        "README.md",
+        "THIRD_PARTY_NOTICES",
+    ]),
+    visibility = ["//visibility:public"],
+)
+
+pkg_files(
+    name = "node_modules_files",
+    srcs = ["@playwright//:sources"],
+    strip_prefix = "/",
+)
+
+pkg_tar(
+    name = "node_modules",
+    srcs = [":node_modules_files"],
+    extension = "tar",
+    mode = "0644",
+)

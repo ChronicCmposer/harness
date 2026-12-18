@@ -1,0 +1,52 @@
+load("@rules_go//go:def.bzl", "go_test")
+load(":bundle.bzl", "bun_bundle")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files(
+    [
+        "brave-search-mcp-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+exports_files(
+    glob([
+        "LICENSE",
+        "NOTICE",
+        "README.md",
+        "THIRD_PARTY_NOTICES",
+        "bundle.bzl",
+    ]),
+    visibility = ["//visibility:public"],
+)
+
+bun_bundle(
+    name = "bundle",
+    srcs = ["@brave_search_mcp//:sources"],
+    bun = "//third_party/opencode:opencode",
+    entry = "node_modules/@brave/brave-search-mcp-server/dist/index.js",
+    out = "index.js",
+    visibility = ["//visibility:public"],
+)
+
+go_test(
+    name = "runtime_test",
+    srcs = ["runtime_test.go"],
+    args = [
+        "$(rootpath :bundle)",
+        "$(rootpath //third_party/opencode:opencode)",
+    ],
+    data = [
+        ":bundle",
+        "//third_party/opencode:opencode",
+    ],
+    pure = "on",
+    size = "small",
+    tags = ["local", "no-sandbox"],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
+)

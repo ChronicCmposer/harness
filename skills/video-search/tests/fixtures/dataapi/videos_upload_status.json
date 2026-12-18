@@ -1,0 +1,117 @@
+{
+  "kind": "youtube#videoListResponse",
+  "etag": "synth-videos-upload-status-1",
+  "pageInfo": {
+    "totalResults": 5,
+    "resultsPerPage": 5
+  },
+  "items": [
+    {
+      "kind": "youtube#video",
+      "etag": "synth-upload-failed",
+      "id": "SYNTH000061",
+      "snippet": {
+        "publishedAt": "2024-10-01T00:00:00Z",
+        "channelId": "UCSYNTH000000000000061",
+        "title": "Synthetic Upload Failed",
+        "description": "",
+        "channelTitle": "Synthetic Channel Eta",
+        "liveBroadcastContent": "none"
+      },
+      "contentDetails": {
+        "duration": "PT1M"
+      },
+      "statistics": {},
+      "status": {
+        "uploadStatus": "failed",
+        "privacyStatus": "public"
+      }
+    },
+    {
+      "kind": "youtube#video",
+      "etag": "synth-upload-rejected",
+      "id": "SYNTH000062",
+      "snippet": {
+        "publishedAt": "2024-10-02T00:00:00Z",
+        "channelId": "UCSYNTH000000000000061",
+        "title": "Synthetic Upload Rejected",
+        "description": "",
+        "channelTitle": "Synthetic Channel Eta",
+        "liveBroadcastContent": "none"
+      },
+      "contentDetails": {
+        "duration": "PT2M"
+      },
+      "statistics": {},
+      "status": {
+        "uploadStatus": "rejected",
+        "privacyStatus": "public"
+      }
+    },
+    {
+      "kind": "youtube#video",
+      "etag": "synth-upload-deleted",
+      "id": "SYNTH000063",
+      "snippet": {
+        "publishedAt": "2024-10-03T00:00:00Z",
+        "channelId": "UCSYNTH000000000000061",
+        "title": "Synthetic Upload Deleted",
+        "description": "",
+        "channelTitle": "Synthetic Channel Eta",
+        "liveBroadcastContent": "none"
+      },
+      "contentDetails": {
+        "duration": "PT3M"
+      },
+      "statistics": {},
+      "status": {
+        "uploadStatus": "deleted",
+        "privacyStatus": "public"
+      }
+    },
+    {
+      "kind": "youtube#video",
+      "etag": "synth-upload-uploaded",
+      "id": "SYNTH000064",
+      "snippet": {
+        "publishedAt": "2024-10-04T00:00:00Z",
+        "channelId": "UCSYNTH000000000000061",
+        "title": "Synthetic Upload Uploaded Not Processed",
+        "description": "",
+        "channelTitle": "Synthetic Channel Eta",
+        "liveBroadcastContent": "none"
+      },
+      "contentDetails": {
+        "duration": "PT4M"
+      },
+      "statistics": {},
+      "status": {
+        "uploadStatus": "uploaded",
+        "privacyStatus": "public"
+      }
+    },
+    {
+      "kind": "youtube#video",
+      "etag": "synth-upload-processed",
+      "id": "SYNTH000065",
+      "snippet": {
+        "publishedAt": "2024-10-05T00:00:00Z",
+        "channelId": "UCSYNTH000000000000061",
+        "title": "Synthetic Upload Processed",
+        "description": "",
+        "channelTitle": "Synthetic Channel Eta",
+        "liveBroadcastContent": "none"
+      },
+      "contentDetails": {
+        "duration": "PT5M"
+      },
+      "statistics": {
+        "viewCount": "7"
+      },
+      "status": {
+        "uploadStatus": "processed",
+        "privacyStatus": "public"
+      }
+    }
+  ]
+}

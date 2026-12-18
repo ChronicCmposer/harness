@@ -1,0 +1,15 @@
+{
+  "error": {
+    "code": 403,
+    "message": "YouTube Data API v3 has not been used in project 000000000000 before or it is disabled. Enable it by visiting https://console.developers.google.com/apis/api/youtube.googleapis.com/overview?project=000000000000 then retry.",
+    "errors": [
+      {
+        "message": "YouTube Data API v3 has not been used in project 000000000000 before or it is disabled.",
+        "domain": "global",
+        "reason": "SERVICE_DISABLED",
+        "extendedHelp": "https://console.developers.google.com/apis/api/youtube.googleapis.com/overview?project=000000000000"
+      }
+    ],
+    "status": "SERVICE_DISABLED"
+  }
+}

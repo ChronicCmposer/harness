@@ -1,0 +1,73 @@
+{
+  "kind": "youtube#videoListResponse",
+  "etag": "synth-videos-full-1",
+  "pageInfo": {
+    "totalResults": 1,
+    "resultsPerPage": 1
+  },
+  "items": [
+    {
+      "kind": "youtube#video",
+      "etag": "synth-video-full-etag",
+      "id": "SYNTH000031",
+      "snippet": {
+        "publishedAt": "2024-07-04T16:45:30Z",
+        "channelId": "UCSYNTH000000000000031",
+        "title": "Synthetic Full Video Resource",
+        "description": "Synthetic description showing the full video resource shape.",
+        "thumbnails": {
+          "default": {
+            "url": "https://i.ytimg.com/vi/SYNTH000031/default.jpg",
+            "width": 120,
+            "height": 90
+          },
+          "maxres": {
+            "url": "https://i.ytimg.com/vi/SYNTH000031/maxresdefault.jpg",
+            "width": 1280,
+            "height": 720
+          }
+        },
+        "channelTitle": "Synthetic Channel Delta",
+        "tags": [
+          "synthetic",
+          "fixture"
+        ],
+        "categoryId": "27",
+        "liveBroadcastContent": "none",
+        "defaultLanguage": "en",
+        "localized": {
+          "title": "Synthetic Full Video Resource",
+          "description": "Synthetic description showing the full video resource shape."
+        }
+      },
+      "contentDetails": {
+        "duration": "PT3M1S",
+        "dimension": "2d",
+        "definition": "hd",
+        "caption": "true",
+        "licensedContent": true,
+        "contentRating": {},
+        "projection": "rectangular"
+      },
+      "statistics": {
+        "viewCount": "1234567",
+        "likeCount": "45678",
+        "favoriteCount": "0",
+        "commentCount": "1234"
+      },
+      "status": {
+        "uploadStatus": "processed",
+        "privacyStatus": "public",
+        "license": "youtube",
+        "embeddable": true,
+        "publicStatsViewable": true,
+        "madeForKids": false
+      },
+      "liveStreamingDetails": {
+        "actualStartTime": "2024-07-04T16:45:30Z",
+        "actualEndTime": "2024-07-04T16:48:31Z",
+        "scheduledStartTime": "2024-07-04T16:45:00Z"
+      }
+    }
+  ]
+}

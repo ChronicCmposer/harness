@@ -3,40 +3,79 @@ name: assistant
 description: Permissive general-purpose assistant for local information gathering, internet research, and running commands in the working directory.
 mode: all
 model: opencode-go/deepseek-v4.1-flash
-color: info
-temperature: 0.1
-top_p: 0.95
-reasoningEffort: low
-permission:
-  "*": allow
-  task: allow
-  question: deny
-  todowrite: deny
-  worktree_*: deny
-  doom_loop: allow
-  edit: allow
-  webfetch: allow
-  websearch: allow
-  external_directory: allow
-  context7_*: allow
-  exa_*: allow
-  gh_grep_*: allow
-  brave-search_*: allow
-  read:
-    "*": allow
-    "*.env": deny
-    "*.env.*": deny
-  bash:
-    "*": allow
-    "rm -rf *": deny
-    "rm -r *": deny
-    "sudo *": deny
-    "mkfs*": deny
-    "shutdown*": deny
-    "reboot*": deny
-    "git push --force*": deny
-    "git reset --hard*": deny
-    "git clean -fd*": deny
+permissions:
+  - action: "*"
+    resource: "*"
+    effect: allow
+  - action: subagent
+    resource: "*"
+    effect: allow
+  - action: edit
+    resource: "*"
+    effect: allow
+  - action: webfetch
+    resource: "*"
+    effect: allow
+  - action: websearch
+    resource: "*"
+    effect: allow
+  - action: external_directory
+    resource: "*"
+    effect: allow
+  - action: context7_*
+    resource: "*"
+    effect: allow
+  - action: exa_*
+    resource: "*"
+    effect: allow
+  - action: gh_grep_*
+    resource: "*"
+    effect: allow
+  - action: brave-search_*
+    resource: "*"
+    effect: allow
+  - action: question
+    resource: "*"
+    effect: deny
+  - action: read
+    resource: "*"
+    effect: allow
+  - action: read
+    resource: "*.env"
+    effect: deny
+  - action: read
+    resource: "*.env.*"
+    effect: deny
+  - action: shell
+    resource: "*"
+    effect: allow
+  - action: shell
+    resource: "rm -rf *"
+    effect: deny
+  - action: shell
+    resource: "rm -r *"
+    effect: deny
+  - action: shell
+    resource: "sudo *"
+    effect: deny
+  - action: shell
+    resource: "mkfs*"
+    effect: deny
+  - action: shell
+    resource: "shutdown*"
+    effect: deny
+  - action: shell
+    resource: "reboot*"
+    effect: deny
+  - action: shell
+    resource: "git push --force*"
+    effect: deny
+  - action: shell
+    resource: "git reset --hard*"
+    effect: deny
+  - action: shell
+    resource: "git clean -fd*"
+    effect: deny
 ---
 
 # Assistant

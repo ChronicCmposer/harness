@@ -1,0 +1,2 @@
+# synthetic channels fixture — one valid line, no warnings expected
+UCabcdefghijklmnopqrstuv rust compilers  # Rust Compilers — added 2026-11-17 from synthetic

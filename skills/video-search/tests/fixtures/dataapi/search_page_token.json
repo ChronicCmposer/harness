@@ -1,0 +1,60 @@
+{
+  "kind": "youtube#searchListResponse",
+  "etag": "synth-search-page-token-1",
+  "nextPageToken": "CAUQAA",
+  "regionCode": "US",
+  "pageInfo": {
+    "totalResults": 3,
+    "resultsPerPage": 2
+  },
+  "items": [
+    {
+      "kind": "youtube#searchResult",
+      "etag": "synth-token-result-1",
+      "id": {
+        "kind": "youtube#video",
+        "videoId": "SYNTH000011"
+      },
+      "snippet": {
+        "publishedAt": "2024-05-01T09:00:00Z",
+        "channelId": "UCSYNTH000000000000011",
+        "title": "Synthetic Paged Video One",
+        "description": "",
+        "thumbnails": {
+          "default": {
+            "url": "https://i.ytimg.com/vi/SYNTH000011/default.jpg",
+            "width": 120,
+            "height": 90
+          }
+        },
+        "channelTitle": "Synthetic Channel Beta",
+        "liveBroadcastContent": "none",
+        "publishTime": "2024-05-01T09:00:00Z"
+      }
+    },
+    {
+      "kind": "youtube#searchResult",
+      "etag": "synth-token-result-2",
+      "id": {
+        "kind": "youtube#video",
+        "videoId": "SYNTH000012"
+      },
+      "snippet": {
+        "publishedAt": "2024-04-28T18:30:00Z",
+        "channelId": "UCSYNTH000000000000011",
+        "title": "Synthetic Paged Video Two",
+        "description": "",
+        "thumbnails": {
+          "default": {
+            "url": "https://i.ytimg.com/vi/SYNTH000012/default.jpg",
+            "width": 120,
+            "height": 90
+          }
+        },
+        "channelTitle": "Synthetic Channel Beta",
+        "liveBroadcastContent": "none",
+        "publishTime": "2024-04-28T18:30:00Z"
+      }
+    }
+  ]
+}

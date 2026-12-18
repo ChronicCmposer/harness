@@ -9,6 +9,7 @@ build_info(
 
 pkg_tar(
     name = "harness_opencode_arm64_deployment",
+    deps = ["//skills:skills_runtime_tar"],
     extension = "tar.gz",
     package_file_name = "harness-opencode-arm64-deployment.tar.gz",
     files = {
@@ -21,7 +22,13 @@ pkg_tar(
         "//plugins/opencode/magic-context:magic_context_plugin_archive": "plugins/magic-context.tar.gz",
         "//core:direnv.toml": "config/direnv/direnv.toml",
         "//plugins/opencode/magic-context:magic-context.jsonc": "config/cortexkit/magic-context.jsonc",
+        "//core:opencode.jsonc": "config/opencode/opencode.jsonc",
+        "//agents:assistant": "config/opencode/agents/assistant.md",
+        "//third_party/brave-search-mcp:bundle": "config/opencode/mcp/brave-search/index.js",
+        "//systemd:harness-opencode.service": "systemd/harness-opencode.service",
+        "//systemd:harness-playwright.service": "systemd/harness-playwright.service",
         "//core:opencode_image_tar_file": "opencode-container.tar",
+        "//core:playwright_image_tar_file": "playwright-container.tar",
     },
     mode = "0644",
     modes = {

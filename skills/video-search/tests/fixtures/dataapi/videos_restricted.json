@@ -1,0 +1,117 @@
+{
+  "kind": "youtube#videoListResponse",
+  "etag": "synth-videos-restricted-1",
+  "pageInfo": {
+    "totalResults": 4,
+    "resultsPerPage": 4
+  },
+  "items": [
+    {
+      "kind": "youtube#video",
+      "etag": "synth-restricted-age",
+      "id": "SYNTH000051",
+      "snippet": {
+        "publishedAt": "2024-09-01T10:00:00Z",
+        "channelId": "UCSYNTH000000000000051",
+        "title": "Synthetic Age Restricted Video",
+        "description": "",
+        "channelTitle": "Synthetic Channel Zeta",
+        "liveBroadcastContent": "none"
+      },
+      "contentDetails": {
+        "duration": "PT5M",
+        "contentRating": {
+          "ytRating": "ytAgeRestricted"
+        }
+      },
+      "statistics": {
+        "viewCount": "999"
+      },
+      "status": {
+        "uploadStatus": "processed",
+        "privacyStatus": "public"
+      }
+    },
+    {
+      "kind": "youtube#video",
+      "etag": "synth-restricted-blocked",
+      "id": "SYNTH000052",
+      "snippet": {
+        "publishedAt": "2024-09-02T10:00:00Z",
+        "channelId": "UCSYNTH000000000000051",
+        "title": "Synthetic Region Blocked Video",
+        "description": "",
+        "channelTitle": "Synthetic Channel Zeta",
+        "liveBroadcastContent": "none"
+      },
+      "contentDetails": {
+        "duration": "PT6M",
+        "regionRestriction": {
+          "blocked": [
+            "US",
+            "CA"
+          ]
+        }
+      },
+      "statistics": {
+        "viewCount": "1000"
+      },
+      "status": {
+        "uploadStatus": "processed",
+        "privacyStatus": "public"
+      }
+    },
+    {
+      "kind": "youtube#video",
+      "etag": "synth-restricted-allowed",
+      "id": "SYNTH000053",
+      "snippet": {
+        "publishedAt": "2024-09-03T10:00:00Z",
+        "channelId": "UCSYNTH000000000000051",
+        "title": "Synthetic Region Allowed Video",
+        "description": "",
+        "channelTitle": "Synthetic Channel Zeta",
+        "liveBroadcastContent": "none"
+      },
+      "contentDetails": {
+        "duration": "PT7M",
+        "regionRestriction": {
+          "allowed": [
+            "GB",
+            "DE"
+          ]
+        }
+      },
+      "statistics": {
+        "viewCount": "1001"
+      },
+      "status": {
+        "uploadStatus": "processed",
+        "privacyStatus": "public"
+      }
+    },
+    {
+      "kind": "youtube#video",
+      "etag": "synth-restricted-private",
+      "id": "SYNTH000054",
+      "snippet": {
+        "publishedAt": "2024-09-04T10:00:00Z",
+        "channelId": "UCSYNTH000000000000051",
+        "title": "Synthetic Private Video",
+        "description": "",
+        "channelTitle": "Synthetic Channel Zeta",
+        "liveBroadcastContent": "none"
+      },
+      "contentDetails": {
+        "duration": "PT8M"
+      },
+      "statistics": {
+        "viewCount": "1002"
+      },
+      "status": {
+        "uploadStatus": "processed",
+        "privacyStatus": "private"
+      }
+    }
+  ]
+}

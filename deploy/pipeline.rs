@@ -7,17 +7,76 @@ use deploy_api::{log_debug, log_error, log_info, DeployCheck, DeployContext, Log
 use std::collections::BTreeSet;
 use std::path::Path;
 
-pub fn stage_deployment(cli: &Cli, logger: &Logger) -> Result<usize, String> {
+#[derive(Debug)]
+pub struct StageSummary {
+    pub plugin_count: usize,
+    pub staged_units: Vec<String>,
+}
+
+pub fn stage_deployment(cli: &Cli, logger: &Logger) -> Result<StageSummary, String> {
     prepare_directory(&cli.plugin_dir, "plugin directory", logger)?;
     prepare_directory(&cli.config_dir, "config directory", logger)?;
+    prepare_directory(&cli.systemd_dir, "systemd directory", logger)?;
 
     let entries = load_verified_index(&cli.deployment_root, logger)?;
     let mut stager = Stager::new()?;
     stage_plugins(&mut stager, &cli.deployment_root, &cli.plugin_dir, &entries, logger)?;
     stage_config(&mut stager, &cli.deployment_root, &cli.config_dir, logger)?;
+    let staged_units =
+        stage_systemd(&mut stager, &cli.deployment_root, &cli.systemd_dir, logger)?;
     stager.resolve_text_conflicts(cli.merge_tool.as_deref(), logger)?;
     stager.apply(logger)?;
-    Ok(entries.len())
+    // The OpenCode unit binds the plugin tree over the read-only /config mount
+    // at /config/opencode/plugins; that mount destination must exist on the
+    // host before containerd/runC sets up the bind mounts.
+    if cli.deployment_root.join("config").join("opencode").is_dir() {
+        let mountpoint = cli.config_dir.join("opencode").join("plugins");
+        std::fs::create_dir_all(&mountpoint).map_err(|error| {
+            format!(
+                "create OpenCode plugin mountpoint {}: {error}",
+                mountpoint.display()
+            )
+        })?;
+        log_debug!(
+            logger,
+            "ensured OpenCode plugin mountpoint {}",
+            mountpoint.display()
+        );
+    }
+    Ok(StageSummary {
+        plugin_count: entries.len(),
+        staged_units,
+    })
+}
+
+const UNIT_EXTENSIONS: &[&str] = &[
+    "service",
+    "socket",
+    "device",
+    "mount",
+    "automount",
+    "swap",
+    "target",
+    "path",
+    "timer",
+    "slice",
+    "scope",
+];
+
+pub fn render_guidance(units: &[String]) -> Option<String> {
+    if units.is_empty() {
+        return None;
+    }
+    let mut sorted: Vec<&String> = units.iter().collect();
+    sorted.sort();
+    let mut block = String::new();
+    block.push_str("==== operator guidance: systemd units ====\n");
+    block.push_str("deploy does not run systemctl; load and start the staged units with:\n");
+    block.push_str("  systemctl daemon-reload\n");
+    for unit in sorted {
+        block.push_str(&format!("  systemctl enable --now {unit}\n"));
+    }
+    Some(block)
 }
 
 pub fn run_checks(
@@ -237,6 +296,87 @@ fn stage_config(
     stager.stage_tree(&config_root, config_dir, logger, "config")
 }
 
+fn stage_systemd(
+    stager: &mut Stager,
+    deployment_root: &Path,
+    systemd_dir: &Path,
+    logger: &Logger,
+) -> Result<Vec<String>, String> {
+    let systemd_root = deployment_root.join("systemd");
+    let metadata = match std::fs::metadata(&systemd_root) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            log_debug!(
+                logger,
+                "no systemd directory at {}; skipping",
+                systemd_root.display()
+            );
+            return Ok(Vec::new());
+        }
+        Err(error) => {
+            return Err(format!(
+                "stat systemd directory {}: {error}",
+                systemd_root.display()
+            ));
+        }
+    };
+    if !metadata.is_dir() {
+        return Err(format!(
+            "expected systemd directory at {} but found a non-directory",
+            systemd_root.display()
+        ));
+    }
+    let units = collect_unit_names(&systemd_root)?;
+    log_debug!(
+        logger,
+        "staging systemd units from {} into {} ({} unit file(s))",
+        systemd_root.display(),
+        systemd_dir.display(),
+        units.len()
+    );
+    stager.stage_tree(&systemd_root, systemd_dir, logger, "systemd")?;
+    Ok(units)
+}
+
+fn is_unit_file(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .map(|extension| UNIT_EXTENSIONS.contains(&extension))
+        .unwrap_or(false)
+}
+
+fn collect_unit_names(root: &Path) -> Result<Vec<String>, String> {
+    let mut names = Vec::new();
+    collect_unit_names_inner(root, root, &mut names)?;
+    names.sort();
+    Ok(names)
+}
+
+fn collect_unit_names_inner(
+    root: &Path,
+    current: &Path,
+    out: &mut Vec<String>,
+) -> Result<(), String> {
+    let read_dir = std::fs::read_dir(current)
+        .map_err(|error| format!("read dir {}: {error}", current.display()))?;
+    for entry in read_dir {
+        let entry = entry
+            .map_err(|error| format!("read dir {}: {error}", current.display()))?;
+        let path = entry.path();
+        let meta = std::fs::symlink_metadata(&path)
+            .map_err(|error| format!("stat {}: {error}", path.display()))?;
+        if meta.file_type().is_dir() {
+            collect_unit_names_inner(root, &path, out)?;
+        } else if meta.is_file() && is_unit_file(&path) {
+            let relative = path
+                .strip_prefix(root)
+                .map_err(|_| format!("strip prefix for {}", path.display()))?;
+            out.push(relative.to_string_lossy().replace('\\', "/"));
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -306,6 +446,9 @@ mod tests {
             deployment_root: root.to_path_buf(),
             plugin_dir: root.join("out-plugins"),
             config_dir: root.join("out-config"),
+            systemd_dir: root.join("out-systemd"),
+            credential_file: root.join("out-credentials/opencode.env.cred"),
+            systemd_creds: "systemd-creds".to_string(),
             log_level: LogLevel::Info,
             merge_tool: None,
         }
@@ -346,13 +489,15 @@ mod tests {
             &[("current-time", "current-time.tar.gz", &["index.ts"])],
         );
         let config = root.join("config");
-        std::fs::create_dir_all(&config).unwrap();
+        std::fs::create_dir_all(config.join("opencode")).unwrap();
         std::fs::write(config.join("direnv.toml"), b"load_dotenv = true\n").unwrap();
+        std::fs::write(config.join("opencode/opencode.jsonc"), b"{}\n").unwrap();
 
         let cli = cli_for(&root);
         let logger = Logger::new();
-        let count = stage_deployment(&cli, &logger).unwrap();
-        assert_eq!(count, 1);
+        let summary = stage_deployment(&cli, &logger).unwrap();
+        assert_eq!(summary.plugin_count, 1);
+        assert!(summary.staged_units.is_empty());
         assert_eq!(
             std::fs::read(cli.plugin_dir.join("current-time/index.ts")).unwrap(),
             b"export default 1\n"
@@ -360,6 +505,10 @@ mod tests {
         assert_eq!(
             std::fs::read(cli.config_dir.join("direnv.toml")).unwrap(),
             b"load_dotenv = true\n"
+        );
+        assert!(
+            cli.config_dir.join("opencode/plugins").is_dir(),
+            "deploy must create the OpenCode plugin mountpoint in the staged config tree"
         );
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -492,5 +641,126 @@ mod tests {
         stager.apply(&logger).unwrap();
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&empty_root);
+    }
+
+    fn root_with_plugin(label: &str) -> PathBuf {
+        let root = temp_dir(label);
+        let archive = root.join("plugins/current-time.tar.gz");
+        write_archive(&archive, &[("index.ts", b"export default 1\n")]);
+        write_index(
+            &root,
+            &[("current-time", "current-time.tar.gz", &["index.ts"])],
+        );
+        root
+    }
+
+    #[test]
+    fn stages_systemd_units_and_renders_guidance() {
+        let root = root_with_plugin("systemd");
+        let source = root.join("systemd");
+        std::fs::create_dir_all(&source).unwrap();
+        std::fs::write(
+            source.join("harness-playwright.service"),
+            b"[Service]\nExecStart=/bin/true\n",
+        )
+        .unwrap();
+        std::fs::write(
+            source.join("harness-opencode.service"),
+            b"[Service]\nExecStart=/bin/false\n",
+        )
+        .unwrap();
+        std::fs::write(source.join("README.txt"), b"not a unit\n").unwrap();
+        std::fs::set_permissions(
+            source.join("harness-playwright.service"),
+            std::fs::Permissions::from_mode(0o644),
+        )
+        .unwrap();
+
+        let cli = cli_for(&root);
+        let logger = Logger::new();
+        let summary = stage_deployment(&cli, &logger).unwrap();
+        assert_eq!(
+            summary.staged_units,
+            vec![
+                "harness-opencode.service".to_string(),
+                "harness-playwright.service".to_string()
+            ]
+        );
+        assert_eq!(
+            std::fs::read(cli.systemd_dir.join("harness-playwright.service")).unwrap(),
+            b"[Service]\nExecStart=/bin/true\n"
+        );
+        assert_eq!(
+            std::fs::read(cli.systemd_dir.join("README.txt")).unwrap(),
+            b"not a unit\n"
+        );
+        let mode = std::fs::metadata(cli.systemd_dir.join("harness-playwright.service"))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(mode, 0o644);
+
+        let many = render_guidance(&summary.staged_units).unwrap();
+        assert!(many.contains("systemctl daemon-reload\n"));
+        assert!(many.contains("  systemctl enable --now harness-opencode.service\n"));
+        assert!(many.contains("  systemctl enable --now harness-playwright.service\n"));
+        let one = render_guidance(&["harness-playwright.service".to_string()]).unwrap();
+        assert!(one.contains("systemctl daemon-reload\n"));
+        assert!(one.contains("  systemctl enable --now harness-playwright.service\n"));
+        assert!(!one.contains("harness-opencode.service"));
+        assert!(render_guidance(&[]).is_none());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn systemd_conflicts_follow_merge_contract() {
+        let root = root_with_plugin("systemdconflict");
+        let source = root.join("systemd");
+        std::fs::create_dir_all(&source).unwrap();
+        std::fs::write(source.join("harness-opencode.service"), b"new text\n").unwrap();
+        let cli = cli_for(&root);
+        std::fs::create_dir_all(&cli.systemd_dir).unwrap();
+        std::fs::write(
+            cli.systemd_dir.join("harness-opencode.service"),
+            b"old text\n",
+        )
+        .unwrap();
+
+        let logger = Logger::new();
+        let error = stage_deployment(&cli, &logger).unwrap_err();
+        assert!(
+            error.contains("text conflict(s) require interactive merge review"),
+            "{error}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(cli.systemd_dir.join("harness-opencode.service")).unwrap(),
+            "old text\n"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn missing_or_invalid_systemd_subtree_is_handled() {
+        let root = root_with_plugin("nosystemd");
+        let cli = cli_for(&root);
+        let logger = Logger::new();
+        let summary = stage_deployment(&cli, &logger).unwrap();
+        assert!(summary.staged_units.is_empty());
+        assert!(render_guidance(&summary.staged_units).is_none());
+        assert!(cli
+            .systemd_dir
+            .read_dir()
+            .unwrap()
+            .next()
+            .is_none());
+
+        let bad_root = root_with_plugin("badsystemd");
+        std::fs::write(bad_root.join("systemd"), b"not a directory\n").unwrap();
+        let bad_cli = cli_for(&bad_root);
+        let error = stage_deployment(&bad_cli, &logger).unwrap_err();
+        assert!(error.contains("non-directory"), "{error}");
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&bad_root);
     }
 }

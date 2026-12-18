@@ -4,6 +4,8 @@ pub mod archive;
 pub mod cli;
 #[path = "containerd_check.rs"]
 pub mod containerd_check;
+#[path = "credentials.rs"]
+pub mod credentials;
 #[path = "index.rs"]
 pub mod index;
 #[path = "logging.rs"]
@@ -12,6 +14,8 @@ pub mod logging;
 pub mod merge;
 #[path = "pipeline.rs"]
 pub mod pipeline;
+#[path = "playwright_check.rs"]
+pub mod playwright_check;
 #[path = "sha256.rs"]
 pub mod sha256;
 #[path = "staging.rs"]

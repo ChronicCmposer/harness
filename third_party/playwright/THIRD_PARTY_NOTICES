@@ -1,0 +1,23 @@
+# Playwright client package provenance
+
+These packages are fetched from the npm registry at Bazel fetch time by
+`playwright-module-extension.bzl`, verified against the lowercase SHA-256 digests
+in `pin.json`, and extracted into the external repository under `node_modules/`.
+No npm, bun, or other package manager runs during fetch, build, or deployment.
+
+| Package | Version | Tarball URL | SHA-256 | License |
+| --- | --- | --- | --- | --- |
+| `playwright` | 1.65.1 | https://registry.npmjs.org/playwright/-/playwright-1.65.1.tgz | `e2ebec5abb40f511c7a4442e83042fd8a4e654c3367e120b76e94a61a8f91e01` | Apache-2.0 |
+| `playwright-core` | 1.65.1 | https://registry.npmjs.org/playwright-core/-/playwright-core-1.65.1.tgz | `6f5a60be62a4fddfbe7d10c448d8fbd54547da3358f2f8a04211440471ee863e` | Apache-2.0 |
+
+Upstream project: https://github.com/microsoft/playwright
+
+The upstream `LICENSE` (Apache License 2.0) and `NOTICE` files are copied into
+this package from the `playwright` tarball; both `playwright` and
+`playwright-core` carry identical license and notice text. The package trees are
+used unmodified.
+
+No browser binaries are downloaded or packaged here: `playwright-core` is only
+the Node/Bun client library. Browser binaries are supplied separately by the
+deployment (a remote Chromium endpoint via `PLAYWRIGHT_WS_ENDPOINT`) or by a
+local Playwright installation for development.

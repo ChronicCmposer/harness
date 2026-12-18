@@ -8,16 +8,54 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 )
 
 var ortRe = regexp.MustCompile(`ORT_OK inputs=input_ids`)
+
+var selectedSkills = []string{
+	"ascii-concept-maps",
+	"code-philosophy",
+	"code-review",
+	"dnn-latest",
+	"engineering-blog-trends",
+	"frontend-philosophy",
+	"grilling",
+	"plan-protocol",
+	"save-youtube-playlist",
+	"video-search",
+}
+
+func parseNiceFromStat(t *testing.T, output string) int {
+	t.Helper()
+	for _, line := range strings.Split(strings.TrimSpace(output), "\n") {
+		idx := strings.LastIndex(line, ") ")
+		if idx < 0 {
+			continue
+		}
+		fields := strings.Fields(line[idx+2:])
+		if len(fields) < 17 {
+			continue
+		}
+		var nice int
+		if _, err := fmt.Sscanf(fields[16], "%d", &nice); err != nil {
+			t.Fatalf("parse nice field from /proc/self/stat %q: %v", line, err)
+		}
+		return nice
+	}
+	t.Fatalf("no /proc/self/stat line found in output: %q", output)
+	return 0
+}
 
 func TestOpencodeMountedPlugins(t *testing.T) {
 	var testArgs []string
@@ -27,8 +65,8 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 		}
 		testArgs = append(testArgs, arg)
 	}
-	if len(testArgs) != 12 {
-		t.Fatalf("expected 12 test inputs (3 image layers, deploy, plugin index, 5 plugin archives, 2 config files), got %d: %v", len(testArgs), testArgs)
+	if len(testArgs) != 18 {
+		t.Fatalf("expected 18 test inputs (3 image layers, deploy, plugin index, 5 plugin archives, 2 legacy config files, skills tar, V2 config, agent, MCP bundle, 2 systemd units), got %d: %v", len(testArgs), testArgs)
 	}
 
 	layers := make([]string, 3)
@@ -46,6 +84,12 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	}
 	direnvToml := resolveTestPath(t, testArgs[10])
 	magicContextJsonc := resolveTestPath(t, testArgs[11])
+	skillsTar := resolveTestPath(t, testArgs[12])
+	opencodeJsonc := resolveTestPath(t, testArgs[13])
+	assistantMd := resolveTestPath(t, testArgs[14])
+	braveIndex := resolveTestPath(t, testArgs[15])
+	playwrightUnit := resolveTestPath(t, testArgs[16])
+	opencodeUnit := resolveTestPath(t, testArgs[17])
 
 	if _, err := exec.LookPath("bwrap"); err != nil {
 		t.Fatalf("opencode_mount_test: required tool `bwrap` (bubblewrap) is not installed: %v", err)
@@ -59,29 +103,54 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	hostRoot := t.TempDir()
 	hostPlugins := filepath.Join(hostRoot, "plugins")
 	hostConfig := filepath.Join(hostRoot, "config")
+	hostSystemd := filepath.Join(hostRoot, "systemd")
+	credentialFile := filepath.Join(hostRoot, "credentials", "opencode.env.cred")
 
 	deploymentRoot := filepath.Join(t.TempDir(), "deployment")
 	copyTestFile(t, pluginsIndex, filepath.Join(deploymentRoot, "plugins", "index.json"))
 	for name, archive := range archiveInputs {
 		copyTestFile(t, archive, filepath.Join(deploymentRoot, "plugins", name+".tar.gz"))
 	}
+	extractLayer(t, skillsTar, deploymentRoot)
 	copyTestFile(t, direnvToml, filepath.Join(deploymentRoot, "config", "direnv", "direnv.toml"))
 	copyTestFile(t, magicContextJsonc, filepath.Join(deploymentRoot, "config", "cortexkit", "magic-context.jsonc"))
+	copyTestFile(t, opencodeJsonc, filepath.Join(deploymentRoot, "config", "opencode", "opencode.jsonc"))
+	copyTestFile(t, assistantMd, filepath.Join(deploymentRoot, "config", "opencode", "agents", "assistant.md"))
+	copyTestFile(t, braveIndex, filepath.Join(deploymentRoot, "config", "opencode", "mcp", "brave-search", "index.js"))
+	copyTestFile(t, playwrightUnit, filepath.Join(deploymentRoot, "systemd", "harness-playwright.service"))
+	copyTestFile(t, opencodeUnit, filepath.Join(deploymentRoot, "systemd", "harness-opencode.service"))
 
 	shimDir := filepath.Join(hostRoot, "bin")
 	writeExecutable(t, filepath.Join(shimDir, "containerd"),
 		"#!/bin/sh\necho 'containerd github.com/containerd/containerd/v2 v2.1.9 0000000000000000000000000000000000000000'\n")
 	writeExecutable(t, filepath.Join(shimDir, "ctr"),
-		"#!/bin/sh\necho 'ctr github.com/containerd/containerd/v2 v2.1.9 0000000000000000000000000000000000000000'\n")
+		"#!/bin/sh\n"+
+			"if [ \"$1\" = images ]; then\n"+
+			"  printf 'harness/opencode:latest\\nharness/playwright:latest\\n'\n"+
+			"  exit 0\n"+
+			"fi\n"+
+			"if [ \"$1\" = run ]; then\n"+
+			"  printf 'PLAYWRIGHT_SMOKE_OK\\n'\n"+
+			"  exit 0\n"+
+			"fi\n"+
+			"echo 'ctr github.com/containerd/containerd/v2 v2.1.9 0000000000000000000000000000000000000000'\n")
+	systemdCredsShim := filepath.Join(shimDir, "systemd-creds")
+	writeExecutable(t, systemdCredsShim,
+		"#!/bin/sh\nif [ \"$1\" = encrypt ]; then\n  printf 'CIPHERTEXT\\n' > \"$5\"\n  exit 0\nfi\nexit 1\n")
 
 	deployCmd := exec.Command(deployBin,
 		"--deployment-root", deploymentRoot,
 		"--plugin-dir", hostPlugins,
-		"--config-dir", hostConfig)
-	deployCmd.Env = append(os.Environ(),
-		"PATH="+shimDir+string(os.PathListSeparator)+os.Getenv("PATH"),
+		"--config-dir", hostConfig,
+		"--systemd-dir", hostSystemd,
+		"--credential-file", credentialFile,
+		"--systemd-creds", systemdCredsShim)
+	deployEnv := []string{
+		"PATH=" + shimDir + string(os.PathListSeparator) + os.Getenv("PATH"),
 		"BRAVE_API_KEY=mount-test-key",
-	)
+		"HOME=" + hostRoot,
+	}
+	deployCmd.Env = deployEnv
 	if out, err := deployCmd.CombinedOutput(); err != nil {
 		t.Fatalf("deploy failed while staging mounted plugins/config (err=%v): %s", err, out)
 	}
@@ -116,10 +185,184 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 		t.Fatalf("deploy did not stage config/cortexkit/magic-context.jsonc: %v", err)
 	}
 
-	// The runtime mount destination /config/opencode/plugins must exist in the
-	// mounted config tree before the plugin directory is bound over it.
-	if err := os.MkdirAll(filepath.Join(hostConfig, "opencode", "plugins"), 0o755); err != nil {
-		t.Fatalf("create mounted config plugin mountpoint: %v", err)
+	// V2 OpenCode config, agent, MCP bundle, selected skills, shared
+	// Playwright package, and systemd units must all be staged.
+	opencodeConfigPath := filepath.Join(hostConfig, "opencode", "opencode.jsonc")
+	opencodeConfigRaw, err := os.ReadFile(opencodeConfigPath)
+	if err != nil {
+		t.Fatalf("deploy did not stage config/opencode/opencode.jsonc: %v", err)
+	}
+	var opencodeConfig map[string]any
+	if err := json.Unmarshal(opencodeConfigRaw, &opencodeConfig); err != nil {
+		t.Fatalf("staged opencode.jsonc is not valid JSON: %v\n%s", err, opencodeConfigRaw)
+	}
+	for _, v1Key := range []string{"permission", "tools", "disabled_providers"} {
+		if _, present := opencodeConfig[v1Key]; present {
+			t.Fatalf("staged V2 opencode.jsonc still contains V1 key %q", v1Key)
+		}
+	}
+	skillsValue, ok := opencodeConfig["skills"].([]any)
+	if !ok || len(skillsValue) != 1 || skillsValue[0] != "/config/opencode/skills" {
+		t.Fatalf("staged V2 opencode.jsonc skills = %#v, want [/config/opencode/skills]", opencodeConfig["skills"])
+	}
+	permissions, ok := opencodeConfig["permissions"].([]any)
+	if !ok {
+		t.Fatalf("staged V2 opencode.jsonc is missing the permissions array: %#v", opencodeConfig["permissions"])
+	}
+	hasPermission := func(action, resource, effect string) bool {
+		for _, raw := range permissions {
+			rule, ok := raw.(map[string]any)
+			if !ok {
+				continue
+			}
+			if rule["action"] == action && rule["resource"] == resource && rule["effect"] == effect {
+				return true
+			}
+		}
+		return false
+	}
+	for _, want := range []struct{ action, resource, effect string }{
+		{"*", "*", "allow"},
+		{"question", "*", "deny"},
+		{"read", "*.env", "deny"},
+		{"read", "*.env.*", "deny"},
+	} {
+		if !hasPermission(want.action, want.resource, want.effect) {
+			t.Fatalf("staged V2 opencode.jsonc permissions missing %s %s -> %s: %#v",
+				want.action, want.resource, want.effect, permissions)
+		}
+	}
+	providers, ok := opencodeConfig["providers"].(map[string]any)
+	if !ok {
+		t.Fatalf("staged V2 opencode.jsonc is missing providers: %#v", opencodeConfig["providers"])
+	}
+	provider, ok := providers["opencode-go"].(map[string]any)
+	if !ok {
+		t.Fatalf("staged V2 opencode.jsonc is missing providers.opencode-go: %#v", providers)
+	}
+	providerModels, ok := provider["models"].(map[string]any)
+	if !ok {
+		t.Fatalf("staged V2 opencode.jsonc is missing providers.opencode-go.models: %#v", provider)
+	}
+	providerModel, ok := providerModels["deepseek-v4.1-flash"].(map[string]any)
+	if !ok {
+		t.Fatalf("staged V2 opencode.jsonc is missing providers.opencode-go.models.deepseek-v4.1-flash: %#v", providerModels)
+	}
+	limits, ok := providerModel["limit"].(map[string]any)
+	if !ok || limits["context"] != float64(400000) || limits["output"] != float64(384000) {
+		t.Fatalf("staged V2 opencode.jsonc provider limits = %#v, want context=400000 output=384000", providerModel["limit"])
+	}
+	mcpConfig, ok := opencodeConfig["mcp"].(map[string]any)
+	if !ok {
+		t.Fatalf("staged V2 opencode.jsonc is missing mcp object: %#v", opencodeConfig["mcp"])
+	}
+	mcpServers, ok := mcpConfig["servers"].(map[string]any)
+	if !ok {
+		t.Fatalf("staged V2 opencode.jsonc is missing mcp.servers: %#v", mcpConfig)
+	}
+	braveServer, ok := mcpServers["brave-search"].(map[string]any)
+	if !ok {
+		t.Fatalf("staged V2 opencode.jsonc is missing mcp.servers.brave-search: %#v", mcpServers)
+	}
+	braveEnv, ok := braveServer["environment"].(map[string]any)
+	if !ok || braveEnv["BUN_BE_BUN"] != "1" || braveEnv["BRAVE_API_KEY"] != "{env:BRAVE_API_KEY}" {
+		t.Fatalf("staged V2 opencode.jsonc mcp.servers.brave-search.environment = %#v, want BUN_BE_BUN=1 and BRAVE_API_KEY={env:BRAVE_API_KEY}", braveServer["environment"])
+	}
+	commandSlice, _ := braveServer["command"].([]any)
+	commandParts := make([]string, 0, len(commandSlice))
+	for _, part := range commandSlice {
+		if text, ok := part.(string); ok {
+			commandParts = append(commandParts, text)
+		}
+	}
+	if strings.Join(commandParts, " ") != "/bin/bun /config/opencode/mcp/brave-search/index.js" {
+		t.Fatalf("staged MCP command = %q, want /bin/bun /config/opencode/mcp/brave-search/index.js", strings.Join(commandParts, " "))
+	}
+	if opencodeConfig["shell"] != "/bin/opencode-shell" {
+		t.Fatalf("staged opencode.jsonc shell = %#v, want /bin/opencode-shell", opencodeConfig["shell"])
+	}
+	if string(opencodeConfigRaw) == "" || strings.Contains(string(opencodeConfigRaw), "npx") {
+		t.Fatalf("staged opencode.jsonc unexpectedly references npx or is empty")
+	}
+
+	assistantRaw, err := os.ReadFile(filepath.Join(hostConfig, "opencode", "agents", "assistant.md"))
+	if err != nil || !strings.Contains(string(assistantRaw), "name: assistant") {
+		t.Fatalf("deploy did not stage config/opencode/agents/assistant.md: %v %s", err, assistantRaw)
+	}
+	braveBundle, err := os.ReadFile(filepath.Join(hostConfig, "opencode", "mcp", "brave-search", "index.js"))
+	if err != nil || len(braveBundle) == 0 || !strings.Contains(string(braveBundle), "brave-search-mcp-server") {
+		t.Fatalf("deploy did not stage config/opencode/mcp/brave-search/index.js: %v (bytes=%d)", err, len(braveBundle))
+	}
+
+	for _, skill := range selectedSkills {
+		skillPath := filepath.Join(hostConfig, "opencode", "skills", skill, "SKILL.md")
+		skillRaw, err := os.ReadFile(skillPath)
+		if err != nil || len(skillRaw) == 0 {
+			t.Fatalf("staged skill %s/SKILL.md is missing or empty: %v", skill, err)
+		}
+	}
+	for _, packagePath := range []string{
+		"opencode/skills/node_modules/playwright/package.json",
+		"opencode/skills/node_modules/playwright-core/package.json",
+	} {
+		if _, err := os.Stat(filepath.Join(hostConfig, packagePath)); err != nil {
+			t.Fatalf("staged shared Playwright package %s is missing: %v", packagePath, err)
+		}
+	}
+	for _, omitted := range []string{
+		"opencode/skills/plan-review",
+		"opencode/skills/prune-opencode-db",
+		"opencode/skills/bazel-agents",
+		"opencode/skills/parallel-inbox",
+		"opencode/skills/stackctl-logs",
+		"opencode/skills/video-search/tests",
+		"opencode/commands",
+	} {
+		if _, err := os.Stat(filepath.Join(hostConfig, omitted)); err == nil {
+			t.Fatalf("staged config unexpectedly contains omitted path %s", omitted)
+		}
+	}
+
+	stagedPlaywrightUnit, err := os.ReadFile(filepath.Join(hostSystemd, "harness-playwright.service"))
+	if err != nil {
+		t.Fatalf("deploy did not stage harness-playwright.service: %v", err)
+	}
+	for _, want := range []string{
+		"PLAYWRIGHT_IMAGE=harness/playwright:latest",
+		"PLAYWRIGHT_HOST=127.0.0.1",
+		"PLAYWRIGHT_PORT=3000",
+		"run-server",
+		"--host ${PLAYWRIGHT_HOST} --port ${PLAYWRIGHT_PORT}",
+	} {
+		if !strings.Contains(string(stagedPlaywrightUnit), want) {
+			t.Fatalf("staged harness-playwright.service missing %q:\n%s", want, stagedPlaywrightUnit)
+		}
+	}
+	stagedOpencodeUnit, err := os.ReadFile(filepath.Join(hostSystemd, "harness-opencode.service"))
+	if err != nil {
+		t.Fatalf("deploy did not stage harness-opencode.service: %v", err)
+	}
+	for _, want := range []string{
+		"harness/opencode:latest",
+		"PLAYWRIGHT_WS_ENDPOINT=ws://127.0.0.1:3000/",
+		"src=/var/lib/opencode/config,dst=/config",
+		"src=/var/lib/opencode/plugins,dst=/config/opencode/plugins",
+		"LoadCredentialEncrypted=opencode-env:/etc/opencode/credentials/opencode.env.cred",
+	} {
+		if !strings.Contains(string(stagedOpencodeUnit), want) {
+			t.Fatalf("staged harness-opencode.service missing %q:\n%s", want, stagedOpencodeUnit)
+		}
+	}
+	credentialRaw, err := os.ReadFile(credentialFile)
+	if err != nil || strings.Contains(string(credentialRaw), "mount-test-key") || !strings.Contains(string(credentialRaw), "CIPHERTEXT") {
+		t.Fatalf("deploy credential file was not encrypted with the shim: %v %s", err, credentialRaw)
+	}
+
+	// deploy must create the runtime mount destination /config/opencode/plugins
+	// in the staged config tree; the unit binds the plugin directory over the
+	// read-only /config mount at this path.
+	if info, err := os.Stat(filepath.Join(hostConfig, "opencode", "plugins")); err != nil || !info.IsDir() {
+		t.Fatalf("deploy did not create the plugin mountpoint in the staged config tree: %v", err)
 	}
 
 	mountedArgs := func(root string, extra ...string) []string {
@@ -154,13 +397,34 @@ const expected = [
   "/config/opencode/plugins/magic-context/node_modules/onnxruntime-node",
   "/config/direnv/direnv.toml",
   "/config/cortexkit/magic-context.jsonc",
+  "/config/opencode/opencode.jsonc",
+  "/config/opencode/agents/assistant.md",
+  "/config/opencode/mcp/brave-search/index.js",
+  "/config/opencode/skills/node_modules/playwright/package.json",
+  "/config/opencode/skills/node_modules/playwright-core/package.json",
+  "/bin/opencode",
+  "/bin/bun",
+  "/bin/opencode-shell",
+  "/usr/bin/env",
+  "/usr/bin/python3",
+  "/usr/bin/yt-dlp",
 ];
+for (const skill of ["ascii-concept-maps","code-philosophy","code-review","dnn-latest","engineering-blog-trends","frontend-philosophy","grilling","plan-protocol","save-youtube-playlist","video-search"]) {
+  expected.push("/config/opencode/skills/" + skill + "/SKILL.md");
+}
 const absent = [
   "/config/opencode/plugins/opencode-magic-context",
   "/config/opencode/plugins/current-time.ts",
   "/config/opencode/plugins/direnv.ts",
   "/config/opencode/plugins/no-bash-contract.ts",
   "/config/opencode/plugins/count_deepseek_tokens.ts",
+  "/config/opencode/skills/plan-review",
+  "/config/opencode/skills/prune-opencode-db",
+  "/config/opencode/skills/bazel-agents",
+  "/config/opencode/skills/parallel-inbox",
+  "/config/opencode/skills/stackctl-logs",
+  "/config/opencode/skills/video-search/tests",
+  "/config/opencode/commands",
 ];
 for (const path of expected) console.log("expected " + path + "=" + fs.existsSync(path));
 for (const path of absent) console.log("absent " + path + "=" + fs.existsSync(path));
@@ -185,6 +449,156 @@ for (const path of absent) console.log("absent " + path + "=" + fs.existsSync(pa
 	}
 	if !strings.Contains(configOut, "/root/dev/") || !strings.Contains(configOut, `"local_runtime": "native"`) {
 		t.Fatalf("mounted config contents are wrong: %s", configOut)
+	}
+
+	// Mounted V2 config must keep the V2 shape and point at the mounted paths.
+	v2Check := `const fs = require("node:fs");
+const cfg = JSON.parse(fs.readFileSync("/config/opencode/opencode.jsonc", "utf8"));
+console.log("V2_SKILLS_ARRAY=" + Array.isArray(cfg.skills));
+console.log("V2_SKILLS=" + (Array.isArray(cfg.skills) ? cfg.skills.join(",") : ""));
+console.log("V2_V1_PERMISSION=" + Object.prototype.hasOwnProperty.call(cfg, "permission"));
+console.log("V2_V1_TOOLS=" + Object.prototype.hasOwnProperty.call(cfg, "tools"));
+console.log("V2_V1_DISABLED_PROVIDERS=" + Object.prototype.hasOwnProperty.call(cfg, "disabled_providers"));
+console.log("V2_MCP_COMMAND=" + cfg.mcp.servers["brave-search"].command.join(" "));
+console.log("V2_SHELL=" + cfg.shell);
+`
+	v2Out, v2Err := runMounted("--setenv", "BUN_BE_BUN", "1", "/bin/opencode", "-e", v2Check)
+	if v2Err != nil {
+		t.Fatalf("mounted V2 config check failed (err=%v): %s", v2Err, v2Out)
+	}
+	for _, want := range []string{
+		"V2_SKILLS_ARRAY=true",
+		"V2_SKILLS=/config/opencode/skills",
+		"V2_V1_PERMISSION=false",
+		"V2_V1_TOOLS=false",
+		"V2_V1_DISABLED_PROVIDERS=false",
+		"V2_MCP_COMMAND=/bin/bun /config/opencode/mcp/brave-search/index.js",
+		"V2_SHELL=/bin/opencode-shell",
+	} {
+		if !strings.Contains(v2Out, want) {
+			t.Fatalf("mounted V2 config check missing %q: %s", want, v2Out)
+		}
+	}
+
+	// Browser scripts must consume PLAYWRIGHT_WS_ENDPOINT rather than hardcoding
+	// a host or port; the systemd unit remains the single endpoint source.
+	for _, scriptPath := range []string{
+		"opencode/skills/dnn-latest/scripts/collect.mjs",
+		"opencode/skills/engineering-blog-trends/scripts/collect.mjs",
+		"opencode/skills/video-search/scripts/browse.mjs",
+	} {
+		script, err := os.ReadFile(filepath.Join(hostConfig, scriptPath))
+		if err != nil {
+			t.Fatalf("read mounted browser script %s: %v", scriptPath, err)
+		}
+		text := string(script)
+		if !strings.Contains(text, "PLAYWRIGHT_WS_ENDPOINT") {
+			t.Fatalf("browser script %s does not reference PLAYWRIGHT_WS_ENDPOINT", scriptPath)
+		}
+		for _, hardcoded := range []string{"ws://127.0.0.1", "ws://localhost", "ws://0.0.0.0"} {
+			if strings.Contains(text, hardcoded) {
+				t.Fatalf("browser script %s hardcodes browser endpoint %q", scriptPath, hardcoded)
+			}
+		}
+	}
+
+	// /bin/opencode-shell must nice foreground, nested, and background children.
+	foregroundOut, foregroundErr := runMounted("/bin/opencode-shell", "-c", "cat /proc/self/stat")
+	if foregroundErr != nil {
+		t.Fatalf("foreground opencode-shell failed (err=%v): %s", foregroundErr, foregroundOut)
+	}
+	if nice := parseNiceFromStat(t, foregroundOut); nice != 19 {
+		t.Fatalf("foreground child nice = %d, want 19: %s", nice, foregroundOut)
+	}
+	nestedOut, nestedErr := runMounted("/bin/opencode-shell", "-c", `sh -c 'cat /proc/self/stat'`)
+	if nestedErr != nil {
+		t.Fatalf("nested opencode-shell failed (err=%v): %s", nestedErr, nestedOut)
+	}
+	if nice := parseNiceFromStat(t, nestedOut); nice != 19 {
+		t.Fatalf("nested child nice = %d, want 19: %s", nice, nestedOut)
+	}
+	backgroundOut, backgroundErr := runMounted("/bin/opencode-shell", "-c", "cat /proc/self/stat & wait")
+	if backgroundErr != nil {
+		t.Fatalf("background opencode-shell failed (err=%v): %s", backgroundErr, backgroundOut)
+	}
+	if nice := parseNiceFromStat(t, backgroundOut); nice != 19 {
+		t.Fatalf("background child nice = %d, want 19: %s", nice, backgroundOut)
+	}
+
+	// Explicit override 0 is accepted and, as implemented, skips setpriority
+	// rather than forcing a priority, so it preserves the inherited nice. Raise
+	// the inherited nice by at least one level (BusyBox nice is relative) so a
+	// regression that calls setpriority(..., 0) cannot pass by matching 0.
+	inheritedOut, inheritedErr := runMounted("/bin/nice", "-n", "1", "/bin/bash", "-c", "cat /proc/self/stat")
+	if inheritedErr != nil {
+		t.Fatalf("baseline priority probe failed (err=%v): %s", inheritedErr, inheritedOut)
+	}
+	inheritedNice := parseNiceFromStat(t, inheritedOut)
+	if inheritedNice == 0 {
+		t.Fatalf("baseline nice = 0, want a non-zero inherited priority: %s", inheritedOut)
+	}
+	zeroOut, zeroErr := runMounted("--setenv", "OPENCODE_BASH_NICE", "0",
+		"/bin/nice", "-n", "1", "/bin/opencode-shell", "-c", "cat /proc/self/stat")
+	if zeroErr != nil {
+		t.Fatalf("opencode-shell with OPENCODE_BASH_NICE=0 failed (err=%v): %s", zeroErr, zeroOut)
+	}
+	if nice := parseNiceFromStat(t, zeroOut); nice != inheritedNice {
+		t.Fatalf("OPENCODE_BASH_NICE=0 child nice = %d, want inherited %d: %s", nice, inheritedNice, zeroOut)
+	}
+	invalidOut, invalidErr := runMounted("--setenv", "OPENCODE_BASH_NICE", "not-a-number",
+		"/bin/opencode-shell", "-c", "true")
+	if invalidErr == nil {
+		t.Fatalf("invalid OPENCODE_BASH_NICE unexpectedly succeeded: %s", invalidOut)
+	}
+	var exitErr *exec.ExitError
+	if !errors.As(invalidErr, &exitErr) || exitErr.ExitCode() != 2 {
+		t.Fatalf("invalid OPENCODE_BASH_NICE exit = %v, want exit 2 (output=%s)", invalidErr, invalidOut)
+	}
+	if !strings.Contains(invalidOut, "invalid OPENCODE_BASH_NICE") {
+		t.Fatalf("invalid OPENCODE_BASH_NICE did not explain the failure: %s", invalidOut)
+	}
+
+	// /bin/bun must run Bun without the caller setting BUN_BE_BUN.
+	bunOut, bunErr := runMounted("/bin/bun", "--version")
+	if bunErr != nil || !strings.HasPrefix(strings.TrimSpace(bunOut), "1.") {
+		t.Fatalf("/bin/bun --version failed without BUN_BE_BUN (err=%v): %s", bunErr, bunOut)
+	}
+
+	// MCP bundle initializes from the mounted config path with no Node on PATH.
+	initializeRequest := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"mount-test","version":"1.0"}}}` + "\n"
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	mcpCmd := exec.CommandContext(ctx, "bwrap", mountedArgs(root,
+		"--unshare-net",
+		"--setenv", "PATH", "/nonexistent",
+		"--setenv", "HOME", "/tmp",
+		"/bin/bun", "/config/opencode/mcp/brave-search/index.js")...)
+	mcpCmd.Stdin = strings.NewReader(initializeRequest)
+	mcpRaw, mcpErr := mcpCmd.CombinedOutput()
+	if ctx.Err() == context.DeadlineExceeded {
+		t.Fatalf("mounted MCP initialize timed out: %s", mcpRaw)
+	}
+	if mcpErr != nil {
+		t.Fatalf("mounted MCP initialize failed (err=%v): %s", mcpErr, mcpRaw)
+	}
+	if !strings.Contains(string(mcpRaw), "brave-search-mcp-server") || !strings.Contains(string(mcpRaw), "2.2.0") {
+		t.Fatalf("mounted MCP initialize response is wrong: %s", mcpRaw)
+	}
+
+	// python3 symlink, site-packages, and yt-dlp work from the mounted rootfs.
+	pythonOut, pythonErr := runMounted("/usr/bin/python3", "--version")
+	if pythonErr != nil || !strings.Contains(pythonOut, "Python 3.15") {
+		t.Fatalf("/usr/bin/python3 failed in mounted rootfs (err=%v): %s", pythonErr, pythonOut)
+	}
+	ytdlpImportOut, ytdlpImportErr := runMounted("--setenv", "PYTHONDONTWRITEBYTECODE", "1",
+		"/usr/bin/python3", "-c", `import yt_dlp; print(yt_dlp.__file__)`)
+	if ytdlpImportErr != nil || !strings.Contains(ytdlpImportOut, "/usr/lib/python3.15/site-packages/yt_dlp/__init__.py") {
+		t.Fatalf("yt_dlp import failed in mounted rootfs (err=%v): %s", ytdlpImportErr, ytdlpImportOut)
+	}
+	ytdlpOut, ytdlpErr := runMounted("--setenv", "PYTHONDONTWRITEBYTECODE", "1",
+		"/usr/bin/yt-dlp", "--version")
+	if ytdlpErr != nil || strings.TrimSpace(ytdlpOut) != "2026.12.12" {
+		t.Fatalf("/usr/bin/yt-dlp --version failed in mounted rootfs (err=%v): %s", ytdlpErr, ytdlpOut)
 	}
 
 	// P3 patch must be present in the staged plugin bundle so ORT honors the

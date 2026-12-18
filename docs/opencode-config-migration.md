@@ -1,0 +1,266 @@
+# OpenCode configuration migration
+
+Date: 2026-12-18
+Repository: `/var/lib/opencode/dev/harness` (branch `main`, Bazel 9.3.3, bzlmod-only, linux/aarch64)
+Scope: Phases 01–08 of the Harness OpenCode follow-up plan — moving the
+operator's global OpenCode configuration into the versioned Harness deployment
+image, config tree, systemd units, and deploy pipeline.
+
+No secret values from the global configuration are copied into this repository
+or this document. Credentials are referenced only by environment/credential key
+name.
+
+## Global configuration inventory (reference only)
+
+Source location on the operator host:
+`/var/lib/opencode/.config/opencode/`. The inventory below is read-only
+reference for the migration matrix; the host configuration is not modified by
+this repository.
+
+| Area | Global setting |
+| --- | --- |
+| Top-level config | `opencode.jsonc`: `$schema`, default model, `permission` map, `subagent_depth: 2`, `skills.paths` pointing at the profile skills directory, `lsp`, `provider`, `mcp`, `tools`, `plugin`, `shell`, `disabled_providers` |
+| Assistant Agent | `agents/assistant.md`: V1 frontmatter with `permission` map, `color`, `temperature`, `top_p`, `reasoningEffort`; permissive general-purpose body; also `agents/build.md` and `agents/plan.md` |
+| Commands | `command/`: `enumerate.md`, `expand.md`, `grill-me.md`, `parallel-implement.md`, `parallel.md` |
+| Skills | `skill/`: `ascii-concept-maps`, `bazel-agents`, `dnn-latest`, `engineering-blog-trends`, `grilling`, `parallel-inbox`, `prune-opencode-db`, `save-youtube-playlist`, `stackctl-logs`, `video-search` |
+| Profile skills | `profiles/ws/skills/`: `code-philosophy`, `code-review`, `frontend-philosophy`, `plan-protocol`, `plan-review` |
+| Permissions | allow external directories/doom loop; deny `question`, `compress`, and `read` of `*.env` / `*.env.*` |
+| LSPs | `gopls`, `clangd` (host wrapper under `bin/clangd-wrapper`), `armls`, `pyright`, `bash`, `fish`, `typescript` |
+| Providers | `llm` (OpenAI-compatible, host-only base URL, three models), `local` (OpenAI-compatible, host-only base URL, one model), `opencode-go` (`deepseek-v4.1-flash` limits) |
+| MCP | `brave-search`: local server launched through `npx -y @brave/brave-search-mcp-server`, enabled, with `BRAVE_API_KEY` set in the host config (value not migrated) |
+| Plugins | `@leohenon/opencode-vim-plugin` with Vim options, `file:///var/lib/opencode/dev/opencode-dcp`, `file:///var/lib/opencode/dev/strimserver/tools/opencode-plugin` |
+| Shell | host shell script `/var/lib/opencode/.config/opencode/bin/opencode-shell` (nice + ionice + `chrt`, fish for interactive) |
+| Other | `tools.brave-search: true`, `disabled_providers: []` |
+
+## Migration matrix
+
+| Item | Decision | Why |
+| --- | --- | --- |
+| Assistant Agent | Migrated only `agents/assistant.md` to native V2 frontmatter; body preserved | The deployment needs the permissive general-purpose assistant; `build.md` and `plan.md` are not part of the container contract |
+| Commands | Omitted all commands (`enumerate`, `expand`, `grill-me`, `parallel-implement`, `parallel`) | No commands were selected for the container; the deployment exposes the Assistant Agent directly |
+| Selected skills | Migrated exactly ten skills: `ascii-concept-maps`, `code-philosophy`, `code-review`, `dnn-latest`, `engineering-blog-trends`, `frontend-philosophy`, `grilling`, `plan-protocol`, `save-youtube-playlist`, `video-search` | Settled selection covering the Assistant's research, planning, review, and media workflows |
+| Omitted global skills | `prune-opencode-db`, `bazel-agents`, `parallel-inbox`, `stackctl-logs` | Excluded by the settled selection; these depend on host-local tooling/state (OpenCode DB maintenance, this Bazel repository, parallel inbox, stackctl logs) |
+| Omitted profile skills | `plan-review` | Excluded by the settled selection; review-workflow skill not shipped to the permissive Assistant container |
+| Skill tests/fixtures | Kept under repository `skills/video-search/tests/`, excluded from the runtime deployment archive; `capture_fixtures.sh` omitted entirely | Preserves tests in the repo while keeping the runtime tree small; omitting `capture_fixtures.sh` honors the repository's no-new-`.sh` policy |
+| V2 config | Added `core/opencode.jsonc` with `$schema`, default model, `providers.opencode-go.models.deepseek-v4.1-flash.limit`, ordered `permissions` array, `experimental.subagent_depth: 2`, `skills: ["/config/opencode/skills"]`, `mcp.servers.brave-search`, and `shell: "/bin/opencode-shell"` | Native V2 shape with no V1 keys (`permission`, `tools`, `disabled_providers`) |
+| Permissions | V2 ordered rules: broad allow, then deny `question`, deny `read` of `*.env` and `*.env.*`; Assistant adds subagent/tool allows and destructive `shell` denials | Preserves the intent of the global permission map while dropping V1-only actions (`doom_loop`, `compress`, `todowrite`, `worktree_*`) |
+| Provider config | Kept only `opencode-go` model limits; omitted `llm` and `local` providers and their host base URLs | Host-only local network endpoints are not portable into the container |
+| LSPs | Omitted all host LSP entries and `clangd-wrapper` | Host-only binaries/paths are not part of the runtime image; wiring LSPs would require additional images/toolchains |
+| Plugins | Omitted the Vim plugin and host `file://` plugins; container plugins come from the deploy-staged plugin archives | Host file paths do not exist in the container; deploy stages the project's own plugin set |
+| MCP | Replaced `npx @brave/brave-search-mcp-server` with pinned single-file bundle at `/config/opencode/mcp/brave-search/index.js`, run by `/bin/bun`, env `BUN_BE_BUN=1` and `BRAVE_API_KEY: "{env:BRAVE_API_KEY}"` | No Node/npm/npx or network needed for MCP initialization; secrets come from the runtime environment |
+| Shell | Replaced the host shell script with compiled static `/bin/opencode-shell` | Container has `/bin/bash`, not the host's fish/ionice/chrt setup; compiled wrapper enforces nice behavior without a shell script |
+| Credentials | Omitted the literal host Brave key and all host auth files from the repository; runtime keys are supplied via encrypted systemd credentials | No secrets in the archive, config, logs, or docs |
+| `disabled_providers`, `tools` | Omitted | V1-only / host-only keys; V2 config uses ordered `permissions` |
+
+## Runtime contract
+
+### OCI images and archive entries
+
+| Image | Tag | Deployment archive entry | Source target |
+| --- | --- | --- | --- |
+| OpenCode | `harness/opencode:latest` | `opencode-container.tar` | `//core:opencode_image_tar_file` |
+| Playwright | `harness/playwright:latest` | `playwright-container.tar` | `//core:playwright_image_tar_file` |
+
+Both images are linux/arm64 scratch rootfs images with no `USER` directive, so
+containers run as root (uid 0, gid 0). The separate Playwright image removes
+the host browser runtime requirement from the OpenCode image and keeps the
+Chromium headless shell and its library/font closure out of OpenCode.
+
+The OpenCode deployment archive
+(`//:harness_opencode_arm64_deployment`) also carries `deploy`,
+`plugins/index.json`, the five plugin archives, `config/direnv/direnv.toml`,
+`config/cortexkit/magic-context.jsonc`, the V2 config/agent/MCP bundle, the
+skills runtime tree and shared Playwright client package, both systemd units,
+and `BUILD-INFO.txt`. The DeepSeek archive remains unchanged.
+
+### OpenCode image layout and mounts
+
+- Binaries: `/bin/opencode` (pinned OpenCode 2.4.5), `/bin/bun` (static wrapper
+  that sets `BUN_BE_BUN=1` and execs `/bin/opencode`), `/bin/opencode-shell`
+  (static Bash wrapper), `/bin/entrypoint`, `/bin/direnv`, `/usr/bin/python3`
+  symlinked to `/usr/bin/python3.15`, `/usr/bin/env` (BusyBox applet), and
+  `/usr/bin/yt-dlp`.
+- Python: CPython 3.15 runtime with pinned core `yt_dlp` 2026.12.12 at
+  `/usr/lib/python3.15/site-packages/yt_dlp`.
+- Environment: `HOME=/root`, `PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`
+  (no Node), `MAGIC_CONTEXT_STORAGE_DIR=/data`, `ORT_DISABLE_TELEMETRY=1`,
+  `XDG_DATA_HOME=/data`, `XDG_STATE_HOME=/state`, `XDG_CACHE_HOME=/cache`,
+  `XDG_CONFIG_HOME=/config`.
+- Staged host trees and mounts (from `systemd/harness-opencode.service`):
+  - `/var/lib/opencode/config` → `/config` (read-only rbind), containing
+    `opencode/opencode.jsonc`, `opencode/agents/assistant.md`,
+    `opencode/mcp/brave-search/index.js`, `opencode/skills/...` (including
+    `node_modules/playwright` and `playwright-core`), `direnv/direnv.toml`,
+    and `cortexkit/magic-context.jsonc`; `deploy` (and the unit's
+    `ExecStartPre`) also creates the empty `opencode/plugins/` bind-mount
+    destination for the plugin tree.
+  - `/var/lib/opencode/plugins` → `/config/opencode/plugins` (read-write
+    rbind), containing the deploy-staged plugin directories `current-time`,
+    `direnv`, `no-bash-contract`, `count-deepseek-tokens`, `magic-context`.
+  - `/var/lib/opencode/data` → `/data`, `/var/lib/opencode/state` → `/state`,
+    `/var/lib/opencode/cache` → `/cache` (read-write rbind).
+- The entrypoint seeds
+  `/data/models/.pooling-metadata/<sha256>/resolution.json` and links
+  `/data/models/Xenova/all-MiniLM-L6-v2` to the mounted magic-context model,
+  exports the cgroup CPU limit as `MAGIC_CONTEXT_INTRA_OP_THREADS`, and writes
+  `/root/.bazelrc.remote` when `NATIVELINK_HOST` and `NATIVELINK_PORT` are set
+  (`NATIVELINK_SCHEME` defaults to `grpc`).
+
+### Playwright image runtime
+
+- Entrypoint: `/bin/bun /opt/playwright/node_modules/playwright/cli.js run-server --host 127.0.0.1 --path /`;
+  the Playwright systemd unit names the full command explicitly and supplies
+  `--host ${PLAYWRIGHT_HOST} --port ${PLAYWRIGHT_PORT} --path /`.
+- Playwright 1.65.1 client package at `/opt/playwright/node_modules/playwright`
+  and `playwright-core`; pinned Chrome for Testing `chromium-headless-shell`
+  revision 1255 (`159.0.8154.6`) at
+  `/opt/playwright/browsers/chromium_headless_shell-1255` with
+  `PLAYWRIGHT_BROWSERS_PATH=/opt/playwright/browsers`.
+- Self-contained glibc userland, Debian bookworm arm64 shared-library closure,
+  DejaVu core fonts, and CA certificates; no Node binary, host browser cache,
+  or runtime download.
+
+### Browser endpoint and environment contract
+
+- `systemd/harness-playwright.service` is the single source for the browser
+  bind address/port: `PLAYWRIGHT_HOST=127.0.0.1`, `PLAYWRIGHT_PORT=3000`, and
+  the `run-server --host ${PLAYWRIGHT_HOST} --port ${PLAYWRIGHT_PORT}`
+  arguments.
+- `systemd/harness-opencode.service` supplies
+  `PLAYWRIGHT_WS_ENDPOINT=ws://127.0.0.1:3000/` to the OpenCode container.
+- Browser skill scripts (`video-search/scripts/browse.mjs`,
+  `dnn-latest/scripts/collect.mjs`,
+  `engineering-blog-trends/scripts/collect.mjs`) read only
+  `PLAYWRIGHT_WS_ENDPOINT` and call `chromium.connect(endpoint)` when it is
+  set; no skill script hardcodes a host or port. When unset they retain the
+  local `chromium.launch({ headless: true })` path for development/tests.
+- `systemd/harness-opencode.service` also forwards
+  `OPENCODE_DISABLE_AUTOUPDATE=1`, `OPENCODE_EXPERIMENTAL_CODE_MODE=1`,
+  `NATIVELINK_HOST=`, `NATIVELINK_PORT=`, and `NATIVELINK_SCHEME=grpc`.
+  `ctr run` uses `--net-host` for both units.
+
+### systemd units and operator takeover
+
+Staged by `deploy` into `--systemd-dir` (default `/etc/systemd/system`):
+`harness-opencode.service` and `harness-playwright.service`. Both use `ctr`
+container names fixed to `harness-opencode` / `harness-playwright` with
+pre-start cleanup and `Restart=always`. `harness-opencode.service` depends on
+`harness-playwright.service` and loads the encrypted credential file via
+`LoadCredentialEncrypted=opencode-env:/etc/opencode/credentials/opencode.env.cred`.
+
+`deploy` never invokes `systemctl`. After staging it prints operator guidance
+for only the units staged in that run:
+
+```text
+==== operator guidance: systemd units ====
+deploy does not run systemctl; load and start the staged units with:
+  systemctl daemon-reload
+  systemctl enable --now harness-opencode.service
+  systemctl enable --now harness-playwright.service
+```
+
+The pre-existing host `opencode-serve.service` unit is not modified or
+disabled by this repository; if both are enabled, the operator decides how to
+stop/disable the old unit before enabling the Harness units.
+
+## Auth and secrets contract
+
+- Runtime database: the container sets `XDG_DATA_HOME=/data`, so OpenCode
+  resolves its SQLite database at `/data/opencode/opencode.db`. To preserve
+  existing sessions/providers, the operator may copy an existing host
+  `opencode.db` to `/var/lib/opencode/data/opencode/opencode.db` (the host
+  bind mount for `/data`) before starting the unit.
+- Legacy auth: an existing legacy `auth.json` can be placed at
+  `/var/lib/opencode/data/opencode/auth.json` (resolved in-container as
+  `/data/opencode/auth.json`) for import. Neither file is shipped in the
+  repository, archive, or deploy config.
+- `OPENCODE_API_KEY` (optional) and `BRAVE_API_KEY` are read from the
+  environment of the `deploy` process (the `brave-search` check requires a
+  non-empty `BRAVE_API_KEY`; `OPENCODE_API_KEY` is included when present).
+  `deploy` writes them to a private mode-0700 temporary directory as a
+  mode-0600 plaintext env file, then runs:
+  `systemd-creds encrypt --with-key=host --name=opencode-env INPUT OUTPUT`
+  to produce `--credential-file` (default
+  `/etc/opencode/credentials/opencode.env.cred`, mode `0600`, directory mode
+  `0700`). The plaintext temp file is deleted immediately; secret values are
+  never logged, written into `config/`/the archive, or printed.
+- The OpenCode unit passes the decrypted file to `ctr run --env-file
+  ${CREDENTIALS_DIRECTORY}/opencode-env`. The Brave MCP server receives
+  `BRAVE_API_KEY` from the container environment through
+  `{env:BRAVE_API_KEY}` in `opencode.jsonc`.
+- `deploy` never runs `systemctl`; the operator loads/starts the staged units
+  using the printed guidance.
+
+## Bash nice behavior
+
+`/bin/opencode-shell` is a static C wrapper that applies
+`setpriority(PRIO_PROCESS, 0, nice)` before `execve("/bin/bash", ...)`:
+
+- Default nice is 19 when `OPENCODE_BASH_NICE` is unset or empty.
+- `OPENCODE_BASH_NICE` accepts an integer `0..19`; `0` skips `setpriority` and
+  preserves the inherited priority.
+- Any non-integer, out-of-range, or otherwise invalid value fails closed with
+  an explanatory stderr message and exit code `2`. A failing `setpriority`
+  exits `1`.
+- The mounted integration test proves nice 19 for foreground, nested, and
+  background children, inherited priority for `OPENCODE_BASH_NICE=0`, and the
+  fail-closed exit for an invalid override.
+
+## Python, yt-dlp, Bun, and MCP behavior
+
+- `/usr/bin/python3` is a symlink to `/usr/bin/python3.15`; migrated skill
+  docs/shebangs use unversioned `python3` and `video-search` accepts Python
+  3.10+.
+- `/usr/bin/yt-dlp` (launcher with `#!/usr/bin/python3`) runs pinned core
+  `yt-dlp` 2026.12.12 from global site-packages. yt-dlp discovers `/bin/bun`
+  from `PATH` as its JavaScript runtime; no Node is packaged.
+- `/bin/bun` sets `BUN_BE_BUN=1` and execs `/bin/opencode`, so Bun runs
+  without the caller setting `BUN_BE_BUN`.
+- `/config/opencode/mcp/brave-search/index.js` is a Bazel-built single-file
+  ESM bundle of `@brave/brave-search-mcp-server@2.2.0` (pinned source
+  closure, no committed bundle). It initializes under `/bin/bun` with no Node
+  binary on `PATH` and no network access for the `initialize` request.
+
+## Deploy preflight checks and remediation
+
+`deploy` registers and runs these checks (sorted by id) after staging:
+
+| Check | Requirement | Failure/remediation |
+| --- | --- | --- |
+| `brave-search` | `BRAVE_API_KEY` is set and non-empty in the deploy environment | Reports `BRAVE_API_KEY is not set` |
+| `containerd` | `containerd --version` >= `2.1.9` and `ctr --version` produces output | Reports detected/required version or missing binary |
+| `playwright` | `ctr images ls -q` contains `harness/opencode:latest` and `harness/playwright:latest`; then a bounded `ctr run --rm --net-host harness/playwright:latest <unique-name> /bin/bun -e <chromium smoke>` succeeds and prints `PLAYWRIGHT_SMOKE_OK` | Missing tags fail distinctly with exact `ctr images import opencode-container.tar` / `ctr images import playwright-container.tar` commands; a failed/timed-out browser smoke test reports the smoke failure separately and recommends `ctr images import playwright-container.tar`. Image-list timeout 30s; smoke timeout 120s |
+
+## Verification commands
+
+```sh
+bazel build //:harness_opencode_arm64_deployment //:harness_deepseek_arm64_deployment //deploy:deploy
+bazel test //deploy:deploy_test --nocache_test_results
+bazel test //core:opencode_mount_test //core:opencode_image_test //core:playwright_image_test --nocache_test_results
+bazel test //third_party/brave-search-mcp:runtime_test //third_party:third_party_verification --nocache_test_results
+bazel test //tools/lint/starlark:no_comments //tools/lint:no_sh --nocache_test_results
+tar -tzf bazel-bin/harness-opencode-arm64-deployment.tar.gz
+git diff --check
+```
+
+## Known limitations and omissions
+
+- Global commands, the two non-Assistant agents, LSPs, host-only providers,
+  host `file://` plugins, Vim plugin, and the five omitted skills are out of
+  scope and not shipped.
+- `video-search/tests/capture_fixtures.sh` was intentionally not copied to
+  honor the no-new-`.sh` policy; the remaining Python/JS tests and fixtures are
+  kept in the repository.
+- The global shell script's ionice/chrt layers and interactive fish behavior
+  are not replicated; the container wrapper only applies nice and execs Bash.
+- A separate Playwright server image is required at runtime (the OpenCode
+  image no longer launches a browser locally); the host no longer needs a
+  Playwright browser runtime because Chromium and its libraries are baked into
+  `harness/playwright:latest`.
+- Deploy preflight needs a real containerd/`ctr` on the host for the image
+  checks and smoke test; unit tests use fake shims and never require real
+  containerd. `ctr images import` is an operator step after extracting the
+  deployment archive.
+- Real host preflight/startup, host `opencode.db`/auth seeding, and the final
+  release commit/tag/push/publish belong to the operator/final phase; this
+  document and the repository do not run them.

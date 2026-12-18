@@ -1,0 +1,41 @@
+load("@rules_pkg//pkg:mappings.bzl", "pkg_files", "strip_prefix")
+load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
+
+package(default_visibility = ["//visibility:public"])
+
+pkg_files(
+    name = "skills_runtime_files",
+    srcs = glob(
+        [
+            "README.md",
+            "*/**",
+        ],
+        exclude = [
+            "*/tests/**",
+            "*/tests",
+            "**/__pycache__/**",
+            "**/node_modules/**",
+            "**/.parallel-implement/**",
+            "**/*.lock",
+            "**/*.sh",
+        ],
+    ),
+    prefix = "config/opencode/skills",
+    strip_prefix = strip_prefix.from_root("skills"),
+)
+
+pkg_files(
+    name = "skills_playwright_files",
+    srcs = ["//third_party/playwright:node_modules_files"],
+    prefix = "config/opencode/skills",
+    strip_prefix = "/",
+)
+
+pkg_tar(
+    name = "skills_runtime_tar",
+    srcs = [
+        ":skills_runtime_files",
+        ":skills_playwright_files",
+    ],
+    mode = "0644",
+)

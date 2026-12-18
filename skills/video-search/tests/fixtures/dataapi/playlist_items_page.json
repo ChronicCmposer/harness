@@ -1,0 +1,111 @@
+{
+  "kind": "youtube#playlistItemListResponse",
+  "etag": "synth-playlist-items-1",
+  "nextPageToken": "EAIQAA",
+  "pageInfo": {
+    "totalResults": 4,
+    "resultsPerPage": 4
+  },
+  "items": [
+    {
+      "kind": "youtube#playlistItem",
+      "etag": "synth-playlist-item-1",
+      "id": "UUSYNTHPL000000000000001",
+      "snippet": {
+        "publishedAt": "2024-06-01T00:00:00Z",
+        "channelId": "UCSYNTH000000000000021",
+        "title": "Synthetic Playlist Video One",
+        "description": "",
+        "thumbnails": {
+          "default": {
+            "url": "https://i.ytimg.com/vi/SYNTH000021/default.jpg",
+            "width": 120,
+            "height": 90
+          }
+        },
+        "channelTitle": "Synthetic Channel Gamma",
+        "playlistId": "PLSYNTH0000000000000000000",
+        "position": 0,
+        "resourceId": {
+          "kind": "youtube#video",
+          "videoId": "SYNTH000021"
+        }
+      },
+      "contentDetails": {
+        "videoId": "SYNTH000021",
+        "videoPublishedAt": "2023-12-10T12:00:00Z"
+      }
+    },
+    {
+      "kind": "youtube#playlistItem",
+      "etag": "synth-playlist-item-2",
+      "id": "UUSYNTHPL000000000000002",
+      "snippet": {
+        "publishedAt": "2024-06-01T00:00:00Z",
+        "channelId": "UCSYNTH000000000000021",
+        "title": "Private video",
+        "description": "This video is private.",
+        "thumbnails": {},
+        "channelTitle": "Synthetic Channel Gamma",
+        "playlistId": "PLSYNTH0000000000000000000",
+        "position": 1,
+        "resourceId": {
+          "kind": "youtube#video",
+          "videoId": "SYNTH000022"
+        }
+      },
+      "contentDetails": {
+        "videoId": "SYNTH000022"
+      }
+    },
+    {
+      "kind": "youtube#playlistItem",
+      "etag": "synth-playlist-item-3",
+      "id": "UUSYNTHPL000000000000003",
+      "snippet": {
+        "publishedAt": "2024-06-01T00:00:00Z",
+        "channelId": "UCSYNTH000000000000021",
+        "title": "Deleted video",
+        "description": "This video is unavailable.",
+        "thumbnails": {},
+        "channelTitle": "Synthetic Channel Gamma",
+        "playlistId": "PLSYNTH0000000000000000000",
+        "position": 2,
+        "resourceId": {
+          "kind": "youtube#video",
+          "videoId": "SYNTH000023"
+        }
+      },
+      "contentDetails": {}
+    },
+    {
+      "kind": "youtube#playlistItem",
+      "etag": "synth-playlist-item-4",
+      "id": "UUSYNTHPL000000000000004",
+      "snippet": {
+        "publishedAt": "2024-06-01T00:00:00Z",
+        "channelId": "UCSYNTH000000000000021",
+        "title": "Synthetic Playlist Video Two",
+        "description": "",
+        "thumbnails": {
+          "default": {
+            "url": "https://i.ytimg.com/vi/SYNTH000024/default.jpg",
+            "width": 120,
+            "height": 90
+          }
+        },
+        "channelTitle": "Synthetic Channel Gamma",
+        "playlistId": "PLSYNTH0000000000000000000",
+        "position": 3,
+        "resourceId": {
+          "kind": "youtube#video",
+          "videoId": "SYNTH000024"
+        }
+      },
+      "contentDetails": {
+        "videoId": "SYNTH000024",
+        "videoPublishedAt": "2024-02-20T08:15:00Z"
+      }
+    }
+  ]
+}

@@ -1,3 +1,8 @@
 package(default_visibility = ["//visibility:public"])
 
 exports_files(["assistant.md"])
+
+filegroup(
+    name = "assistant",
+    srcs = ["assistant.md"],
+)

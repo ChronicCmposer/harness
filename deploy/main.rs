@@ -41,13 +41,25 @@ fn run(cli: &Cli, logger: &Logger) -> Result<(), String> {
         cli.merge_tool
     );
 
-    let plugin_count = pipeline::stage_deployment(cli, logger)?;
+    let summary = pipeline::stage_deployment(cli, logger)?;
     let checks = registered_checks();
     pipeline::run_checks(&checks, &context, logger)?;
+    let credential_keys = credentials::create_encrypted_credential(
+        &cli.credential_file,
+        &cli.systemd_creds,
+        |name| std::env::var(name).ok(),
+        logger,
+    )?;
     log_info!(
         logger,
-        "deploy complete: {plugin_count} plugin(s) staged, {} check(s) passed",
-        checks.len()
+        "deploy complete: {} plugin(s) staged, {} check(s) passed, credential keys: {}",
+        summary.plugin_count,
+        checks.len(),
+        credential_keys.join(", ")
     );
+    if let Some(guidance) = pipeline::render_guidance(&summary.staged_units) {
+        print!("{guidance}");
+        let _ = std::io::Write::flush(&mut std::io::stdout());
+    }
     Ok(())
 }

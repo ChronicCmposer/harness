@@ -1,0 +1,7 @@
+{
+  "error": "invalid_client",
+  "error_description": "Unauthorized client or the OAuth client was not found. Echoed client_secret=SYNTH_CLIENT_SECRET_SHOULD_BE_SCRUBBED",
+  "client_secret": "SYNTH_CLIENT_SECRET_SHOULD_BE_SCRUBBED",
+  "access_token": "ya29.SYNTH_ACCESS_TOKEN_SHOULD_BE_SCRUBBED",
+  "refresh_token": "1//SYNTH_REFRESH_TOKEN_SHOULD_BE_SCRUBBED"
+}

@@ -1,0 +1,14 @@
+{
+  "error": {
+    "code": 200,
+    "message": "Synthetic 200-with-error body: API returned an error object in a successful HTTP response.",
+    "errors": [
+      {
+        "message": "Synthetic transient backend error.",
+        "domain": "global",
+        "reason": "backendError"
+      }
+    ],
+    "status": "INTERNAL"
+  }
+}

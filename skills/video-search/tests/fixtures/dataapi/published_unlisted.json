@@ -1,0 +1,33 @@
+{
+  "kind": "youtube#videoListResponse",
+  "etag": "synth-published-unlisted-1",
+  "pageInfo": {
+    "totalResults": 1,
+    "resultsPerPage": 1
+  },
+  "items": [
+    {
+      "kind": "youtube#video",
+      "etag": "synth-published-unlisted",
+      "id": "SYNTH000072",
+      "snippet": {
+        "publishedAt": "2025-03-01T08:30:00Z",
+        "channelId": "UCSYNTH000000000000072",
+        "title": "Synthetic Unlisted Video",
+        "description": "publishedAt reflects the upload time; the video is link-viewable only.",
+        "channelTitle": "Synthetic Channel Iota",
+        "liveBroadcastContent": "none"
+      },
+      "contentDetails": {
+        "duration": "PT4M30S"
+      },
+      "statistics": {
+        "viewCount": "17"
+      },
+      "status": {
+        "uploadStatus": "processed",
+        "privacyStatus": "unlisted"
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "playwright",
+  "version": "1.65.1",
+  "upstream": "https://registry.npmjs.org/playwright/-/playwright-1.65.1.tgz",
+  "sha256": "e2ebec5abb40f511c7a4442e83042fd8a4e654c3367e120b76e94a61a8f91e01",
+  "owner_repo": "microsoft/playwright",
+  "asset": "playwright-1.65.1.tgz",
+  "strip_prefix": "package",
+  "source_only": true,
+  "base_dest": "node_modules/playwright",
+  "entry_point": "node_modules/playwright/index.mjs",
+  "files": [
+    {
+      "name": "node_modules/playwright-core",
+      "version": "1.65.1",
+      "url": "https://registry.npmjs.org/playwright-core/-/playwright-core-1.65.1.tgz",
+      "sha256": "6f5a60be62a4fddfbe7d10c448d8fbd54547da3358f2f8a04211440471ee863e",
+      "dest": "node_modules/playwright-core",
+      "entry_point": "node_modules/playwright-core/index.mjs"
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "kind": "youtube#searchListResponse",
+  "etag": "synth-search-page-1",
+  "regionCode": "US",
+  "pageInfo": {
+    "totalResults": 2,
+    "resultsPerPage": 2
+  },
+  "items": [
+    {
+      "kind": "youtube#searchResult",
+      "etag": "synth-search-result-video",
+      "id": {
+        "kind": "youtube#video",
+        "videoId": "SYNTH000001"
+      },
+      "snippet": {
+        "publishedAt": "2024-03-15T14:22:10Z",
+        "channelId": "UCSYNTH000000000000001",
+        "title": "Synthetic Video Title Alpha",
+        "description": "Synthetic description for the video result.",
+        "thumbnails": {
+          "default": {
+            "url": "https://i.ytimg.com/vi/SYNTH000001/default.jpg",
+            "width": 120,
+            "height": 90
+          }
+        },
+        "channelTitle": "Synthetic Channel Alpha",
+        "liveBroadcastContent": "none",
+        "publishTime": "2024-03-15T14:22:10Z"
+      }
+    },
+    {
+      "kind": "youtube#searchResult",
+      "etag": "synth-search-result-channel",
+      "id": {
+        "kind": "youtube#channel",
+        "channelId": "UCSYNTH000000000000001"
+      },
+      "snippet": {
+        "publishedAt": "2024-01-01T00:00:00Z",
+        "channelId": "UCSYNTH000000000000001",
+        "title": "Synthetic Channel Alpha",
+        "description": "Synthetic channel description.",
+        "thumbnails": {
+          "default": {
+            "url": "https://yt3.ggpht.com/synth/default.jpg",
+            "width": 88,
+            "height": 88
+          }
+        },
+        "channelTitle": "Synthetic Channel Alpha",
+        "liveBroadcastContent": "none",
+        "publishTime": "2024-01-01T00:00:00Z"
+      }
+    }
+  ]
+}

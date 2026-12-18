@@ -1,0 +1,21 @@
+brave-search-mcp-server runtime bundle
+======================================
+
+Package: @brave/brave-search-mcp-server 2.2.0
+Project:  https://github.com/brave/brave-search-mcp-server
+License:  MIT (see LICENSE)
+
+This package pins the published npm source tarball plus the complete runtime
+dependency closure (96 tarballs below) by URL and SHA-256 in pin.json. Bazel
+downloads and verifies every tarball at build time; nothing is committed to
+this repository and no package manager runs at build or runtime. The pinned
+OpenCode binary, invoked in Bun mode (BUN_BE_BUN=1), bundles the pinned entry
+point into a single Bun-runnable JavaScript file in Bazel outputs only.
+
+Upstream source tarball:
+  https://registry.npmjs.org/@brave/brave-search-mcp-server/-/brave-search-mcp-server-2.2.0.tgz
+  sha256 874848499c4b5e478ee3f720df8f1a841f1ba9a1d8dc4efa5ec564f90f92528c
+
+The runtime bundle inlines all dependencies at build time and requires no Node,
+npm, npx, or network access to answer an MCP initialize request. BRAVE_API_KEY
+is supplied by the runtime environment.

@@ -1,0 +1,20 @@
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "playwright-browser-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+exports_files(
+    glob([
+        "INSTALLATION_COMPLETE",
+        "LICENSE",
+        "NOTICE",
+        "README.md",
+        "THIRD_PARTY_NOTICES",
+    ]),
+    visibility = ["//visibility:public"],
+)

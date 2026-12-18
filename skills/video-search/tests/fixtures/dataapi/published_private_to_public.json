@@ -1,0 +1,33 @@
+{
+  "kind": "youtube#videoListResponse",
+  "etag": "synth-published-private-to-public-1",
+  "pageInfo": {
+    "totalResults": 1,
+    "resultsPerPage": 1
+  },
+  "items": [
+    {
+      "kind": "youtube#video",
+      "etag": "synth-private-to-public",
+      "id": "SYNTH000071",
+      "snippet": {
+        "publishedAt": "2025-02-14T12:00:00Z",
+        "channelId": "UCSYNTH000000000000071",
+        "title": "Synthetic Private To Public Video",
+        "description": "publishedAt reflects the made-public time (upload earlier; not encoded by the API).",
+        "channelTitle": "Synthetic Channel Theta",
+        "liveBroadcastContent": "none"
+      },
+      "contentDetails": {
+        "duration": "PT12M"
+      },
+      "statistics": {
+        "viewCount": "250"
+      },
+      "status": {
+        "uploadStatus": "processed",
+        "privacyStatus": "public"
+      }
+    }
+  ]
+}

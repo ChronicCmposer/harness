@@ -14,6 +14,16 @@ _BINARY_SYMLINKS = dict(
     [
         ("bin/git-remote-https", "/bin/git-remote-http"),
         ("bin/sh", "/bin/bash"),
+        ("usr/bin/env", "/bin/busybox"),
+    ],
+)
+
+_PLAYWRIGHT_SYMLINKS = dict(
+    [("bin/" + applet, "/bin/busybox") for applet in _APPLET_NAMES] +
+    [
+        ("bin/sh", "/bin/bash"),
+        ("lib/ld-linux-aarch64.so.1", "/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1"),
+        ("usr/bin/env", "/bin/busybox"),
     ],
 )
 
@@ -33,6 +43,20 @@ cc_binary(
         "entrypoint_common.h",
         "harness_entrypoint.c",
     ],
+    linkstatic = True,
+    linkopts = ["-static"],
+)
+
+cc_binary(
+    name = "opencode_shell",
+    srcs = ["opencode_shell.c"],
+    linkstatic = True,
+    linkopts = ["-static"],
+)
+
+cc_binary(
+    name = "bun_wrapper",
+    srcs = ["bun_wrapper.c"],
     linkstatic = True,
     linkopts = ["-static"],
 )
@@ -58,7 +82,7 @@ pkg_tar(
     srcs = [":git_hook_samples", ":git_template_data"],
 )
 
-exports_files([".bazelrc", "direnv.toml"])
+exports_files([".bazelrc", "direnv.toml", "opencode.jsonc"])
 
 pkg_tar(
     name = "rootfs_base",
@@ -172,10 +196,18 @@ go_test(
         "$(rootpath //plugins/opencode/magic-context:magic_context_plugin_archive)",
         "$(rootpath :direnv.toml)",
         "$(rootpath //plugins/opencode/magic-context:magic-context.jsonc)",
+        "$(rootpath //skills:skills_runtime_tar)",
+        "$(rootpath :opencode.jsonc)",
+        "$(rootpath //agents:assistant)",
+        "$(rootpath //third_party/brave-search-mcp:bundle)",
+        "$(rootpath //systemd:harness-playwright.service)",
+        "$(rootpath //systemd:harness-opencode.service)",
     ],
     data = [
         ":direnv.toml",
+        ":opencode.jsonc",
         ":opencode_rootfs",
+        "//agents:assistant",
         "//deploy:deploy",
         "//plugins:plugins_index",
         "//plugins/opencode/count-deepseek-tokens:count_deepseek_tokens_plugin_archive",
@@ -184,6 +216,10 @@ go_test(
         "//plugins/opencode/magic-context:magic-context.jsonc",
         "//plugins/opencode/magic-context:magic_context_plugin_archive",
         "//plugins/opencode/no-bash-contract:no_bash_contract_plugin_archive",
+        "//skills:skills_runtime_tar",
+        "//systemd:harness-opencode.service",
+        "//systemd:harness-playwright.service",
+        "//third_party/brave-search-mcp:bundle",
         "//third_party/cpython:cpython_runtime_tar",
         "//third_party/licenses:licenses_tar",
     ],
@@ -197,7 +233,10 @@ go_test(
 
 pkg_tar(
     name = "opencode_rootfs",
-    deps = [":rootfs_base"],
+    deps = [
+        ":rootfs_base",
+        "//third_party/yt-dlp:yt_dlp_runtime_tar",
+    ],
     extension = "tar.gz",
     empty_dirs = ["data", "state", "cache", "config"],
     files = {
@@ -216,6 +255,8 @@ pkg_tar(
         "@glibc_userland//:usr/lib/aarch64-linux-gnu/libstdc++.so.6.0.30": "usr/lib/aarch64-linux-gnu/libstdc++.so.6",
         "//third_party/opencode:opencode": "bin/opencode",
         "//third_party/direnv:direnv": "bin/direnv",
+        ":opencode_shell": "bin/opencode-shell",
+        ":bun_wrapper": "bin/bun",
         ":opencode_entrypoint": "bin/entrypoint",
     },
     mode = "0555",
@@ -228,7 +269,180 @@ pkg_tar(
     },
     symlinks = {
         "lib/ld-linux-aarch64.so.1": "/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1",
+        "usr/bin/python3": "/usr/bin/python3.15",
     },
+)
+
+pkg_files(
+    name = "playwright_browser_files",
+    srcs = ["@playwright_browser//:browser"],
+    prefix = "opt/playwright/browsers/chromium_headless_shell-1255",
+    strip_prefix = "/browser",
+    attributes = pkg_attributes(mode = "0644"),
+)
+
+pkg_files(
+    name = "playwright_browser_exec_files",
+    srcs = ["@playwright_browser//:browser_executables"],
+    prefix = "opt/playwright/browsers/chromium_headless_shell-1255",
+    strip_prefix = "/browser",
+    attributes = pkg_attributes(mode = "0755"),
+)
+
+pkg_files(
+    name = "playwright_library_files",
+    srcs = ["@playwright_browser//:libraries"],
+    strip_prefix = "/",
+    attributes = pkg_attributes(mode = "0644"),
+)
+
+pkg_files(
+    name = "playwright_node_modules_files",
+    srcs = ["//third_party/playwright:node_modules_files"],
+    prefix = "opt/playwright",
+    strip_prefix = "/",
+    attributes = pkg_attributes(mode = "0644"),
+)
+
+pkg_files(
+    name = "playwright_package_license_files",
+    srcs = [
+        "//third_party/playwright:LICENSE",
+        "//third_party/playwright:NOTICE",
+        "//third_party/playwright:THIRD_PARTY_NOTICES",
+    ],
+    prefix = "opt/playwright/licenses/playwright",
+    strip_prefix = "/third_party/playwright",
+    attributes = pkg_attributes(mode = "0644"),
+)
+
+pkg_files(
+    name = "playwright_browser_license_files",
+    srcs = [
+        "//third_party/playwright-browser:LICENSE",
+        "//third_party/playwright-browser:NOTICE",
+        "//third_party/playwright-browser:THIRD_PARTY_NOTICES",
+    ],
+    prefix = "opt/playwright/licenses/browser",
+    strip_prefix = "/third_party/playwright-browser",
+    attributes = pkg_attributes(mode = "0644"),
+)
+
+pkg_tar(
+    name = "playwright_rootfs",
+    srcs = [
+        ":playwright_browser_files",
+        ":playwright_browser_exec_files",
+        ":playwright_browser_license_files",
+        ":playwright_library_files",
+        ":playwright_node_modules_files",
+        ":playwright_package_license_files",
+    ],
+    extension = "tar.gz",
+    empty_dirs = ["cache", "config", "data", "root", "state", "tmp"],
+    files = {
+        "@glibc_userland//:lib/aarch64-linux-gnu/ld-linux-aarch64.so.1": "lib/aarch64-linux-gnu/ld-linux-aarch64.so.1",
+        "@glibc_userland//:lib/aarch64-linux-gnu/libc.so.6": "lib/aarch64-linux-gnu/libc.so.6",
+        "@glibc_userland//:lib/aarch64-linux-gnu/libdl.so.2": "lib/aarch64-linux-gnu/libdl.so.2",
+        "@glibc_userland//:lib/aarch64-linux-gnu/libgcc_s.so.1": "lib/aarch64-linux-gnu/libgcc_s.so.1",
+        "@glibc_userland//:lib/aarch64-linux-gnu/libm.so.6": "lib/aarch64-linux-gnu/libm.so.6",
+        "@glibc_userland//:lib/aarch64-linux-gnu/libpthread.so.0": "lib/aarch64-linux-gnu/libpthread.so.0",
+        "@glibc_userland//:lib/aarch64-linux-gnu/librt.so.1": "lib/aarch64-linux-gnu/librt.so.1",
+        "@glibc_userland//:lib/aarch64-linux-gnu/libresolv.so.2": "lib/aarch64-linux-gnu/libresolv.so.2",
+        "@glibc_userland//:lib/aarch64-linux-gnu/libnss_dns.so.2": "lib/aarch64-linux-gnu/libnss_dns.so.2",
+        "@glibc_userland//:lib/aarch64-linux-gnu/libnss_files.so.2": "lib/aarch64-linux-gnu/libnss_files.so.2",
+        "@glibc_userland//:lib/aarch64-linux-gnu/libnss_compat.so.2": "lib/aarch64-linux-gnu/libnss_compat.so.2",
+        "@glibc_userland//:usr/lib/aarch64-linux-gnu/libstdc++.so.6.0.30": "usr/lib/aarch64-linux-gnu/libstdc++.so.6",
+        "//third_party/bash:bash": "bin/bash",
+        "//third_party/busybox:busybox": "bin/busybox",
+        "//third_party/ca-certificates:ca-certificates.crt": "etc/ssl/certs/ca-certificates.crt",
+        "//third_party/opencode:opencode": "bin/opencode",
+        "//third_party/playwright-browser:INSTALLATION_COMPLETE": "opt/playwright/browsers/chromium_headless_shell-1255/INSTALLATION_COMPLETE",
+        ":bun_wrapper": "bin/bun",
+        ":group": "etc/group",
+        ":nsswitch.conf": "etc/nsswitch.conf",
+        ":passwd": "etc/passwd",
+    },
+    mode = "0555",
+    modes = {
+        "cache": "0755",
+        "config": "0755",
+        "data": "0755",
+        "etc/group": "0644",
+        "etc/nsswitch.conf": "0644",
+        "etc/passwd": "0644",
+        "etc/ssl/certs/ca-certificates.crt": "0644",
+        "opt/playwright/browsers/chromium_headless_shell-1255/INSTALLATION_COMPLETE": "0644",
+        "root": "0755",
+        "state": "0755",
+        "tmp": "01777",
+    },
+    symlinks = _PLAYWRIGHT_SYMLINKS,
+)
+
+oci_image(
+    name = "playwright_image",
+    architecture = "arm64",
+    env = {
+        "HOME": "/root",
+        "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        "PLAYWRIGHT_BROWSERS_PATH": "/opt/playwright/browsers",
+        "XDG_CACHE_HOME": "/cache",
+        "XDG_CONFIG_HOME": "/config",
+        "XDG_DATA_HOME": "/data",
+        "XDG_STATE_HOME": "/state",
+    },
+    entrypoint = [
+        "/bin/bun",
+        "/opt/playwright/node_modules/playwright/cli.js",
+        "run-server",
+        "--host",
+        "127.0.0.1",
+        "--path",
+        "/",
+    ],
+    os = "linux",
+    tars = [
+        ":playwright_rootfs",
+        "//third_party/licenses:licenses_tar",
+    ],
+)
+
+oci_load(
+    name = "playwright_tarball",
+    image = ":playwright_image",
+    repo_tags = ["harness/playwright:latest"],
+)
+
+filegroup(
+    name = "playwright_image_tar_file",
+    srcs = [":playwright_tarball"],
+    output_group = "tarball",
+)
+
+go_test(
+    name = "playwright_image_test",
+    srcs = [
+        "playwright_image_test.go",
+        "opencode_image_test_helpers.go",
+    ],
+    pure = "on",
+    args = [
+        "$(rootpath :playwright_rootfs)",
+        "$(rootpath //third_party/licenses:licenses_tar)",
+        "$(rootpath :playwright_image)",
+    ],
+    data = [
+        ":playwright_image",
+        ":playwright_rootfs",
+        "//third_party/licenses:licenses_tar",
+    ],
+    size = "medium",
+    tags = ["local", "no-sandbox"],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
 )
 
 pkg_tar(

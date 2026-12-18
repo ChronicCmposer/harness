@@ -1,0 +1,3 @@
+# The restored upstream RSS fixture is kept byte-identical to its source for
+# the video-search fixture manifest checksum, including trailing whitespace.
+skills/video-search/tests/fixtures/rss/UC9rJrMVgcXTfa8xuMnbhAEA.xml -whitespace

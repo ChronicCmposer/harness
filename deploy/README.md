@@ -4,8 +4,10 @@ Deployment manifests, packaging assets, and the `deploy` binary live here.
 There are two parallel deployment archives: the OpenCode deployment archive
 (`//:harness_opencode_arm64_deployment`) and the DeepSeek harness deployment
 archive (`//:harness_deepseek_arm64_deployment`). `deploy` stages per-plugin
-archives and deployment config from an extracted OpenCode deployment archive
-onto host directories; that archive carries everything needed to do that.
+archives, deployment config, and systemd units from an extracted OpenCode
+deployment archive onto host directories, creates the encrypted credential
+file, and prints systemctl takeover guidance; that archive carries everything
+needed to do that.
 
 ## Release tar layouts
 
@@ -25,7 +27,14 @@ contains:
 | `plugins/magic-context.tar.gz` | `0644` | Plugin archive (includes model and onnxruntime-node) |
 | `config/direnv/direnv.toml` | `0644` | Direnv config (source `core/direnv.toml`) |
 | `config/cortexkit/magic-context.jsonc` | `0644` | Magic Context config |
-| `opencode-container.tar` | `0644` | The OpenCode OCI image tarball |
+| `config/opencode/opencode.jsonc` | `0644` | V2 OpenCode config (source `core/opencode.jsonc`) |
+| `config/opencode/agents/assistant.md` | `0644` | Assistant Agent definition |
+| `config/opencode/mcp/brave-search/index.js` | `0644` | Bazel-built single-file Brave MCP bundle |
+| `config/opencode/skills/...` | `0644` | Selected skill runtime files (tests/fixtures excluded) and shared `node_modules/playwright*` |
+| `systemd/harness-opencode.service` | `0644` | OpenCode container systemd unit |
+| `systemd/harness-playwright.service` | `0644` | Playwright browser server systemd unit |
+| `opencode-container.tar` | `0644` | The OpenCode OCI image tarball (`harness/opencode:latest`) |
+| `playwright-container.tar` | `0644` | The Playwright OCI image tarball (`harness/playwright:latest`) |
 | `BUILD-INFO.txt` | `0644` | Build provenance metadata |
 
 ### DeepSeek harness deployment archive
@@ -57,9 +66,13 @@ archive's sha256, and its exact file path list.
 | Deployment root | directory of the running binary, then cwd | `--deployment-root <PATH>` |
 | Plugin directory | `/var/lib/opencode/plugins` | `--plugin-dir <PATH>` |
 | Config directory | `/var/lib/opencode/config` | `--config-dir <PATH>` |
+| systemd unit directory | `/etc/systemd/system` | `--systemd-dir <PATH>` |
+| Encrypted credential file | `/etc/opencode/credentials/opencode.env.cred` | `--credential-file <PATH>` |
 
 Additional flags:
 
+- `--systemd-creds <PATH>` — `systemd-creds` executable (default
+  `systemd-creds` on `PATH`).
 - `--log-level <LEVEL>` — `trace`, `debug`, `info`, `warn`, `error` (default
   `info`; fallback `DEPLOY_LOG_LEVEL`; the CLI wins over the env var).
 - `--merge-tool <TEMPLATE>` — merge command template using `{old}`,
@@ -68,8 +81,8 @@ Additional flags:
 
 ## Deploy behaviour
 
-1. Creates the plugin and config directories if needed and logs their
-   canonical paths.
+1. Creates the plugin, config, and systemd directories if needed and logs
+   their canonical paths.
 2. Reads `plugins/index.json` from the deployment root and verifies it:
    rejects malformed JSON, duplicate plugin names, unsafe names or relative
    paths, missing archives, archives escaping the plugin directory, sha256
@@ -79,13 +92,35 @@ Additional flags:
    absolute/parent-traversal entries, unsafe symlink targets/targets escaping
    the archive root, and unsupported tar entry types. The extracted file list
    must exactly match the index's `paths` list.
-4. Stages plugin files under `<plugin-dir>/<name>/` and the deployment
-   `config/` subtree under `<config-dir>/` (missing `config/` is skipped).
+4. Stages plugin files under `<plugin-dir>/<name>/`, the deployment `config/`
+   subtree under `<config-dir>/`, and the deployment `systemd/` subtree under
+   `<systemd-dir>/` (missing `config/` or `systemd/` is skipped; a non-directory
+   subtree fails). When the deployment config contains `config/opencode/`,
+   deploy also creates `<config-dir>/opencode/plugins/` as the bind-mount
+   destination for the plugin tree under the read-only `/config` mount.
 5. Resolves any text conflicts interactively (see below), then applies the
-   staged files/symlinks, preserving file modes.
-6. Runs registered deploy checks after staging: `containerd` (>= 2.1.9 and
-   working `ctr`), and `brave-search` (`BRAVE_API_KEY` must be set and
-   non-empty). Any failed check fails the run.
+   staged files/symlinks, preserving file modes. Text conflicts in the systemd
+   subtree follow the same merge contract.
+6. Runs registered deploy checks after staging: `brave-search` (`BRAVE_API_KEY`
+   set and non-empty), `containerd` (>= 2.1.9 and working `ctr`), and
+   `playwright` (`ctr images ls -q` contains `harness/opencode:latest` and
+   `harness/playwright:latest`, then a bounded headless Chromium smoke test in
+   the Playwright image prints `PLAYWRIGHT_SMOKE_OK`). Any failed check fails the
+   run. Missing tags report the exact `ctr images import
+   opencode-container.tar` / `ctr images import playwright-container.tar`
+   remediation; a browser smoke failure is reported distinctly with the
+   Playwright import remediation.
+7. Creates the encrypted deploy credential file at `--credential-file` from
+   `BRAVE_API_KEY` (required) and optional `OPENCODE_API_KEY` in the deploy
+   environment: writes a private temporary plaintext env file, runs
+   `systemd-creds encrypt --with-key=host --name=opencode-env INPUT OUTPUT`,
+   deletes the plaintext temp file, and sets the credential directory to `0700`
+   and file to `0600` (root-owned when run as root). Secret values are never
+   logged or written into `config/` or the archive. Failure to find or run
+   `systemd-creds` fails the run with remediation (`--systemd-creds <PATH>`).
+8. Prints operator guidance for the staged systemd units (`systemctl
+   daemon-reload` and `systemctl enable --now <unit>` for each staged unit).
+   `deploy` never invokes `systemctl`.
 
 ## Merge-tool contract and conflict behaviour
 
@@ -117,27 +152,63 @@ Control characters (newlines, tabs, etc.) are escaped (`\n`, `\r`, `\t`,
 `\u{..}`). Log level prefixes are not included in the line; verbosity is
 controlled by `--log-level`/`DEPLOY_LOG_LEVEL`.
 
-## opencode image runtime contract
+## OpenCode image runtime contract
 
 `//core:opencode_image` is a scratch OCI image (linux/arm64) with no `USER`
-directive, so it runs as **root (uid 0, gid 0)**. This is deliberate for now:
+directive, so it runs as **root (uid 0, gid 0)**, tagged
+`harness/opencode:latest`. `/bin/opencode` (pinned OpenCode 2.4.5) and its
+glibc userland under `/lib` and `/usr/lib` are root-owned and mode
+`0555`/`0644`.
 
-- `/bin/opencode` and its glibc userland under `/lib` and `/usr/lib` are
-  root-owned and mode `0555`/`0644`; they are only read at runtime.
-- Plugins are not baked into the image. `deploy` stages them on the host under
-  `/var/lib/opencode/plugins/<plugin-name>` (names: `current-time`, `direnv`,
-  `no-bash-contract`, `count-deepseek-tokens`, `magic-context`), and the host
-  plugin directory is mounted into the container at
-  `/config/opencode/plugins/`. `XDG_CONFIG_HOME=/config` makes OpenCode discover
-  them.
-- Deployment config is staged on the host under `/var/lib/opencode/config` and
-  mounted at `/config`: `direnv/direnv.toml` lands at
-  `/config/direnv/direnv.toml` and `cortexkit/magic-context.jsonc` lands at
-  `/config/cortexkit/magic-context.jsonc`.
-- The entrypoint seeds `/data` before `execve`:
-  `/data/models/.pooling-metadata/<sha256>/resolution.json` plus
-  `/data/models/Xenova/all-MiniLM-L6-v2 ->
-  /config/opencode/plugins/magic-context/models/...`.
+The image also provides:
+
+- `/bin/bun` — static C wrapper that sets `BUN_BE_BUN=1` and execs
+  `/bin/opencode` with the original arguments, so Bun runs without the caller
+  setting `BUN_BE_BUN`.
+- `/bin/opencode-shell` — static C wrapper that applies
+  `setpriority(PRIO_PROCESS, 0, nice)` before exec'ing `/bin/bash`. Default
+  nice is 19; `OPENCODE_BASH_NICE` accepts an integer `0..19` (`0` skips
+  `setpriority` and preserves inherited priority); invalid values fail closed
+  with an explanatory stderr message and exit code 2; `setpriority` failure
+  exits 1.
+- `/usr/bin/python3` — symlink to `/usr/bin/python3.15`, with pinned core
+  `yt-dlp` 2026.12.12 at `/usr/lib/python3.15/site-packages/yt_dlp` and the
+  `/usr/bin/yt-dlp` launcher (`#!/usr/bin/python3`). yt-dlp discovers `/bin/bun`
+  on `PATH`; no Node is packaged.
+- `/bin/direnv` and `/bin/entrypoint`, plus the base rootfs tooling (Bash,
+  BusyBox applets, git, jq, yq, file, ssh/scp/sftp, CA certificates).
+
+Plugins and deployment config are not baked into the image. `deploy` stages
+them on the host:
+
+- `/var/lib/opencode/plugins/<plugin-name>` (names: `current-time`, `direnv`,
+  `no-bash-contract`, `count-deepseek-tokens`, `magic-context`), mounted at
+  `/config/opencode/plugins/`.
+- `/var/lib/opencode/config`, mounted read-only at `/config`, containing
+  `opencode/opencode.jsonc`, `opencode/agents/assistant.md`,
+  `opencode/mcp/brave-search/index.js`, `opencode/skills/...` (selected skills
+  plus shared `node_modules/playwright` and `playwright-core`),
+  `direnv/direnv.toml`, `cortexkit/magic-context.jsonc`, and the empty
+  `opencode/plugins/` destination created by deploy for the plugin bind mount.
+
+`opencode.jsonc` is native V2 shape: `$schema`, default model
+`opencode-go/deepseek-v4.1-flash`, `providers.opencode-go` limits, ordered
+`permissions` (broad allow; deny `question` and `read` of `*.env`/`*.env.*`),
+`experimental.subagent_depth: 2`, `skills: ["/config/opencode/skills"]`,
+`mcp.servers.brave-search` (local command `/bin/bun
+/config/opencode/mcp/brave-search/index.js`, env `BUN_BE_BUN=1` and
+`BRAVE_API_KEY: "{env:BRAVE_API_KEY}"`), and `shell: "/bin/opencode-shell"`.
+It contains no V1 keys (`permission`, `tools`, `disabled_providers`) and no
+host-only LSPs/providers/plugins or secrets. The MCP bundle is a Bazel-built
+single-file bundle that initializes with no Node/npm/npx and no network.
+
+The entrypoint seeds `/data` before `execve`:
+`/data/models/.pooling-metadata/<sha256>/resolution.json` plus
+`/data/models/Xenova/all-MiniLM-L6-v2 ->
+/config/opencode/plugins/magic-context/models/...`, exports the cgroup CPU
+limit as `MAGIC_CONTEXT_INTRA_OP_THREADS`, and writes `/root/.bazelrc.remote`
+when `NATIVELINK_HOST` and `NATIVELINK_PORT` are set (`NATIVELINK_SCHEME`
+defaults to `grpc`).
 
 The image declares four XDG storage roots, each created mode `0755` at build
 time:
@@ -149,21 +220,56 @@ time:
 | `XDG_CACHE_HOME` | `/cache` | `/cache/opencode` |
 | `XDG_CONFIG_HOME` | `/config` | `/config/opencode` (discovered `opencode` config subtree and mounted plugins; Magic Context config is injected from `/config/cortexkit/magic-context.jsonc`) |
 
-Because OpenCode now writes under all four roots, `/data`, `/state`, `/cache`,
-and `/config` are the writable paths the runtime persists. Mount writable
-volumes for whichever of them must survive container replacement (at minimum
-`/data` for storage and `/state` for session state) and make them owned by uid 0
-(e.g. `--mount type=volume,...` with default ownership, or `chown 0:0` on a host
-bind mount). Mount the staged host plugin directory at
-`/config/opencode/plugins` and the staged host config directory at `/config`;
-`/config` is read-only at runtime except for plugin state.
+`systemd/harness-opencode.service` bind-mounts `/var/lib/opencode/config` →
+`/config` (read-only), `/var/lib/opencode/plugins` →
+`/config/opencode/plugins` (read-write), and `/var/lib/opencode/data`,
+`/var/lib/opencode/state`, `/var/lib/opencode/cache` → `/data`, `/state`,
+`/cache` (read-write), and runs `ctr run --rm --net-host`. It supplies
+`PLAYWRIGHT_WS_ENDPOINT=ws://127.0.0.1:3000/`,
+`OPENCODE_DISABLE_AUTOUPDATE=1`, `OPENCODE_EXPERIMENTAL_CODE_MODE=1`, and
+`NATIVELINK_*` env, and loads encrypted credentials via
+`LoadCredentialEncrypted=opencode-env:/etc/opencode/credentials/opencode.env.cred`
+(`ctr run --env-file ${CREDENTIALS_DIRECTORY}/opencode-env`).
+
+Runtime auth/database files live under `/data/opencode/` (the container path
+for `XDG_DATA_HOME=/data`): `/data/opencode/opencode.db` and, for legacy
+import, `/data/opencode/auth.json`. They can be seeded from the host bind mount
+`/var/lib/opencode/data/opencode/`; they are never shipped in the archive.
 
 With a read-only `/data`, OpenCode still starts but the plugin falls back to its
 default model-cache behavior and the offline pooling preflight may contact
 Hugging Face. A read-only `/state`, `/cache`, or `/config` degrades the
-corresponding OpenCode feature rather than preventing startup.
+corresponding OpenCode feature rather than preventing startup. Running as a
+non-root user would require chowning the rootfs and staged trees; that change
+is not made here.
 
-Running as a non-root user would require chowning the rootfs and staged plugin
-tree and giving that UID write access to `/data`, `/state`, `/cache`, and `/config`;
-that change is not made here to avoid weakening the rootfs modes or needing
-`--chown` in every tar layer.
+## Playwright server image contract
+
+`//core:playwright_image` is a separate scratch OCI image (linux/arm64),
+tagged `harness/playwright:latest` and archived as
+`playwright-container.tar`. It contains the pinned OpenCode binary in Bun mode
+as `/bin/bun`, Playwright 1.65.1 at `/opt/playwright/node_modules/playwright`
+and `playwright-core`, and Chrome for Testing `chromium-headless-shell`
+revision 1255 (`159.0.8154.6`) at
+`/opt/playwright/browsers/chromium_headless_shell-1255` with
+`PLAYWRIGHT_BROWSERS_PATH=/opt/playwright/browsers`. It also bakes in the
+glibc userland, Debian bookworm arm64 shared-library closure, DejaVu core
+fonts, and CA certificates; there is no Node binary, host browser cache, or
+runtime download.
+
+Image entrypoint:
+`/bin/bun /opt/playwright/node_modules/playwright/cli.js run-server --host 127.0.0.1 --path /`.
+`systemd/harness-playwright.service` supplies the port (`PLAYWRIGHT_PORT=3000`,
+`PLAYWRIGHT_HOST=127.0.0.1`) and runs the image via
+`ctr run --rm --net-host` with the run-server command explicitly named.
+`systemd/harness-opencode.service` points the OpenCode container at it with
+`PLAYWRIGHT_WS_ENDPOINT=ws://127.0.0.1:3000/`; browser skill scripts read only
+that variable and use `chromium.connect(endpoint)` when it is set.
+
+Deploy preflight for this split requires both `harness/opencode:latest` and
+`harness/playwright:latest` to be present in `ctr images ls -q`, then runs a
+bounded one-shot headless Chromium smoke test inside the Playwright image and
+requires `PLAYWRIGHT_SMOKE_OK`. Missing tags report exact `ctr images import
+opencode-container.tar` / `ctr images import playwright-container.tar`
+remediation; a browser smoke failure or timeout is reported separately with
+the Playwright import remediation.

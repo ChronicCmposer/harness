@@ -1,0 +1,15 @@
+yt-dlp 2026.12.12 is released into the public domain under the Unlicense (see LICENSE).
+
+This package pins the PyPI source distribution of yt-dlp.
+
+Project:  https://github.com/yt-dlp/yt-dlp
+Release:  2026.12.12
+Archive:  https://files.pythonhosted.org/packages/70/4b/123639aafe53ea7809ab37f48ffbaaa455335aa519f48d1bc255119a684b/yt_dlp-2026.12.12.tar.gz
+SHA-256:  972667be758bdcecc53a45bd8cadd16b90f36acc8d8e3678bda3edbb7fe44b0a
+
+The archive is fetched at build time and verified against the pinned SHA-256;
+it is not committed to this repository. Only the core yt_dlp package tree is
+installed, at /usr/lib/python3.15/site-packages/yt_dlp, with a Python launcher
+at /usr/bin/yt-dlp. No optional extras are installed.
+
+LICENSE is copied verbatim from the pinned source distribution.

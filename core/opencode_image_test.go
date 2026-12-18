@@ -112,6 +112,26 @@ func TestOpencodeImage(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "usr/bin/python3.15")); err != nil {
 		t.Fatalf("CPython runtime /usr/bin/python3.15 is missing from the image: %v", err)
 	}
+	pythonLink := filepath.Join(root, "usr/bin/python3")
+	linkInfo, err := os.Lstat(pythonLink)
+	if err != nil || linkInfo.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("/usr/bin/python3 must be a symlink: %v (mode=%v)", err, linkInfo.Mode())
+	}
+	pythonLinkTarget, err := os.Readlink(pythonLink)
+	if err != nil || pythonLinkTarget != "/usr/bin/python3.15" {
+		t.Fatalf("/usr/bin/python3 symlink target = %q, want /usr/bin/python3.15 (%v)", pythonLinkTarget, err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "usr/bin/yt-dlp")); err != nil {
+		t.Fatalf("/usr/bin/yt-dlp is missing from the image: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "usr/lib/python3.15/site-packages/yt_dlp/__init__.py")); err != nil {
+		t.Fatalf("pinned yt_dlp package is missing from /usr/lib/python3.15/site-packages: %v", err)
+	}
+	for _, nodePath := range []string{"bin/node", "usr/bin/node"} {
+		if _, err := os.Stat(filepath.Join(root, nodePath)); err == nil {
+			t.Fatalf("image contains Node binary /%s, want no Node dependency", nodePath)
+		}
+	}
 
 	direnvInfo, err := os.Stat(filepath.Join(root, "bin/direnv"))
 	if err != nil {
@@ -221,6 +241,68 @@ func TestOpencodeImage(t *testing.T) {
 	pythonOut, pythonErr := runBwrap(t, root, "/usr/bin/python3.15", "--version")
 	if !pythonRe.MatchString(pythonOut) {
 		t.Fatalf("/usr/bin/python3.15 --version did not report Python 3.15 (err=%v): %s", pythonErr, pythonOut)
+	}
+
+	imagePath := "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+	python3Out, python3Err := runBwrap(t, root, "/usr/bin/python3", "--version")
+	if !pythonRe.MatchString(python3Out) {
+		t.Fatalf("/usr/bin/python3 did not resolve to Python 3.15 (err=%v): %s", python3Err, python3Out)
+	}
+
+	purelibOut, purelibErr := runBwrap(t, root,
+		"--setenv", "PYTHONDONTWRITEBYTECODE", "1",
+		"/usr/bin/python3", "-c", `import sysconfig; print(sysconfig.get_path("purelib"))`)
+	if got := strings.TrimSpace(purelibOut); got != "/usr/lib/python3.15/site-packages" {
+		t.Fatalf("/usr/bin/python3 purelib = %q, want /usr/lib/python3.15/site-packages (err=%v)", got, purelibErr)
+	}
+
+	importOut, importErr := runBwrap(t, root,
+		"--setenv", "PYTHONDONTWRITEBYTECODE", "1",
+		"/usr/bin/python3", "-c", `import yt_dlp; print(yt_dlp.__file__)`)
+	if got := strings.TrimSpace(importOut); got != "/usr/lib/python3.15/site-packages/yt_dlp/__init__.py" {
+		t.Fatalf("yt_dlp import path = %q, want /usr/lib/python3.15/site-packages/yt_dlp/__init__.py (err=%v)", got, importErr)
+	}
+
+	ytdlpVersionOut, ytdlpVersionErr := runBwrap(t, root,
+		"--setenv", "PATH", imagePath,
+		"--setenv", "PYTHONDONTWRITEBYTECODE", "1",
+		"/usr/bin/yt-dlp", "--version")
+	if got := strings.TrimSpace(ytdlpVersionOut); got != "2026.12.12" {
+		t.Fatalf("/usr/bin/yt-dlp --version = %q, want 2026.12.12 (err=%v)", got, ytdlpVersionErr)
+	}
+
+	ytdlpHelpOut, ytdlpHelpErr := runBwrap(t, root,
+		"--setenv", "PATH", imagePath,
+		"--setenv", "PYTHONDONTWRITEBYTECODE", "1",
+		"/usr/bin/yt-dlp", "--help")
+	if ytdlpHelpErr != nil {
+		t.Fatalf("/usr/bin/yt-dlp --help failed: %s (%v)", ytdlpHelpOut, ytdlpHelpErr)
+	}
+	ytdlpHelpFlat := strings.Join(strings.Fields(ytdlpHelpOut), " ")
+	if !strings.Contains(ytdlpHelpFlat, "JavaScript runtime") || !strings.Contains(ytdlpHelpFlat, "deno, node, quickjs, bun") {
+		t.Fatalf("/usr/bin/yt-dlp --help does not list bun as a JavaScript runtime: %s", ytdlpHelpOut)
+	}
+
+	bunWhichOut, bunWhichErr := runBwrap(t, root,
+		"--setenv", "PATH", imagePath,
+		"/usr/bin/python3", "-c", `import shutil; print(shutil.which("bun") or "NONE")`)
+	if got := strings.TrimSpace(bunWhichOut); got != "/bin/bun" {
+		t.Fatalf("bun is not discoverable on the image PATH: %q (err=%v)", got, bunWhichErr)
+	}
+
+	bunRuntimeOut, bunRuntimeErr := runBwrap(t, root,
+		"--setenv", "PATH", imagePath,
+		"--setenv", "PYTHONDONTWRITEBYTECODE", "1",
+		"/usr/bin/python3", "-c", `from yt_dlp.utils._jsruntime import BunJsRuntime; info = BunJsRuntime().info; print("NONE" if info is None else f"{info.name} {info.version} {info.supported}")`)
+	if got := strings.TrimSpace(bunRuntimeOut); !strings.HasPrefix(got, "bun 1.") || !strings.HasSuffix(got, " True") {
+		t.Fatalf("yt-dlp did not discover bun as a supported JavaScript runtime: %q (err=%v)", got, bunRuntimeErr)
+	}
+
+	nodeWhichOut, nodeWhichErr := runBwrap(t, root,
+		"--setenv", "PATH", imagePath,
+		"/usr/bin/python3", "-c", `import shutil; print(shutil.which("node") or "NONE")`)
+	if got := strings.TrimSpace(nodeWhichOut); got != "NONE" {
+		t.Fatalf("image PATH unexpectedly resolves node: %q (err=%v)", got, nodeWhichErr)
 	}
 
 	t.Logf("image smoke test passed: %s", versionRe.FindString(versionOut))

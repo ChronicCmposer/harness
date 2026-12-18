@@ -6,12 +6,18 @@ pub struct Cli {
     pub deployment_root: PathBuf,
     pub plugin_dir: PathBuf,
     pub config_dir: PathBuf,
+    pub systemd_dir: PathBuf,
+    pub credential_file: PathBuf,
+    pub systemd_creds: String,
     pub log_level: LogLevel,
     pub merge_tool: Option<String>,
 }
 
 const DEFAULT_PLUGIN_DIR: &str = "/var/lib/opencode/plugins";
 const DEFAULT_CONFIG_DIR: &str = "/var/lib/opencode/config";
+const DEFAULT_SYSTEMD_DIR: &str = "/etc/systemd/system";
+const DEFAULT_CREDENTIAL_FILE: &str = "/etc/opencode/credentials/opencode.env.cred";
+const DEFAULT_SYSTEMD_CREDS: &str = "systemd-creds";
 
 pub const USAGE: &str = "\
 Usage: deploy [OPTIONS]
@@ -20,6 +26,9 @@ Options:
   --deployment-root <PATH>   Deployment root (default: directory of the running binary, then cwd)
   --plugin-dir <PATH>        Plugin directory (default: /var/lib/opencode/plugins)
   --config-dir <PATH>        Config directory (default: /var/lib/opencode/config)
+  --systemd-dir <PATH>       Systemd unit directory (default: /etc/systemd/system)
+  --credential-file <PATH>   Encrypted deploy credential file (default: /etc/opencode/credentials/opencode.env.cred)
+  --systemd-creds <PATH>     systemd-creds executable (default: systemd-creds on PATH)
   --log-level <LEVEL>        trace|debug|info|warn|error (default: info, fallback DEPLOY_LOG_LEVEL)
   --merge-tool <TEMPLATE>    Merge command using {old}, {new}, and optional {merged} (fallback DEPLOY_MERGE_TOOL)
   --help                     Show this help
@@ -57,6 +66,9 @@ impl Cli {
         let mut deployment_root: Option<PathBuf> = None;
         let mut plugin_dir: Option<PathBuf> = None;
         let mut config_dir: Option<PathBuf> = None;
+        let mut systemd_dir: Option<PathBuf> = None;
+        let mut credential_file: Option<PathBuf> = None;
+        let mut systemd_creds: Option<String> = None;
         let mut log_level: Option<String> = None;
         let mut merge_tool: Option<String> = None;
 
@@ -83,6 +95,15 @@ impl Cli {
                 "--config-dir" => {
                     config_dir = Some(PathBuf::from(value_for("--config-dir")?));
                 }
+                "--systemd-dir" => {
+                    systemd_dir = Some(PathBuf::from(value_for("--systemd-dir")?));
+                }
+                "--credential-file" => {
+                    credential_file = Some(PathBuf::from(value_for("--credential-file")?));
+                }
+                "--systemd-creds" => {
+                    systemd_creds = Some(value_for("--systemd-creds")?);
+                }
                 "--log-level" => {
                     log_level = Some(value_for("--log-level")?);
                 }
@@ -101,6 +122,13 @@ impl Cli {
         };
         let plugin_dir = plugin_dir.unwrap_or_else(|| PathBuf::from(DEFAULT_PLUGIN_DIR));
         let config_dir = config_dir.unwrap_or_else(|| PathBuf::from(DEFAULT_CONFIG_DIR));
+        let systemd_dir = systemd_dir.unwrap_or_else(|| PathBuf::from(DEFAULT_SYSTEMD_DIR));
+        let credential_file =
+            credential_file.unwrap_or_else(|| PathBuf::from(DEFAULT_CREDENTIAL_FILE));
+        let systemd_creds = systemd_creds
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty())
+            .unwrap_or_else(|| DEFAULT_SYSTEMD_CREDS.to_string());
 
         let log_level_value = log_level
             .or_else(|| env("DEPLOY_LOG_LEVEL"))
@@ -120,6 +148,9 @@ impl Cli {
             deployment_root,
             plugin_dir,
             config_dir,
+            systemd_dir,
+            credential_file,
+            systemd_creds,
             log_level,
             merge_tool,
         })
@@ -163,6 +194,9 @@ mod tests {
         assert_eq!(cli.deployment_root, PathBuf::from("/tmp/deploy-root"));
         assert_eq!(cli.plugin_dir, PathBuf::from(DEFAULT_PLUGIN_DIR));
         assert_eq!(cli.config_dir, PathBuf::from(DEFAULT_CONFIG_DIR));
+        assert_eq!(cli.systemd_dir, PathBuf::from(DEFAULT_SYSTEMD_DIR));
+        assert_eq!(cli.credential_file, PathBuf::from(DEFAULT_CREDENTIAL_FILE));
+        assert_eq!(cli.systemd_creds, DEFAULT_SYSTEMD_CREDS);
         assert_eq!(cli.log_level, LogLevel::Debug);
         assert_eq!(
             cli.merge_tool.as_deref(),
@@ -178,6 +212,11 @@ mod tests {
                 "--plugin-dir",
                 "/srv/plugins",
                 "--config-dir=/srv/config",
+                "--systemd-dir",
+                "/srv/systemd",
+                "--credential-file=/srv/credentials/opencode.env.cred",
+                "--systemd-creds",
+                "/opt/bin/systemd-creds",
                 "--log-level",
                 "warn",
                 "--merge-tool=ed {old} {merged} {new}",
@@ -189,6 +228,12 @@ mod tests {
         assert_eq!(cli.deployment_root, PathBuf::from("/srv/deploy"));
         assert_eq!(cli.plugin_dir, PathBuf::from("/srv/plugins"));
         assert_eq!(cli.config_dir, PathBuf::from("/srv/config"));
+        assert_eq!(cli.systemd_dir, PathBuf::from("/srv/systemd"));
+        assert_eq!(
+            cli.credential_file,
+            PathBuf::from("/srv/credentials/opencode.env.cred")
+        );
+        assert_eq!(cli.systemd_creds, "/opt/bin/systemd-creds");
         assert_eq!(cli.log_level, LogLevel::Warn);
         assert_eq!(cli.merge_tool.as_deref(), Some("ed {old} {merged} {new}"));
     }

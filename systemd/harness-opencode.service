@@ -1,0 +1,45 @@
+[Unit]
+Description=Harness OpenCode server (containerd)
+After=network-online.target containerd.service harness-playwright.service
+Wants=network-online.target harness-playwright.service
+Requires=containerd.service
+
+[Service]
+Type=simple
+Environment=OPENCODE_IMAGE=harness/opencode:latest
+Environment=PLAYWRIGHT_WS_ENDPOINT=ws://127.0.0.1:3000/
+Environment=OPENCODE_DISABLE_AUTOUPDATE=1
+Environment=OPENCODE_EXPERIMENTAL_CODE_MODE=1
+Environment=NATIVELINK_HOST=
+Environment=NATIVELINK_PORT=
+Environment=NATIVELINK_SCHEME=grpc
+LoadCredentialEncrypted=opencode-env:/etc/opencode/credentials/opencode.env.cred
+# ctr keeps the container/task names after a stop or crash; clear them
+# before each start so Restart=always doesn't fail with "already exists".
+ExecStartPre=-/usr/bin/ctr task kill harness-opencode
+ExecStartPre=-/usr/bin/ctr task rm harness-opencode
+ExecStartPre=-/usr/bin/ctr container rm harness-opencode
+ExecStartPre=/bin/mkdir -p /var/lib/opencode/config/opencode/plugins /var/lib/opencode/data /var/lib/opencode/state /var/lib/opencode/cache
+# ctr positional arguments replace the image entrypoint, so name the image
+# and container explicitly. Writable XDG roots and the staged config/plugin
+# trees are bind-mounted from the host deploy state.
+ExecStart=/usr/bin/ctr run --rm --net-host \
+  --env-file ${CREDENTIALS_DIRECTORY}/opencode-env \
+  --env PLAYWRIGHT_WS_ENDPOINT=${PLAYWRIGHT_WS_ENDPOINT} \
+  --env OPENCODE_DISABLE_AUTOUPDATE=${OPENCODE_DISABLE_AUTOUPDATE} \
+  --env OPENCODE_EXPERIMENTAL_CODE_MODE=${OPENCODE_EXPERIMENTAL_CODE_MODE} \
+  --env NATIVELINK_HOST=${NATIVELINK_HOST} \
+  --env NATIVELINK_PORT=${NATIVELINK_PORT} \
+  --env NATIVELINK_SCHEME=${NATIVELINK_SCHEME} \
+  --mount type=bind,src=/var/lib/opencode/config,dst=/config,options=rbind:ro \
+  --mount type=bind,src=/var/lib/opencode/plugins,dst=/config/opencode/plugins,options=rbind \
+  --mount type=bind,src=/var/lib/opencode/data,dst=/data,options=rbind \
+  --mount type=bind,src=/var/lib/opencode/state,dst=/state,options=rbind \
+  --mount type=bind,src=/var/lib/opencode/cache,dst=/cache,options=rbind \
+  ${OPENCODE_IMAGE} harness-opencode \
+  /bin/entrypoint
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
