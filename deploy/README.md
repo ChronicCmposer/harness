@@ -1,11 +1,15 @@
 # deploy
 
 Deployment manifests, packaging assets, and the `deploy` binary live here.
-`deploy` stages per-plugin archives and deployment config from an extracted
-release tar onto host directories; the release deployment tar
-(`//:harness_opencode_arm64_deployment`) carries everything needed to do that.
+There are two parallel deployment archives: the OpenCode deployment archive
+(`//:harness_opencode_arm64_deployment`) and the DeepSeek harness deployment
+archive (`//:harness_deepseek_arm64_deployment`). `deploy` stages per-plugin
+archives and deployment config from an extracted OpenCode deployment archive
+onto host directories; that archive carries everything needed to do that.
 
-## Release tar layout
+## Release tar layouts
+
+### OpenCode deployment archive
 
 `//:harness_opencode_arm64_deployment` (`harness-opencode-arm64-deployment.tar.gz`)
 contains:
@@ -22,8 +26,21 @@ contains:
 | `config/direnv/direnv.toml` | `0644` | Direnv config (source `core/direnv.toml`) |
 | `config/cortexkit/magic-context.jsonc` | `0644` | Magic Context config |
 | `opencode-container.tar` | `0644` | The OpenCode OCI image tarball |
+| `BUILD-INFO.txt` | `0644` | Build provenance metadata |
+
+### DeepSeek harness deployment archive
+
+`//:harness_deepseek_arm64_deployment` (`harness-deepseek-arm64-deployment.tar.gz`)
+contains:
+
+| Entry | Mode | Purpose |
+| --- | --- | --- |
 | `deepseek-harness-container.tar` | `0644` | The DeepSeek Harness OCI image tarball |
 | `BUILD-INFO.txt` | `0644` | Build provenance metadata |
+
+This archive is intentionally minimal for now: it contains no `deploy` binary,
+plugins, config, or OpenCode image. Productionizing the DeepSeek harness
+deployment is separate follow-up work.
 
 Each plugin archive is root-relative: entries such as `index.ts` sit at the
 archive root with no top-level directory and no deployment config mixed in.

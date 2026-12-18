@@ -22,7 +22,6 @@ pkg_tar(
         "//core:direnv.toml": "config/direnv/direnv.toml",
         "//plugins/opencode/magic-context:magic-context.jsonc": "config/cortexkit/magic-context.jsonc",
         "//core:opencode_image_tar_file": "opencode-container.tar",
-        "//core:harness_image_tar_file": "deepseek-harness-container.tar",
     },
     mode = "0644",
     modes = {
@@ -33,7 +32,23 @@ pkg_tar(
     ],
 )
 
+pkg_tar(
+    name = "harness_deepseek_arm64_deployment",
+    extension = "tar.gz",
+    package_file_name = "harness-deepseek-arm64-deployment.tar.gz",
+    files = {
+        "//core:harness_image_tar_file": "deepseek-harness-container.tar",
+    },
+    mode = "0644",
+    srcs = [
+        ":harness_opencode_arm64_deployment_build_info",
+    ],
+)
+
 publish(
     name = "publish",
-    archives = ["//:harness_opencode_arm64_deployment"],
+    archives = [
+        "//:harness_opencode_arm64_deployment",
+        "//:harness_deepseek_arm64_deployment",
+    ],
 )
