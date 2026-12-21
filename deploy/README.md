@@ -104,8 +104,12 @@ Additional flags:
 6. Imports the deployment container image archives (the registered `images`
    check, which runs before `playwright`): validates that
    `opencode-container.tar` and `playwright-container.tar` are regular files
-   in the deployment root, then sequentially runs `ctr images import <archive>`
-   for each.
+   in the deployment root, sequentially runs `ctr images import <archive>` for
+   each, then resolves the stored normalized reference from `ctr images ls -q`
+   and creates/verifies the literal short alias (`harness/opencode:latest`,
+   `harness/playwright:latest`) with `ctr images tag --local
+   --skip-reference-check --force`, retrying the portable `ctr images tag
+   --force` form when those flags are unsupported.
 7. Runs the remaining registered deploy checks after staging: `brave-search`
    (`BRAVE_API_KEY` set and non-empty), `containerd` (>= 2.1.9 and working
    `ctr`), and `playwright` (post-import verification: `ctr images ls -q`
@@ -273,11 +277,13 @@ Image entrypoint:
 that variable and use `chromium.connect(endpoint)` when it is set.
 
 Deploy imports both `opencode-container.tar` and `playwright-container.tar`
-(in the `images` check) before the Playwright check runs. The `playwright`
-check then verifies post-import that both `harness/opencode:latest` and
-`harness/playwright:latest` are present in `ctr images ls -q`, runs a bounded
-one-shot headless Chromium smoke test inside the Playwright image, and requires
-`PLAYWRIGHT_SMOKE_OK`. Missing tags after import are reported distinctly with
-instructions to verify with `ctr images ls -q` and inspect the `images` check
-output/errors; a browser smoke failure or timeout is reported separately and
-does not imply a missing image.
+(in the `images` check) before the Playwright check runs, then creates and
+verifies the literal short tag aliases because containerd normalizes Docker
+imports to `docker.io/...`. The `playwright` check then verifies post-import
+that both `harness/opencode:latest` and `harness/playwright:latest` are
+present in `ctr images ls -q`, runs a bounded one-shot headless Chromium smoke
+test inside the Playwright image, and requires `PLAYWRIGHT_SMOKE_OK`. Missing
+tags after import are reported distinctly with instructions to verify with
+`ctr images ls -q` and inspect the `images` check output/errors; a browser
+smoke failure or timeout is reported separately and does not imply a missing
+image.

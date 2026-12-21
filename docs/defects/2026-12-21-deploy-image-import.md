@@ -73,3 +73,9 @@ archive contains `deploy`, `opencode-container.tar`, and
 `bazel-bin/deploy/deploy` and `deploy --help` working; `git diff --check` is
 clean; no new repository `.sh` scripts, no Starlark `#` comments, and no
 secrets in the diff. No other defects found.
+
+## Post-release deployment finding (2026-12-21)
+
+| ID | severity | category | status | evidence | description | resolution/next step |
+| --- | --- | --- | --- | --- | --- | --- |
+| P05-01 | High | containerd image names | resolved | Post-release `deploy` output: `check playwright: missing required container image tag(s) after deploy image import: harness/opencode:latest, harness/playwright:latest`; the `images` check succeeded and `1 deploy check(s) failed`. The deployment tarballs contain Docker-format `manifest.json` with `RepoTags: ["harness/opencode:latest"]` / `["harness/playwright:latest"]`. | Containerd's Docker archive importer normalizes Docker references and adds the `docker.io/` prefix (`harness/opencode:latest` becomes `docker.io/harness/opencode:latest`), while `ctr run` performs an exact `ImageService().Get(ref)`. The preflight check and systemd units used the unqualified names, so import succeeded but the post-import image list and container start could not match. | Reused the Strimserver `tag_short_image` pattern: after each import, `deploy/image_import.rs` resolves the stored normalized reference from `ctr images ls -q`, runs `ctr images tag --local --skip-reference-check --force <stored_ref> <short_ref>` with a portable `ctr images tag --force` fallback, and verifies the literal short tag is visible via `ctr images ls -q`. Unit/systemd/repo-tag identifiers remain unprefixed (`harness/opencode:latest`, `harness/playwright:latest`); docs and shim tests cover the alias step. Historical defect entries were left unchanged. |
