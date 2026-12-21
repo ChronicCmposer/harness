@@ -12,6 +12,7 @@ _APPLET_NAMES = applet_names(APPLETS)
 _BINARY_SYMLINKS = dict(
     [("bin/" + applet, "/bin/busybox") for applet in _APPLET_NAMES] +
     [
+        ("bin/bazel", "/bin/bazelisk"),
         ("bin/git-remote-https", "/bin/git-remote-http"),
         ("bin/sh", "/bin/bash"),
         ("usr/bin/env", "/bin/busybox"),
@@ -91,6 +92,7 @@ pkg_tar(
     files = {
         "//core:.bazelrc": "root/.bazelrc",
         "//third_party/bash:bash": "bin/bash",
+        "//third_party/bazelisk:bazelisk": "bin/bazelisk",
         "//third_party/busybox:busybox": "bin/busybox",
         "//third_party/ca-certificates:ca-certificates.crt": "etc/ssl/certs/ca-certificates.crt",
         "//third_party/file:file": "bin/file",

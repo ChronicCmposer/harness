@@ -32,6 +32,7 @@ func TestRootfsGit(t *testing.T) {
 	// Every entry the shell test required. Exact header names are compared
 	// rather than a rendered listing.
 	for _, path := range []string{
+		"bin/bazelisk",
 		"bin/git",
 		"bin/git-remote-http",
 		"bin/jq",
@@ -59,6 +60,7 @@ func TestRootfsGit(t *testing.T) {
 		path string
 		mode os.FileMode
 	}{
+		{"bin/bazelisk", 0o555},
 		{"bin/jq", 0o555},
 		{"bin/yq", 0o555},
 		{"bin/file", 0o555},
@@ -70,6 +72,10 @@ func TestRootfsGit(t *testing.T) {
 	// git-remote-https must alias the real HTTPS helper.
 	requireSymlink(t, headers, "bin/git-remote-https", "/bin/git-remote-http",
 		"bin/git-remote-https must be a symlink to /bin/git-remote-http")
+
+	// bazel must resolve to the pinned Bazelisk binary.
+	requireSymlink(t, headers, "bin/bazel", "/bin/bazelisk",
+		"bin/bazel must be a symlink to /bin/bazelisk")
 
 	// Template hook samples are executable; template data files are not.
 	if mode := headers["share/git-core/templates/hooks/pre-commit.sample"].FileInfo().Mode().Perm(); mode != 0o755 {
