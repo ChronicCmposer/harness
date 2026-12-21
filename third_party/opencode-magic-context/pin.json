@@ -58,6 +58,12 @@
       "replace": "let sharp = null;\ntry {\n  sharp = (await import(\"sharp\")).default;\n} catch {\n  sharp = null;\n}"
     },
     {
+      "id": "P2",
+      "target": "dist/v2/transformers.node-hj754h7s.js",
+      "find": "} else {\n  throw new Error(\"Unable to load image processing library.\");\n}",
+      "replace": "} else {\n  loadImageFunction = async () => {\n    throw new Error(\"Unable to load image processing library.\");\n  };\n}"
+    },
+    {
       "id": "P3",
       "target": "dist/v2/transformers.node-hj754h7s.js",
       "find": "const session_options = { ...options.session_options };",
