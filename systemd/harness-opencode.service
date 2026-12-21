@@ -7,6 +7,7 @@ Requires=containerd.service
 [Service]
 Type=simple
 Environment=OPENCODE_IMAGE=harness/opencode:latest
+Environment=OPENCODE_PORT=4096
 Environment=PLAYWRIGHT_WS_ENDPOINT=ws://127.0.0.1:3000/
 Environment=OPENCODE_DISABLE_AUTOUPDATE=1
 Environment=OPENCODE_EXPERIMENTAL_CODE_MODE=1
@@ -38,7 +39,7 @@ ExecStart=/usr/bin/ctr run --rm --net-host \
   --mount type=bind,src=/var/lib/opencode/state,dst=/state,options=rbind \
   --mount type=bind,src=/var/lib/opencode/cache,dst=/cache,options=rbind \
   ${OPENCODE_IMAGE} harness-opencode \
-  /bin/entrypoint
+  /bin/entrypoint serve --hostname 127.0.0.1 --port ${OPENCODE_PORT}
 Restart=always
 RestartSec=2
 

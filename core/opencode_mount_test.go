@@ -354,6 +354,8 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	}
 	for _, want := range []string{
 		"harness/opencode:latest",
+		"Environment=OPENCODE_PORT=4096",
+		"/bin/entrypoint serve --hostname 127.0.0.1 --port ${OPENCODE_PORT}",
 		"PLAYWRIGHT_WS_ENDPOINT=ws://127.0.0.1:3000/",
 		"src=/var/lib/opencode/config,dst=/config,options=rbind",
 		"src=/var/lib/opencode/plugins,dst=/config/opencode/plugins",

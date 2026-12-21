@@ -235,7 +235,9 @@ time:
 `/root/dev` (read-write), and `/var/lib/opencode/data`,
 `/var/lib/opencode/state`, `/var/lib/opencode/cache` → `/data`, `/state`,
 `/cache` (read-write), and runs `ctr run --rm --net-host`. It supplies
-`PLAYWRIGHT_WS_ENDPOINT=ws://127.0.0.1:3000/`,
+`OPENCODE_PORT=4096` (override with a systemd drop-in) and runs
+`/bin/entrypoint serve --hostname 127.0.0.1 --port ${OPENCODE_PORT}`. It also
+supplies `PLAYWRIGHT_WS_ENDPOINT=ws://127.0.0.1:3000/`,
 `OPENCODE_DISABLE_AUTOUPDATE=1`, `OPENCODE_EXPERIMENTAL_CODE_MODE=1`, and
 `NATIVELINK_*` env, and loads encrypted credentials via
 `LoadCredentialEncrypted=opencode-env:/etc/opencode/credentials/opencode.env.cred`

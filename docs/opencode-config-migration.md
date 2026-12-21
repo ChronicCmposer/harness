@@ -137,10 +137,12 @@ and `BUILD-INFO.txt`. The DeepSeek archive remains unchanged.
   `PLAYWRIGHT_WS_ENDPOINT` and call `chromium.connect(endpoint)` when it is
   set; no skill script hardcodes a host or port. When unset they retain the
   local `chromium.launch({ headless: true })` path for development/tests.
-- `systemd/harness-opencode.service` also forwards
-  `OPENCODE_DISABLE_AUTOUPDATE=1`, `OPENCODE_EXPERIMENTAL_CODE_MODE=1`,
-  `NATIVELINK_HOST=`, `NATIVELINK_PORT=`, and `NATIVELINK_SCHEME=grpc`.
-  `ctr run` uses `--net-host` for both units.
+- `systemd/harness-opencode.service` also supplies `OPENCODE_PORT=4096`
+  (override with a systemd drop-in) and runs
+  `/bin/entrypoint serve --hostname 127.0.0.1 --port ${OPENCODE_PORT}`. It
+  forwards `OPENCODE_DISABLE_AUTOUPDATE=1`,
+  `OPENCODE_EXPERIMENTAL_CODE_MODE=1`, `NATIVELINK_HOST=`, `NATIVELINK_PORT=`,
+  and `NATIVELINK_SCHEME=grpc`. `ctr run` uses `--net-host` for both units.
 
 ### systemd units and operator takeover
 
