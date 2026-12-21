@@ -97,7 +97,7 @@ Additional flags:
    `<systemd-dir>/` (missing `config/` or `systemd/` is skipped; a non-directory
    subtree fails). When the deployment config contains `config/opencode/`,
    deploy also creates `<config-dir>/opencode/plugins/` as the bind-mount
-   destination for the plugin tree under the read-only `/config` mount.
+   destination for the plugin tree under the `/config` mount.
 5. Resolves any text conflicts interactively (see below), then applies the
    staged files/symlinks, preserving file modes. Text conflicts in the systemd
    subtree follow the same merge contract.
@@ -193,7 +193,7 @@ them on the host:
 - `/var/lib/opencode/plugins/<plugin-name>` (names: `current-time`, `direnv`,
   `no-bash-contract`, `count-deepseek-tokens`, `magic-context`), mounted at
   `/config/opencode/plugins/`.
-- `/var/lib/opencode/config`, mounted read-only at `/config`, containing
+- `/var/lib/opencode/config`, mounted read-write at `/config`, containing
   `opencode/opencode.jsonc`, `opencode/agents/assistant.md`,
   `opencode/mcp/brave-search/index.js`, `opencode/skills/...` (selected skills
   plus shared `node_modules/playwright` and `playwright-core`),
@@ -230,7 +230,7 @@ time:
 | `XDG_CONFIG_HOME` | `/config` | `/config/opencode` (discovered `opencode` config subtree and mounted plugins; Magic Context config is injected from `/config/cortexkit/magic-context.jsonc`) |
 
 `systemd/harness-opencode.service` bind-mounts `/var/lib/opencode/config` →
-`/config` (read-only), `/var/lib/opencode/plugins` →
+`/config` (read-write), `/var/lib/opencode/plugins` →
 `/config/opencode/plugins` (read-write), `/var/lib/opencode/dev` →
 `/root/dev` (read-write), and `/var/lib/opencode/data`,
 `/var/lib/opencode/state`, `/var/lib/opencode/cache` → `/data`, `/state`,
@@ -248,10 +248,11 @@ import, `/data/opencode/auth.json`. They can be seeded from the host bind mount
 
 With a read-only `/data`, OpenCode still starts but the plugin falls back to its
 default model-cache behavior and the offline pooling preflight may contact
-Hugging Face. A read-only `/state`, `/cache`, or `/config` degrades the
-corresponding OpenCode feature rather than preventing startup. Running as a
-non-root user would require chowning the rootfs and staged trees; that change
-is not made here.
+Hugging Face. A read-only `/state` or `/cache` degrades the corresponding
+OpenCode feature rather than preventing startup. `/config` must be writable:
+OpenCode writes `/config/opencode/service.json` at startup, and a read-only
+`/config` fails startup with `EROFS`. Running as a non-root user would require
+chowning the rootfs and staged trees; that change is not made here.
 
 ## Playwright server image contract
 

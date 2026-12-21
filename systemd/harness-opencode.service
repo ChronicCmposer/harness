@@ -31,7 +31,7 @@ ExecStart=/usr/bin/ctr run --rm --net-host \
   --env NATIVELINK_HOST=${NATIVELINK_HOST} \
   --env NATIVELINK_PORT=${NATIVELINK_PORT} \
   --env NATIVELINK_SCHEME=${NATIVELINK_SCHEME} \
-  --mount type=bind,src=/var/lib/opencode/config,dst=/config,options=rbind:ro \
+  --mount type=bind,src=/var/lib/opencode/config,dst=/config,options=rbind \
   --mount type=bind,src=/var/lib/opencode/plugins,dst=/config/opencode/plugins,options=rbind \
   --mount type=bind,src=/var/lib/opencode/dev,dst=/root/dev,options=rbind \
   --mount type=bind,src=/var/lib/opencode/data,dst=/data,options=rbind \

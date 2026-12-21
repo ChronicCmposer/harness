@@ -87,13 +87,14 @@ and `BUILD-INFO.txt`. The DeepSeek archive remains unchanged.
   `XDG_DATA_HOME=/data`, `XDG_STATE_HOME=/state`, `XDG_CACHE_HOME=/cache`,
   `XDG_CONFIG_HOME=/config`.
 - Staged host trees and mounts (from `systemd/harness-opencode.service`):
-  - `/var/lib/opencode/config` → `/config` (read-only rbind), containing
+  - `/var/lib/opencode/config` → `/config` (read-write rbind), containing
     `opencode/opencode.jsonc`, `opencode/agents/assistant.md`,
     `opencode/mcp/brave-search/index.js`, `opencode/skills/...` (including
     `node_modules/playwright` and `playwright-core`), `direnv/direnv.toml`,
-    and `cortexkit/magic-context.jsonc`; `deploy` (and the unit's
-    `ExecStartPre`) also creates the empty `opencode/plugins/` bind-mount
-    destination for the plugin tree.
+    and `cortexkit/magic-context.jsonc`; OpenCode writes
+    `/config/opencode/service.json` there at startup, so this mount must be
+    writable; `deploy` (and the unit's `ExecStartPre`) also creates the empty
+    `opencode/plugins/` bind-mount destination for the plugin tree.
   - `/var/lib/opencode/plugins` → `/config/opencode/plugins` (read-write
     rbind), containing the deploy-staged plugin directories `current-time`,
     `direnv`, `no-bash-contract`, `count-deepseek-tokens`, `magic-context`.

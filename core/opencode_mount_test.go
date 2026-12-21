@@ -355,7 +355,7 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	for _, want := range []string{
 		"harness/opencode:latest",
 		"PLAYWRIGHT_WS_ENDPOINT=ws://127.0.0.1:3000/",
-		"src=/var/lib/opencode/config,dst=/config",
+		"src=/var/lib/opencode/config,dst=/config,options=rbind",
 		"src=/var/lib/opencode/plugins,dst=/config/opencode/plugins",
 		"src=/var/lib/opencode/dev,dst=/root/dev",
 		"LoadCredentialEncrypted=opencode-env:/etc/opencode/credentials/opencode.env.cred",
@@ -364,6 +364,9 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 			t.Fatalf("staged harness-opencode.service missing %q:\n%s", want, stagedOpencodeUnit)
 		}
 	}
+	if strings.Contains(string(stagedOpencodeUnit), "src=/var/lib/opencode/config,dst=/config,options=rbind:ro") {
+		t.Fatalf("staged harness-opencode.service mounts /config read-only:\n%s", stagedOpencodeUnit)
+	}
 	credentialRaw, err := os.ReadFile(credentialFile)
 	if err != nil || strings.Contains(string(credentialRaw), "mount-test-key") || !strings.Contains(string(credentialRaw), "CIPHERTEXT") {
 		t.Fatalf("deploy credential file was not encrypted with the shim: %v %s", err, credentialRaw)
@@ -371,7 +374,7 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 
 	// deploy must create the runtime mount destination /config/opencode/plugins
 	// in the staged config tree; the unit binds the plugin directory over the
-	// read-only /config mount at this path.
+	// /config mount at this path.
 	if info, err := os.Stat(filepath.Join(hostConfig, "opencode", "plugins")); err != nil || !info.IsDir() {
 		t.Fatalf("deploy did not create the plugin mountpoint in the staged config tree: %v", err)
 	}
