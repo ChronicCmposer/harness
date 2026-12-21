@@ -1,0 +1,269 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@rules_rs//rs:rust_library.bzl", "rust_library")
+load("@rules_rs//rs:rust_test.bzl", "rust_test")
+load("//tools/asset_pack:pack.bzl", "compressed_asset")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "curl_native",
+    linkstatic = True,
+    linkopts = [
+        "-lpthread",
+        "-lm",
+    ],
+    deps = [
+        "//third_party/curl:curl",
+        "//third_party/openssl:openssl",
+    ],
+)
+
+compressed_asset(
+    name = "deepseek_tokenizer_deflate",
+    src = "//third_party/tokenizers:deepseek_tokenizer_json",
+)
+
+compressed_asset(
+    name = "deepseek_chat_template_deflate",
+    src = "//third_party/tokenizers:deepseek_chat_template_jinja",
+)
+
+compressed_asset(
+    name = "minicpm_tokenizer_deflate",
+    src = "//third_party/tokenizers:minicpm_tokenizer_json",
+)
+
+compressed_asset(
+    name = "minicpm_chat_template_deflate",
+    src = "//third_party/tokenizers:minicpm_chat_template_jinja",
+)
+
+rust_library(
+    name = "framework",
+    srcs = [
+        "src/agent.rs",
+        "src/budget.rs",
+        "src/cancel.rs",
+        "src/config.rs",
+        "src/context.rs",
+        "src/error.rs",
+        "src/history.rs",
+        "src/lib.rs",
+        "src/observer.rs",
+        "src/parallel.rs",
+        "src/policy.rs",
+        "src/prompt/deepseek.rs",
+        "src/prompt/minicpm.rs",
+        "src/prompt/mod.rs",
+        "src/prompt/serialize.rs",
+        "src/prompt/sha256.rs",
+        "src/prompt/types.rs",
+        "src/sse.rs",
+        "src/tokenizer/assets.rs",
+        "src/tokenizer/counter.rs",
+        "src/tokenizer/engine.rs",
+        "src/tokenizer/mod.rs",
+        "src/tools.rs",
+        "src/transport.rs",
+        "src/types.rs",
+        "src/wire.rs",
+    ],
+    compile_data = [
+        ":deepseek_chat_template_deflate",
+        ":deepseek_tokenizer_deflate",
+        ":minicpm_chat_template_deflate",
+        ":minicpm_tokenizer_deflate",
+    ],
+    crate_name = "framework",
+    crate_root = "src/lib.rs",
+    edition = "2024",
+    rustc_env = {
+        "FRAMEWORK_DEEPSEEK_CHAT_TEMPLATE_DEFLATE": "$(execpath :deepseek_chat_template_deflate)",
+        "FRAMEWORK_DEEPSEEK_TOKENIZER_DEFLATE": "$(execpath :deepseek_tokenizer_deflate)",
+        "FRAMEWORK_MINICPM_CHAT_TEMPLATE_DEFLATE": "$(execpath :minicpm_chat_template_deflate)",
+        "FRAMEWORK_MINICPM_TOKENIZER_DEFLATE": "$(execpath :minicpm_tokenizer_deflate)",
+    },
+    deps = [
+        ":curl_native",
+        "//third_party/flate2:flate2",
+        "//third_party/regex:regex",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "types_test",
+    srcs = ["tests/types_test.rs"],
+    crate_name = "types_test",
+    crate_root = "tests/types_test.rs",
+    edition = "2024",
+    deps = [
+        ":framework",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "config_test",
+    srcs = ["tests/config_test.rs"],
+    crate_name = "config_test",
+    crate_root = "tests/config_test.rs",
+    edition = "2024",
+    deps = [":framework"],
+)
+
+rust_test(
+    name = "error_test",
+    srcs = ["tests/error_test.rs"],
+    crate_name = "error_test",
+    crate_root = "tests/error_test.rs",
+    edition = "2024",
+    deps = [":framework"],
+)
+
+rust_test(
+    name = "contracts_test",
+    srcs = ["tests/contracts_test.rs"],
+    crate_name = "contracts_test",
+    crate_root = "tests/contracts_test.rs",
+    edition = "2024",
+    deps = [":framework"],
+)
+
+rust_test(
+    name = "tools_test",
+    srcs = ["tests/tools_test.rs"],
+    crate_name = "tools_test",
+    crate_root = "tests/tools_test.rs",
+    edition = "2024",
+    deps = [
+        ":framework",
+        "//core/framework/tests/example_plugin:example_plugin",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "tokenizer_test",
+    srcs = ["tests/tokenizer_test.rs"],
+    crate_name = "tokenizer_test",
+    crate_root = "tests/tokenizer_test.rs",
+    edition = "2024",
+    deps = [
+        ":framework",
+        "//third_party/flate2:flate2",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "deepseek_prompt_test",
+    srcs = ["tests/deepseek_prompt_test.rs"],
+    compile_data = ["tests/fixtures/deepseek_prompt_fixtures.json"],
+    crate_name = "deepseek_prompt_test",
+    crate_root = "tests/deepseek_prompt_test.rs",
+    edition = "2024",
+    deps = [
+        ":framework",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "minicpm_prompt_test",
+    srcs = ["tests/minicpm_prompt_test.rs"],
+    compile_data = ["tests/fixtures/minicpm_prompt_fixtures.json"],
+    crate_name = "minicpm_prompt_test",
+    crate_root = "tests/minicpm_prompt_test.rs",
+    edition = "2024",
+    deps = [
+        ":framework",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "context_test",
+    srcs = ["tests/context_test.rs"],
+    crate_name = "context_test",
+    crate_root = "tests/context_test.rs",
+    edition = "2024",
+    deps = [
+        ":framework",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "wire_test",
+    srcs = ["tests/wire_test.rs"],
+    crate_name = "wire_test",
+    crate_root = "tests/wire_test.rs",
+    edition = "2024",
+    deps = [
+        ":framework",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "sse_test",
+    srcs = ["tests/sse_test.rs"],
+    crate_name = "sse_test",
+    crate_root = "tests/sse_test.rs",
+    edition = "2024",
+    deps = [
+        ":framework",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "agent_test",
+    srcs = ["tests/agent_test.rs"],
+    crate_name = "agent_test",
+    crate_root = "tests/agent_test.rs",
+    edition = "2024",
+    deps = [
+        ":framework",
+        "//core/framework/tests/example_plugin:example_plugin",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "parallel_test",
+    srcs = ["tests/parallel_test.rs"],
+    crate_name = "parallel_test",
+    crate_root = "tests/parallel_test.rs",
+    edition = "2024",
+    deps = [
+        ":framework",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "harness_integration_test",
+    srcs = ["tests/harness_integration_test.rs"],
+    crate_name = "harness_integration_test",
+    crate_root = "tests/harness_integration_test.rs",
+    edition = "2024",
+    deps = [
+        ":framework",
+        "//core/framework/tests/example_plugin:example_plugin",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "transport_test",
+    srcs = ["tests/transport_test.rs"],
+    crate_name = "transport_test",
+    crate_root = "tests/transport_test.rs",
+    edition = "2024",
+    deps = [
+        ":framework",
+        "//third_party/serde_json:serde_json",
+    ],
+)

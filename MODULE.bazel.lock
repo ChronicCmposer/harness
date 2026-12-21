@@ -726,6 +726,21 @@
         }
       }
     },
+    "//third_party/tokenizers:tokenizers-module-extension.bzl%tokenizers": {
+      "general": {
+        "bzlTransitiveDigest": "NcZf6BXCqHy+PjSkA8swvfL3NHYdZPMKuOFp4kOwQjs=",
+        "usagesDigest": "AXS1tip/nRmRTAG7+onBF+saNp2C7YOiA8I26af2pAY=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "tokenizers": {
+            "repoRuleId": "@@//third_party/tokenizers:tokenizers-module-extension.bzl%_tokenizers_archive",
+            "attributes": {
+              "pin": "@@//third_party/tokenizers:pin.json"
+            }
+          }
+        }
+      }
+    },
     "//third_party/workspace-tools:workspace-tools-module-extension.bzl%workspace_tools": {
       "general": {
         "bzlTransitiveDigest": "Z57qCQRkQ0vyKOi+tWKA1i72B9wbhrZgp8f9wOpkCQU=",

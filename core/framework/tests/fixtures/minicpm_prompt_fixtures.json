@@ -1,0 +1,963 @@
+{
+  "cases": [
+    {
+      "name": "plain_chat",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello, world!"
+          }
+        ],
+        "tools": []
+      },
+      "expected_prompt": "<s><|im_start|>user\nHello, world!<|im_end|>\n<|im_start|>assistant\n",
+      "expected_tokens": 13
+    },
+    {
+      "name": "system_prompt",
+      "input": {
+        "system_prompt": "You are a concise assistant.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hi"
+          }
+        ],
+        "tools": []
+      },
+      "expected_prompt": "<s><|im_start|>system\nYou are a concise assistant.<|im_end|>\n<|im_start|>user\nHi<|im_end|>\n<|im_start|>assistant\n",
+      "expected_tokens": 21
+    },
+    {
+      "name": "system_and_tools",
+      "input": {
+        "system_prompt": "You are helpful.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is the weather in Paris?"
+          }
+        ],
+        "tools": [
+          {
+            "name": "get_weather",
+            "description": "Look up current weather for a city.",
+            "parameters": {
+              "properties": {
+                "city": {
+                  "description": "City name",
+                  "type": "string"
+                },
+                "units": {
+                  "enum": [
+                    "celsius",
+                    "fahrenheit"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "type": "object"
+            }
+          }
+        ]
+      },
+      "expected_prompt": "<s><|im_start|>system\nYou are helpful.\n\n# Tools\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"get_weather\", \"description\": \"Look up current weather for a city.\", \"parameters\": {\"properties\": {\"city\": {\"description\": \"City name\", \"type\": \"string\"}, \"units\": {\"enum\": [\"celsius\", \"fahrenheit\"], \"type\": \"string\"}}, \"required\": [\"city\"], \"type\": \"object\"}}}\n</tools>\n\nTool usage guidelines:\n- You may call zero or more functions. If no function calls are needed, just answer normally and do not include any <function ... </function>.\n- When calling a function, return an XML object within <function ... </function> using:\n<function name=\"function-name\"><param name=\"param-name\">param-value</param></function>\n- param-value may be multi-line. If it contains <, & or newline characters, wrap it in a CDATA block: <param name=\"param-name\"><![CDATA[...multi-line value...]]></param><|im_end|>\n<|im_start|>user\nWhat is the weather in Paris?<|im_end|>\n<|im_start|>assistant\n",
+      "expected_tokens": 245
+    },
+    {
+      "name": "tools_without_system",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is the weather in Tokyo?"
+          }
+        ],
+        "tools": [
+          {
+            "name": "get_weather",
+            "description": "Look up current weather for a city.",
+            "parameters": {
+              "properties": {
+                "city": {
+                  "description": "City name",
+                  "type": "string"
+                },
+                "units": {
+                  "enum": [
+                    "celsius",
+                    "fahrenheit"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "type": "object"
+            }
+          }
+        ]
+      },
+      "expected_prompt": "<s><|im_start|>system\n# Tools\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"get_weather\", \"description\": \"Look up current weather for a city.\", \"parameters\": {\"properties\": {\"city\": {\"description\": \"City name\", \"type\": \"string\"}, \"units\": {\"enum\": [\"celsius\", \"fahrenheit\"], \"type\": \"string\"}}, \"required\": [\"city\"], \"type\": \"object\"}}}\n</tools>\n\nTool usage guidelines:\n- You may call zero or more functions. If no function calls are needed, just answer normally and do not include any <function ... </function>.\n- When calling a function, return an XML object within <function ... </function> using:\n<function name=\"function-name\"><param name=\"param-name\">param-value</param></function>\n- param-value may be multi-line. If it contains <, & or newline characters, wrap it in a CDATA block: <param name=\"param-name\"><![CDATA[...multi-line value...]]></param><|im_end|>\n<|im_start|>user\nWhat is the weather in Tokyo?<|im_end|>\n<|im_start|>assistant\n",
+      "expected_tokens": 240
+    },
+    {
+      "name": "tool_def_sep_marker",
+      "input": {
+        "system_prompt": "Prefix <tool_def_sep> Suffix",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Check it"
+          }
+        ],
+        "tools": [
+          {
+            "name": "get_weather",
+            "description": "Look up current weather for a city.",
+            "parameters": {
+              "properties": {
+                "city": {
+                  "description": "City name",
+                  "type": "string"
+                },
+                "units": {
+                  "enum": [
+                    "celsius",
+                    "fahrenheit"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "type": "object"
+            }
+          }
+        ]
+      },
+      "expected_prompt": "<s><|im_start|>system\nPrefix # Tools\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"get_weather\", \"description\": \"Look up current weather for a city.\", \"parameters\": {\"properties\": {\"city\": {\"description\": \"City name\", \"type\": \"string\"}, \"units\": {\"enum\": [\"celsius\", \"fahrenheit\"], \"type\": \"string\"}}, \"required\": [\"city\"], \"type\": \"object\"}}}\n</tools>\n\nTool usage guidelines:\n- You may call zero or more functions. If no function calls are needed, just answer normally and do not include any <function ... </function>.\n- When calling a function, return an XML object within <function ... </function> using:\n<function name=\"function-name\"><param name=\"param-name\">param-value</param></function>\n- param-value may be multi-line. If it contains <, & or newline characters, wrap it in a CDATA block: <param name=\"param-name\"><![CDATA[...multi-line value...]]></param> Suffix<|im_end|>\n<|im_start|>user\nCheck it<|im_end|>\n<|im_start|>assistant\n",
+      "expected_tokens": 238
+    },
+    {
+      "name": "tools_unicode_json",
+      "input": {
+        "system_prompt": "Unicode tool test.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Use the tool."
+          }
+        ],
+        "tools": [
+          {
+            "name": "write_file",
+            "description": "Write text to a path.\nHandles <tags>, & ampersands, \"quotes\", backslashes \\ and unicode: Café 路径 😀   separator.",
+            "parameters": {
+              "properties": {
+                "content": {
+                  "description": "line1\nline2\tcontrol:\u0001 end",
+                  "type": "string"
+                },
+                "flag": {
+                  "default": true,
+                  "description": "toggle",
+                  "type": "boolean"
+                },
+                "mode": {
+                  "description": "file mode",
+                  "enum": [
+                    "fast",
+                    "slow"
+                  ],
+                  "type": "string"
+                },
+                "path": {
+                  "description": "target path",
+                  "type": "string"
+                },
+                "ratio": {
+                  "default": 1.5,
+                  "description": "ratio",
+                  "type": "number"
+                },
+                "tags": {
+                  "default": null,
+                  "description": "optional tag",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "content",
+                "path"
+              ],
+              "type": "object"
+            }
+          }
+        ]
+      },
+      "expected_prompt": "<s><|im_start|>system\nUnicode tool test.\n\n# Tools\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"write_file\", \"description\": \"Write text to a path.\\nHandles <tags>, & ampersands, \\\"quotes\\\", backslashes \\\\ and unicode: Café 路径 😀   separator.\", \"parameters\": {\"properties\": {\"content\": {\"description\": \"line1\\nline2\\tcontrol:\\u0001 end\", \"type\": \"string\"}, \"flag\": {\"default\": true, \"description\": \"toggle\", \"type\": \"boolean\"}, \"mode\": {\"description\": \"file mode\", \"enum\": [\"fast\", \"slow\"], \"type\": \"string\"}, \"path\": {\"description\": \"target path\", \"type\": \"string\"}, \"ratio\": {\"default\": 1.5, \"description\": \"ratio\", \"type\": \"number\"}, \"tags\": {\"default\": null, \"description\": \"optional tag\", \"type\": \"string\"}}, \"required\": [\"content\", \"path\"], \"type\": \"object\"}}}\n</tools>\n\nTool usage guidelines:\n- You may call zero or more functions. If no function calls are needed, just answer normally and do not include any <function ... </function>.\n- When calling a function, return an XML object within <function ... </function> using:\n<function name=\"function-name\"><param name=\"param-name\">param-value</param></function>\n- param-value may be multi-line. If it contains <, & or newline characters, wrap it in a CDATA block: <param name=\"param-name\"><![CDATA[...multi-line value...]]></param><|im_end|>\n<|im_start|>user\nUse the tool.<|im_end|>\n<|im_start|>assistant\n",
+      "expected_tokens": 371
+    },
+    {
+      "name": "unicode_chat",
+      "input": {
+        "system_prompt": "系统提示：请用中文回答。",
+        "messages": [
+          {
+            "role": "user",
+            "content": "你好，世界！\nEmoji: 😀"
+          },
+          {
+            "role": "assistant",
+            "content": "\n回答：你好！",
+            "reasoning_content": "\n思考\n"
+          },
+          {
+            "role": "user",
+            "content": "继续"
+          }
+        ],
+        "tools": []
+      },
+      "expected_prompt": "<s><|im_start|>system\n系统提示：请用中文回答。<|im_end|>\n<|im_start|>user\n你好，世界！\nEmoji: 😀<|im_end|>\n<|im_start|>assistant\n<think>\n思考\n</think>\n\n回答：你好！<|im_end|>\n<|im_start|>user\n继续<|im_end|>\n<|im_start|>assistant\n",
+      "expected_tokens": 51
+    },
+    {
+      "name": "assistant_reasoning",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Question"
+          },
+          {
+            "role": "assistant",
+            "content": "\nFinal answer",
+            "reasoning_content": "Think\nstep\n"
+          },
+          {
+            "role": "user",
+            "content": "Next"
+          }
+        ],
+        "tools": []
+      },
+      "expected_prompt": "<s><|im_start|>user\nQuestion<|im_end|>\n<|im_start|>assistant\n<think>\nThink\nstep\n</think>\n\nFinal answer<|im_end|>\n<|im_start|>user\nNext<|im_end|>\n<|im_start|>assistant\n",
+      "expected_tokens": 31
+    },
+    {
+      "name": "assistant_think_tags_content",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Question"
+          },
+          {
+            "role": "assistant",
+            "content": "<think>\ninternal reasoning\n</think>\n\nAnswer after"
+          },
+          {
+            "role": "user",
+            "content": "Next"
+          }
+        ],
+        "tools": []
+      },
+      "expected_prompt": "<s><|im_start|>user\nQuestion<|im_end|>\n<|im_start|>assistant\n<think>\ninternal reasoning\n</think>\n\nAnswer after<|im_end|>\n<|im_start|>user\nNext<|im_end|>\n<|im_start|>assistant\n",
+      "expected_tokens": 30
+    },
+    {
+      "name": "assistant_plain_no_reasoning",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Question"
+          },
+          {
+            "role": "assistant",
+            "content": "Plain answer"
+          },
+          {
+            "role": "user",
+            "content": "More"
+          }
+        ],
+        "tools": []
+      },
+      "expected_prompt": "<s><|im_start|>user\nQuestion<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\nPlain answer<|im_end|>\n<|im_start|>user\nMore<|im_end|>\n<|im_start|>assistant\n",
+      "expected_tokens": 27
+    },
+    {
+      "name": "assistant_unclosed_think_tag",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Question"
+          },
+          {
+            "role": "assistant",
+            "content": "<think>open"
+          },
+          {
+            "role": "user",
+            "content": "Next"
+          }
+        ],
+        "tools": []
+      },
+      "expected_prompt": "<s><|im_start|>user\nQuestion<|im_end|>\n<|im_start|>assistant\n<think>open<|im_end|>\n<|im_start|>user\nNext<|im_end|>\n<|im_start|>assistant\n",
+      "expected_tokens": 23
+    },
+    {
+      "name": "tool_call_single",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Weather?"
+          },
+          {
+            "role": "assistant",
+            "content": "Let me check.",
+            "tool_calls": [
+              {
+                "id": "call_1",
+                "kind": "function",
+                "name": "get_weather",
+                "arguments": "{\"city\":\"Paris\"}"
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_1",
+            "content": "sunny"
+          },
+          {
+            "role": "user",
+            "content": "Thanks"
+          }
+        ],
+        "tools": []
+      },
+      "expected_prompt": "<s><|im_start|>user\nWeather?<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\nLet me check.\n<function name=\"get_weather\"><param name=\"city\">Paris</param></function><|im_end|>\n<|im_start|>user\n<tool_response>\nsunny\n</tool_response><|im_end|>\n<|im_start|>user\nThanks<|im_end|>\n<|im_start|>assistant\n",
+      "expected_tokens": 56
+    },
+    {
+      "name": "tool_call_no_content",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Time?"
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "call_2",
+                "kind": "function",
+                "name": "get_time",
+                "arguments": "{}"
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_2",
+            "content": "12:00"
+          }
+        ],
+        "tools": []
+      },
+      "expected_prompt": "<s><|im_start|>user\nTime?<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n<function name=\"get_time\"></function><|im_end|>\n<|im_start|>user\n<tool_response>\n12:00\n</tool_response><|im_end|>\n<|im_start|>assistant\n",
+      "expected_tokens": 39
+    },
+    {
+      "name": "multiple_tool_calls_cdata",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Run both"
+          },
+          {
+            "role": "assistant",
+            "content": "Calling tools",
+            "tool_calls": [
+              {
+                "id": "call_a",
+                "kind": "function",
+                "name": "get_weather",
+                "arguments": "{\"city\":\"München\",\"days\":3,\"include_forecast\":true,\"note\":\"line1\\nline2 <x> & y\",\"optional\":null}"
+              },
+              {
+                "id": "call_b",
+                "kind": "function",
+                "name": "send_alert",
+                "arguments": "{\"message\":\"simple\"}"
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_a",
+            "content": "rainy\n10C"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_b",
+            "content": "sent"
+          }
+        ],
+        "tools": []
+      },
+      "expected_prompt": "<s><|im_start|>user\nRun both<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\nCalling tools\n<function name=\"get_weather\"><param name=\"city\">München</param><param name=\"days\">3</param><param name=\"include_forecast\">True</param><param name=\"note\"><![CDATA[line1\nline2 <x> & y]]></param><param name=\"optional\">None</param></function>\n<function name=\"send_alert\"><param name=\"message\">simple</param></function><|im_end|>\n<|im_start|>user\n<tool_response>\nrainy\n10C\n</tool_response>\n<tool_response>\nsent\n</tool_response><|im_end|>\n<|im_start|>assistant\n",
+      "expected_tokens": 122
+    },
+    {
+      "name": "tool_calls_after_reasoning",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Need weather"
+          },
+          {
+            "role": "assistant",
+            "content": "answer",
+            "reasoning_content": "reasoning",
+            "tool_calls": [
+              {
+                "id": "call_r",
+                "kind": "function",
+                "name": "get_weather",
+                "arguments": "{\"city\":\"Rome\"}"
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_r",
+            "content": "clear"
+          }
+        ],
+        "tools": []
+      },
+      "expected_prompt": "<s><|im_start|>user\nNeed weather<|im_end|>\n<|im_start|>assistant\n<think>\nreasoning\n</think>\n\nanswer\n<function name=\"get_weather\"><param name=\"city\">Rome</param></function><|im_end|>\n<|im_start|>user\n<tool_response>\nclear\n</tool_response><|im_end|>\n<|im_start|>assistant\n",
+      "expected_tokens": 50
+    },
+    {
+      "name": "consecutive_tool_results",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Batch"
+          },
+          {
+            "role": "assistant",
+            "content": "Batch call",
+            "tool_calls": [
+              {
+                "id": "c1",
+                "kind": "function",
+                "name": "a",
+                "arguments": "{}"
+              },
+              {
+                "id": "c2",
+                "kind": "function",
+                "name": "b",
+                "arguments": "{}"
+              },
+              {
+                "id": "c3",
+                "kind": "function",
+                "name": "c",
+                "arguments": "{}"
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "c1",
+            "content": "one"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "c2",
+            "content": "two\nlines <&>"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "c3",
+            "content": "三"
+          },
+          {
+            "role": "user",
+            "content": "Done"
+          }
+        ],
+        "tools": []
+      },
+      "expected_prompt": "<s><|im_start|>user\nBatch<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\nBatch call\n<function name=\"a\"></function>\n<function name=\"b\"></function>\n<function name=\"c\"></function><|im_end|>\n<|im_start|>user\n<tool_response>\none\n</tool_response>\n<tool_response>\ntwo\nlines <&>\n</tool_response>\n<tool_response>\n三\n</tool_response><|im_end|>\n<|im_start|>user\nDone<|im_end|>\n<|im_start|>assistant\n",
+      "expected_tokens": 74
+    },
+    {
+      "name": "enable_thinking_true",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Think"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": true,
+          "drop_thinking": null,
+          "reasoning_effort": null,
+          "add_generation_prompt": true
+        }
+      },
+      "expected_prompt": "<s><|im_start|>user\nThink<|im_end|>\n<|im_start|>assistant\n<think>\n",
+      "expected_tokens": 12
+    },
+    {
+      "name": "enable_thinking_false",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Do not think"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": false,
+          "drop_thinking": null,
+          "reasoning_effort": null,
+          "add_generation_prompt": true
+        }
+      },
+      "expected_prompt": "<s><|im_start|>user\nDo not think<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+      "expected_tokens": 16
+    },
+    {
+      "name": "enable_thinking_explicit_none",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Default thinking"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": null,
+          "drop_thinking": null,
+          "reasoning_effort": null,
+          "add_generation_prompt": true
+        }
+      },
+      "expected_prompt": "<s><|im_start|>user\nDefault thinking<|im_end|>\n<|im_start|>assistant\n",
+      "expected_tokens": 11
+    },
+    {
+      "name": "system_only",
+      "input": {
+        "system_prompt": "Only system.",
+        "messages": [],
+        "tools": []
+      },
+      "expected_prompt": "<s><|im_start|>system\nOnly system.<|im_end|>\n<|im_start|>assistant\n",
+      "expected_tokens": 12
+    },
+    {
+      "name": "system_tools_only",
+      "input": {
+        "system_prompt": "System only with tools.",
+        "messages": [],
+        "tools": [
+          {
+            "name": "get_weather",
+            "description": "Look up current weather for a city.",
+            "parameters": {
+              "properties": {
+                "city": {
+                  "description": "City name",
+                  "type": "string"
+                },
+                "units": {
+                  "enum": [
+                    "celsius",
+                    "fahrenheit"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "type": "object"
+            }
+          }
+        ]
+      },
+      "expected_prompt": "<s><|im_start|>system\nSystem only with tools.\n\n# Tools\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"get_weather\", \"description\": \"Look up current weather for a city.\", \"parameters\": {\"properties\": {\"city\": {\"description\": \"City name\", \"type\": \"string\"}, \"units\": {\"enum\": [\"celsius\", \"fahrenheit\"], \"type\": \"string\"}}, \"required\": [\"city\"], \"type\": \"object\"}}}\n</tools>\n\nTool usage guidelines:\n- You may call zero or more functions. If no function calls are needed, just answer normally and do not include any <function ... </function>.\n- When calling a function, return an XML object within <function ... </function> using:\n<function name=\"function-name\"><param name=\"param-name\">param-value</param></function>\n- param-value may be multi-line. If it contains <, & or newline characters, wrap it in a CDATA block: <param name=\"param-name\"><![CDATA[...multi-line value...]]></param><|im_end|>\n<|im_start|>assistant\n",
+      "expected_tokens": 234
+    },
+    {
+      "name": "orphan_tool_result",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "tool",
+            "tool_call_id": "orphan",
+            "content": "result"
+          },
+          {
+            "role": "user",
+            "content": "after"
+          }
+        ],
+        "tools": []
+      },
+      "expected_prompt": "<s><|im_start|>user\n<tool_response>\nresult\n</tool_response><|im_end|>\n<|im_start|>user\nafter<|im_end|>\n<|im_start|>assistant\n",
+      "expected_tokens": 20
+    },
+    {
+      "name": "assistant_reasoning_newline_only_think_content",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Question"
+          },
+          {
+            "role": "assistant",
+            "content": "<think>x</think>",
+            "reasoning_content": "\n"
+          },
+          {
+            "role": "user",
+            "content": "Next"
+          }
+        ],
+        "tools": []
+      },
+      "expected_prompt": "<s><|im_start|>user\nQuestion<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n<think>x</think><|im_end|>\n<|im_start|>user\nNext<|im_end|>\n<|im_start|>assistant\n",
+      "expected_tokens": 28
+    },
+    {
+      "name": "tool_call_float_values",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Floats"
+          },
+          {
+            "role": "assistant",
+            "content": "Calling",
+            "tool_calls": [
+              {
+                "id": "call_f",
+                "kind": "function",
+                "name": "record",
+                "arguments": "{\"a\":1e-7,\"b\":1e-5,\"c\":1e-4,\"d\":1e+16,\"e\":1.0,\"f\":-0.0,\"g\":1.5,\"h\":123.45,\"i\":0.0001234,\"j\":1e-100,\"k\":-1.25e-7,\"l\":1e+100,\"m\":1e15}"
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_f",
+            "content": "ok"
+          }
+        ],
+        "tools": []
+      },
+      "expected_prompt": "<s><|im_start|>user\nFloats<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\nCalling\n<function name=\"record\"><param name=\"a\">1e-07</param><param name=\"b\">1e-05</param><param name=\"c\">0.0001</param><param name=\"d\">1e+16</param><param name=\"e\">1.0</param><param name=\"f\">-0.0</param><param name=\"g\">1.5</param><param name=\"h\">123.45</param><param name=\"i\">0.0001234</param><param name=\"j\">1e-100</param><param name=\"k\">-1.25e-07</param><param name=\"l\">1e+100</param><param name=\"m\">1000000000000000.0</param></function><|im_end|>\n<|im_start|>user\n<tool_response>\nok\n</tool_response><|im_end|>\n<|im_start|>assistant\n",
+      "expected_tokens": 172
+    },
+    {
+      "name": "tool_definition_float_defaults",
+      "input": {
+        "system_prompt": "Float schema.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Use defaults."
+          }
+        ],
+        "tools": [
+          {
+            "name": "float_defaults",
+            "description": "Defaults with Python float formatting.",
+            "parameters": {
+              "properties": {
+                "large": {
+                  "default": 1e+20,
+                  "type": "number"
+                },
+                "small": {
+                  "default": 1e-05,
+                  "type": "number"
+                },
+                "tiny": {
+                  "default": 1e-07,
+                  "type": "number"
+                },
+                "zero": {
+                  "default": -0.0,
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            }
+          }
+        ]
+      },
+      "expected_prompt": "<s><|im_start|>system\nFloat schema.\n\n# Tools\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"float_defaults\", \"description\": \"Defaults with Python float formatting.\", \"parameters\": {\"properties\": {\"large\": {\"default\": 1e+20, \"type\": \"number\"}, \"small\": {\"default\": 1e-05, \"type\": \"number\"}, \"tiny\": {\"default\": 1e-07, \"type\": \"number\"}, \"zero\": {\"default\": -0.0, \"type\": \"number\"}}, \"type\": \"object\"}}}\n</tools>\n\nTool usage guidelines:\n- You may call zero or more functions. If no function calls are needed, just answer normally and do not include any <function ... </function>.\n- When calling a function, return an XML object within <function ... </function> using:\n<function name=\"function-name\"><param name=\"param-name\">param-value</param></function>\n- param-value may be multi-line. If it contains <, & or newline characters, wrap it in a CDATA block: <param name=\"param-name\"><![CDATA[...multi-line value...]]></param><|im_end|>\n<|im_start|>user\nUse defaults.<|im_end|>\n<|im_start|>assistant\n",
+      "expected_tokens": 266
+    }
+  ],
+  "error_cases": [
+    {
+      "name": "unsupported_drop_thinking",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "hi"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": null,
+          "drop_thinking": true,
+          "reasoning_effort": null,
+          "add_generation_prompt": true
+        }
+      },
+      "expected_error": "unsupported_option",
+      "expected_error_contains": "drop_thinking"
+    },
+    {
+      "name": "unsupported_reasoning_effort",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "hi"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": null,
+          "drop_thinking": null,
+          "reasoning_effort": "high",
+          "add_generation_prompt": true
+        }
+      },
+      "expected_error": "unsupported_option",
+      "expected_error_contains": "reasoning_effort"
+    },
+    {
+      "name": "add_generation_prompt_false",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "hi"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": null,
+          "drop_thinking": null,
+          "reasoning_effort": null,
+          "add_generation_prompt": false
+        }
+      },
+      "expected_error": "unsupported_option",
+      "expected_error_contains": "add_generation_prompt"
+    },
+    {
+      "name": "system_role_in_messages",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "system",
+            "content": "inline"
+          },
+          {
+            "role": "user",
+            "content": "hi"
+          }
+        ],
+        "tools": []
+      },
+      "expected_error": "unsupported_role",
+      "expected_error_contains": "system"
+    },
+    {
+      "name": "invalid_tool_arguments_json",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "bad",
+                "kind": "function",
+                "name": "f",
+                "arguments": "not-json"
+              }
+            ]
+          }
+        ],
+        "tools": []
+      },
+      "expected_error": "unsupported_message",
+      "expected_error_contains": "arguments are not valid JSON"
+    },
+    {
+      "name": "tool_arguments_not_object",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "bad",
+                "kind": "function",
+                "name": "f",
+                "arguments": "[1, 2]"
+              }
+            ]
+          }
+        ],
+        "tools": []
+      },
+      "expected_error": "unsupported_message",
+      "expected_error_contains": "arguments must be a JSON object"
+    },
+    {
+      "name": "tool_arguments_whitespace",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "bad",
+                "kind": "function",
+                "name": "f",
+                "arguments": "   "
+              }
+            ]
+          }
+        ],
+        "tools": []
+      },
+      "expected_error": "unsupported_message",
+      "expected_error_contains": "arguments are not valid JSON"
+    },
+    {
+      "name": "non_scalar_param_value",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "bad",
+                "kind": "function",
+                "name": "f",
+                "arguments": "{\"x\":[1,2]}"
+              }
+            ]
+          }
+        ],
+        "tools": []
+      },
+      "expected_error": "unsupported_message",
+      "expected_error_contains": "must be a scalar value"
+    },
+    {
+      "name": "unsupported_tool_call_kind",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "bad",
+                "kind": "other",
+                "name": "f",
+                "arguments": "{}"
+              }
+            ]
+          }
+        ],
+        "tools": []
+      },
+      "expected_error": "unsupported_message",
+      "expected_error_contains": "unsupported kind"
+    },
+    {
+      "name": "empty_prompt",
+      "input": {
+        "system_prompt": null,
+        "messages": [],
+        "tools": []
+      },
+      "expected_error": "missing_messages",
+      "expected_error_contains": "requires at least one message"
+    }
+  ]
+}

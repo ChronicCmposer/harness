@@ -1,0 +1,8 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files(["BUILD.regex_syntax"])
+
+alias(
+    name = "regex_syntax",
+    actual = "@regex_syntax//:regex_syntax",
+)

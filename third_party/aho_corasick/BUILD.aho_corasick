@@ -1,0 +1,22 @@
+load("@rules_rs//rs:rust_library.bzl", "rust_library")
+
+package(default_visibility = ["//visibility:public"])
+
+rust_library(
+    name = "aho_corasick",
+    srcs = glob(["src/**/*.rs"]),
+    crate_features = ["std", "perf-literal"],
+    crate_name = "aho_corasick",
+    crate_root = "src/lib.rs",
+    edition = "2021",
+    rustc_flags = [
+        "--check-cfg=cfg(feature, values(\"avx2\",\"default\",\"logging\",\"neon\",\"perf-literal\",\"sse2\",\"ssse3\",\"std\"))",
+        "--check-cfg=cfg(doctest)",
+        "--check-cfg=cfg(miri)",
+        "--check-cfg=cfg(test)",
+    ],
+    version = "{{version}}",
+    deps = [
+        "@memchr//:memchr",
+    ],
+)

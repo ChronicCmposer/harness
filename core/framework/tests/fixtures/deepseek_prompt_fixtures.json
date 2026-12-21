@@ -1,0 +1,1784 @@
+{
+  "cases": [
+    {
+      "name": "plain_chat",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello, world!"
+          }
+        ],
+        "tools": []
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\n<｜User｜>Hello, world!<｜Assistant｜><think>",
+      "expected_tokens": 34
+    },
+    {
+      "name": "chat_mode_disable_thinking",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hi"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": false,
+          "drop_thinking": null,
+          "reasoning_effort": null,
+          "add_generation_prompt": true
+        }
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜User｜>Hi<｜Assistant｜></think>",
+      "expected_tokens": 5
+    },
+    {
+      "name": "thinking_enable_thinking_true",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Think"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": true,
+          "drop_thinking": null,
+          "reasoning_effort": null,
+          "add_generation_prompt": true
+        }
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\n<｜User｜>Think<｜Assistant｜><think>",
+      "expected_tokens": 31
+    },
+    {
+      "name": "thinking_enable_thinking_none",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Default"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": null,
+          "drop_thinking": null,
+          "reasoning_effort": null,
+          "add_generation_prompt": true
+        }
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\n<｜User｜>Default<｜Assistant｜><think>",
+      "expected_tokens": 31
+    },
+    {
+      "name": "system_prompt_thinking",
+      "input": {
+        "system_prompt": "You are concise.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hi"
+          }
+        ],
+        "tools": []
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\nYou are concise.<｜User｜>Hi<｜Assistant｜><think>",
+      "expected_tokens": 35
+    },
+    {
+      "name": "system_prompt_chat",
+      "input": {
+        "system_prompt": "You are concise.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hi"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": false,
+          "drop_thinking": null,
+          "reasoning_effort": null,
+          "add_generation_prompt": true
+        }
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>You are concise.<｜User｜>Hi<｜Assistant｜></think>",
+      "expected_tokens": 10
+    },
+    {
+      "name": "system_only_thinking",
+      "input": {
+        "system_prompt": "Only system.",
+        "messages": [],
+        "tools": []
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\nOnly system.",
+      "expected_tokens": 30
+    },
+    {
+      "name": "system_only_chat",
+      "input": {
+        "system_prompt": "Only system.",
+        "messages": [],
+        "tools": [],
+        "template": {
+          "enable_thinking": false,
+          "drop_thinking": null,
+          "reasoning_effort": null,
+          "add_generation_prompt": true
+        }
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Only system.",
+      "expected_tokens": 5
+    },
+    {
+      "name": "reasoning_effort_low",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Low"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": null,
+          "drop_thinking": null,
+          "reasoning_effort": "low",
+          "add_generation_prompt": true
+        }
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 50 (range 1-100, the higher the value, the more thorough the reasoning)\n\n<｜User｜>Low<｜Assistant｜><think>",
+      "expected_tokens": 31
+    },
+    {
+      "name": "reasoning_effort_medium",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Medium"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": null,
+          "drop_thinking": null,
+          "reasoning_effort": "medium",
+          "add_generation_prompt": true
+        }
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 62 (range 1-100, the higher the value, the more thorough the reasoning)\n\n<｜User｜>Medium<｜Assistant｜><think>",
+      "expected_tokens": 31
+    },
+    {
+      "name": "reasoning_effort_high_explicit",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "High"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": null,
+          "drop_thinking": null,
+          "reasoning_effort": "high",
+          "add_generation_prompt": true
+        }
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\n<｜User｜>High<｜Assistant｜><think>",
+      "expected_tokens": 31
+    },
+    {
+      "name": "reasoning_effort_max",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Max"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": null,
+          "drop_thinking": null,
+          "reasoning_effort": "max",
+          "add_generation_prompt": true
+        }
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 100 (range 1-100, the higher the value, the more thorough the reasoning)\n\n<｜User｜>Max<｜Assistant｜><think>",
+      "expected_tokens": 31
+    },
+    {
+      "name": "reasoning_effort_integer_1",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "One"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": null,
+          "drop_thinking": null,
+          "reasoning_effort": "1",
+          "add_generation_prompt": true
+        }
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 1 (range 1-100, the higher the value, the more thorough the reasoning)\n\n<｜User｜>One<｜Assistant｜><think>",
+      "expected_tokens": 31
+    },
+    {
+      "name": "reasoning_effort_integer_50",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Fifty"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": null,
+          "drop_thinking": null,
+          "reasoning_effort": "50",
+          "add_generation_prompt": true
+        }
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 50 (range 1-100, the higher the value, the more thorough the reasoning)\n\n<｜User｜>Fifty<｜Assistant｜><think>",
+      "expected_tokens": 32
+    },
+    {
+      "name": "reasoning_effort_integer_100",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hundred"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": null,
+          "drop_thinking": null,
+          "reasoning_effort": "100",
+          "add_generation_prompt": true
+        }
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 100 (range 1-100, the higher the value, the more thorough the reasoning)\n\n<｜User｜>Hundred<｜Assistant｜><think>",
+      "expected_tokens": 32
+    },
+    {
+      "name": "reasoning_effort_ignored_in_chat_mode",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Chat"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": false,
+          "drop_thinking": null,
+          "reasoning_effort": "low",
+          "add_generation_prompt": true
+        }
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜User｜>Chat<｜Assistant｜></think>",
+      "expected_tokens": 5
+    },
+    {
+      "name": "assistant_reasoning_drop_default",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Question"
+          },
+          {
+            "role": "assistant",
+            "content": "Answer",
+            "reasoning_content": "Reasoning"
+          },
+          {
+            "role": "user",
+            "content": "Next"
+          }
+        ],
+        "tools": []
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\n<｜User｜>Question<｜Assistant｜></think>Answer<｜end▁of▁sentence｜><｜User｜>Next<｜Assistant｜><think>",
+      "expected_tokens": 37
+    },
+    {
+      "name": "assistant_reasoning_keep_drop_false",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Question"
+          },
+          {
+            "role": "assistant",
+            "content": "Answer",
+            "reasoning_content": "Reasoning"
+          },
+          {
+            "role": "user",
+            "content": "Next"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": null,
+          "drop_thinking": false,
+          "reasoning_effort": null,
+          "add_generation_prompt": true
+        }
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\n<｜User｜>Question<｜Assistant｜><think>Reasoning</think>Answer<｜end▁of▁sentence｜><｜User｜>Next<｜Assistant｜><think>",
+      "expected_tokens": 40
+    },
+    {
+      "name": "assistant_reasoning_trailing_after_user_drop_default",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Question"
+          },
+          {
+            "role": "assistant",
+            "content": "Answer",
+            "reasoning_content": "Reasoning"
+          }
+        ],
+        "tools": []
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\n<｜User｜>Question<｜Assistant｜><think>Reasoning</think>Answer<｜end▁of▁sentence｜>",
+      "expected_tokens": 36
+    },
+    {
+      "name": "assistant_chat_mode_ignores_reasoning",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Question"
+          },
+          {
+            "role": "assistant",
+            "content": "Answer",
+            "reasoning_content": "Reasoning"
+          },
+          {
+            "role": "user",
+            "content": "Next"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": false,
+          "drop_thinking": null,
+          "reasoning_effort": null,
+          "add_generation_prompt": true
+        }
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜User｜>Question<｜Assistant｜></think>Answer<｜end▁of▁sentence｜><｜User｜>Next<｜Assistant｜></think>",
+      "expected_tokens": 11
+    },
+    {
+      "name": "tools_with_system",
+      "input": {
+        "system_prompt": "You are helpful.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is the weather in Paris?"
+          }
+        ],
+        "tools": [
+          {
+            "name": "get_weather",
+            "description": "Look up current weather for a city.",
+            "parameters": {
+              "properties": {
+                "city": {
+                  "description": "City name",
+                  "type": "string"
+                },
+                "days": {
+                  "description": "Forecast days",
+                  "type": "integer"
+                },
+                "units": {
+                  "enum": [
+                    "celsius",
+                    "fahrenheit"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "type": "object"
+            }
+          }
+        ]
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\nYou are helpful.\n\n## Tools\n\nYou have access to a set of tools to help answer the user's question. You can invoke tools by writing a \"<｜DSML｜ calls>\" block like the following:\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"$TOOL_NAME\">\n<｜DSML｜ parameter name=\"$PARAMETER_NAME\" string=\"true|false\">$PARAMETER_VALUE</｜DSML｜ parameter>\n...\n</｜DSML｜ invoke>\n<｜DSML｜ invoke name=\"$TOOL_NAME2\">\n...\n</｜DSML｜ invoke>\n</｜DSML｜ calls>\n\nString parameters should be specified as is and set `string=\"true\"`. For all other types (numbers, booleans, arrays, objects), pass the value in JSON format and set `string=\"false\"`.\n\nIf thinking_mode is enabled (triggered by <think>), you MUST output your complete reasoning inside <think>...</think> BEFORE any tool calls or final response.\n\nOtherwise, output directly after </think> with tool calls or final response.\n\n### Available Tool Schemas\n\n{\"name\": \"get_weather\", \"description\": \"Look up current weather for a city.\", \"parameters\": {\"properties\": {\"city\": {\"description\": \"City name\", \"type\": \"string\"}, \"days\": {\"description\": \"Forecast days\", \"type\": \"integer\"}, \"units\": {\"enum\": [\"celsius\", \"fahrenheit\"], \"type\": \"string\"}}, \"required\": [\"city\"], \"type\": \"object\"}}\n\nYou MUST strictly follow the above defined tool name and parameter schemas to invoke tool calls.\n<｜User｜>What is the weather in Paris?<｜Assistant｜><think>",
+      "expected_tokens": 345
+    },
+    {
+      "name": "tools_without_system",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is the weather in Tokyo?"
+          }
+        ],
+        "tools": [
+          {
+            "name": "get_weather",
+            "description": "Look up current weather for a city.",
+            "parameters": {
+              "properties": {
+                "city": {
+                  "description": "City name",
+                  "type": "string"
+                },
+                "days": {
+                  "description": "Forecast days",
+                  "type": "integer"
+                },
+                "units": {
+                  "enum": [
+                    "celsius",
+                    "fahrenheit"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "type": "object"
+            }
+          }
+        ]
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\n\n\n## Tools\n\nYou have access to a set of tools to help answer the user's question. You can invoke tools by writing a \"<｜DSML｜ calls>\" block like the following:\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"$TOOL_NAME\">\n<｜DSML｜ parameter name=\"$PARAMETER_NAME\" string=\"true|false\">$PARAMETER_VALUE</｜DSML｜ parameter>\n...\n</｜DSML｜ invoke>\n<｜DSML｜ invoke name=\"$TOOL_NAME2\">\n...\n</｜DSML｜ invoke>\n</｜DSML｜ calls>\n\nString parameters should be specified as is and set `string=\"true\"`. For all other types (numbers, booleans, arrays, objects), pass the value in JSON format and set `string=\"false\"`.\n\nIf thinking_mode is enabled (triggered by <think>), you MUST output your complete reasoning inside <think>...</think> BEFORE any tool calls or final response.\n\nOtherwise, output directly after </think> with tool calls or final response.\n\n### Available Tool Schemas\n\n{\"name\": \"get_weather\", \"description\": \"Look up current weather for a city.\", \"parameters\": {\"properties\": {\"city\": {\"description\": \"City name\", \"type\": \"string\"}, \"days\": {\"description\": \"Forecast days\", \"type\": \"integer\"}, \"units\": {\"enum\": [\"celsius\", \"fahrenheit\"], \"type\": \"string\"}}, \"required\": [\"city\"], \"type\": \"object\"}}\n\nYou MUST strictly follow the above defined tool name and parameter schemas to invoke tool calls.\n<｜User｜>What is the weather in Tokyo?<｜Assistant｜><think>",
+      "expected_tokens": 341
+    },
+    {
+      "name": "tools_chat_mode",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is the weather?"
+          }
+        ],
+        "tools": [
+          {
+            "name": "get_weather",
+            "description": "Look up current weather for a city.",
+            "parameters": {
+              "properties": {
+                "city": {
+                  "description": "City name",
+                  "type": "string"
+                },
+                "days": {
+                  "description": "Forecast days",
+                  "type": "integer"
+                },
+                "units": {
+                  "enum": [
+                    "celsius",
+                    "fahrenheit"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "template": {
+          "enable_thinking": false,
+          "drop_thinking": null,
+          "reasoning_effort": null,
+          "add_generation_prompt": true
+        }
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>\n\n## Tools\n\nYou have access to a set of tools to help answer the user's question. You can invoke tools by writing a \"<｜DSML｜ calls>\" block like the following:\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"$TOOL_NAME\">\n<｜DSML｜ parameter name=\"$PARAMETER_NAME\" string=\"true|false\">$PARAMETER_VALUE</｜DSML｜ parameter>\n...\n</｜DSML｜ invoke>\n<｜DSML｜ invoke name=\"$TOOL_NAME2\">\n...\n</｜DSML｜ invoke>\n</｜DSML｜ calls>\n\nString parameters should be specified as is and set `string=\"true\"`. For all other types (numbers, booleans, arrays, objects), pass the value in JSON format and set `string=\"false\"`.\n\nIf thinking_mode is enabled (triggered by <think>), you MUST output your complete reasoning inside <think>...</think> BEFORE any tool calls or final response.\n\nOtherwise, output directly after </think> with tool calls or final response.\n\n### Available Tool Schemas\n\n{\"name\": \"get_weather\", \"description\": \"Look up current weather for a city.\", \"parameters\": {\"properties\": {\"city\": {\"description\": \"City name\", \"type\": \"string\"}, \"days\": {\"description\": \"Forecast days\", \"type\": \"integer\"}, \"units\": {\"enum\": [\"celsius\", \"fahrenheit\"], \"type\": \"string\"}}, \"required\": [\"city\"], \"type\": \"object\"}}\n\nYou MUST strictly follow the above defined tool name and parameter schemas to invoke tool calls.\n<｜User｜>What is the weather?<｜Assistant｜></think>",
+      "expected_tokens": 315
+    },
+    {
+      "name": "tools_unicode_json",
+      "input": {
+        "system_prompt": "Unicode tool test.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Use the tool."
+          }
+        ],
+        "tools": [
+          {
+            "name": "write_file",
+            "description": "Write text to a path.\nHandles <tags>, & ampersands, \"quotes\", backslashes \\ and unicode: Café 路径 😀   separator.",
+            "parameters": {
+              "properties": {
+                "content": {
+                  "description": "line1\nline2\tcontrol:\u0001 end",
+                  "type": "string"
+                },
+                "flag": {
+                  "default": true,
+                  "description": "toggle",
+                  "type": "boolean"
+                },
+                "mode": {
+                  "description": "file mode",
+                  "enum": [
+                    "fast",
+                    "slow"
+                  ],
+                  "type": "string"
+                },
+                "options": {
+                  "description": "nested options",
+                  "properties": {
+                    "retries": {
+                      "default": 2,
+                      "type": "integer"
+                    },
+                    "tags": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                },
+                "path": {
+                  "description": "target path",
+                  "type": "string"
+                },
+                "ratio": {
+                  "default": 1.5,
+                  "description": "ratio",
+                  "type": "number"
+                },
+                "tags": {
+                  "default": null,
+                  "description": "optional tag",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "content",
+                "path"
+              ],
+              "type": "object"
+            }
+          }
+        ]
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\nUnicode tool test.\n\n## Tools\n\nYou have access to a set of tools to help answer the user's question. You can invoke tools by writing a \"<｜DSML｜ calls>\" block like the following:\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"$TOOL_NAME\">\n<｜DSML｜ parameter name=\"$PARAMETER_NAME\" string=\"true|false\">$PARAMETER_VALUE</｜DSML｜ parameter>\n...\n</｜DSML｜ invoke>\n<｜DSML｜ invoke name=\"$TOOL_NAME2\">\n...\n</｜DSML｜ invoke>\n</｜DSML｜ calls>\n\nString parameters should be specified as is and set `string=\"true\"`. For all other types (numbers, booleans, arrays, objects), pass the value in JSON format and set `string=\"false\"`.\n\nIf thinking_mode is enabled (triggered by <think>), you MUST output your complete reasoning inside <think>...</think> BEFORE any tool calls or final response.\n\nOtherwise, output directly after </think> with tool calls or final response.\n\n### Available Tool Schemas\n\n{\"name\": \"write_file\", \"description\": \"Write text to a path.\\nHandles <tags>, & ampersands, \\\"quotes\\\", backslashes \\\\ and unicode: Café 路径 😀   separator.\", \"parameters\": {\"properties\": {\"content\": {\"description\": \"line1\\nline2\\tcontrol:\\u0001 end\", \"type\": \"string\"}, \"flag\": {\"default\": true, \"description\": \"toggle\", \"type\": \"boolean\"}, \"mode\": {\"description\": \"file mode\", \"enum\": [\"fast\", \"slow\"], \"type\": \"string\"}, \"options\": {\"description\": \"nested options\", \"properties\": {\"retries\": {\"default\": 2, \"type\": \"integer\"}, \"tags\": {\"items\": {\"type\": \"string\"}, \"type\": \"array\"}}, \"type\": \"object\"}, \"path\": {\"description\": \"target path\", \"type\": \"string\"}, \"ratio\": {\"default\": 1.5, \"description\": \"ratio\", \"type\": \"number\"}, \"tags\": {\"default\": null, \"description\": \"optional tag\", \"type\": \"string\"}}, \"required\": [\"content\", \"path\"], \"type\": \"object\"}}\n\nYou MUST strictly follow the above defined tool name and parameter schemas to invoke tool calls.\n<｜User｜>Use the tool.<｜Assistant｜><think>",
+      "expected_tokens": 508
+    },
+    {
+      "name": "tool_call_single",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Weather?"
+          },
+          {
+            "role": "assistant",
+            "content": "Checking.",
+            "tool_calls": [
+              {
+                "id": "call_1",
+                "kind": "function",
+                "name": "get_weather",
+                "arguments": "{\"city\":\"Paris\"}"
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_1",
+            "content": "sunny"
+          },
+          {
+            "role": "user",
+            "content": "Thanks"
+          }
+        ],
+        "tools": [
+          {
+            "name": "get_weather",
+            "description": "Look up current weather for a city.",
+            "parameters": {
+              "properties": {
+                "city": {
+                  "description": "City name",
+                  "type": "string"
+                },
+                "days": {
+                  "description": "Forecast days",
+                  "type": "integer"
+                },
+                "units": {
+                  "enum": [
+                    "celsius",
+                    "fahrenheit"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "type": "object"
+            }
+          }
+        ]
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\n\n\n## Tools\n\nYou have access to a set of tools to help answer the user's question. You can invoke tools by writing a \"<｜DSML｜ calls>\" block like the following:\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"$TOOL_NAME\">\n<｜DSML｜ parameter name=\"$PARAMETER_NAME\" string=\"true|false\">$PARAMETER_VALUE</｜DSML｜ parameter>\n...\n</｜DSML｜ invoke>\n<｜DSML｜ invoke name=\"$TOOL_NAME2\">\n...\n</｜DSML｜ invoke>\n</｜DSML｜ calls>\n\nString parameters should be specified as is and set `string=\"true\"`. For all other types (numbers, booleans, arrays, objects), pass the value in JSON format and set `string=\"false\"`.\n\nIf thinking_mode is enabled (triggered by <think>), you MUST output your complete reasoning inside <think>...</think> BEFORE any tool calls or final response.\n\nOtherwise, output directly after </think> with tool calls or final response.\n\n### Available Tool Schemas\n\n{\"name\": \"get_weather\", \"description\": \"Look up current weather for a city.\", \"parameters\": {\"properties\": {\"city\": {\"description\": \"City name\", \"type\": \"string\"}, \"days\": {\"description\": \"Forecast days\", \"type\": \"integer\"}, \"units\": {\"enum\": [\"celsius\", \"fahrenheit\"], \"type\": \"string\"}}, \"required\": [\"city\"], \"type\": \"object\"}}\n\nYou MUST strictly follow the above defined tool name and parameter schemas to invoke tool calls.\n<｜User｜>Weather?<｜Assistant｜><think></think>Checking.\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"get_weather\">\n<｜DSML｜ parameter name=\"city\" string=\"true\">Paris</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n</｜DSML｜ calls><｜end▁of▁sentence｜><｜User｜><tool_result>sunny</tool_result>\n\nThanks<｜Assistant｜><think>",
+      "expected_tokens": 391
+    },
+    {
+      "name": "tool_call_no_args",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Time?"
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "call_2",
+                "kind": "function",
+                "name": "get_time",
+                "arguments": "{}"
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_2",
+            "content": "12:00"
+          }
+        ],
+        "tools": [
+          {
+            "name": "get_time",
+            "description": "Return the current time for a zone.",
+            "parameters": {
+              "properties": {
+                "zone": {
+                  "description": "Time zone",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            }
+          }
+        ]
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\n\n\n## Tools\n\nYou have access to a set of tools to help answer the user's question. You can invoke tools by writing a \"<｜DSML｜ calls>\" block like the following:\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"$TOOL_NAME\">\n<｜DSML｜ parameter name=\"$PARAMETER_NAME\" string=\"true|false\">$PARAMETER_VALUE</｜DSML｜ parameter>\n...\n</｜DSML｜ invoke>\n<｜DSML｜ invoke name=\"$TOOL_NAME2\">\n...\n</｜DSML｜ invoke>\n</｜DSML｜ calls>\n\nString parameters should be specified as is and set `string=\"true\"`. For all other types (numbers, booleans, arrays, objects), pass the value in JSON format and set `string=\"false\"`.\n\nIf thinking_mode is enabled (triggered by <think>), you MUST output your complete reasoning inside <think>...</think> BEFORE any tool calls or final response.\n\nOtherwise, output directly after </think> with tool calls or final response.\n\n### Available Tool Schemas\n\n{\"name\": \"get_time\", \"description\": \"Return the current time for a zone.\", \"parameters\": {\"properties\": {\"zone\": {\"description\": \"Time zone\", \"type\": \"string\"}}, \"type\": \"object\"}}\n\nYou MUST strictly follow the above defined tool name and parameter schemas to invoke tool calls.\n<｜User｜>Time?<｜Assistant｜><think></think>\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"get_time\">\n\n</｜DSML｜ invoke>\n</｜DSML｜ calls><｜end▁of▁sentence｜><｜User｜><tool_result>12:00</tool_result><｜Assistant｜><think>",
+      "expected_tokens": 329
+    },
+    {
+      "name": "tool_call_empty_arguments_string",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Time?"
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "call_3",
+                "kind": "function",
+                "name": "get_time",
+                "arguments": ""
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_3",
+            "content": "12:01"
+          }
+        ],
+        "tools": [
+          {
+            "name": "get_time",
+            "description": "Return the current time for a zone.",
+            "parameters": {
+              "properties": {
+                "zone": {
+                  "description": "Time zone",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            }
+          }
+        ]
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\n\n\n## Tools\n\nYou have access to a set of tools to help answer the user's question. You can invoke tools by writing a \"<｜DSML｜ calls>\" block like the following:\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"$TOOL_NAME\">\n<｜DSML｜ parameter name=\"$PARAMETER_NAME\" string=\"true|false\">$PARAMETER_VALUE</｜DSML｜ parameter>\n...\n</｜DSML｜ invoke>\n<｜DSML｜ invoke name=\"$TOOL_NAME2\">\n...\n</｜DSML｜ invoke>\n</｜DSML｜ calls>\n\nString parameters should be specified as is and set `string=\"true\"`. For all other types (numbers, booleans, arrays, objects), pass the value in JSON format and set `string=\"false\"`.\n\nIf thinking_mode is enabled (triggered by <think>), you MUST output your complete reasoning inside <think>...</think> BEFORE any tool calls or final response.\n\nOtherwise, output directly after </think> with tool calls or final response.\n\n### Available Tool Schemas\n\n{\"name\": \"get_time\", \"description\": \"Return the current time for a zone.\", \"parameters\": {\"properties\": {\"zone\": {\"description\": \"Time zone\", \"type\": \"string\"}}, \"type\": \"object\"}}\n\nYou MUST strictly follow the above defined tool name and parameter schemas to invoke tool calls.\n<｜User｜>Time?<｜Assistant｜><think></think>\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"get_time\">\n\n</｜DSML｜ invoke>\n</｜DSML｜ calls><｜end▁of▁sentence｜><｜User｜><tool_result>12:01</tool_result><｜Assistant｜><think>",
+      "expected_tokens": 329
+    },
+    {
+      "name": "tool_call_multiple_types",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Run both"
+          },
+          {
+            "role": "assistant",
+            "content": "Calling tools",
+            "tool_calls": [
+              {
+                "id": "call_a",
+                "kind": "function",
+                "name": "get_weather",
+                "arguments": "{\"city\":\"München\",\"days\":3,\"include_forecast\":true,\"note\":\"line1\\nline2 <x> & y\",\"optional\":null,\"tags\":[\"a\",\"b\"],\"options\":{\"flag\":false,\"ratio\":1.5}}"
+              },
+              {
+                "id": "call_b",
+                "kind": "function",
+                "name": "notify",
+                "arguments": "{\"message\":\"simple\"}"
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_a",
+            "content": "rainy\n10C"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_b",
+            "content": "sent"
+          }
+        ],
+        "tools": [
+          {
+            "name": "get_weather",
+            "description": "Look up current weather for a city.",
+            "parameters": {
+              "properties": {
+                "city": {
+                  "description": "City name",
+                  "type": "string"
+                },
+                "days": {
+                  "description": "Forecast days",
+                  "type": "integer"
+                },
+                "units": {
+                  "enum": [
+                    "celsius",
+                    "fahrenheit"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "type": "object"
+            }
+          }
+        ]
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\n\n\n## Tools\n\nYou have access to a set of tools to help answer the user's question. You can invoke tools by writing a \"<｜DSML｜ calls>\" block like the following:\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"$TOOL_NAME\">\n<｜DSML｜ parameter name=\"$PARAMETER_NAME\" string=\"true|false\">$PARAMETER_VALUE</｜DSML｜ parameter>\n...\n</｜DSML｜ invoke>\n<｜DSML｜ invoke name=\"$TOOL_NAME2\">\n...\n</｜DSML｜ invoke>\n</｜DSML｜ calls>\n\nString parameters should be specified as is and set `string=\"true\"`. For all other types (numbers, booleans, arrays, objects), pass the value in JSON format and set `string=\"false\"`.\n\nIf thinking_mode is enabled (triggered by <think>), you MUST output your complete reasoning inside <think>...</think> BEFORE any tool calls or final response.\n\nOtherwise, output directly after </think> with tool calls or final response.\n\n### Available Tool Schemas\n\n{\"name\": \"get_weather\", \"description\": \"Look up current weather for a city.\", \"parameters\": {\"properties\": {\"city\": {\"description\": \"City name\", \"type\": \"string\"}, \"days\": {\"description\": \"Forecast days\", \"type\": \"integer\"}, \"units\": {\"enum\": [\"celsius\", \"fahrenheit\"], \"type\": \"string\"}}, \"required\": [\"city\"], \"type\": \"object\"}}\n\nYou MUST strictly follow the above defined tool name and parameter schemas to invoke tool calls.\n<｜User｜>Run both<｜Assistant｜><think></think>Calling tools\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"get_weather\">\n<｜DSML｜ parameter name=\"city\" string=\"true\">München</｜DSML｜ parameter>\n<｜DSML｜ parameter name=\"days\" string=\"false\">3</｜DSML｜ parameter>\n<｜DSML｜ parameter name=\"include_forecast\" string=\"false\">true</｜DSML｜ parameter>\n<｜DSML｜ parameter name=\"note\" string=\"true\">line1\nline2 <x> & y</｜DSML｜ parameter>\n<｜DSML｜ parameter name=\"optional\" string=\"false\">null</｜DSML｜ parameter>\n<｜DSML｜ parameter name=\"options\" string=\"false\">{\"flag\": false, \"ratio\": 1.5}</｜DSML｜ parameter>\n<｜DSML｜ parameter name=\"tags\" string=\"false\">[\"a\", \"b\"]</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n<｜DSML｜ invoke name=\"notify\">\n<｜DSML｜ parameter name=\"message\" string=\"true\">simple</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n</｜DSML｜ calls><｜end▁of▁sentence｜><｜User｜><tool_result>rainy\n10C</tool_result>\n\n<tool_result>sent</tool_result><｜Assistant｜><think>",
+      "expected_tokens": 558
+    },
+    {
+      "name": "tool_results_reordered",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Batch"
+          },
+          {
+            "role": "assistant",
+            "content": "Batch call",
+            "tool_calls": [
+              {
+                "id": "c1",
+                "kind": "function",
+                "name": "get_weather",
+                "arguments": "{\"city\":\"A\"}"
+              },
+              {
+                "id": "c2",
+                "kind": "function",
+                "name": "get_weather",
+                "arguments": "{\"city\":\"B\"}"
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "c2",
+            "content": "two"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "c1",
+            "content": "one"
+          }
+        ],
+        "tools": [
+          {
+            "name": "get_weather",
+            "description": "Look up current weather for a city.",
+            "parameters": {
+              "properties": {
+                "city": {
+                  "description": "City name",
+                  "type": "string"
+                },
+                "days": {
+                  "description": "Forecast days",
+                  "type": "integer"
+                },
+                "units": {
+                  "enum": [
+                    "celsius",
+                    "fahrenheit"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "type": "object"
+            }
+          }
+        ]
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\n\n\n## Tools\n\nYou have access to a set of tools to help answer the user's question. You can invoke tools by writing a \"<｜DSML｜ calls>\" block like the following:\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"$TOOL_NAME\">\n<｜DSML｜ parameter name=\"$PARAMETER_NAME\" string=\"true|false\">$PARAMETER_VALUE</｜DSML｜ parameter>\n...\n</｜DSML｜ invoke>\n<｜DSML｜ invoke name=\"$TOOL_NAME2\">\n...\n</｜DSML｜ invoke>\n</｜DSML｜ calls>\n\nString parameters should be specified as is and set `string=\"true\"`. For all other types (numbers, booleans, arrays, objects), pass the value in JSON format and set `string=\"false\"`.\n\nIf thinking_mode is enabled (triggered by <think>), you MUST output your complete reasoning inside <think>...</think> BEFORE any tool calls or final response.\n\nOtherwise, output directly after </think> with tool calls or final response.\n\n### Available Tool Schemas\n\n{\"name\": \"get_weather\", \"description\": \"Look up current weather for a city.\", \"parameters\": {\"properties\": {\"city\": {\"description\": \"City name\", \"type\": \"string\"}, \"days\": {\"description\": \"Forecast days\", \"type\": \"integer\"}, \"units\": {\"enum\": [\"celsius\", \"fahrenheit\"], \"type\": \"string\"}}, \"required\": [\"city\"], \"type\": \"object\"}}\n\nYou MUST strictly follow the above defined tool name and parameter schemas to invoke tool calls.\n<｜User｜>Batch<｜Assistant｜><think></think>Batch call\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"get_weather\">\n<｜DSML｜ parameter name=\"city\" string=\"true\">A</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n<｜DSML｜ invoke name=\"get_weather\">\n<｜DSML｜ parameter name=\"city\" string=\"true\">B</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n</｜DSML｜ calls><｜end▁of▁sentence｜><｜User｜><tool_result>one</tool_result>\n\n<tool_result>two</tool_result><｜Assistant｜><think>",
+      "expected_tokens": 427
+    },
+    {
+      "name": "tool_results_reordered_with_user_text",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Batch"
+          },
+          {
+            "role": "assistant",
+            "content": "Batch call",
+            "tool_calls": [
+              {
+                "id": "c1",
+                "kind": "function",
+                "name": "get_weather",
+                "arguments": "{\"city\":\"A\"}"
+              },
+              {
+                "id": "c2",
+                "kind": "function",
+                "name": "get_weather",
+                "arguments": "{\"city\":\"B\"}"
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "c2",
+            "content": "two"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "c1",
+            "content": "one"
+          },
+          {
+            "role": "user",
+            "content": "Thanks"
+          }
+        ],
+        "tools": [
+          {
+            "name": "get_weather",
+            "description": "Look up current weather for a city.",
+            "parameters": {
+              "properties": {
+                "city": {
+                  "description": "City name",
+                  "type": "string"
+                },
+                "days": {
+                  "description": "Forecast days",
+                  "type": "integer"
+                },
+                "units": {
+                  "enum": [
+                    "celsius",
+                    "fahrenheit"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "type": "object"
+            }
+          }
+        ]
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\n\n\n## Tools\n\nYou have access to a set of tools to help answer the user's question. You can invoke tools by writing a \"<｜DSML｜ calls>\" block like the following:\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"$TOOL_NAME\">\n<｜DSML｜ parameter name=\"$PARAMETER_NAME\" string=\"true|false\">$PARAMETER_VALUE</｜DSML｜ parameter>\n...\n</｜DSML｜ invoke>\n<｜DSML｜ invoke name=\"$TOOL_NAME2\">\n...\n</｜DSML｜ invoke>\n</｜DSML｜ calls>\n\nString parameters should be specified as is and set `string=\"true\"`. For all other types (numbers, booleans, arrays, objects), pass the value in JSON format and set `string=\"false\"`.\n\nIf thinking_mode is enabled (triggered by <think>), you MUST output your complete reasoning inside <think>...</think> BEFORE any tool calls or final response.\n\nOtherwise, output directly after </think> with tool calls or final response.\n\n### Available Tool Schemas\n\n{\"name\": \"get_weather\", \"description\": \"Look up current weather for a city.\", \"parameters\": {\"properties\": {\"city\": {\"description\": \"City name\", \"type\": \"string\"}, \"days\": {\"description\": \"Forecast days\", \"type\": \"integer\"}, \"units\": {\"enum\": [\"celsius\", \"fahrenheit\"], \"type\": \"string\"}}, \"required\": [\"city\"], \"type\": \"object\"}}\n\nYou MUST strictly follow the above defined tool name and parameter schemas to invoke tool calls.\n<｜User｜>Batch<｜Assistant｜><think></think>Batch call\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"get_weather\">\n<｜DSML｜ parameter name=\"city\" string=\"true\">A</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n<｜DSML｜ invoke name=\"get_weather\">\n<｜DSML｜ parameter name=\"city\" string=\"true\">B</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n</｜DSML｜ calls><｜end▁of▁sentence｜><｜User｜><tool_result>one</tool_result>\n\n<tool_result>two</tool_result>\n\nThanks<｜Assistant｜><think>",
+      "expected_tokens": 428
+    },
+    {
+      "name": "tool_calls_after_reasoning",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Need weather"
+          },
+          {
+            "role": "assistant",
+            "content": "answer",
+            "reasoning_content": "reasoning",
+            "tool_calls": [
+              {
+                "id": "call_r",
+                "kind": "function",
+                "name": "get_weather",
+                "arguments": "{\"city\":\"Rome\"}"
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_r",
+            "content": "clear"
+          }
+        ],
+        "tools": [
+          {
+            "name": "get_weather",
+            "description": "Look up current weather for a city.",
+            "parameters": {
+              "properties": {
+                "city": {
+                  "description": "City name",
+                  "type": "string"
+                },
+                "days": {
+                  "description": "Forecast days",
+                  "type": "integer"
+                },
+                "units": {
+                  "enum": [
+                    "celsius",
+                    "fahrenheit"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "type": "object"
+            }
+          }
+        ]
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\n\n\n## Tools\n\nYou have access to a set of tools to help answer the user's question. You can invoke tools by writing a \"<｜DSML｜ calls>\" block like the following:\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"$TOOL_NAME\">\n<｜DSML｜ parameter name=\"$PARAMETER_NAME\" string=\"true|false\">$PARAMETER_VALUE</｜DSML｜ parameter>\n...\n</｜DSML｜ invoke>\n<｜DSML｜ invoke name=\"$TOOL_NAME2\">\n...\n</｜DSML｜ invoke>\n</｜DSML｜ calls>\n\nString parameters should be specified as is and set `string=\"true\"`. For all other types (numbers, booleans, arrays, objects), pass the value in JSON format and set `string=\"false\"`.\n\nIf thinking_mode is enabled (triggered by <think>), you MUST output your complete reasoning inside <think>...</think> BEFORE any tool calls or final response.\n\nOtherwise, output directly after </think> with tool calls or final response.\n\n### Available Tool Schemas\n\n{\"name\": \"get_weather\", \"description\": \"Look up current weather for a city.\", \"parameters\": {\"properties\": {\"city\": {\"description\": \"City name\", \"type\": \"string\"}, \"days\": {\"description\": \"Forecast days\", \"type\": \"integer\"}, \"units\": {\"enum\": [\"celsius\", \"fahrenheit\"], \"type\": \"string\"}}, \"required\": [\"city\"], \"type\": \"object\"}}\n\nYou MUST strictly follow the above defined tool name and parameter schemas to invoke tool calls.\n<｜User｜>Need weather<｜Assistant｜><think>reasoning</think>answer\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"get_weather\">\n<｜DSML｜ parameter name=\"city\" string=\"true\">Rome</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n</｜DSML｜ calls><｜end▁of▁sentence｜><｜User｜><tool_result>clear</tool_result><｜Assistant｜><think>",
+      "expected_tokens": 391
+    },
+    {
+      "name": "consecutive_user_merge",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "first"
+          },
+          {
+            "role": "user",
+            "content": "second"
+          }
+        ],
+        "tools": []
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\n<｜User｜>first\n\nsecond<｜Assistant｜><think>",
+      "expected_tokens": 33
+    },
+    {
+      "name": "consecutive_user_and_orphan_tool_merge",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "pre"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "orphan",
+            "content": "result"
+          },
+          {
+            "role": "user",
+            "content": "post"
+          }
+        ],
+        "tools": []
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\n<｜User｜>pre\n\n<tool_result>result</tool_result>\n\npost<｜Assistant｜><think>",
+      "expected_tokens": 42
+    },
+    {
+      "name": "orphan_tool_result",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "tool",
+            "tool_call_id": "orphan",
+            "content": "result"
+          },
+          {
+            "role": "user",
+            "content": "after"
+          }
+        ],
+        "tools": []
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\n<｜User｜><tool_result>result</tool_result>\n\nafter<｜Assistant｜><think>",
+      "expected_tokens": 40
+    },
+    {
+      "name": "namespaced_tool_and_call",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Weather?"
+          },
+          {
+            "role": "assistant",
+            "content": "Checking.",
+            "tool_calls": [
+              {
+                "id": "call_ns",
+                "kind": "function",
+                "name": "ns::weather",
+                "arguments": "{\"city\":\"Oslo\"}"
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_ns",
+            "content": "cold"
+          }
+        ],
+        "tools": [
+          {
+            "name": "ns::weather",
+            "description": "Namespaced weather tool.",
+            "parameters": {
+              "properties": {
+                "city": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            }
+          }
+        ]
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\n\n\n## Tools\n\nYou have access to a set of tools to help answer the user's question. You can invoke tools by writing a \"<｜DSML｜ calls>\" block like the following:\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"$TOOL_NAME\">\n<｜DSML｜ parameter name=\"$PARAMETER_NAME\" string=\"true|false\">$PARAMETER_VALUE</｜DSML｜ parameter>\n...\n</｜DSML｜ invoke>\n<｜DSML｜ invoke name=\"$TOOL_NAME2\">\n...\n</｜DSML｜ invoke>\n</｜DSML｜ calls>\n\nString parameters should be specified as is and set `string=\"true\"`. For all other types (numbers, booleans, arrays, objects), pass the value in JSON format and set `string=\"false\"`.\n\nIf thinking_mode is enabled (triggered by <think>), you MUST output your complete reasoning inside <think>...</think> BEFORE any tool calls or final response.\n\nOtherwise, output directly after </think> with tool calls or final response.\n\n### Available Tool Schemas\n\n{\"name\": \"ns::weather\", \"description\": \"Namespaced weather tool.\", \"parameters\": {\"properties\": {\"city\": {\"type\": \"string\"}}, \"type\": \"object\"}}\n\nYou MUST strictly follow the above defined tool name and parameter schemas to invoke tool calls.\n<｜User｜>Weather?<｜Assistant｜><think></think>Checking.\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"ns::weather\">\n<｜DSML｜ parameter name=\"city\" string=\"true\">Oslo</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n</｜DSML｜ calls><｜end▁of▁sentence｜><｜User｜><tool_result>cold</tool_result><｜Assistant｜><think>",
+      "expected_tokens": 338
+    },
+    {
+      "name": "unicode_content_thinking",
+      "input": {
+        "system_prompt": "系统提示：请用中文回答。",
+        "messages": [
+          {
+            "role": "user",
+            "content": "你好，世界！\nEmoji: 😀"
+          },
+          {
+            "role": "assistant",
+            "content": "\n回答：你好！",
+            "reasoning_content": "\n思考\n"
+          },
+          {
+            "role": "user",
+            "content": "继续"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": null,
+          "drop_thinking": false,
+          "reasoning_effort": null,
+          "add_generation_prompt": true
+        }
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\n系统提示：请用中文回答。<｜User｜>你好，世界！\nEmoji: 😀<｜Assistant｜><think>\n思考\n</think>\n回答：你好！<｜end▁of▁sentence｜><｜User｜>继续<｜Assistant｜><think>",
+      "expected_tokens": 61
+    },
+    {
+      "name": "assistant_content_with_think_tags",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Question"
+          },
+          {
+            "role": "assistant",
+            "content": "<think>\nraw\n</think>\n\nAnswer"
+          },
+          {
+            "role": "user",
+            "content": "Next"
+          }
+        ],
+        "tools": []
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\n<｜User｜>Question<｜Assistant｜></think><think>\nraw\n</think>\n\nAnswer<｜end▁of▁sentence｜><｜User｜>Next<｜Assistant｜><think>",
+      "expected_tokens": 43
+    },
+    {
+      "name": "assistant_empty_reasoning",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Question"
+          },
+          {
+            "role": "assistant",
+            "content": "Answer",
+            "reasoning_content": ""
+          },
+          {
+            "role": "user",
+            "content": "Next"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": null,
+          "drop_thinking": false,
+          "reasoning_effort": null,
+          "add_generation_prompt": true
+        }
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\n<｜User｜>Question<｜Assistant｜><think></think>Answer<｜end▁of▁sentence｜><｜User｜>Next<｜Assistant｜><think>",
+      "expected_tokens": 38
+    },
+    {
+      "name": "trailing_assistant_plain",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Question"
+          },
+          {
+            "role": "assistant",
+            "content": "Answer"
+          }
+        ],
+        "tools": []
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\n<｜User｜>Question<｜Assistant｜><think></think>Answer<｜end▁of▁sentence｜>",
+      "expected_tokens": 34
+    },
+    {
+      "name": "tool_result_multiline_unicode",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Check"
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "m1",
+                "kind": "function",
+                "name": "get_weather",
+                "arguments": "{\"city\":\"Zürich\"}"
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "m1",
+            "content": "line1\nline2 <&> 三"
+          }
+        ],
+        "tools": [
+          {
+            "name": "get_weather",
+            "description": "Look up current weather for a city.",
+            "parameters": {
+              "properties": {
+                "city": {
+                  "description": "City name",
+                  "type": "string"
+                },
+                "days": {
+                  "description": "Forecast days",
+                  "type": "integer"
+                },
+                "units": {
+                  "enum": [
+                    "celsius",
+                    "fahrenheit"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "type": "object"
+            }
+          }
+        ]
+      },
+      "expected_prompt": "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\n\n\n## Tools\n\nYou have access to a set of tools to help answer the user's question. You can invoke tools by writing a \"<｜DSML｜ calls>\" block like the following:\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"$TOOL_NAME\">\n<｜DSML｜ parameter name=\"$PARAMETER_NAME\" string=\"true|false\">$PARAMETER_VALUE</｜DSML｜ parameter>\n...\n</｜DSML｜ invoke>\n<｜DSML｜ invoke name=\"$TOOL_NAME2\">\n...\n</｜DSML｜ invoke>\n</｜DSML｜ calls>\n\nString parameters should be specified as is and set `string=\"true\"`. For all other types (numbers, booleans, arrays, objects), pass the value in JSON format and set `string=\"false\"`.\n\nIf thinking_mode is enabled (triggered by <think>), you MUST output your complete reasoning inside <think>...</think> BEFORE any tool calls or final response.\n\nOtherwise, output directly after </think> with tool calls or final response.\n\n### Available Tool Schemas\n\n{\"name\": \"get_weather\", \"description\": \"Look up current weather for a city.\", \"parameters\": {\"properties\": {\"city\": {\"description\": \"City name\", \"type\": \"string\"}, \"days\": {\"description\": \"Forecast days\", \"type\": \"integer\"}, \"units\": {\"enum\": [\"celsius\", \"fahrenheit\"], \"type\": \"string\"}}, \"required\": [\"city\"], \"type\": \"object\"}}\n\nYou MUST strictly follow the above defined tool name and parameter schemas to invoke tool calls.\n<｜User｜>Check<｜Assistant｜><think></think>\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"get_weather\">\n<｜DSML｜ parameter name=\"city\" string=\"true\">Zürich</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n</｜DSML｜ calls><｜end▁of▁sentence｜><｜User｜><tool_result>line1\nline2 <&> 三</tool_result><｜Assistant｜><think>",
+      "expected_tokens": 398
+    }
+  ],
+  "error_cases": [
+    {
+      "name": "add_generation_prompt_false",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "hi"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": null,
+          "drop_thinking": null,
+          "reasoning_effort": null,
+          "add_generation_prompt": false
+        }
+      },
+      "expected_error": "unsupported_option",
+      "expected_error_contains": "add_generation_prompt"
+    },
+    {
+      "name": "invalid_reasoning_effort_string",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "hi"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": null,
+          "drop_thinking": null,
+          "reasoning_effort": "extreme",
+          "add_generation_prompt": true
+        }
+      },
+      "expected_error": "unsupported_option",
+      "expected_error_contains": "Invalid reasoning effort"
+    },
+    {
+      "name": "reasoning_effort_zero",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "hi"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": null,
+          "drop_thinking": null,
+          "reasoning_effort": "0",
+          "add_generation_prompt": true
+        }
+      },
+      "expected_error": "unsupported_option",
+      "expected_error_contains": "reasoning_effort"
+    },
+    {
+      "name": "reasoning_effort_101",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "hi"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": null,
+          "drop_thinking": null,
+          "reasoning_effort": "101",
+          "add_generation_prompt": true
+        }
+      },
+      "expected_error": "unsupported_option",
+      "expected_error_contains": "reasoning_effort"
+    },
+    {
+      "name": "reasoning_effort_negative",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "hi"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": null,
+          "drop_thinking": null,
+          "reasoning_effort": "-1",
+          "add_generation_prompt": true
+        }
+      },
+      "expected_error": "unsupported_option",
+      "expected_error_contains": "reasoning_effort"
+    },
+    {
+      "name": "reasoning_effort_empty",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "hi"
+          }
+        ],
+        "tools": [],
+        "template": {
+          "enable_thinking": null,
+          "drop_thinking": null,
+          "reasoning_effort": "",
+          "add_generation_prompt": true
+        }
+      },
+      "expected_error": "unsupported_option",
+      "expected_error_contains": "reasoning_effort"
+    },
+    {
+      "name": "system_role_in_messages",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "system",
+            "content": "inline"
+          },
+          {
+            "role": "user",
+            "content": "hi"
+          }
+        ],
+        "tools": []
+      },
+      "expected_error": "unsupported_role",
+      "expected_error_contains": "system"
+    },
+    {
+      "name": "invalid_tool_arguments_json",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "bad",
+                "kind": "function",
+                "name": "f",
+                "arguments": "not-json"
+              }
+            ]
+          }
+        ],
+        "tools": []
+      },
+      "expected_error": "unsupported_message",
+      "expected_error_contains": "arguments are not valid JSON"
+    },
+    {
+      "name": "tool_arguments_not_object",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "bad",
+                "kind": "function",
+                "name": "f",
+                "arguments": "[1, 2]"
+              }
+            ]
+          }
+        ],
+        "tools": []
+      },
+      "expected_error": "unsupported_message",
+      "expected_error_contains": "arguments must be a JSON object"
+    },
+    {
+      "name": "tool_arguments_whitespace",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "bad",
+                "kind": "function",
+                "name": "f",
+                "arguments": "   "
+              }
+            ]
+          }
+        ],
+        "tools": []
+      },
+      "expected_error": "unsupported_message",
+      "expected_error_contains": "arguments are not valid JSON"
+    },
+    {
+      "name": "unsupported_tool_call_kind",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "bad",
+                "kind": "other",
+                "name": "f",
+                "arguments": "{}"
+              }
+            ]
+          }
+        ],
+        "tools": []
+      },
+      "expected_error": "unsupported_message",
+      "expected_error_contains": "unsupported kind"
+    },
+    {
+      "name": "invalid_tool_call_name_namespace",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "bad",
+                "kind": "function",
+                "name": "a::b::c",
+                "arguments": "{}"
+              }
+            ]
+          }
+        ],
+        "tools": []
+      },
+      "expected_error": "unsupported_message",
+      "expected_error_contains": "must not contain '::'"
+    },
+    {
+      "name": "invalid_tool_definition_name_namespace",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "hi"
+          }
+        ],
+        "tools": [
+          {
+            "name": "get_weather",
+            "description": "Look up current weather for a city.",
+            "parameters": {
+              "properties": {
+                "city": {
+                  "description": "City name",
+                  "type": "string"
+                },
+                "days": {
+                  "description": "Forecast days",
+                  "type": "integer"
+                },
+                "units": {
+                  "enum": [
+                    "celsius",
+                    "fahrenheit"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "name": "a::b::c",
+            "description": "bad",
+            "parameters": {
+              "type": "object"
+            }
+          }
+        ]
+      },
+      "expected_error": "unsupported_option",
+      "expected_error_contains": "tools"
+    },
+    {
+      "name": "image_placeholder_in_user_content",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "before <｜deepseek_image｜> after"
+          }
+        ],
+        "tools": []
+      },
+      "expected_error": "unsupported_message",
+      "expected_error_contains": "image special token"
+    },
+    {
+      "name": "image_placeholder_in_tool_content",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "hi"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "c",
+            "content": "image <｜deepseek_image｜>"
+          }
+        ],
+        "tools": []
+      },
+      "expected_error": "unsupported_message",
+      "expected_error_contains": "image special token"
+    },
+    {
+      "name": "image_placeholder_in_reasoning",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "hi"
+          },
+          {
+            "role": "assistant",
+            "content": "ok",
+            "reasoning_content": "bad <｜deepseek_image｜>"
+          }
+        ],
+        "tools": []
+      },
+      "expected_error": "unsupported_message",
+      "expected_error_contains": "reasoning_content"
+    },
+    {
+      "name": "image_placeholder_in_system_prompt",
+      "input": {
+        "system_prompt": "bad <｜deepseek_image｜>",
+        "messages": [
+          {
+            "role": "user",
+            "content": "hi"
+          }
+        ],
+        "tools": []
+      },
+      "expected_error": "unsupported_message",
+      "expected_error_contains": "image special token"
+    },
+    {
+      "name": "missing_tool_name_namespace_conflict",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "bad",
+                "kind": "function",
+                "name": "ns::::tool",
+                "arguments": "{}"
+              }
+            ]
+          }
+        ],
+        "tools": []
+      },
+      "expected_error": "unsupported_message",
+      "expected_error_contains": "must not contain '::'"
+    },
+    {
+      "name": "empty_prompt",
+      "input": {
+        "system_prompt": null,
+        "messages": [],
+        "tools": []
+      },
+      "expected_error": "missing_messages",
+      "expected_error_contains": "requires at least one message"
+    },
+    {
+      "name": "tools_only_no_messages",
+      "input": {
+        "system_prompt": null,
+        "messages": [],
+        "tools": [
+          {
+            "name": "get_weather",
+            "description": "Look up current weather for a city.",
+            "parameters": {
+              "properties": {
+                "city": {
+                  "description": "City name",
+                  "type": "string"
+                },
+                "days": {
+                  "description": "Forecast days",
+                  "type": "integer"
+                },
+                "units": {
+                  "enum": [
+                    "celsius",
+                    "fahrenheit"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "type": "object"
+            }
+          }
+        ]
+      },
+      "expected_error": "missing_messages",
+      "expected_error_contains": "requires at least one message"
+    }
+  ]
+}

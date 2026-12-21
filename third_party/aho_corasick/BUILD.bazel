@@ -1,0 +1,8 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files(["BUILD.aho_corasick"])
+
+alias(
+    name = "aho_corasick",
+    actual = "@aho_corasick//:aho_corasick",
+)

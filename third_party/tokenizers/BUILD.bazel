@@ -1,0 +1,51 @@
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "pin.json",
+        "tokenizers-module-extension.bzl",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+alias(
+    name = "deepseek_tokenizer_json",
+    actual = "@tokenizers//:deepseek_tokenizer_json",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "deepseek_chat_template_jinja",
+    actual = "@tokenizers//:deepseek_chat_template_jinja",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "minicpm_tokenizer_json",
+    actual = "@tokenizers//:minicpm_tokenizer_json",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "minicpm_chat_template_jinja",
+    actual = "@tokenizers//:minicpm_chat_template_jinja",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "deepseek_assets",
+    actual = "@tokenizers//:deepseek_assets",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "minicpm_assets",
+    actual = "@tokenizers//:minicpm_assets",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "assets",
+    actual = "@tokenizers//:assets",
+    visibility = ["//visibility:public"],
+)

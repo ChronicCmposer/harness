@@ -1,0 +1,296 @@
+# core/framework
+
+`//core/framework:framework` is a synchronous Rust library for thin agentic harnesses. It owns the
+OpenAI-compatible streaming chat turn loop, exact context-window accounting, and compile-time tool
+plugins; hosts keep their own UI, themes, stats, preflight, config-file parsing, signal handling, and
+command-line binaries.
+
+The turn loop and all callbacks are blocking. One `Agent` owns one conversation and runs on one host
+thread; an agent is neither `Send` nor safe to call concurrently. There is no async runtime.
+
+## Modules and public surface
+
+| Module | Role |
+| --- | --- |
+| `types` | `ChatMessage`, `AssistantMessage`, `ToolCall`, `ToolDefinition`, `ToolResult`, `UsageMetadata`, `TurnMetadata`, `TurnOutcome`, `ContextPruning` |
+| `config` | `EndpointConfig`, `ModelOptions`, `TemplateOptions`, `AgentConfig`, `ToolChoice` |
+| `budget` | `ContextBudget`, `DEFAULT_SAFETY_MARGIN_TOKENS`, `DEFAULT_MAX_TOOL_OUTPUT_BYTES` |
+| `error` | `AgentError`, `TransportKind`, `HttpStatusClass`, redaction helpers |
+| `cancel` | Cloneable `CancellationToken` |
+| `observer` / `policy` | Single-threaded `Observer` trait and `ToolPolicy` trait; `PendingToolCall`, `ToolDecision` |
+| `tools` | Object-safe `Tool` trait, `ToolRegistry`, JSON argument helpers |
+| `history` / `context` | Authoritative `ConversationHistory`, `Turn`/`TurnStep`, `ContextManager`, `ContextError`, `RequestProjection` |
+| `tokenizer` | Pinned tokenizers, `TokenCounter`, `TokenizerCounter`, `ConservativeCounter`, `TokenCounterConfig`, model-name inference |
+| `prompt` | `PromptInput`, `PromptRenderer`, `PromptTokenCounter`, `ExactPromptCounter`, DeepSeek/MiniCPM renderers and option types |
+| `wire` / `sse` | OpenAI request construction, `SseParser`, `StreamAssembler` |
+| `transport` | libcurl/OpenSSL FFI `HttpClient`, `HttpRequest`, `HttpResponse`, `HttpClient::stream_chat` |
+| `agent` | `Agent`, `AgentBuilder`, `TurnReport`, `DEFAULT_MAX_TOOL_ROUNDS`, `default_max_parallel_tools` |
+
+Common items are re-exported at the crate root (`framework::...`). All modules except `parallel` are
+public.
+
+## Quick start
+
+```rust
+use framework::{
+    Agent, AgentConfig, ContextBudget, EndpointConfig, ModelOptions, PendingToolCall, Tool,
+    ToolDecision, ToolPolicy, ToolRegistry, ToolResult, malformed_arguments, require_object,
+};
+use serde_json::{Value, json};
+
+struct EchoTool;
+
+impl Tool for EchoTool {
+    fn name(&self) -> &str {
+        "echo"
+    }
+
+    fn description(&self) -> &str {
+        "returns the provided text"
+    }
+
+    fn parameters(&self) -> Value {
+        json!({
+            "type": "object",
+            "properties": {"text": {"type": "string"}},
+            "required": ["text"]
+        })
+    }
+
+    fn execute(&self, arguments: &Value) -> ToolResult {
+        let object = match require_object(self.name(), arguments) {
+            Ok(object) => object,
+            Err(result) => return result,
+        };
+        let Some(text) = object.get("text").and_then(Value::as_str) else {
+            return malformed_arguments(self.name(), "text must be a string");
+        };
+        ToolResult::success(text)
+    }
+}
+
+struct AllowAll;
+
+impl ToolPolicy for AllowAll {
+    fn decide(&mut self, _call: &PendingToolCall) -> ToolDecision {
+        ToolDecision::Allow
+    }
+}
+
+fn build_agent(base_url: &str) -> Agent {
+    let mut registry = ToolRegistry::new();
+    registry.register(EchoTool).expect("register echo");
+    let endpoint = EndpointConfig::new(base_url, "api-token");
+    let config = AgentConfig::new(endpoint, ModelOptions::new("deepseek-v4.1-flash"));
+    let budget = ContextBudget::new(131_072, 8_192);
+    Agent::builder(config, budget)
+        .with_registry(registry)
+        .with_policy(AllowAll)
+        .build()
+        .expect("build agent")
+}
+```
+
+Plugins are ordinary `rust_library` crates that implement `Tool` and expose an install function that
+registers their tools. Host dependencies (state, clients, paths) are captured by value or `Arc` when
+the plugin is constructed and injected into tools; there is no dynamic loading or link-time
+auto-registration. `//core/framework/tests/example_plugin:example_plugin` is a `testonly` example of
+this pattern.
+
+## Configuration and budgets
+
+- `EndpointConfig::new(base_url, api_token)` leaves `extra_headers` empty and sets
+  `connect_timeout_ms` (`DEFAULT_CONNECT_TIMEOUT_MS = 10_000`) and `read_timeout_ms`
+  (`DEFAULT_READ_TIMEOUT_MS = 60_000`). `base_url` must be an absolute `http`/`https` URL with a
+  host and no userinfo, contain no
+  whitespace/control characters, and `api_token` must be non-empty without whitespace/control
+  characters. `Debug` redacts the token and extra-header values and strips URL userinfo.
+- `ModelOptions::new(model)` sets `stream = true` and `ToolChoice::Auto`; optional `temperature`,
+  `top_p`, `max_tokens`, and `reasoning_effort` are emitted only when set. Validation rejects empty or
+  padded model names, `stream = false`, non-finite/negative temperatures, `top_p` outside `0..=1`,
+  zero `max_tokens`, empty reasoning effort, and empty `ToolChoice::Function` names.
+- `TemplateOptions` holds `enable_thinking`, `drop_thinking`, `reasoning_effort`, and
+  `add_generation_prompt` (default `true`). Exact accounting requires `add_generation_prompt = true`.
+  `AgentConfig::new(endpoint, model)` defaults template options and empty `system_prompt`; use
+  `with_system_prompt`. When both model and template set `reasoning_effort`, they must match.
+- `ContextBudget::new(context_window_tokens, reserved_output_tokens)` defaults
+  `safety_margin_tokens = 64` and `max_tool_output_bytes = 16_384`; use
+  `with_safety_margin_tokens` and `with_max_tool_output_bytes`. Validation requires nonzero window,
+  reserved output, and tool-output cap, plus `context_window_tokens > reserved_output_tokens +
+  safety_margin_tokens`. `available_prompt_tokens()` returns the usable prompt budget.
+
+## Agent loop, history, and context accounting
+
+`Agent::builder(config, budget)` validates the config, budget, headers, and builder settings eagerly.
+A `ToolPolicy` is required (`with_policy`); the observer defaults to a no-op, the cancellation token
+to a fresh one, `max_tool_rounds` to `DEFAULT_MAX_TOOL_ROUNDS` (16), and `max_parallel_tools` to
+`default_max_parallel_tools()`. Optional builder methods are `with_registry`,
+`with_token_counter`, `with_observer`, `with_cancellation_token`, `with_session_header` (adds the
+`x-opencode-session`-style header), and `with_max_tool_rounds`/`with_max_parallel_tools` (both must
+be greater than zero).
+
+`Agent::run_turn(user_content)` runs `request -> stream/assemble -> append assistant -> execute tools
+-> repeat` until a response has no tool calls. For each model request it:
+
+1. Projects context from authoritative history (`ContextManager::project`) and emits
+   `Observer::on_context_pruned`.
+2. Builds `/chat/completions` JSON (system prompt, projected messages, registered tool definitions,
+   `stream: true`, `stream_options.include_usage: true`, explicit model options) and headers
+   (`Authorization: Bearer ...`, `Content-Type`, `User-Agent`, optional session header, configured
+   extra headers).
+3. Streams SSE through `HttpClient::stream_chat`, forwarding text/reasoning deltas to the observer.
+4. Records usage, rejects tool-call rounds beyond `max_tool_rounds` with `AgentError::Protocol`,
+   appends the assistant message, emits `on_turn_finished`, and stops if there are no tool calls.
+5. Consults `ToolPolicy` and executes each tool call, emitting `on_tool_call_started` and
+   `on_tool_call_finished` and appending matched tool results in model order.
+
+`TurnReport` returns the final `TurnOutcome`, per-turn `usage`, `model_requests`, `tool_rounds`,
+`tool_calls_handled`, and the last `ContextPruning`. `run_turn` is atomic with respect to history: on
+any error or cancellation it restores the pre-turn history snapshot. Cumulative session usage records
+usage from model responses received during the turn (including responses received before a later
+failure), while the completed-turn count increments only when `run_turn` returns `Ok`.
+
+History rules:
+
+- `ConversationHistory` stores turns of a user message plus ordered assistant/tool `TurnStep`s.
+  `append_user` rejects a pending previous turn; `append_assistant` rejects empty/duplicate tool-call
+  ids, pending tool results, and assistant messages after a terminal step; `append_tool_result`
+  rejects unmatched calls and duplicate results.
+- Tool output is capped on ingestion to `max_tool_output_bytes` using UTF-8-safe head+tail elision
+  around `TOOL_OUTPUT_ELISION_MARKER` (`\n...<truncated>...\n`). The observer's finished callback sees
+  the stored (capped) content.
+- `ContextManager::project` is non-destructive. It always includes the system prompt, tool
+  definitions, and the newest complete turn, then selects the longest contiguous suffix of complete
+  turns that fits `available_prompt_tokens` using whole-prompt exact token counts. An assistant
+  message with `tool_calls` and its results are never split. If the newest turn alone cannot fit, it
+  returns `ContextError::MandatoryTurnOverflow`. `RequestProjection` reports the `PromptInput`, exact
+  `prompt_tokens`, `available_prompt_tokens`, and `ContextPruning { omitted_turns, omitted_tokens }`
+  where omitted tokens are the exact full-prompt minus projected-prompt difference.
+
+`ContextError` maps to `AgentError::Context`.
+
+## Tool contract and parsing
+
+`Tool` is object-safe and `Send + Sync` with `name`, `description`, `parameters` (JSON schema),
+`execute(&Value) -> ToolResult`, and `parallel_safe() -> bool` (default `false`).
+
+- `ToolRegistry::register` rejects empty and duplicate names; `get`, `names`, `definitions`,
+  `openai_tools`, `execute`, `execute_raw`, and `execute_sequential` cover lookup, serialization, and
+  direct execution.
+- Helpers `parse_arguments`, `require_object`, `malformed_arguments`, `empty_parameters`, and
+  `tool_definition` implement the standard JSON-object argument boundary. Empty raw arguments parse
+  as `{}`; non-object JSON or non-object parsed arguments return error results.
+- Unknown tools and malformed arguments become `ToolResult::error` values rather than aborting the
+  turn. Denied calls become `tool call denied: <reason>` error results. Tool result errors are fed
+  back to the model as `role: tool` messages in model order.
+
+## Tokenizers, templates, and model inference
+
+Tokenizer selection normalizes the model name by trimming, lowercasing, taking the last non-empty
+`/` or `:`-separated segment (trims it), and converting `_` to `-`.
+
+Known aliases:
+
+- DeepSeek-V4.1-Flash: `deepseek-v4.1-flash`, `deepseek-v4.1-flash-fast`, `deepseek-v4.1`,
+  `deepseek-v4`.
+- MiniCPM5-2B: `minicpm5-2b`, `minicpm-5-2b`, `minicpm5`, `minicpm-5`.
+- Unknown model names use `ConservativeCounter`, whose `count_tokens` is the UTF-8 byte length; in the
+  agent loop unknown models use a conservative `PromptTokenCounter` over the rendered wire JSON plus
+  system prompt/tools. `TokenCounterConfig` and `AgentBuilder::with_token_counter` accept a custom
+  `Arc<dyn TokenCounter>` override.
+
+`infer_model_family` returns `Option<ModelFamily>`; `token_counter_for_model`,
+`prompt_renderer_for_model`, and `exact_prompt_counter_for_model` use the same inference.
+`prompt_renderer_for_family` and `exact_prompt_counter_for_family` are the family-level variants.
+
+Both model families ship pinned assets:
+
+- `third_party/tokenizers` downloads `tokenizer.json` and `chat_template.jinja` for
+  `deepseek-ai/DeepSeek-V4.1-Flash` and `openbmb/MiniCPM5-2B` at explicit commits with SHA-256
+  verification.
+- `tools/asset_pack` compresses them deterministically with pinned `flate2` into `compile_data`
+  embedded in the crate; they are lazily decompressed once per process via `OnceLock`
+  (`deepseek_tokenizer`, `minicpm_tokenizer`, `deepseek_chat_template`, `minicpm_chat_template`).
+- The `Tokenizer` engine is an in-repo HuggingFace-compatible byte-level BPE implementation (added
+  token trie, sequential `Split`/`ByteLevel` pre-tokenizers with pinned `regex`, BPE ranks,
+  post-processor BOS behavior). `encode(text, add_special_tokens)`, `decode`,
+  `token_count(text, add_special_tokens)`, and `vocab_size` are public.
+- Prompt renderers port the pinned Jinja templates directly to Rust and verify the template SHA-256
+  on construction (`MiniCpmRenderer::new`, `DeepSeekRenderer::new`,
+  `verify_minicpm_template`, `verify_deepseek_template`; constants
+  `MINICPM_CHAT_TEMPLATE_SHA256` and `DEEPSEEK_CHAT_TEMPLATE_SHA256`). `ExactPromptCounter` renders a
+  `PromptInput` and counts tokens with `add_special_tokens = false` so template-provided BOS is not
+  duplicated.
+- `TemplateOptions` are resolved per family: MiniCPM supports only `enable_thinking` and rejects
+  `drop_thinking` and `reasoning_effort`; DeepSeek maps `enable_thinking = Some(false)` to chat mode
+  and `None`/`Some(true)` to thinking mode, defaults `drop_thinking = true` (effective drop disabled
+  when top-level tools are attached), and accepts `reasoning_effort` as `low` (50), `medium` (62),
+  `high` (75), `max` (100), or decimal `1..=100` with default 75. Unsupported combinations and
+  malformed message shapes return typed `PromptError` values.
+
+## Observer, policy, cancellation, and errors
+
+`Observer` callbacks all have no-op defaults and run only on the agent thread:
+`on_text_delta`, `on_reasoning_delta`, `on_tool_call_started(&PendingToolCall)`,
+`on_tool_call_finished(&PendingToolCall, &ToolResult)`, `on_turn_finished(&TurnMetadata)`, and
+`on_context_pruned(&ContextPruning)`. Pruning is reported before every request, turn-finished after
+each model response is appended, and started/finished pair for every call including denied calls.
+
+`ToolPolicy::decide(&PendingToolCall) -> ToolDecision` returns `ToolDecision::Allow` or
+`ToolDecision::Deny { reason }` (`ToolDecision::deny` helper). Policy calls occur in model order on
+the agent thread; a denial still produces a started/finished observer pair and an error tool result.
+
+`CancellationToken` is a cloneable `Arc<AtomicBool>` with `cancel()` and `is_cancelled()`. Cancellation
+is checked before a turn, before and after model streaming, around policy decisions and tool-start
+callbacks, between tool calls, and during transport progress polling. Cancellation is cooperative:
+running tools are not forcibly killed, and the turn rolls history back before returning
+`AgentError::Cancelled` (parallel workers are joined before returning).
+
+`AgentError` variants: `Config`, `Transport { kind }`, `Http { status, class, retry_after,
+retry_after_ms, log_id, body_excerpt }`, `Protocol`, `Context`, and `Cancelled`. Transport maps libcurl
+failures to `TransportKind` (`Timeout`, `Reset`, `Connect`, `Dns`, `Tls`, `Aborted`, `Other`); HTTP
+responses map non-2xx statuses to `Http` with `HttpStatusClass`, retry metadata, optional log id, and
+a bounded redacted body excerpt (default `DEFAULT_BODY_EXCERPT_BYTES = 4096`). The framework performs
+no automatic retries. Secrets (API tokens, header values, URL userinfo) are redacted from errors,
+body excerpts, and `Debug` output. `wire` and `sse` expose request builders and the streaming parser
+for hosts that need lower-level control; protocol/parse errors are `AgentError::Protocol`.
+
+## Parallel tool dispatch
+
+`Tool::parallel_safe` defaults to `false`, so tools opt in. When an assistant message contains at
+least one call to a registered tool whose `parallel_safe()` is `true`, the agent:
+
+- Pre-consults `ToolPolicy` and emits `on_tool_call_started` for every call in model order on the
+  agent thread before any execution.
+- Runs parallel-safe calls on `std::thread::scope` worker threads bounded by
+  `min(jobs, max_parallel_tools)`; non-safe, denied, and unknown calls run serially on the agent
+  thread.
+- Delivers worker completions through a single channel drained on the agent thread for
+  `on_tool_call_finished` and history appends, keeping observer callbacks single-threaded and history
+  results in the model's original tool-call order.
+- Converts panics in both serial and parallel tool execution into `<tool>: tool execution panicked`
+  error results.
+- Clones cancellation tokens to workers; workers stop fetching new jobs on cancellation or error,
+  while in-flight tools are joined rather than killed.
+
+Batches with no parallel-safe calls keep the sequential path. `AgentBuilder::with_max_parallel_tools`
+rejects zero with `AgentError::Config`; `Agent::max_parallel_tools()` exposes the bound.
+
+## Build, test, and verification
+
+The crate is Bazel-only (bzlmod, Rust edition 2024), statically links pinned curl/openssl through
+`:curl_native`, and depends on pinned `serde_json`, `regex`, and `flate2`. All tests are offline:
+transport and agent tests use loopback `TcpListener` mock servers, tokenizer/template tests use
+embedded assets and committed golden fixtures, and no host-tool shims or `WORKSPACE` file are used.
+
+```sh
+bazel build //core/framework/... //third_party/tokenizers/... //tools/asset_pack/...
+bazel test //core/framework/...
+bazel test //tools/lint/starlark:no_comments
+bazel run //tools:verify
+```
+
+`bazel run //tools:verify` runs the repository-wide `bazel build //...` and
+`bazel test //third_party/... //core/... //tools/...` gate and therefore needs the repository
+prerequisites documented in the root `README.md`. Focused framework checks can be run with
+`bazel test //core/framework:harness_integration_test --nocache_test_results`.

@@ -1,0 +1,16 @@
+load("@rules_rs//rs:rust_library.bzl", "rust_library")
+
+package(default_visibility = ["//core/framework:__pkg__"])
+
+rust_library(
+    name = "example_plugin",
+    srcs = ["src/lib.rs"],
+    crate_name = "example_plugin",
+    crate_root = "src/lib.rs",
+    edition = "2024",
+    testonly = True,
+    deps = [
+        "//core/framework:framework",
+        "//third_party/serde_json:serde_json",
+    ],
+)

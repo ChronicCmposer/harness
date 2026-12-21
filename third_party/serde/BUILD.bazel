@@ -1,0 +1,12 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "BUILD.serde",
+    "patches/serde_private_include.patch",
+    "overlays/private.rs",
+])
+
+alias(
+    name = "serde",
+    actual = "@serde//:serde",
+)

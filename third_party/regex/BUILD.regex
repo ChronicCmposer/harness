@@ -1,0 +1,42 @@
+load("@rules_rs//rs:rust_library.bzl", "rust_library")
+
+package(default_visibility = ["//visibility:public"])
+
+rust_library(
+    name = "regex",
+    srcs = glob(["src/**/*.rs"]),
+    crate_features = [
+        "std",
+        "perf",
+        "perf-cache",
+        "perf-dfa",
+        "perf-onepass",
+        "perf-backtrack",
+        "perf-inline",
+        "perf-literal",
+        "unicode",
+        "unicode-age",
+        "unicode-bool",
+        "unicode-case",
+        "unicode-gencat",
+        "unicode-perl",
+        "unicode-script",
+        "unicode-segment",
+    ],
+    crate_name = "regex",
+    crate_root = "src/lib.rs",
+    edition = "2021",
+    rustc_flags = [
+        "--check-cfg=cfg(docsrs_regex)",
+        "--check-cfg=cfg(feature, values(\"default\",\"logging\",\"pattern\",\"perf\",\"perf-backtrack\",\"perf-cache\",\"perf-dfa\",\"perf-dfa-full\",\"perf-inline\",\"perf-literal\",\"perf-onepass\",\"std\",\"unicode\",\"unicode-age\",\"unicode-bool\",\"unicode-case\",\"unicode-gencat\",\"unicode-perl\",\"unicode-script\",\"unicode-segment\",\"unstable\",\"use_std\"))",
+        "--check-cfg=cfg(doctest)",
+        "--check-cfg=cfg(test)",
+    ],
+    version = "{{version}}",
+    deps = [
+        "@aho_corasick//:aho_corasick",
+        "@memchr//:memchr",
+        "@regex_automata//:regex_automata",
+        "@regex_syntax//:regex_syntax",
+    ],
+)

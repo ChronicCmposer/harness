@@ -1,0 +1,18 @@
+load("@rules_rs//rs:rust_library.bzl", "rust_library")
+
+package(default_visibility = ["//visibility:public"])
+
+rust_library(
+    name = "memchr",
+    srcs = glob(["src/**/*.rs"]),
+    crate_features = ["std", "alloc"],
+    crate_name = "memchr",
+    crate_root = "src/lib.rs",
+    edition = "2021",
+    rustc_flags = [
+        "--check-cfg=cfg(feature, values(\"alloc\",\"avx2\",\"logging\",\"neon\",\"simd128\",\"sse2\",\"std\"))",
+        "--check-cfg=cfg(miri)",
+        "--check-cfg=cfg(test)",
+    ],
+    version = "{{version}}",
+)
