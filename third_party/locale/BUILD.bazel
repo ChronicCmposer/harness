@@ -1,0 +1,40 @@
+load("@rules_go//go:def.bzl", "go_binary", "go_library")
+load(":locale-archive.bzl", "locale_archive")
+
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "locale-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+exports_files(
+    glob(["NOTICE", "README.md"]),
+    visibility = ["//visibility:public"],
+)
+
+go_library(
+    name = "generate_lib",
+    srcs = ["generate.go"],
+    importpath = "harness/third_party/locale/generate",
+)
+
+go_binary(
+    name = "generate",
+    embed = [":generate_lib"],
+    pure = "on",
+)
+
+locale_archive(
+    name = "locale_archive",
+    charmap = "@locale//:charmap",
+    libc = "@glibc_userland//:lib/aarch64-linux-gnu/libc.so.6",
+    loader = "@glibc_userland//:lib/aarch64-linux-gnu/ld-linux-aarch64.so.1",
+    locale_sources = "@locale//:locale_sources",
+    localedef = "@locale//:localedef",
+    tool = ":generate",
+    visibility = ["//visibility:public"],
+)

@@ -7,6 +7,8 @@ pub struct Cli {
     pub plugin_dir: PathBuf,
     pub config_dir: PathBuf,
     pub systemd_dir: PathBuf,
+    pub bin_dir: PathBuf,
+    pub nativelink_dir: PathBuf,
     pub credential_file: PathBuf,
     pub systemd_creds: String,
     pub log_level: LogLevel,
@@ -16,6 +18,8 @@ pub struct Cli {
 const DEFAULT_PLUGIN_DIR: &str = "/var/lib/opencode/plugins";
 const DEFAULT_CONFIG_DIR: &str = "/var/lib/opencode/config";
 const DEFAULT_SYSTEMD_DIR: &str = "/etc/systemd/system";
+const DEFAULT_BIN_DIR: &str = "/usr/local/bin";
+const DEFAULT_NATIVELINK_DIR: &str = "/etc/nativelink";
 const DEFAULT_CREDENTIAL_FILE: &str = "/etc/opencode/credentials/opencode.env.cred";
 const DEFAULT_SYSTEMD_CREDS: &str = "systemd-creds";
 
@@ -27,6 +31,8 @@ Options:
   --plugin-dir <PATH>        Plugin directory (default: /var/lib/opencode/plugins)
   --config-dir <PATH>        Config directory (default: /var/lib/opencode/config)
   --systemd-dir <PATH>       Systemd unit directory (default: /etc/systemd/system)
+  --bin-dir <PATH>           Binary install directory (default: /usr/local/bin)
+  --nativelink-dir <PATH>    NativeLink config directory (default: /etc/nativelink)
   --credential-file <PATH>   Encrypted deploy credential file (default: /etc/opencode/credentials/opencode.env.cred)
   --systemd-creds <PATH>     systemd-creds executable (default: systemd-creds on PATH)
   --log-level <LEVEL>        trace|debug|info|warn|error (default: info, fallback DEPLOY_LOG_LEVEL)
@@ -67,6 +73,8 @@ impl Cli {
         let mut plugin_dir: Option<PathBuf> = None;
         let mut config_dir: Option<PathBuf> = None;
         let mut systemd_dir: Option<PathBuf> = None;
+        let mut bin_dir: Option<PathBuf> = None;
+        let mut nativelink_dir: Option<PathBuf> = None;
         let mut credential_file: Option<PathBuf> = None;
         let mut systemd_creds: Option<String> = None;
         let mut log_level: Option<String> = None;
@@ -98,6 +106,12 @@ impl Cli {
                 "--systemd-dir" => {
                     systemd_dir = Some(PathBuf::from(value_for("--systemd-dir")?));
                 }
+                "--bin-dir" => {
+                    bin_dir = Some(PathBuf::from(value_for("--bin-dir")?));
+                }
+                "--nativelink-dir" => {
+                    nativelink_dir = Some(PathBuf::from(value_for("--nativelink-dir")?));
+                }
                 "--credential-file" => {
                     credential_file = Some(PathBuf::from(value_for("--credential-file")?));
                 }
@@ -123,6 +137,8 @@ impl Cli {
         let plugin_dir = plugin_dir.unwrap_or_else(|| PathBuf::from(DEFAULT_PLUGIN_DIR));
         let config_dir = config_dir.unwrap_or_else(|| PathBuf::from(DEFAULT_CONFIG_DIR));
         let systemd_dir = systemd_dir.unwrap_or_else(|| PathBuf::from(DEFAULT_SYSTEMD_DIR));
+        let bin_dir = bin_dir.unwrap_or_else(|| PathBuf::from(DEFAULT_BIN_DIR));
+        let nativelink_dir = nativelink_dir.unwrap_or_else(|| PathBuf::from(DEFAULT_NATIVELINK_DIR));
         let credential_file =
             credential_file.unwrap_or_else(|| PathBuf::from(DEFAULT_CREDENTIAL_FILE));
         let systemd_creds = systemd_creds
@@ -149,6 +165,8 @@ impl Cli {
             plugin_dir,
             config_dir,
             systemd_dir,
+            bin_dir,
+            nativelink_dir,
             credential_file,
             systemd_creds,
             log_level,
@@ -195,6 +213,8 @@ mod tests {
         assert_eq!(cli.plugin_dir, PathBuf::from(DEFAULT_PLUGIN_DIR));
         assert_eq!(cli.config_dir, PathBuf::from(DEFAULT_CONFIG_DIR));
         assert_eq!(cli.systemd_dir, PathBuf::from(DEFAULT_SYSTEMD_DIR));
+        assert_eq!(cli.bin_dir, PathBuf::from(DEFAULT_BIN_DIR));
+        assert_eq!(cli.nativelink_dir, PathBuf::from(DEFAULT_NATIVELINK_DIR));
         assert_eq!(cli.credential_file, PathBuf::from(DEFAULT_CREDENTIAL_FILE));
         assert_eq!(cli.systemd_creds, DEFAULT_SYSTEMD_CREDS);
         assert_eq!(cli.log_level, LogLevel::Debug);
@@ -214,6 +234,9 @@ mod tests {
                 "--config-dir=/srv/config",
                 "--systemd-dir",
                 "/srv/systemd",
+                "--bin-dir=/srv/bin",
+                "--nativelink-dir",
+                "/srv/nativelink",
                 "--credential-file=/srv/credentials/opencode.env.cred",
                 "--systemd-creds",
                 "/opt/bin/systemd-creds",
@@ -229,6 +252,8 @@ mod tests {
         assert_eq!(cli.plugin_dir, PathBuf::from("/srv/plugins"));
         assert_eq!(cli.config_dir, PathBuf::from("/srv/config"));
         assert_eq!(cli.systemd_dir, PathBuf::from("/srv/systemd"));
+        assert_eq!(cli.bin_dir, PathBuf::from("/srv/bin"));
+        assert_eq!(cli.nativelink_dir, PathBuf::from("/srv/nativelink"));
         assert_eq!(
             cli.credential_file,
             PathBuf::from("/srv/credentials/opencode.env.cred")

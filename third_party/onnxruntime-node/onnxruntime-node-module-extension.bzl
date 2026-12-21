@@ -84,54 +84,39 @@ def _parse_pin(ctx):
     return pin
 
 def _render_build_file():
-    return """package(default_visibility = ["//visibility:public"])
+    return """load("@//tools/tar_slice:extract.bzl", "tar_extract")
+
+package(default_visibility = ["//visibility:public"])
+
+tar_extract(
+    name = "onnxruntime-node",
+    src = "onnxruntime-node.tgz",
+    strip_prefix = "package",
+    include = [
+        "package/package.json",
+        "package/dist/",
+        "package/lib/",
+        "package/bin/napi-v6/linux/arm64/",
+    ],
+)
+
+tar_extract(
+    name = "onnxruntime-common",
+    src = "onnxruntime-common.tgz",
+    strip_prefix = "package",
+)
 
 filegroup(
     name = "onnxruntime",
-    srcs = glob(
-        ["onnxruntime-node/**", "onnxruntime-common/**"],
-        exclude = ["*.tgz"],
-    ),
+    srcs = [
+        ":onnxruntime-node",
+        ":onnxruntime-common",
+    ],
 )
 """
 
-def _run(ctx, argv, description):
-    result = ctx.execute(argv)
-    if result.return_code != 0:
-        fail("third_party/onnxruntime-node: %s failed: %s" % (description, result.stderr))
-
-def _extract_node_slice(ctx, archive, output):
-    _run(ctx, ["mkdir", "-p", output], "mkdir -p %s" % output)
-    _run(
-        ctx,
-        [
-            "tar",
-            "xzf",
-            archive,
-            "-C",
-            output,
-            "--strip-components=1",
-            "--wildcards",
-            "package/package.json",
-            "package/dist/*",
-            "package/lib/*",
-            "package/bin/napi-v6/linux/arm64/*",
-        ],
-        "extracting the linux/arm64 slice of %s" % archive,
-    )
-
-def _extract_package(ctx, archive, output):
-    _run(ctx, ["mkdir", "-p", output], "mkdir -p %s" % output)
-    _run(ctx, ["tar", "xzf", archive, "-C", output, "--strip-components=1"], "extracting %s" % archive)
-
 def _onnxruntime_node_impl(ctx):
     pin = _parse_pin(ctx)
-
-    if ctx.which("tar") == None:
-        fail(
-            "third_party/onnxruntime-node: pruning the npm tarballs needs the " +
-            "host `tar` tool; it was not found on PATH",
-        )
 
     for i in range(len(pin["files"])):
         entry = pin["files"][i]
@@ -140,10 +125,6 @@ def _onnxruntime_node_impl(ctx):
             sha256 = pin["files"][i]["sha256"],
             output = entry["dest"],
         )
-        if entry["layout"] == "node-slice":
-            _extract_node_slice(ctx, entry["dest"], "onnxruntime-node")
-        else:
-            _extract_package(ctx, entry["dest"], "onnxruntime-common")
 
     ctx.file("BUILD.bazel", _render_build_file())
 

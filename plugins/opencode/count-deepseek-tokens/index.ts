@@ -1,6 +1,5 @@
 import { open } from "node:fs/promises"
 import path from "node:path"
-import { tool, type Plugin } from "@opencode-ai/plugin"
 
 const DEFAULT_PYTHON = "/usr/bin/python3.15"
 const DEFAULT_SCRIPT = "/config/opencode/plugins/count-deepseek-tokens/count_tokens.py"
@@ -119,25 +118,38 @@ async function countTokens(filePath: string, abort: AbortSignal) {
   }
 }
 
-const CountDeepSeekTokensPlugin: Plugin = async () => ({
-  tool: {
-    count_deepseek_tokens: tool({
-      description:
-        "Count DeepSeek tokens in a text file using the packaged Python tokenizer. Requires an absolute path to a UTF-8 text file and returns the tool's JSON report.",
-      args: {
-        path: tool.schema.string().describe("Absolute path to a UTF-8 text file anywhere on the system"),
-      },
-      async execute(args, context) {
-        if (context.abort.aborted) throw new Error("count_deepseek_tokens cancelled")
-        const { output, exitCode, stderr } = await countTokens(args.path, context.abort)
-        return {
-          title: "count_deepseek_tokens",
-          output,
-          metadata: { exitCode, ...(stderr === undefined ? {} : { stderr }) },
-        }
-      },
-    }),
+export default {
+  id: "count-deepseek-tokens",
+  async setup(ctx) {
+    await ctx.tool.transform((editor) =>
+      editor.add({
+        name: "count_deepseek_tokens",
+        description:
+          "Count DeepSeek tokens in a text file using the packaged Python tokenizer. Requires an absolute path to a UTF-8 text file and returns the tool's JSON report.",
+        input: {
+          type: "object",
+          properties: {
+            path: {
+              type: "string",
+              description: "Absolute path to a UTF-8 text file anywhere on the system",
+            },
+          },
+          required: ["path"],
+          additionalProperties: false,
+        },
+        async execute(
+          args: { path: string },
+          context?: { signal?: AbortSignal },
+        ) {
+          const signal = context?.signal ?? new AbortController().signal
+          if (signal.aborted) throw new Error("count_deepseek_tokens cancelled")
+          const { output, exitCode, stderr } = await countTokens(args.path, signal)
+          return {
+            content: output,
+            metadata: { exitCode, ...(stderr === undefined ? {} : { stderr }) },
+          }
+        },
+      }),
+    )
   },
-})
-
-export default CountDeepSeekTokensPlugin
+}

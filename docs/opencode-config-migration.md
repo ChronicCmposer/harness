@@ -70,8 +70,9 @@ The OpenCode deployment archive
 (`//:harness_opencode_arm64_deployment`) also carries `deploy`,
 `plugins/index.json`, the five plugin archives, `config/direnv/direnv.toml`,
 `config/cortexkit/magic-context.jsonc`, the V2 config/agent/MCP bundle, the
-skills runtime tree and shared Playwright client package, both systemd units,
-and `BUILD-INFO.txt`. The DeepSeek archive remains unchanged.
+skills runtime tree and shared Playwright client package, `bin/nativelink`,
+`nativelink/config.json5`, all three systemd units, and `BUILD-INFO.txt`. The
+DeepSeek archive remains unchanged.
 
 ### OpenCode image layout and mounts
 
@@ -141,13 +142,27 @@ and `BUILD-INFO.txt`. The DeepSeek archive remains unchanged.
   (override with a systemd drop-in) and runs
   `/bin/entrypoint serve --hostname 127.0.0.1 --port ${OPENCODE_PORT}`. It
   forwards `OPENCODE_DISABLE_AUTOUPDATE=1`,
-  `OPENCODE_EXPERIMENTAL_CODE_MODE=1`, `NATIVELINK_HOST=`, `NATIVELINK_PORT=`,
-  and `NATIVELINK_SCHEME=grpc`. `ctr run` uses `--net-host` for both units.
+  `OPENCODE_EXPERIMENTAL_CODE_MODE=1`, `NATIVELINK_HOST=127.0.0.1`,
+  `NATIVELINK_PORT=50051`, and `NATIVELINK_SCHEME=grpc`; it starts after and
+  wants `harness-nativelink.service`. `ctr run` uses `--net-host` for both
+  container units.
+
+### NativeLink host service
+
+`deploy/nativelink/config.json5` is staged to `/etc/nativelink/config.json5`
+and the pinned NativeLink `v1.9.3` binary is staged to
+`/usr/local/bin/nativelink` by `deploy`. `systemd/harness-nativelink.service`
+runs `/usr/local/bin/nativelink /etc/nativelink/config.json5` on the host
+with `StateDirectory=nativelink` and `Restart=always`. It listens only on
+`127.0.0.1:50051` for CAS/AC/execution/capabilities/bytestream (instances ``
+and `main`) and `127.0.0.1:50061` for worker API/admin/health; CAS and AC
+data and work directories live under `/var/lib/nativelink`.
 
 ### systemd units and operator takeover
 
 Staged by `deploy` into `--systemd-dir` (default `/etc/systemd/system`):
-`harness-opencode.service` and `harness-playwright.service`. Both use `ctr`
+`harness-nativelink.service`, `harness-opencode.service`, and
+`harness-playwright.service`. The container units use `ctr`
 container names fixed to `harness-opencode` / `harness-playwright` with
 pre-start cleanup and `Restart=always`. `harness-opencode.service` depends on
 `harness-playwright.service` and loads the encrypted credential file via
@@ -160,6 +175,7 @@ for only the units staged in that run:
 ==== operator guidance: systemd units ====
 deploy does not run systemctl; load and start the staged units with:
   systemctl daemon-reload
+  systemctl enable --now harness-nativelink.service
   systemctl enable --now harness-opencode.service
   systemctl enable --now harness-playwright.service
 ```

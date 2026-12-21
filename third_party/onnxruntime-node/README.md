@@ -19,11 +19,10 @@ in-process.
 
 ## Host tooling
 
-The extension prunes the multi-platform npm tarballs with the host `tar`
-tool (`tar xzf ... --strip-components=1 --wildcards`). Starlark's
-`ctx.extract` has no include-list, so pruning every non-arm64 slice in
-Starlark is not practical. Fetching requires GNU-compatible `tar` on `PATH`;
-the extension fails with an explicit message if it is missing. Downloads
-remain SHA-256-verified.
+The extension only downloads and SHA-256-verifies the tarballs. Pruning and
+extracting the linux/arm64 slice happens at build time through the Go tool
+`//tools/tar_slice:tar_extract` (`tar_extract` Starlark rule in
+`tools/tar_slice/extract.bzl`), which reads the gzip stream directly and writes
+a Bazel tree artifact. No host `tar` executable is required.
 
 Licensing: MIT (Microsoft). See `NOTICE`.

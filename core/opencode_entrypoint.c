@@ -123,8 +123,10 @@ int main(int argc, char **argv, char **envp) {
     seed_magic_context_storage();
     export_cpu_limit();
 
-    execve("/bin/opencode", argv, environ);
-
-    (void)write(2, failure, sizeof(failure) - 1);
-    _exit(127);
+    return run_entrypoint_supervisor(
+        "/bin/opencode",
+        argv,
+        environ,
+        failure
+    );
 }

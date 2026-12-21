@@ -302,7 +302,7 @@
   "moduleExtensions": {
     "//third_party/bash:bash-module-extension.bzl%bash": {
       "general": {
-        "bzlTransitiveDigest": "dvVE0PVeYeRBYsguouTHdXXpCciyE5pYHEvao7PiVj4=",
+        "bzlTransitiveDigest": "SoUW0MB9uqzR5qWcvJ3OndIbZq4EnNER4VoLRyJ1fOo=",
         "usagesDigest": "OHpLfwRVAU5+tgQCuRgsGZsCiTfuv5l70/oewGHaDkg=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -561,6 +561,21 @@
         }
       }
     },
+    "//third_party/locale:locale-module-extension.bzl%locale": {
+      "general": {
+        "bzlTransitiveDigest": "m54YrNxTNFcAFWASpJd/7PKfydUbm0qKImXaLtxVP8o=",
+        "usagesDigest": "PhujUk8LeDj47wLOb0j1cOvOxSvkzvtD/h0kSw/WXuw=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "locale": {
+            "repoRuleId": "@@//third_party/locale:locale-module-extension.bzl%_locale_archive",
+            "attributes": {
+              "pin": "@@//third_party/locale:pin.json"
+            }
+          }
+        }
+      }
+    },
     "//third_party/magic-context-model:magic-context-model-module-extension.bzl%magic_context_model": {
       "general": {
         "bzlTransitiveDigest": "Gw+dtqHY5rofrx+oDVfvgMEx0cVLohLe0jmJ89TEC7Y=",
@@ -593,7 +608,7 @@
     },
     "//third_party/onnxruntime-node:onnxruntime-node-module-extension.bzl%onnxruntime_node": {
       "general": {
-        "bzlTransitiveDigest": "IWkqChFcbEsZE2FM5iZRm2TFShWMWANzcZurwF7/p6w=",
+        "bzlTransitiveDigest": "HOeUEbBOadWloAGFZ/YNn9/sB/ibEWQfQIC6qB/jJjg=",
         "usagesDigest": "ReH2k+0oPm+1h3dDqNvWfb3fLJ3LF7SziiMULDMxCto=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -764,7 +779,7 @@
     },
     "//third_party/zlib:zlib-module-extension.bzl%zlib": {
       "general": {
-        "bzlTransitiveDigest": "HKky1CbpDgeFB5xyj4meE1ecnlYqKu5pSJV2Il0EjVE=",
+        "bzlTransitiveDigest": "Fdqd6gx7JfmLKDe7ikFuj+9+XJtr1w4FEYUJA3lvyfo=",
         "usagesDigest": "Ve0GF8VVq2pvw0TbM54P9LwfIeiuSh2vFSYwSqtjVKA=",
         "recordedInputs": [],
         "generatedRepoSpecs": {

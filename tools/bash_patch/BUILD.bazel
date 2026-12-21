@@ -1,0 +1,24 @@
+load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
+
+package(default_visibility = ["//visibility:public"])
+
+go_library(
+    name = "bash_patch_lib",
+    srcs = ["main.go"],
+    importpath = "harness/tools/bash_patch",
+    visibility = ["//visibility:private"],
+)
+
+go_binary(
+    name = "bash_patch",
+    embed = [":bash_patch_lib"],
+    pure = "on",
+)
+
+go_test(
+    name = "bash_patch_test",
+    size = "small",
+    srcs = ["main_test.go"],
+    embed = [":bash_patch_lib"],
+    pure = "on",
+)

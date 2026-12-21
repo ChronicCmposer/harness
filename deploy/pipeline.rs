@@ -22,6 +22,14 @@ pub fn stage_deployment(cli: &Cli, logger: &Logger) -> Result<StageSummary, Stri
     let mut stager = Stager::new()?;
     stage_plugins(&mut stager, &cli.deployment_root, &cli.plugin_dir, &entries, logger)?;
     stage_config(&mut stager, &cli.deployment_root, &cli.config_dir, logger)?;
+    stage_optional_tree(&mut stager, &cli.deployment_root, "bin", &cli.bin_dir, logger)?;
+    stage_optional_tree(
+        &mut stager,
+        &cli.deployment_root,
+        "nativelink",
+        &cli.nativelink_dir,
+        logger,
+    )?;
     let staged_units =
         stage_systemd(&mut stager, &cli.deployment_root, &cli.systemd_dir, logger)?;
     stager.resolve_text_conflicts(cli.merge_tool.as_deref(), logger)?;
@@ -296,6 +304,45 @@ fn stage_config(
     stager.stage_tree(&config_root, config_dir, logger, "config")
 }
 
+fn stage_optional_tree(
+    stager: &mut Stager,
+    deployment_root: &Path,
+    source_name: &str,
+    destination: &Path,
+    logger: &Logger,
+) -> Result<(), String> {
+    let source = deployment_root.join(source_name);
+    let metadata = match std::fs::metadata(&source) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            log_debug!(
+                logger,
+                "no {source_name} directory at {}; skipping",
+                source.display()
+            );
+            return Ok(());
+        }
+        Err(error) => {
+            return Err(format!("stat {source_name} directory {}: {error}", source.display()));
+        }
+    };
+    if !metadata.is_dir() {
+        return Err(format!(
+            "expected {source_name} directory at {} but found a non-directory",
+            source.display()
+        ));
+    }
+    let label = format!("{source_name} directory");
+    prepare_directory(destination, &label, logger)?;
+    log_debug!(
+        logger,
+        "staging {source_name} from {} into {}",
+        source.display(),
+        destination.display()
+    );
+    stager.stage_tree(&source, destination, logger, source_name)
+}
+
 fn stage_systemd(
     stager: &mut Stager,
     deployment_root: &Path,
@@ -447,6 +494,8 @@ mod tests {
             plugin_dir: root.join("out-plugins"),
             config_dir: root.join("out-config"),
             systemd_dir: root.join("out-systemd"),
+            bin_dir: root.join("out-bin"),
+            nativelink_dir: root.join("out-nativelink"),
             credential_file: root.join("out-credentials/opencode.env.cred"),
             systemd_creds: "systemd-creds".to_string(),
             log_level: LogLevel::Info,
@@ -652,6 +701,41 @@ mod tests {
             &[("current-time", "current-time.tar.gz", &["index.ts"])],
         );
         root
+    }
+
+    #[test]
+    fn stages_bin_and_nativelink_config() {
+        let root = root_with_plugin("binconfig");
+        let bin = root.join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::write(bin.join("nativelink"), b"native-link-binary\n").unwrap();
+        std::fs::set_permissions(
+            bin.join("nativelink"),
+            std::fs::Permissions::from_mode(0o555),
+        )
+        .unwrap();
+        let nativelink = root.join("nativelink");
+        std::fs::create_dir_all(&nativelink).unwrap();
+        std::fs::write(nativelink.join("config.json5"), b"{ stores: [] }\n").unwrap();
+
+        let cli = cli_for(&root);
+        let logger = Logger::new();
+        stage_deployment(&cli, &logger).unwrap();
+        assert_eq!(
+            std::fs::read(cli.bin_dir.join("nativelink")).unwrap(),
+            b"native-link-binary\n"
+        );
+        let mode = std::fs::metadata(cli.bin_dir.join("nativelink"))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(mode, 0o555);
+        assert_eq!(
+            std::fs::read(cli.nativelink_dir.join("config.json5")).unwrap(),
+            b"{ stores: [] }\n"
+        );
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

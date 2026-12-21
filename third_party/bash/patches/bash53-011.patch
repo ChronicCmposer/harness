@@ -1,0 +1,35 @@
+--- a/builtins/mapfile.def
++++ b/builtins/mapfile.def
+@@ -154,7 +154,5 @@
+   unbuffered_read = 0;
+ 
+-  /* The following check should be done before reading any lines.  Doing it
+-     here allows us to call bind_array_element instead of bind_array_variable
+-     and skip the variable lookup on every call. */
++  /* The following check should be done before reading any lines. */
+   entry = builtin_find_indexed_array (array_name, flags & MAPF_CLEARARRAY);
+   if (entry == 0)
+@@ -202,6 +200,11 @@
+ 	}
+ 
+-      /* XXX - bad things can happen if the callback modifies ENTRY, e.g.,
+-	 unsetting it or changing it to a non-indexed-array type. */
++      /* Bad things can happen if the callback modifies ENTRY, e.g.,
++	 unsetting it or changing it to a non-indexed-array type, so we
++	 look it up again every time we need to assign something */
++      entry = bind_array_variable (array_name, array_index, line, 0);
++      if (entry == 0 || ASSIGN_DISALLOWED (entry, 0))
++	return EXECUTION_FAILURE;
++
+       bind_array_element (entry, array_index, line, 0);
+ 
+
+--- a/patchlevel.h
++++ b/patchlevel.h
+@@ -26,5 +26,5 @@
+    looks for to find the patch level (for the sccs version string). */
+ 
+-#define PATCHLEVEL 10
++#define PATCHLEVEL 11
+ 
+ #endif /* _PATCHLEVEL_H_ */

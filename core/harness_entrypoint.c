@@ -8,8 +8,11 @@ int main(int argc, char **argv, char **envp) {
 
     (void)argc;
     write_nativelink_bazelrc();
-    execve("/bin/harness", argv, envp);
 
-    (void)write(2, failure, sizeof(failure) - 1);
-    _exit(127);
+    return run_entrypoint_supervisor(
+        "/bin/harness",
+        argv,
+        envp,
+        failure
+    );
 }

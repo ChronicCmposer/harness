@@ -19,6 +19,8 @@ contains:
 | Entry | Mode | Purpose |
 | --- | --- | --- |
 | `deploy` | `0755` | Staging executable |
+| `bin/nativelink` | `0555` | Pinned NativeLink server binary |
+| `nativelink/config.json5` | `0644` | NativeLink host configuration |
 | `plugins/index.json` | `0644` | Plugin index (name, archive, sha256, relative paths) |
 | `plugins/current-time.tar.gz` | `0644` | Plugin archive |
 | `plugins/direnv.tar.gz` | `0644` | Plugin archive |
@@ -31,6 +33,7 @@ contains:
 | `config/opencode/agents/assistant.md` | `0644` | Assistant Agent definition |
 | `config/opencode/mcp/brave-search/index.js` | `0644` | Bazel-built single-file Brave MCP bundle |
 | `config/opencode/skills/...` | `0644` | Selected skill runtime files (tests/fixtures excluded) and shared `node_modules/playwright*` |
+| `systemd/harness-nativelink.service` | `0644` | NativeLink host service unit |
 | `systemd/harness-opencode.service` | `0644` | OpenCode container systemd unit |
 | `systemd/harness-playwright.service` | `0644` | Playwright browser server systemd unit |
 | `opencode-container.tar` | `0644` | The OpenCode OCI image tarball (`harness/opencode:latest`) |
@@ -67,6 +70,8 @@ archive's sha256, and its exact file path list.
 | Plugin directory | `/var/lib/opencode/plugins` | `--plugin-dir <PATH>` |
 | Config directory | `/var/lib/opencode/config` | `--config-dir <PATH>` |
 | systemd unit directory | `/etc/systemd/system` | `--systemd-dir <PATH>` |
+| Binary install directory | `/usr/local/bin` | `--bin-dir <PATH>` |
+| NativeLink config directory | `/etc/nativelink` | `--nativelink-dir <PATH>` |
 | Encrypted credential file | `/etc/opencode/credentials/opencode.env.cred` | `--credential-file <PATH>` |
 
 Additional flags:
@@ -82,7 +87,8 @@ Additional flags:
 ## Deploy behaviour
 
 1. Creates the plugin, config, and systemd directories if needed and logs
-   their canonical paths.
+   their canonical paths. The binary and NativeLink config destination
+   directories are created when their deployment source subtrees are present.
 2. Reads `plugins/index.json` from the deployment root and verifies it:
    rejects malformed JSON, duplicate plugin names, unsafe names or relative
    paths, missing archives, archives escaping the plugin directory, sha256
@@ -93,11 +99,13 @@ Additional flags:
    the archive root, and unsupported tar entry types. The extracted file list
    must exactly match the index's `paths` list.
 4. Stages plugin files under `<plugin-dir>/<name>/`, the deployment `config/`
-   subtree under `<config-dir>/`, and the deployment `systemd/` subtree under
-   `<systemd-dir>/` (missing `config/` or `systemd/` is skipped; a non-directory
-   subtree fails). When the deployment config contains `config/opencode/`,
-   deploy also creates `<config-dir>/opencode/plugins/` as the bind-mount
-   destination for the plugin tree under the `/config` mount.
+   subtree under `<config-dir>/`, `bin/` under `<bin-dir>/`, `nativelink/`
+   under `<nativelink-dir>/`, and the deployment `systemd/` subtree under
+   `<systemd-dir>/` (missing `config/`, `bin/`, `nativelink/`, or `systemd/`
+   is skipped; a non-directory subtree fails). When the deployment config
+   contains `config/opencode/`, deploy also creates
+   `<config-dir>/opencode/plugins/` as the bind-mount destination for the
+   plugin tree under the `/config` mount.
 5. Resolves any text conflicts interactively (see below), then applies the
    staged files/symlinks, preserving file modes. Text conflicts in the systemd
    subtree follow the same merge contract.
@@ -239,7 +247,8 @@ time:
 `/bin/entrypoint serve --hostname 127.0.0.1 --port ${OPENCODE_PORT}`. It also
 supplies `PLAYWRIGHT_WS_ENDPOINT=ws://127.0.0.1:3000/`,
 `OPENCODE_DISABLE_AUTOUPDATE=1`, `OPENCODE_EXPERIMENTAL_CODE_MODE=1`, and
-`NATIVELINK_*` env, and loads encrypted credentials via
+`NATIVELINK_HOST=127.0.0.1`, `NATIVELINK_PORT=50051`,
+`NATIVELINK_SCHEME=grpc`, and loads encrypted credentials via
 `LoadCredentialEncrypted=opencode-env:/etc/opencode/credentials/opencode.env.cred`
 (`ctr run --env-file ${CREDENTIALS_DIRECTORY}/opencode-env`).
 
@@ -255,6 +264,31 @@ OpenCode feature rather than preventing startup. `/config` must be writable:
 OpenCode writes `/config/opencode/service.json` at startup, and a read-only
 `/config` fails startup with `EROFS`. Running as a non-root user would require
 chowning the rootfs and staged trees; that change is not made here.
+
+## NativeLink host service
+
+`deploy/nativelink/config.json5` configures the pinned NativeLink `v1.9.3`
+binary staged at `/usr/local/bin/nativelink`. `systemd/harness-nativelink.service`
+runs it as a host service with `ExecStart=/usr/local/bin/nativelink
+/etc/nativelink/config.json5`, `StateDirectory=nativelink`, and
+`Restart=always`; it depends on no container runtime.
+
+The service listens only on loopback: `127.0.0.1:50051` serves CAS, AC,
+execution, capabilities, and bytestream for the default and `main` instance
+names, while `127.0.0.1:50061` serves the worker API, admin, and health
+endpoints. Stores and work directories live under `/var/lib/nativelink`
+(CAS fast filesystem store capped at 20 GB, AC filesystem store capped at
+1 GB, slow CAS store no-op, work directory
+`/var/lib/nativelink/work`). `systemd/harness-opencode.service` starts after
+and wants `harness-nativelink.service` and supplies the matching
+`NATIVELINK_HOST`/`NATIVELINK_PORT`/`NATIVELINK_SCHEME` values; the
+entrypoint writes those as `--remote_cache` and `--remote_executor` in
+`/root/.bazelrc.remote`.
+
+`deploy` installs the config into `--nativelink-dir` (default
+`/etc/nativelink`) and the binary into `--bin-dir` (default
+`/usr/local/bin`), preserving the archive modes. The staged systemd unit is
+included in the same operator guidance block as the other units.
 
 ## Playwright server image contract
 
