@@ -82,7 +82,8 @@ def _parse_pin(ctx):
     return pin
 
 def _render_build_file():
-    return """load("@rules_cc//cc:cc_library.bzl", "cc_library")
+    return """load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -109,6 +110,28 @@ cc_library(
     ],
     includes = ["."],
     linkstatic = True,
+)
+
+cc_binary(
+    name = "zlib_shared",
+    srcs = glob(
+        [
+            "*.c",
+            "*.h",
+        ],
+        exclude = [
+            "BUILD.bazel",
+            "REPO.bazel",
+        ],
+    ),
+    local_defines = [
+        "_DEFAULT_SOURCE=1",
+        "_LARGEFILE64_SOURCE=1",
+    ],
+    includes = ["."],
+    linkstatic = True,
+    linkshared = True,
+    linkopts = ["-Wl,-soname,libz.so.1"],
 )
 """
 

@@ -12,7 +12,7 @@ A minimal Bazel 9 C++ project using bzlmod.
 | `plugins/` | Plugin sources, per-plugin archives, and `plugins_index` |
 | `rules/` | Repo-local Bazel rules (`deploy_binary`, `plugin_index`, `publish`, `build_info`) |
 | `skills/` | Selected OpenCode skills and their runtime packaging |
-| `systemd/` | `harness-opencode.service` and `harness-playwright.service` units |
+| `systemd/` | `harness-nativelink.service`, `harness-opencode.service`, and `harness-playwright.service` units |
 | `third_party/` | Vendored source code and third-party integration points (including pinned `brave-search-mcp`, `playwright`, `playwright-browser`, and `yt-dlp`) |
 | `tools/` | Developer scripts, plugin index, build info, and verification tooling |
 | `docs/` | Migration inventory (`opencode-config-migration.md`) and defect logs |

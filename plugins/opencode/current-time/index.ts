@@ -1,5 +1,3 @@
-import { tool, type Plugin } from "@opencode-ai/plugin"
-
 export type TimeResult = {
   iso: string
   epoch_ms: number
@@ -103,18 +101,23 @@ export function formatNow(date: Date, tz?: string): TimeResult | TimeError {
   return render(date, undefined, "local", -date.getTimezoneOffset())
 }
 
-export const CurrentTimePlugin: Plugin = async () => ({
-  tool: {
-    current_time: tool({
-      description:
-        "Return the current system date and time with timezone offset. Use this whenever you need the present moment instead of guessing.",
-      args: {},
-      async execute() {
-        const now = new Date()
-        return { title: "current_time", output: JSON.stringify(formatNow(now)) }
-      },
-    }),
+export default {
+  id: "current-time",
+  async setup(ctx) {
+    await ctx.tool.transform((editor) =>
+      editor.add({
+        name: "current_time",
+        description:
+          "Return the current system date and time with timezone offset. Use this whenever you need the present moment instead of guessing.",
+        input: {
+          type: "object",
+          properties: {},
+          additionalProperties: false,
+        },
+        async execute() {
+          return { content: JSON.stringify(formatNow(new Date())) }
+        },
+      }),
+    )
   },
-})
-
-export default CurrentTimePlugin
+}

@@ -1,0 +1,26 @@
+load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files(["extract.bzl"])
+
+go_library(
+    name = "tar_slice_lib",
+    srcs = ["main.go"],
+    importpath = "harness/tools/tar_slice",
+    visibility = ["//visibility:private"],
+)
+
+go_binary(
+    name = "tar_extract",
+    embed = [":tar_slice_lib"],
+    pure = "on",
+)
+
+go_test(
+    name = "tar_slice_test",
+    size = "small",
+    srcs = ["main_test.go"],
+    embed = [":tar_slice_lib"],
+    pure = "on",
+)

@@ -1,0 +1,16 @@
+locale vendored data
+====================
+
+This image generates its locale archive from the following Debian bookworm
+packages:
+
+  locales    2.36-9+deb12u14   Debian g/glibc     LGPL-2.1-or-later
+  libc-bin   2.36-9+deb12u14   Debian g/glibc     LGPL-2.1-or-later / GPL-2.0-or-later
+
+Source:
+  https://deb.debian.org/debian/pool/main/g/glibc/
+
+The locale source data and the localedef tool are part of the GNU C Library
+from Debian. Complete license texts are available from Debian's
+/usr/share/common-licenses and the upstream GNU projects. This NOTICE is a
+provenance record, not legal advice.

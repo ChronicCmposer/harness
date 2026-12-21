@@ -127,6 +127,8 @@ func assertImageEnv(t *testing.T, imageDir string) {
 	}
 
 	want := map[string]string{
+		"LANG":            "en_US.UTF-8",
+		"LC_ALL":          "en_US.UTF-8",
 		"PATH":            "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
 		"XDG_DATA_HOME":   "/data",
 		"XDG_STATE_HOME":  "/state",

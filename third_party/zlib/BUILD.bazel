@@ -1,3 +1,5 @@
+load(":zlib-shared.bzl", "zlib_shared")
+
 package(default_visibility = ["//third_party:__pkg__"])
 
 exports_files(
@@ -11,6 +13,12 @@ exports_files(
 alias(
     name = "zlib",
     actual = "@zlib//:zlib",
+    visibility = ["//visibility:public"],
+)
+
+zlib_shared(
+    name = "shared",
+    shared = "@zlib//:zlib_shared",
     visibility = ["//visibility:public"],
 )
 

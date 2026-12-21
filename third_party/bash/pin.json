@@ -7,6 +7,7 @@
   "asset": "bash-5.3.tar.gz",
   "source_only": true,
   "strip_prefix": "bash-5.3",
+  "patch_format": "unified-diff",
   "patches": [
     {
       "asset": "bash53-001",

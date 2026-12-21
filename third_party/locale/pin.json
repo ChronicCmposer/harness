@@ -1,0 +1,21 @@
+{
+  "name": "locale",
+  "version": "2.36-9+deb12u14",
+  "upstream": "https://deb.debian.org/debian/pool/main/g/glibc/locales_2.36-9+deb12u14_all.deb",
+  "sha256": "00c6e3d9456411ac78b199b577f25231be80186796ebdff65089240154ebbcb0",
+  "owner_repo": "debian/glibc",
+  "asset": "locales_2.36-9+deb12u14_all.deb",
+  "binary_sha256": "00c6e3d9456411ac78b199b577f25231be80186796ebdff65089240154ebbcb0",
+  "files": [
+    {
+      "url": "https://deb.debian.org/debian/pool/main/g/glibc/locales_2.36-9+deb12u14_all.deb",
+      "sha256": "00c6e3d9456411ac78b199b577f25231be80186796ebdff65089240154ebbcb0",
+      "dest": "locales.deb"
+    },
+    {
+      "url": "https://deb.debian.org/debian/pool/main/g/glibc/libc-bin_2.36-9+deb12u14_arm64.deb",
+      "sha256": "65166ea54c05213c4f48d889138179f1b7345edd05031a9af276aa5fb4a45c05",
+      "dest": "libc-bin.deb"
+    }
+  ]
+}
