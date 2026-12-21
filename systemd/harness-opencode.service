@@ -42,6 +42,7 @@ ExecStart=/usr/bin/ctr run --rm --net-host \
   --mount type=bind,src=/var/lib/opencode/data,dst=/data,options=rbind \
   --mount type=bind,src=/var/lib/opencode/state,dst=/state,options=rbind \
   --mount type=bind,src=/var/lib/opencode/cache,dst=/cache,options=rbind \
+  --mount type=bind,src=/media/psf/Home/Downloads,dst=/root/Downloads,options=rbind,rw \
   ${OPENCODE_IMAGE} harness-opencode \
   /bin/entrypoint serve --hostname 127.0.0.1 --port ${OPENCODE_PORT}
 Restart=always
