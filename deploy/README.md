@@ -101,16 +101,21 @@ Additional flags:
 5. Resolves any text conflicts interactively (see below), then applies the
    staged files/symlinks, preserving file modes. Text conflicts in the systemd
    subtree follow the same merge contract.
-6. Runs registered deploy checks after staging: `brave-search` (`BRAVE_API_KEY`
-   set and non-empty), `containerd` (>= 2.1.9 and working `ctr`), and
-   `playwright` (`ctr images ls -q` contains `harness/opencode:latest` and
-   `harness/playwright:latest`, then a bounded headless Chromium smoke test in
-   the Playwright image prints `PLAYWRIGHT_SMOKE_OK`). Any failed check fails the
-   run. Missing tags report the exact `ctr images import
-   opencode-container.tar` / `ctr images import playwright-container.tar`
-   remediation; a browser smoke failure is reported distinctly with the
-   Playwright import remediation.
-7. Creates the encrypted deploy credential file at `--credential-file` from
+6. Imports the deployment container image archives (the registered `images`
+   check, which runs before `playwright`): validates that
+   `opencode-container.tar` and `playwright-container.tar` are regular files
+   in the deployment root, then sequentially runs `ctr images import <archive>`
+   for each.
+7. Runs the remaining registered deploy checks after staging: `brave-search`
+   (`BRAVE_API_KEY` set and non-empty), `containerd` (>= 2.1.9 and working
+   `ctr`), and `playwright` (post-import verification: `ctr images ls -q`
+   contains `harness/opencode:latest` and `harness/playwright:latest`, then a
+   bounded headless Chromium smoke test in the Playwright image prints
+   `PLAYWRIGHT_SMOKE_OK`). Any failed check fails the run. Missing tags after
+   import are reported distinctly with instructions to verify with
+   `ctr images ls -q` and inspect the `images` check output/errors; a browser
+   smoke failure is reported separately and does not imply a missing image.
+8. Creates the encrypted deploy credential file at `--credential-file` from
    `BRAVE_API_KEY` (required) and optional `OPENCODE_API_KEY` in the deploy
    environment: writes a private temporary plaintext env file, runs
    `systemd-creds encrypt --with-key=host --name=opencode-env INPUT OUTPUT`,
@@ -118,7 +123,7 @@ Additional flags:
    and file to `0600` (root-owned when run as root). Secret values are never
    logged or written into `config/` or the archive. Failure to find or run
    `systemd-creds` fails the run with remediation (`--systemd-creds <PATH>`).
-8. Prints operator guidance for the staged systemd units (`systemctl
+9. Prints operator guidance for the staged systemd units (`systemctl
    daemon-reload` and `systemctl enable --now <unit>` for each staged unit).
    `deploy` never invokes `systemctl`.
 
@@ -267,10 +272,12 @@ Image entrypoint:
 `PLAYWRIGHT_WS_ENDPOINT=ws://127.0.0.1:3000/`; browser skill scripts read only
 that variable and use `chromium.connect(endpoint)` when it is set.
 
-Deploy preflight for this split requires both `harness/opencode:latest` and
-`harness/playwright:latest` to be present in `ctr images ls -q`, then runs a
-bounded one-shot headless Chromium smoke test inside the Playwright image and
-requires `PLAYWRIGHT_SMOKE_OK`. Missing tags report exact `ctr images import
-opencode-container.tar` / `ctr images import playwright-container.tar`
-remediation; a browser smoke failure or timeout is reported separately with
-the Playwright import remediation.
+Deploy imports both `opencode-container.tar` and `playwright-container.tar`
+(in the `images` check) before the Playwright check runs. The `playwright`
+check then verifies post-import that both `harness/opencode:latest` and
+`harness/playwright:latest` are present in `ctr images ls -q`, runs a bounded
+one-shot headless Chromium smoke test inside the Playwright image, and requires
+`PLAYWRIGHT_SMOKE_OK`. Missing tags after import are reported distinctly with
+instructions to verify with `ctr images ls -q` and inspect the `images` check
+output/errors; a browser smoke failure or timeout is reported separately and
+does not imply a missing image.

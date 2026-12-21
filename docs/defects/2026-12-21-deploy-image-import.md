@@ -1,0 +1,75 @@
+# Harness deploy image-import defect log
+
+Date: 2026-12-21
+Repository: `/var/lib/opencode/dev/harness` (branch `main`, Bazel 9.3.3, bzlmod-only, linux/aarch64)
+Scope: Phases 01–04 of the Harness deploy image-import plan. Phase 01 extracts
+the shared bounded process runner from `deploy/playwright_check.rs` into
+`deploy/process.rs` with no behavior change.
+
+## Phase 01 review findings
+
+| ID | severity | category | status | evidence | description | resolution/next step |
+| --- | --- | --- | --- | --- | --- | --- |
+| — | — | — | — | — | No defects found in Phase 01 scope. | No action required. |
+
+No defects were found in Phase 01 scope. Checked: `deploy/process.rs` contains
+`RunOutput`, `success`, `status_suffix`, `describe_streams`, `run_bounded`,
+process-group termination, stdout/stderr readers, the 1 MiB `MAX_CAPTURE_BYTES`
+cap, the 2-second `READER_GRACE`, and timeout handling exactly as previously in
+`deploy/playwright_check.rs`; no duplicate runner implementation remains in
+`deploy/playwright_check.rs`; `drains_large_output_and_kills_surviving_descendants`
+moved to `deploy/process.rs` while `Preflight`-specific tests stayed in place;
+`process.rs` is listed in both `deploy_binary.srcs` and `deploy_test.srcs` and
+declared in `deploy/tests.rs`; `bazel test //deploy:deploy_test
+--nocache_test_results`, `bazel build //deploy:deploy`, and `git diff --check`
+all pass; no Starlark comments, new `.sh` scripts, or secrets were introduced.
+
+## Phase 02 review findings
+
+| ID | severity | category | status | evidence | description | resolution/next step |
+| --- | --- | --- | --- | --- | --- | --- |
+| P02-01 | low | build hygiene | fixed | `bazel build //deploy:deploy` warned `unused import: Path` at `deploy/playwright_check.rs:3` | Phase 01 left `std::path::Path` imported in the binary target where only tests use it. | Scoped the import to `PathBuf` in the module and added `use std::path::Path` in the test module; warning-free rebuild passes. |
+
+Phase 02 checked `deploy/image_import.rs` boundary validation (both archives
+validated before any `ctr` spawn), error-path clarity (archive path, command,
+status, trimmed captured streams, spawn/timeout reasons), bounded 600-second
+per-archive timeout through `deploy/process.rs::run_bounded`, deterministic
+shim-based tests covering success order, missing/non-file archive, non-zero
+exit, missing executable, and timeout, and module wiring in
+`deploy_binary.srcs`, `deploy_test.srcs`, and `deploy/tests.rs`. No other
+defects found.
+
+## Phase 03 review findings
+
+| ID | severity | category | status | evidence | description | resolution/next step |
+| --- | --- | --- | --- | --- | --- | --- |
+| — | — | — | — | — | No defects found in Phase 03 scope. | No action required. |
+
+No defects were found in Phase 03 scope. Checked consistency between
+`deploy/playwright_check.rs` remediation messages, its message assertions, and
+the `deploy/README.md` / `docs/opencode-config-migration.md` descriptions:
+missing-tag errors now state that deploy imports `opencode-container.tar` and
+`playwright-container.tar` before `playwright` runs and direct the operator to
+`ctr images ls -q` plus the `images` check output/errors; browser smoke
+failure/timeout messages remain distinct and no longer recommend manual
+`ctr images import`; no stale operator-import instruction remains in the files
+in scope; README steps are numbered 1–9; no Starlark comments, new `.sh`
+scripts, or secrets were introduced. `bazel test //deploy:deploy_test
+//tools/lint/starlark:no_comments //tools/lint:no_sh --nocache_test_results`
+and `git diff --check` pass.
+
+## Phase 04 review findings
+
+| ID | severity | category | status | evidence | description | resolution/next step |
+| --- | --- | --- | --- | --- | --- | --- |
+| P04-01 | medium | test fixture | fixed | `bazel test //core:opencode_mount_test --nocache_test_results` failed: `check images: missing container image archive: .../deployment/opencode-container.tar`, `1 deploy check(s) failed`, `deploy failed while staging mounted plugins/config` | The new `images` check validates both deployment image archives before invoking `ctr`, but the `opencode_mount_test` deployment fixture staged no `opencode-container.tar` or `playwright-container.tar`; the integration test therefore failed once the check was registered. | Added placeholder `opencode-container.tar` and `playwright-container.tar` files to the test deployment fixture in `core/opencode_mount_test.go`; the existing `ctr` shim handles `images` and the test passes again. Reran the full Phase 04 targeted suite: all 5 targets pass. |
+
+Phase 04 checked the full Phase 01–03 diff plus the fixture fix: targeted
+suite (`//deploy:deploy_test`, `//core:opencode_mount_test`,
+`//core:opencode_image_test`, `//tools/lint/starlark:no_comments`,
+`//tools/lint:no_sh`) all pass; both deployment archives build; the OpenCode
+archive contains `deploy`, `opencode-container.tar`, and
+`playwright-container.tar` with the extracted `deploy` byte-identical to
+`bazel-bin/deploy/deploy` and `deploy --help` working; `git diff --check` is
+clean; no new repository `.sh` scripts, no Starlark `#` comments, and no
+secrets in the diff. No other defects found.

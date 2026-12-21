@@ -231,7 +231,8 @@ stop/disable the old unit before enabling the Harness units.
 | --- | --- | --- |
 | `brave-search` | `BRAVE_API_KEY` is set and non-empty in the deploy environment | Reports `BRAVE_API_KEY is not set` |
 | `containerd` | `containerd --version` >= `2.1.9` and `ctr --version` produces output | Reports detected/required version or missing binary |
-| `playwright` | `ctr images ls -q` contains `harness/opencode:latest` and `harness/playwright:latest`; then a bounded `ctr run --rm --net-host harness/playwright:latest <unique-name> /bin/bun -e <chromium smoke>` succeeds and prints `PLAYWRIGHT_SMOKE_OK` | Missing tags fail distinctly with exact `ctr images import opencode-container.tar` / `ctr images import playwright-container.tar` commands; a failed/timed-out browser smoke test reports the smoke failure separately and recommends `ctr images import playwright-container.tar`. Image-list timeout 30s; smoke timeout 120s |
+| `images` | `opencode-container.tar` and `playwright-container.tar` are regular files in the deployment root; then sequential `ctr images import <archive>` (600s per-archive timeout) | Reports missing/non-file archive, archive path, command, exit status, and captured stdout/stderr (or spawn/timeout reason) |
+| `playwright` | Post-import verification: `ctr images ls -q` contains `harness/opencode:latest` and `harness/playwright:latest`; then a bounded `ctr run --rm --net-host harness/playwright:latest <unique-name> /bin/bun -e <chromium smoke>` succeeds and prints `PLAYWRIGHT_SMOKE_OK` | Missing tags after import fail distinctly with instructions to verify with `ctr images ls -q` and inspect the `images` check output/errors; a failed/timed-out browser smoke test reports the smoke failure separately and does not imply a missing image. Image-list timeout 30s; smoke timeout 120s |
 
 ## Verification commands
 
@@ -261,8 +262,9 @@ git diff --check
   `harness/playwright:latest`.
 - Deploy preflight needs a real containerd/`ctr` on the host for the image
   checks and smoke test; unit tests use fake shims and never require real
-  containerd. `ctr images import` is an operator step after extracting the
-  deployment archive.
+  containerd. Deploy imports `opencode-container.tar` and
+  `playwright-container.tar` itself in the `images` check before the
+  `playwright` check runs.
 - Real host preflight/startup, host `opencode.db`/auth seeding, and the final
   release commit/tag/push/publish belong to the operator/final phase; this
   document and the repository do not run them.

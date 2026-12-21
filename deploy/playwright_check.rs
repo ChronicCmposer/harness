@@ -1,10 +1,7 @@
+use crate::process::{describe_streams, run_bounded, status_suffix};
 use deploy_api::{register_check, DeployContext, Logger};
-use std::io::Read;
-use std::os::unix::process::CommandExt;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
-use std::time::{Duration, Instant};
+use std::path::PathBuf;
+use std::time::Duration;
 
 pub const OPENCODE_IMAGE: &str = "harness/opencode:latest";
 pub const PLAYWRIGHT_IMAGE: &str = "harness/playwright:latest";
@@ -83,15 +80,15 @@ impl Preflight {
         let result = run_bounded(&self.ctr, &args, self.smoke_timeout).map_err(|error| {
             format!(
                 "Playwright browser smoke test failed to run: {error}; \
-                 Re-import the image with `ctr images import playwright-container.tar`, \
-                 verify with `ctr images ls -q`, and retry"
+                 the required image tags were present after deploy image import. \
+                 Verify with `ctr images ls -q`, inspect the `images` check output/errors, and retry"
             )
         })?;
         if !result.success() {
             return Err(format!(
                 "Playwright browser smoke test failed{}: {}; \
                  the loaded `{PLAYWRIGHT_IMAGE}` image could not launch a headless Chromium page. \
-                 Re-import the image with `ctr images import playwright-container.tar` and retry",
+                 Verify the imported image with `ctr images ls -q`, inspect the `images` check output/errors, and retry",
                 status_suffix(result.code),
                 describe_streams(&result)
             ));
@@ -100,7 +97,7 @@ impl Preflight {
             return Err(format!(
                 "Playwright browser smoke test did not report PLAYWRIGHT_SMOKE_OK: {}; \
                  the loaded `{PLAYWRIGHT_IMAGE}` image did not complete the headless browser check. \
-                 Re-import the image with `ctr images import playwright-container.tar` and retry",
+                 Verify the imported image with `ctr images ls -q`, inspect the `images` check output/errors, and retry",
                 describe_streams(&result)
             ));
         }
@@ -126,23 +123,12 @@ pub fn missing_images(present: &[String]) -> Vec<&'static str> {
 }
 
 pub fn missing_images_message(missing: &[&str]) -> String {
-    let mut message = format!(
-        "missing required container image tag(s): {}; import the deployment archives before running deploy",
+    format!(
+        "missing required container image tag(s) after deploy image import: {}; \
+         deploy imports `opencode-container.tar` and `playwright-container.tar` before `playwright` runs. \
+         Verify with `ctr images ls -q` and inspect the `images` check output/errors for import failures",
         missing.join(", ")
-    );
-    if missing.contains(&OPENCODE_IMAGE) {
-        message.push_str(": `ctr images import opencode-container.tar`");
-    }
-    if missing.contains(&PLAYWRIGHT_IMAGE) {
-        if missing.contains(&OPENCODE_IMAGE) {
-            message.push(',');
-        } else {
-            message.push(':');
-        }
-        message.push_str(" `ctr images import playwright-container.tar`");
-    }
-    message.push_str("; verify with `ctr images ls -q`");
-    message
+    )
 }
 
 pub fn smoke_container_name() -> String {
@@ -165,134 +151,6 @@ pub fn smoke_arguments(container_name: &str) -> Vec<String> {
     ]
 }
 
-struct RunOutput {
-    code: Option<i32>,
-    stdout: String,
-    stderr: String,
-}
-
-impl RunOutput {
-    fn success(&self) -> bool {
-        self.code == Some(0)
-    }
-}
-
-fn status_suffix(code: Option<i32>) -> String {
-    match code {
-        Some(code) => format!(" with exit status {code}"),
-        None => " with a signal".to_string(),
-    }
-}
-
-fn describe_streams(output: &RunOutput) -> String {
-    let stderr = output.stderr.trim();
-    let stdout = output.stdout.trim();
-    match (stderr.is_empty(), stdout.is_empty()) {
-        (false, false) => format!("stderr: {stderr}; stdout: {stdout}"),
-        (false, true) => format!("stderr: {stderr}"),
-        (true, false) => format!("stdout: {stdout}"),
-        (true, true) => "no output".to_string(),
-    }
-}
-
-const MAX_CAPTURE_BYTES: usize = 1024 * 1024;
-const READER_GRACE: Duration = Duration::from_secs(2);
-
-fn terminate_process_group(pid: u32) {
-    // SAFETY: kill(2) with a negative pid targets the process group created by
-    // process_group(0) for this child; the value comes from Child::id().
-    unsafe {
-        libc::kill(-(pid as libc::pid_t), libc::SIGKILL);
-    }
-}
-
-fn start_reader<R: Read + Send + 'static>(mut reader: R) -> Receiver<Vec<u8>> {
-    let (sender, receiver) = mpsc::channel();
-    std::thread::spawn(move || {
-        let mut captured = Vec::new();
-        let mut buffer = [0u8; 8192];
-        loop {
-            match reader.read(&mut buffer) {
-                Ok(0) => break,
-                Ok(read) => {
-                    let remaining = MAX_CAPTURE_BYTES.saturating_sub(captured.len());
-                    captured.extend_from_slice(&buffer[..read.min(remaining)]);
-                }
-                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
-                Err(_) => break,
-            }
-        }
-        let _ = sender.send(captured);
-    });
-    receiver
-}
-
-fn collect_captured(receiver: &Receiver<Vec<u8>>) -> Vec<u8> {
-    match receiver.recv_timeout(READER_GRACE) {
-        Ok(bytes) => bytes,
-        Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => Vec::new(),
-    }
-}
-
-fn run_bounded(program: &Path, args: &[String], timeout: Duration) -> Result<RunOutput, String> {
-    let mut command = Command::new(program);
-    command
-        .args(args)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .process_group(0);
-    let mut child = command
-        .spawn()
-        .map_err(|error| format!("spawn {}: {error}", program.display()))?;
-    let pid = child.id();
-    let stdout = child.stdout.take();
-    let stderr = child.stderr.take();
-    let (stdout, stderr) = match (stdout, stderr) {
-        (Some(stdout), Some(stderr)) => (stdout, stderr),
-        _ => {
-            terminate_process_group(pid);
-            let _ = child.wait();
-            return Err(format!("capture output of {}", program.display()));
-        }
-    };
-    let stdout_rx = start_reader(stdout);
-    let stderr_rx = start_reader(stderr);
-
-    let deadline = Instant::now() + timeout;
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) => {
-                if Instant::now() >= deadline {
-                    terminate_process_group(pid);
-                    let _ = child.wait();
-                    return Err(format!(
-                        "timed out after {} second(s)",
-                        timeout.as_secs()
-                    ));
-                }
-                std::thread::sleep(Duration::from_millis(50));
-            }
-            Err(error) => {
-                terminate_process_group(pid);
-                let _ = child.wait();
-                return Err(format!("wait for {}: {error}", program.display()));
-            }
-        }
-    };
-    // Reap any descendants that inherited the capture pipes and outlived the
-    // direct child; otherwise a reader could stay blocked past the timeout.
-    terminate_process_group(pid);
-    let stdout = collect_captured(&stdout_rx);
-    let stderr = collect_captured(&stderr_rx);
-    Ok(RunOutput {
-        code: status.code(),
-        stdout: String::from_utf8_lossy(&stdout).into_owned(),
-        stderr: String::from_utf8_lossy(&stderr).into_owned(),
-    })
-}
-
 pub fn check_playwright(_context: &DeployContext, _logger: &Logger) -> Result<(), String> {
     Preflight::new("ctr").run()
 }
@@ -303,6 +161,7 @@ register_check!("playwright", check_playwright);
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+    use std::path::Path;
     use std::sync::atomic::{AtomicU64, Ordering};
 
     fn temp_dir(label: &str) -> PathBuf {
@@ -351,8 +210,10 @@ mod tests {
         let missing_message = missing_images_message(&[PLAYWRIGHT_IMAGE]);
         assert!(missing_message.contains("missing required container image tag(s)"));
         assert!(missing_message.contains(PLAYWRIGHT_IMAGE));
-        assert!(missing_message.contains("ctr images import playwright-container.tar"));
+        assert!(missing_message.contains("after deploy image import"));
+        assert!(missing_message.contains("`images` check output/errors"));
         assert!(missing_message.contains("ctr images ls -q"));
+        assert!(!missing_message.contains("ctr images import"));
     }
 
     #[test]
@@ -428,7 +289,10 @@ mod tests {
         let error = preflight(&shim).run().unwrap_err();
         assert!(error.contains("missing required container image tag(s)"), "{error}");
         assert!(error.contains(PLAYWRIGHT_IMAGE), "{error}");
-        assert!(error.contains("ctr images import playwright-container.tar"), "{error}");
+        assert!(error.contains("after deploy image import"), "{error}");
+        assert!(error.contains("`images` check output/errors"), "{error}");
+        assert!(error.contains("ctr images ls -q"), "{error}");
+        assert!(!error.contains("ctr images import"), "{error}");
         assert!(!error.contains("smoke test failed"), "{error}");
         assert!(!run_marker.exists(), "smoke test ran despite missing image tag");
         let _ = std::fs::remove_dir_all(&dir);
@@ -451,7 +315,9 @@ mod tests {
         assert!(error.contains("Playwright browser smoke test failed"), "{error}");
         assert!(error.contains("exit status 7"), "{error}");
         assert!(error.contains("chromium launch exploded"), "{error}");
-        assert!(error.contains("ctr images import playwright-container.tar"), "{error}");
+        assert!(error.contains("`images` check output/errors"), "{error}");
+        assert!(error.contains("ctr images ls -q"), "{error}");
+        assert!(!error.contains("ctr images import"), "{error}");
         assert!(!error.contains("missing required container image tag"), "{error}");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -488,41 +354,9 @@ mod tests {
         let error = timed.run().unwrap_err();
         assert!(error.contains("Playwright browser smoke test failed"), "{error}");
         assert!(error.contains("timed out"), "{error}");
-        assert!(
-            error.contains("ctr images import playwright-container.tar"),
-            "{error}"
-        );
+        assert!(error.contains("`images` check output/errors"), "{error}");
+        assert!(!error.contains("ctr images import"), "{error}");
         let _ = std::fs::remove_dir_all(&timeout_dir);
-    }
-
-    #[test]
-    fn drains_large_output_and_kills_surviving_descendants() {
-        let dir = temp_dir("largeoutput");
-        let shim = write_shim(
-            &dir,
-            "#!/bin/sh\n\
-             if [ \"$1\" = images ]; then\n\
-               printf 'harness/opencode:latest\\nharness/playwright:latest\\n'\n\
-               exit 0\n\
-             fi\n\
-             i=0\n\
-             while [ \"$i\" -lt 4000 ]; do\n\
-               printf 'stdout-line-%06d-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX\\n' \"$i\"\n\
-               printf 'stderr-line-%06d-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX\\n' \"$i\" >&2\n\
-               i=$((i + 1))\n\
-             done\n\
-             sleep 30 &\n\
-             printf 'PLAYWRIGHT_SMOKE_OK\\n'\n\
-             exit 0\n",
-        );
-        let start = Instant::now();
-        let output = run_bounded(&shim, &["run".to_string()], Duration::from_secs(5)).unwrap();
-        assert!(output.success(), "stderr: {}", output.stderr);
-        assert!(output.stdout.contains("PLAYWRIGHT_SMOKE_OK"));
-        assert!(output.stdout.len() > 100_000);
-        assert!(output.stderr.len() > 100_000);
-        assert!(start.elapsed() < Duration::from_secs(5));
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

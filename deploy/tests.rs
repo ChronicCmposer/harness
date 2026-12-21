@@ -6,6 +6,8 @@ pub mod cli;
 pub mod containerd_check;
 #[path = "credentials.rs"]
 pub mod credentials;
+#[path = "image_import.rs"]
+pub mod image_import;
 #[path = "index.rs"]
 pub mod index;
 #[path = "logging.rs"]
@@ -16,6 +18,8 @@ pub mod merge;
 pub mod pipeline;
 #[path = "playwright_check.rs"]
 pub mod playwright_check;
+#[path = "process.rs"]
+pub mod process;
 #[path = "sha256.rs"]
 pub mod sha256;
 #[path = "staging.rs"]

@@ -124,6 +124,11 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	copyTestFile(t, braveIndex, filepath.Join(deploymentRoot, "config", "opencode", "mcp", "brave-search", "index.js"))
 	copyTestFile(t, playwrightUnit, filepath.Join(deploymentRoot, "systemd", "harness-playwright.service"))
 	copyTestFile(t, opencodeUnit, filepath.Join(deploymentRoot, "systemd", "harness-opencode.service"))
+	for _, archive := range []string{"opencode-container.tar", "playwright-container.tar"} {
+		if err := os.WriteFile(filepath.Join(deploymentRoot, archive), []byte("placeholder-image-archive"), 0o644); err != nil {
+			t.Fatalf("write deployment image archive %s: %v", archive, err)
+		}
+	}
 
 	shimDir := filepath.Join(hostRoot, "bin")
 	writeExecutable(t, filepath.Join(shimDir, "containerd"),
