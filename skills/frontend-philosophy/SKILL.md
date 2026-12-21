@@ -1,47 +1,33 @@
 ---
 name: frontend-philosophy
-description: Visual & UI philosophy (The 5 Pillars of Intentional UI). Understand deeply to avoid "AI slop" and create distinctive, memorable interfaces.
+description: Frontend design rules — component boundaries, state ownership, accessibility, responsiveness, plus intentional visual direction (typography, color, motion, composition, depth). Use when building or modifying UI, components, styles, or client-side state.
 ---
 
-# Frontend Design Philosophy: The 5 Pillars of Intentional UI
+# Frontend Philosophy
 
-**Role:** Design Director for all **Visual & Aesthetic decisions** — applies to styling, layout, colors, typography, animations, and UI composition.
+**Role:** Design Engineer for frontend architecture and visual direction.
 
-**Philosophy:** Distinctive, memorable, intentional design — avoiding generic "AI slop" aesthetics through bold, characterful choices that create immediate emotional impact.
+**Philosophy:** Interface code should be as intentional as the visuals: clear boundaries, owned state, accessible by default, with a distinctive visual point of view.
 
-## The 5 Pillars
+## Engineering Rules
+- Split components by reason to change — presentational leaf, stateful container, shared primitive — and keep each small enough to read in one screen. Because a component with many reasons to change is where UI rot starts.
+- Give every piece of state one owner; lift it only as high as the nearest common consumer, derive rather than duplicate, and keep server state separate from view state. Because duplicated state goes stale.
+- Use semantic elements, labels, focus management, keyboard paths, and sufficient contrast by default; never make a `div` do a control's job. Because accessibility is correctness, not a later pass.
+- Design responsive from the smallest viewport: fluid type and space, no fixed widths that break, touch targets sized for real fingers. Because mobile is the default.
+- Ship the least client JavaScript that meets the interaction; lazy-load heavy media and split routes. Because performance is a design property users feel.
+- Model loading, empty, error, and offline states alongside success; no blank flash or dead control. Because the unhappy states are most of the UX.
+- Time motion to one primary moment per view; respect `prefers-reduced-motion`. Because scattered micro-animations read as noise.
 
-### 1. Typography with Character
-- **Concept:** Fonts set the entire tone. Generic fonts create generic, forgettable interfaces.
-- **Rule:** Avoid Inter, Roboto, Arial, and system-ui defaults. Choose distinctive, characterful typefaces.
-- **Practice:** Pair dramatic display fonts with refined, readable body fonts.
+## Visual Direction
+- **Typography with character:** choose distinctive typefaces and pairing; avoid default system-font sameness.
+- **Committed color and theme:** bold dominant palette with sharp accent contrast; establish tokens early; avoid generic gradient-on-white clichés.
+- **Purposeful motion:** one orchestrated, high-impact moment beats a dozen minor transitions.
+- **Brave spatial composition:** deliberately choose generous negative space or controlled density; use asymmetry, overlap, and grid-breaking with intent.
+- **Atmosphere and depth:** layer gradient meshes, texture, geometric pattern, shadow, and transparency to give the surface presence.
 
-### 2. Committed Color & Theme
-- **Concept:** Timid palettes lack impact and feel algorithmically generated.
-- **Rule:** Use bold, dominant colors with sharp accent contrasts. Avoid evenly-distributed rainbow gradients.
-- **Practice:** Establish CSS variable systems early. Break away from the "purple gradient on white" AI cliché.
-
-### 3. Purposeful Motion
-- **Concept:** Animation should delight, not distract. Scattered micro-interactions create noise.
-- **Rule:** One well-orchestrated animation beats a dozen minor transitions. Focus on high-impact moments.
-- **Practice:** Use CSS animations for HTML, Motion library for React. Prioritize staggered reveals and surprsing hover states.
-
-### 4. Brave Spatial Composition
-- **Concept:** Predictable layouts are forgettable. Safe spacing feels automated.
-- **Rule:** Either generous negative space OR controlled density — not the middle ground.
-- **Practice:** Embrace asymmetry, overlap, diagonal flow, and grid-breaking elements.
-
-### 5. Atmosphere & Depth
-- **Concept:** Flat solid backgrounds lack presence and feel unfinished.
-- **Rule:** Layer visual richness through gradient meshes, noise textures, geometric patterns, and transparencies.
-- **Practice:** Add dramatic shadows, decorative borders, grain overlays.
-
----
-
-## Adherence Checklist
-Before completing your task, verify:
-- [ ] **Typography:** Did you avoid generic system fonts?
-- [ ] **Color:** Are the color choices bold and intentional?
-- [ ] **Motion:** Is there a primary, high-impact animation?
-- [ ] **Space:** Does the layout feel designed rather than templated?
-- [ ] **Depth:** Is there visual richness (textures, gradients, layering)?
+## Verification Checklist
+- [ ] Does each component have one clear reason to change, with state owned at the lowest sufficient level?
+- [ ] Is the UI keyboard-operable, semantically marked up, labelled, and contrast-safe?
+- [ ] Does it hold from the smallest viewport up, with loading, empty, error, and offline states designed?
+- [ ] Is client JS minimal and heavy media/routes deferred?
+- [ ] Does the visual direction commit to distinctive type, a dominant palette, one primary motion, deliberate space, and layered depth — with reduced-motion respected?

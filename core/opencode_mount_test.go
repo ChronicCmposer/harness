@@ -24,15 +24,20 @@ import (
 var ortRe = regexp.MustCompile(`ORT_OK inputs=input_ids`)
 
 var selectedSkills = []string{
+	"api-contracts-philosophy",
 	"ascii-concept-maps",
 	"code-philosophy",
 	"code-review",
+	"concurrency-philosophy",
+	"data-schema-philosophy",
 	"dnn-latest",
 	"engineering-blog-trends",
 	"frontend-philosophy",
 	"grilling",
+	"internal-logic-philosophy",
 	"plan-protocol",
 	"save-youtube-playlist",
+	"testing-philosophy",
 	"video-search",
 }
 
@@ -409,7 +414,7 @@ const expected = [
   "/usr/bin/python3",
   "/usr/bin/yt-dlp",
 ];
-for (const skill of ["ascii-concept-maps","code-philosophy","code-review","dnn-latest","engineering-blog-trends","frontend-philosophy","grilling","plan-protocol","save-youtube-playlist","video-search"]) {
+for (const skill of ["api-contracts-philosophy","ascii-concept-maps","code-philosophy","code-review","concurrency-philosophy","data-schema-philosophy","dnn-latest","engineering-blog-trends","frontend-philosophy","grilling","internal-logic-philosophy","plan-protocol","save-youtube-playlist","testing-philosophy","video-search"]) {
   expected.push("/config/opencode/skills/" + skill + "/SKILL.md");
 }
 const absent = [

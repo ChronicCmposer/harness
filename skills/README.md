@@ -5,9 +5,14 @@ Selected OpenCode skills migrated from the global profile into repository
 
 ## Included skills
 
-`ascii-concept-maps`, `dnn-latest`, `engineering-blog-trends`, `grilling`,
-`save-youtube-playlist`, `video-search`, `code-philosophy`, `code-review`,
-`frontend-philosophy`, `plan-protocol`.
+`api-contracts-philosophy`, `ascii-concept-maps`, `code-philosophy` (core),
+`code-review`, `concurrency-philosophy`, `data-schema-philosophy`, `dnn-latest`,
+`engineering-blog-trends`, `frontend-philosophy`, `grilling`,
+`internal-logic-philosophy`, `plan-protocol`, `save-youtube-playlist`,
+`testing-philosophy`, `video-search`.
+
+`code-philosophy/design-doc-template.md` is an optional template projects may
+copy; it is not a skill.
 
 Other skills (`prune-opencode-db`, `bazel-agents`, `parallel-inbox`,
 `stackctl-logs` are global skills; `plan-review` is a profile skill) and

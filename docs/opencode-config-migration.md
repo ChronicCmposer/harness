@@ -23,7 +23,7 @@ this repository.
 | Assistant Agent | `agents/assistant.md`: V1 frontmatter with `permission` map, `color`, `temperature`, `top_p`, `reasoningEffort`; permissive general-purpose body; also `agents/build.md` and `agents/plan.md` |
 | Commands | `command/`: `enumerate.md`, `expand.md`, `grill-me.md`, `parallel-implement.md`, `parallel.md` |
 | Skills | `skill/`: `ascii-concept-maps`, `bazel-agents`, `dnn-latest`, `engineering-blog-trends`, `grilling`, `parallel-inbox`, `prune-opencode-db`, `save-youtube-playlist`, `stackctl-logs`, `video-search` |
-| Profile skills | `profiles/ws/skills/`: `code-philosophy`, `code-review`, `frontend-philosophy`, `plan-protocol`, `plan-review` |
+| Profile skills | `profiles/ws/skills/`: `api-contracts-philosophy`, `code-philosophy`, `code-review`, `concurrency-philosophy`, `data-schema-philosophy`, `frontend-philosophy`, `internal-logic-philosophy`, `plan-protocol`, `plan-review`, `testing-philosophy` |
 | Permissions | allow external directories/doom loop; deny `question`, `compress`, and `read` of `*.env` / `*.env.*` |
 | LSPs | `gopls`, `clangd` (host wrapper under `bin/clangd-wrapper`), `armls`, `pyright`, `bash`, `fish`, `typescript` |
 | Providers | `llm` (OpenAI-compatible, host-only base URL, three models), `local` (OpenAI-compatible, host-only base URL, one model), `opencode-go` (`deepseek-v4.1-flash` limits) |
@@ -38,7 +38,7 @@ this repository.
 | --- | --- | --- |
 | Assistant Agent | Migrated only `agents/assistant.md` to native V2 frontmatter; body preserved | The deployment needs the permissive general-purpose assistant; `build.md` and `plan.md` are not part of the container contract |
 | Commands | Omitted all commands (`enumerate`, `expand`, `grill-me`, `parallel-implement`, `parallel`) | No commands were selected for the container; the deployment exposes the Assistant Agent directly |
-| Selected skills | Migrated exactly ten skills: `ascii-concept-maps`, `code-philosophy`, `code-review`, `dnn-latest`, `engineering-blog-trends`, `frontend-philosophy`, `grilling`, `plan-protocol`, `save-youtube-playlist`, `video-search` | Settled selection covering the Assistant's research, planning, review, and media workflows |
+| Selected skills | Migrated fifteen skills: `api-contracts-philosophy`, `ascii-concept-maps`, `code-philosophy`, `code-review`, `concurrency-philosophy`, `data-schema-philosophy`, `dnn-latest`, `engineering-blog-trends`, `frontend-philosophy`, `grilling`, `internal-logic-philosophy`, `plan-protocol`, `save-youtube-playlist`, `testing-philosophy`, `video-search` | Settled selection covering the Assistant's research, planning, review, media, and design-philosophy workflows |
 | Omitted global skills | `prune-opencode-db`, `bazel-agents`, `parallel-inbox`, `stackctl-logs` | Excluded by the settled selection; these depend on host-local tooling/state (OpenCode DB maintenance, this Bazel repository, parallel inbox, stackctl logs) |
 | Omitted profile skills | `plan-review` | Excluded by the settled selection; review-workflow skill not shipped to the permissive Assistant container |
 | Skill tests/fixtures | Kept under repository `skills/video-search/tests/`, excluded from the runtime deployment archive; `capture_fixtures.sh` omitted entirely | Preserves tests in the repo while keeping the runtime tree small; omitting `capture_fixtures.sh` honors the repository's no-new-`.sh` policy |

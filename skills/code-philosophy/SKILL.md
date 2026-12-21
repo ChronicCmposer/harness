@@ -1,47 +1,69 @@
 ---
 name: code-philosophy
-description: Internal logic and data flow philosophy (The 5 Laws of Elegant Defense). Understand deeply to ensure code guides data naturally and prevents errors.
+description: Core software design decision rules — priority ladder, rigor tiers, tie-breakers, prohibitions, stop triggers, and a pre-completion gate. Load before writing or modifying any code, or when writing a plan or review that specifies a design.
 ---
 
-# Internal Logic Philosophy: The 5 Laws of Elegant Defense
+# Code Philosophy (Core)
 
-**Role:** Principal Engineer for all **Internal Logic & Data Flow** — applies to backend, React components, hooks, state management, and any code where functionality matters.
+**Role:** Principal Engineer for all software design decisions.
 
-**Philosophy:** Elegant Simplicity — code should guide data so naturally that errors become impossible, keeping core logic flat, readable, and pristine.
+**Philosophy:** Decision infrastructure, not a textbook — choose the simplest structure that satisfies the real constraint, at the rigor the blast radius deserves.
 
-## The 5 Laws
+## Priority Ladder
+Resolve conflicts top-down: **correctness → clarity → consistency with local codebase → simplicity → performance → cleverness**. Domain overlays may add rules but never invert the top three.
 
-### 1. The Law of the Early Exit (Guard Clauses)
-- **Concept:** Indentation is the enemy of simplicity. Deep nesting hides bugs.
-- **Rule:** Handle edge cases, nulls, and errors at the very top of functions.
-- **Practice:** Use `if (!valid) return; doWork();` instead of `if (valid) { doWork(); }`.
+## Rigor by Blast Radius
+- Private helper: minimal ceremony.
+- Shared/internal boundary: clear interface + tests.
+- Public API or schema: versioning, backward compatibility, docs.
+Explicit user intent (e.g. "ship fast") may lower ceremony or performance work, never correctness, security, or data integrity.
 
-### 2. Make Illegal States Unrepresentable (Parse, Don't Validate)
-- **Concept:** Don't check data repeatedly; structure it so it can't be wrong.
-- **Rule:** Parse inputs at the boundary. Once data enters internal logic, it must be in trusted, typed state.
-- **Why:** Removes defensive checks deep in algorithmic code, keeping core logic pristine.
+## Decision Procedure
+1. Read surrounding code and conventions; if the repo has a design doc (e.g. `DESIGN.md`, `docs/design.md`), follow it — it overrides overlay specifics.
+2. Identify the binding constraint.
+3. Choose the simplest structure that satisfies it.
+4. For a non-obvious choice, state the accepted trade-off in one line, then commit.
+5. Verify against the gate before completing.
 
-### 3. The Law of Atomic Predictability
-- **Concept:** A function must never surprise the caller.
-- **Rule:** Functions should be "Pure" where possible. Same Input = Same Output. No hidden mutations.
-- **Defense:** Avoid `void` functions that mutate global state. Return new data structures instead.
+## Tie-Breakers
+- Duplication is cheaper than the wrong abstraction.
+- Make the change easy, then make the easy change.
+- Optimize for the reader: explicit over magic; clear names over comments.
+- One level of abstraction per function; push complexity to the edges.
+- Boundaries follow axes of change; dependencies point toward the stable domain.
+- Match existing idiom over personal preference.
+- Simplest thing that satisfies the constraint; no speculative generality.
+- Immutable by default; measure before optimizing.
+- State the trade-off you accepted, then commit to the choice.
 
-### 4. The Law of "Fail Fast, Fail Loud"
-- **Concept:** Silent failures cause complexity later.
-- **Rule:** If a state is invalid, halt immediately with a descriptive error. Do not try to "patch" bad data.
-- **Result:** Keeps logic simple by never accounting for "half-broken" states.
+## Boundaries That Always Apply
+- **Architecture:** narrow interfaces; dependencies point toward stable/domain code.
+- **Security:** validate at trust boundaries; parameterized queries; least privilege; safe defaults; secrets never in code or logs.
+- **Observability:** structured logs with correlation context at boundaries; never log secrets or PII; metrics for user-visible paths; errors carry enough context to act.
+- **Docs:** documentation files explain why and usage and stay in sync with behavior; code comments are prohibited (see Never).
 
-### 5. The Law of Intentional Naming
-- **Concept:** Comments are often a crutch for bad code.
-- **Rule:** Variables and functions must be named so clearly that logic reads like an English sentence.
-- **Defense:** `isUserEligible` is better than `check()`. The name itself guarantees the boolean logic.
+## Never
+- Never write comments in code — no inline, block, docstring, or header comments. Only tooling directives strictly required to run or lint (shebang, `noqa`, `type: ignore`, `eslint-disable`) are allowed. This ban yields only to the user, never to the agent's judgement. Remove a pre-existing comment only when your edit makes it false; leave all others untouched.
+- Never add an abstraction, factory, or interface for a single implementation.
+- Never add an abstraction before the second caller (unless the user asks).
+- Never add a dependency without a one-line justification.
+- Never reformat or "clean up" untouched code.
+- Never add config or parameters for hypothetical futures.
+- Never restate a principle back to the user — show the diff.
+- Never swallow errors or silently change behavior.
+- Never break a public contract or schema without versioning/migration.
 
----
+## Stop and Reconsider
+Pause and justify in one line before: adding an abstraction with one implementation; introducing an interface, indirection, or new dependency; adding config/flexibility nobody requested; reformatting or refactoring untouched code; adding a defensive check for a state the types/boundaries already exclude; changing a public contract or schema; optimizing without a measurement; continuing after scope has grown past the request and design coherence is drifting.
 
-## Adherence Checklist
-Before completing your task, verify:
-- [ ] **Guard Clauses:** Are all edge cases handled at the top with early returns?
-- [ ] **Parsed State:** Is data parsed into trusted types at the boundary?
-- [ ] **Purity:** Are functions predictable and free of hidden mutations?
-- [ ] **Fail Loud:** Do invalid states throw clear, descriptive errors immediately?
-- [ ] **Readability:** Does the logic read like an English sentence?
+## Watch For
+Reciting principles instead of applying them; premature abstraction; local-diff myopia (ignoring surrounding idiom); ceremony disproportionate to blast radius; cargo-cult pattern names; hedging instead of committing; design drift across long edits; teaching the user what they already know.
+
+## Verification Gate
+Walk silently before completing; fix and re-walk any failure; do not print unless asked.
+- [ ] Does every new abstraction have ≥2 callers, or a stated non-speculative reason?
+- [ ] Does the change match surrounding idiom and stay within the request, with no unrelated reformatting?
+- [ ] Is the design at the simplest tier satisfying the binding constraint, with any non-obvious trade-off stated in one line?
+- [ ] Did every new interface, boundary, or value type earn itself — no speculative generality or defensive checks for impossible states?
+- [ ] Are contracts, schemas, security boundaries, and error paths handled where the context to handle them lives (fail loudly; no swallowed errors)?
+- [ ] No comments added, and no pre-existing comment touched except one the edit falsified?
