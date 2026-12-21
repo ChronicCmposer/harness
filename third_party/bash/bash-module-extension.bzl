@@ -3,9 +3,12 @@
 pin.json is the single source of truth for the archive's name, version, URL,
 sha256, asset, source_only, strip_prefix, and the ordered list of upstream
 patches. The extension downloads bash-5.3.tar.gz, strips its top-level
-directory, downloads every patch in `patches` order, and applies each one with
-`patch -p0` inside the extracted tree. Any failed patch aborts the fetch with
-the patch asset name and its exit code.
+directory, and applies every patch in `patches` order from the committed
+unified diffs under //third_party/bash/patches with ctx.patch (strip 1). The
+upstream context-diff URLs and SHA-256 hashes remain in pin.json as
+provenance, and //tools/bash_patch:bash_patch regenerates the committed
+unified diffs without depending on a host patch executable. Any failed patch
+aborts the fetch.
 
 Bash is configure-driven, but the configure/make outputs this build needs are
 committed under //third_party/bash:overlay and installed into the external repo
@@ -114,6 +117,9 @@ def _parse_pin(ctx):
             fail("third_party/bash/pin.json: strip_prefix %r must not contain '..'" % strip_prefix)
 
     _validate_patches(pin.get("patches"))
+
+    if pin.get("patch_format") != "unified-diff":
+        fail("third_party/bash/pin.json: patch_format must be 'unified-diff'")
 
     return pin
 
@@ -404,29 +410,13 @@ def _bash_archive_impl(ctx):
         stripPrefix = pin["strip_prefix"],
     )
 
-    root = ctx.path(".")
     patches = pin["patches"]
     for i in range(len(patches)):
         asset = pin["patches"][i]["asset"]
-        output = "_patches/" + asset
-        ctx.download(
-            url = pin["patches"][i]["url"],
-            sha256 = pin["patches"][i]["sha256"],
-            output = output,
+        ctx.patch(
+            Label("//third_party/bash/patches:" + asset + ".patch"),
+            strip = 1,
         )
-        result = ctx.execute(
-            ["patch", "-p0", "--batch", "-i", output],
-            working_directory = str(root),
-        )
-        if result.return_code != 0:
-            fail(
-                "third_party/bash: applying patch %s failed with exit %d\nstdout:\n%s\nstderr:\n%s" % (
-                    asset,
-                    result.return_code,
-                    result.stdout,
-                    result.stderr,
-                ),
-            )
 
     overlay_dir = ctx.path(ctx.attr.overlay)
     listing = ctx.execute(["find", str(overlay_dir), "-type", "f"])
@@ -455,7 +445,7 @@ _bash_archive = repository_rule(
             allow_files = True,
         ),
     },
-    doc = "Fetches bash-5.3, applies the pinned patches in order, installs the committed configure/make outputs, and generates BUILD.bazel.",
+    doc = "Fetches bash-5.3, applies the converted unified patches in order, installs the committed configure/make outputs, and generates BUILD.bazel.",
 )
 
 def _bash_impl(module_ctx):

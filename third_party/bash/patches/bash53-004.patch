@@ -1,0 +1,21 @@
+--- a/builtins/evalfile.c
++++ b/builtins/evalfile.c
+@@ -161,6 +161,8 @@
+       if (nr >= 0)
+ 	string[nr] = '\0';
++#if 0
+       if (nr != file_size)
+ 	nr = -1;		/* XXX - didn't get the whole file */
++#endif
+     }
+   else
+
+--- a/patchlevel.h
++++ b/patchlevel.h
+@@ -26,5 +26,5 @@
+    looks for to find the patch level (for the sccs version string). */
+ 
+-#define PATCHLEVEL 3
++#define PATCHLEVEL 4
+ 
+ #endif /* _PATCHLEVEL_H_ */

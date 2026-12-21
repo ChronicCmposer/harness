@@ -1,0 +1,19 @@
+--- a/lib/glob/smatch.c
++++ b/lib/glob/smatch.c
+@@ -391,5 +391,5 @@
+     return 0;
+ 
+-  if (forcecoll == 0 && glob_asciirange && c1 <= UCHAR_MAX && c2 <= UCHAR_MAX)
++  if (forcecoll == 0 && glob_asciirange)
+     return ((int)(c1 - c2));
+ 
+
+--- a/patchlevel.h
++++ b/patchlevel.h
+@@ -26,5 +26,5 @@
+    looks for to find the patch level (for the sccs version string). */
+ 
+-#define PATCHLEVEL 5
++#define PATCHLEVEL 6
+ 
+ #endif /* _PATCHLEVEL_H_ */

@@ -31,6 +31,8 @@
 //  9. Version: /bin/opencode --version reports opencode v2.4.5.
 //  10. Direnv: /bin/direnv version reports 2.37.1.
 //  11. CPython: /usr/bin/python3.15 reports Python 3.15.
+//  12. glibc support: libz.so.1 has SONAME libz.so.1 and the en_US.UTF-8
+//      locale archive exists at /usr/lib/locale/locale-archive.
 //
 // bwrap needs user namespaces and mount privileges, which the Bazel sandbox
 // can deny, so this target is tagged no-sandbox/local and gated to
@@ -38,6 +40,7 @@
 package main
 
 import (
+	"debug/elf"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -142,6 +145,35 @@ func TestOpencodeImage(t *testing.T) {
 	}
 	if perm := direnvInfo.Mode().Perm(); perm != 0o555 {
 		t.Fatalf("bin/direnv has mode %04o, want 0555", perm)
+	}
+
+	libzPath := filepath.Join(root, "lib/aarch64-linux-gnu/libz.so.1")
+	libzInfo, err := os.Stat(libzPath)
+	if err != nil {
+		t.Fatalf("/lib/aarch64-linux-gnu/libz.so.1 is missing from the composed image: %v", err)
+	}
+	if perm := libzInfo.Mode().Perm(); perm != 0o555 {
+		t.Fatalf("/lib/aarch64-linux-gnu/libz.so.1 has mode %04o, want 0555", perm)
+	}
+	libzFile, err := elf.Open(libzPath)
+	if err != nil {
+		t.Fatalf("open /lib/aarch64-linux-gnu/libz.so.1 as ELF: %v", err)
+	}
+	sonames, err := libzFile.DynString(elf.DT_SONAME)
+	libzFile.Close()
+	if err != nil || len(sonames) != 1 || sonames[0] != "libz.so.1" {
+		t.Fatalf("/lib/aarch64-linux-gnu/libz.so.1 SONAME = %v (err=%v), want libz.so.1", sonames, err)
+	}
+
+	localeArchive, err := os.Stat(filepath.Join(root, "usr/lib/locale/locale-archive"))
+	if err != nil {
+		t.Fatalf("/usr/lib/locale/locale-archive is missing from the composed image: %v", err)
+	}
+	if perm := localeArchive.Mode().Perm(); perm != 0o644 {
+		t.Fatalf("/usr/lib/locale/locale-archive has mode %04o, want 0644", perm)
+	}
+	if localeArchive.Size() == 0 {
+		t.Fatalf("/usr/lib/locale/locale-archive is empty")
 	}
 
 	assertImageEnv(t, imageDir)

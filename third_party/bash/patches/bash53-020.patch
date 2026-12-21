@@ -1,0 +1,22 @@
+--- a/lib/readline/display.c
++++ b/lib/readline/display.c
+@@ -3526,6 +3521,7 @@
+     rl_crlf ();
+ 
+-  if (_rl_screenwidth < prompt_visible_length)
+-    _rl_reset_prompt ();		/* update local_prompt_newlines array */
++  /* Let expand_prompt() update local_prompt_newlines and local_prompt_invis_chars
++    arrays */
++  _rl_reset_prompt ();
+ 
+   /* Redraw only the last line of a multi-line prompt. */
+
+--- a/patchlevel.h
++++ b/patchlevel.h
+@@ -26,5 +26,5 @@
+    looks for to find the patch level (for the sccs version string). */
+ 
+-#define PATCHLEVEL 19
++#define PATCHLEVEL 20
+ 
+ #endif /* _PATCHLEVEL_H_ */

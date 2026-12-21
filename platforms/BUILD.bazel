@@ -5,6 +5,12 @@ platform(
     visibility = ["//visibility:public"],
 )
 
+platform(
+    name = "linux_aarch64_gnu_2_36",
+    parents = ["@llvm//platforms:linux_aarch64_gnu.2.36"],
+    visibility = ["//visibility:public"],
+)
+
 alias(
     name = "linux_aarch64_gnu",
     actual = "@llvm//platforms:linux_aarch64",

@@ -1,0 +1,159 @@
+{
+  stores: [
+    {
+      name: "CAS_MAIN_STORE",
+      fast_slow: {
+        fast: {
+          filesystem: {
+            content_path: "/var/lib/nativelink/data/content_path-cas",
+            temp_path: "/var/lib/nativelink/data/tmp_path-cas",
+            eviction_policy: {
+              max_bytes: 20000000000,
+            },
+          },
+        },
+        slow: {
+          noop: {},
+        },
+      },
+    },
+    {
+      name: "AC_MAIN_STORE",
+      filesystem: {
+        content_path: "/var/lib/nativelink/data/content_path-ac",
+        temp_path: "/var/lib/nativelink/data/tmp_path-ac",
+        eviction_policy: {
+          max_bytes: 1000000000,
+        },
+      },
+    },
+  ],
+  schedulers: [
+    {
+      name: "MAIN_SCHEDULER",
+      simple: {
+        supported_platform_properties: {
+          cpu_count: "minimum",
+          memory_kb: "minimum",
+          OSFamily: "exact",
+          "container-image": "priority",
+        },
+      },
+    },
+  ],
+  workers: [
+    {
+      local: {
+        worker_api_endpoint: {
+          uri: "grpc://127.0.0.1:50061",
+        },
+        cas_fast_slow_store: "CAS_MAIN_STORE",
+        upload_action_result: {
+          ac_store: "AC_MAIN_STORE",
+        },
+        work_directory: "/var/lib/nativelink/work",
+        platform_properties: {
+          cpu_count: {
+            query_cmd: "nproc",
+          },
+          memory_kb: {
+            query_cmd: "awk '/MemTotal/{print $2}' /proc/meminfo",
+          },
+          OSFamily: {
+            values: ["linux"],
+          },
+          "container-image": {
+            values: [""],
+          },
+        },
+      },
+    },
+  ],
+  servers: [
+    {
+      name: "public",
+      listener: {
+        http: {
+          socket_address: "127.0.0.1:50051",
+        },
+      },
+      services: {
+        cas: [
+          {
+            instance_name: "",
+            cas_store: "CAS_MAIN_STORE",
+          },
+          {
+            instance_name: "main",
+            cas_store: "CAS_MAIN_STORE",
+          },
+        ],
+        ac: [
+          {
+            instance_name: "",
+            ac_store: "AC_MAIN_STORE",
+          },
+          {
+            instance_name: "main",
+            ac_store: "AC_MAIN_STORE",
+          },
+        ],
+        execution: [
+          {
+            instance_name: "",
+            cas_store: "CAS_MAIN_STORE",
+            scheduler: "MAIN_SCHEDULER",
+          },
+          {
+            instance_name: "main",
+            cas_store: "CAS_MAIN_STORE",
+            scheduler: "MAIN_SCHEDULER",
+          },
+        ],
+        capabilities: [
+          {
+            instance_name: "",
+            remote_execution: {
+              scheduler: "MAIN_SCHEDULER",
+            },
+          },
+          {
+            instance_name: "main",
+            remote_execution: {
+              scheduler: "MAIN_SCHEDULER",
+            },
+          },
+        ],
+        bytestream: [
+          {
+            instance_name: "",
+            cas_store: "CAS_MAIN_STORE",
+          },
+          {
+            instance_name: "main",
+            cas_store: "CAS_MAIN_STORE",
+          },
+        ],
+      },
+    },
+    {
+      name: "private_workers_servers",
+      listener: {
+        http: {
+          socket_address: "127.0.0.1:50061",
+        },
+      },
+      services: {
+        worker_api: {
+          scheduler: "MAIN_SCHEDULER",
+        },
+        admin: {},
+        health: {},
+      },
+    },
+  ],
+  global: {
+    max_open_files: 24576,
+    default_digest_hash_function: "sha256",
+  },
+}

@@ -162,6 +162,10 @@ glibc_userland = use_extension("//third_party/glibc-userland:glibc-userland-modu
 glibc_userland.archive(name = "glibc_userland")
 use_repo(glibc_userland, "glibc_userland")
 
+locale = use_extension("//third_party/locale:locale-module-extension.bzl", "locale")
+locale.archive(name = "locale")
+use_repo(locale, "locale")
+
 onnxruntime_node = use_extension("//third_party/onnxruntime-node:onnxruntime-node-module-extension.bzl", "onnxruntime_node")
 onnxruntime_node.archive(name = "onnxruntime_node")
 use_repo(onnxruntime_node, "onnxruntime_node")

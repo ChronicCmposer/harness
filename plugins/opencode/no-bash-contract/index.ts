@@ -1,19 +1,25 @@
-import { type Plugin } from "@opencode-ai/plugin"
-
-// Strip the verbose behavior contract that opencode renders for the `bash`
-// tool before it reaches the model. The registry calls the `tool.definition`
-// hook after building a tool's description and reads `output.description` back
-// afterwards, so mutating it here is the supported way to drop the prose
-// without patching core.
+// Strip the verbose behavior contract that opencode renders for the effective
+// shell tool before it reaches the model. Tool transforms update only the
+// effective shell tool's description (`shell`, falling back to `bash` when
+// that is the shell tool exposed), leaving all other tools unchanged.
 //
 // An empty string fully eliminates the contract. Set a terse line instead if
 // the model has trouble selecting the tool or using `workdir`:
 //   const BASH_DESCRIPTION = "Executes a shell command."
 const BASH_DESCRIPTION = ""
 
-export const noBashContract: Plugin = async () => ({
-  "tool.definition": async (input, output) => {
-    if (input.toolID !== "bash") return
-    output.description = BASH_DESCRIPTION
+export default {
+  id: "no-bash-contract",
+  async setup(ctx) {
+    await ctx.tool.transform((editor) => {
+      const tools = editor.list()
+      const shellTool =
+        tools.find((tool) => tool.id === "shell") ??
+        tools.find((tool) => tool.id === "bash")
+      if (!shellTool) return
+      editor.update(shellTool.id, (tool) => {
+        tool.description = BASH_DESCRIPTION
+      })
+    })
   },
-})
+}

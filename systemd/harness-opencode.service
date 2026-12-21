@@ -1,7 +1,7 @@
 [Unit]
 Description=Harness OpenCode server (containerd)
-After=network-online.target containerd.service harness-playwright.service
-Wants=network-online.target harness-playwright.service
+After=network-online.target containerd.service harness-playwright.service harness-nativelink.service
+Wants=network-online.target harness-playwright.service harness-nativelink.service
 Requires=containerd.service
 
 [Service]
@@ -11,8 +11,8 @@ Environment=OPENCODE_PORT=4096
 Environment=PLAYWRIGHT_WS_ENDPOINT=ws://127.0.0.1:3000/
 Environment=OPENCODE_DISABLE_AUTOUPDATE=1
 Environment=OPENCODE_EXPERIMENTAL_CODE_MODE=1
-Environment=NATIVELINK_HOST=
-Environment=NATIVELINK_PORT=
+Environment=NATIVELINK_HOST=127.0.0.1
+Environment=NATIVELINK_PORT=50051
 Environment=NATIVELINK_SCHEME=grpc
 LoadCredentialEncrypted=opencode-env:/etc/opencode/credentials/opencode.env.cred
 # ctr keeps the container/task names after a stop or crash; clear them
@@ -35,6 +35,10 @@ ExecStart=/usr/bin/ctr run --rm --net-host \
   --mount type=bind,src=/var/lib/opencode/config,dst=/config,options=rbind \
   --mount type=bind,src=/var/lib/opencode/plugins,dst=/config/opencode/plugins,options=rbind \
   --mount type=bind,src=/var/lib/opencode/dev,dst=/root/dev,options=rbind \
+  --mount type=bind,src=/var/lib/opencode/.ssh,dst=/root/.ssh,options=rbind \
+  --mount type=bind,src=/var/lib/opencode/.aws,dst=/root/.aws,options=rbind \
+  --mount type=bind,src=/var/lib/opencode/.bash_history,dst=/root/.bash_history,options=rbind \
+  --mount type=bind,src=/var/lib/opencode/.gitconfig,dst=/root/.gitconfig,options=rbind \
   --mount type=bind,src=/var/lib/opencode/data,dst=/data,options=rbind \
   --mount type=bind,src=/var/lib/opencode/state,dst=/state,options=rbind \
   --mount type=bind,src=/var/lib/opencode/cache,dst=/cache,options=rbind \

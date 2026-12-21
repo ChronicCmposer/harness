@@ -1,0 +1,78 @@
+--- a/lib/sh/anonfile.c
++++ b/lib/sh/anonfile.c
+@@ -26,5 +26,5 @@
+ #include <bashtypes.h>
+ 
+-#if defined (HAVE_MEMFD_CREATE) || defined (HAVE_SHM_OPEN) || defined (HAVE_SHM_MKSTEMP)
++#if defined (HAVE_MEMFD_CREATE) || defined (HAVE_SHM_MKSTEMP)
+ #  include <sys/mman.h>
+ #endif
+@@ -42,16 +42,6 @@
+ #endif
+ 
+-#if defined (HAVE_SHM_OPEN)
+-#ifndef O_NOFOLLOW
+-#  define O_NOFOLLOW 0
+-#endif
+-
++#if defined (HAVE_SHM_MKSTEMP)
+ static int
+-anonshmunlink (const char *fn)
+-{
+-  return (shm_unlink (fn));
+-}
+-
+-static int
+ anonshmopen (const char *name, int flags, char **fn)
+ {
+@@ -63,33 +53,12 @@
+     *fn = 0;
+ 
+-#if defined (HAVE_SHM_MKSTEMP)
+   fname = savestring ("/shm-XXXXXXXXXX");
+   fd = shm_mkstemp (fname);
+   if (fd < 0)
+-    free (fname);
+-#endif
+-
+-  if (fd < 0)
+     {
+-      fname = sh_mktmpname (name, flags);
+-      fd = shm_open (fname, O_RDWR|O_CREAT|O_EXCL|O_NOFOLLOW, 0600);
+-    }
+-
+-  if (fd < 0)
+-    {
+       free (fname);
+       return fd;
+     }
+ 
+-  if (shm_unlink (fname) < 0)
+-    {
+-      int o;
+-      o = errno;
+-      free (fname);
+-      close (fd);
+-      errno = o;
+-      return -1;
+-    }
+-
+   if (fn)
+     *fn = fname;
+@@ -123,5 +92,5 @@
+   flag = (name && *name == '/') ? MT_TEMPLATE : MT_USETMPDIR;
+ 
+-#if defined (HAVE_SHM_OPEN)
++#if defined (HAVE_SHM_MKSTEMP)
+   fd = anonshmopen (name, flag, fn);
+   if (fd >= 0)
+
+--- a/patchlevel.h
++++ b/patchlevel.h
+@@ -26,5 +26,5 @@
+    looks for to find the patch level (for the sccs version string). */
+ 
+-#define PATCHLEVEL 1
++#define PATCHLEVEL 2
+ 
+ #endif /* _PATCHLEVEL_H_ */
