@@ -343,6 +343,21 @@
         }
       }
     },
+    "//third_party/bun:bun-module-extension.bzl%bun": {
+      "general": {
+        "bzlTransitiveDigest": "Sq5ioW64gvA0iKT7XFq/0YET9BE8y+9xL1QsnLjtdxU=",
+        "usagesDigest": "6c8SgEQESDvFGGLMPKpOYUGAhLsKd1QfkL/yYYUbdoM=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "bun": {
+            "repoRuleId": "@@//third_party/bun:bun-module-extension.bzl%_bun_archive",
+            "attributes": {
+              "pin": "@@//third_party/bun:pin.json"
+            }
+          }
+        }
+      }
+    },
     "//third_party/busybox:busybox-module-extension.bzl%busybox": {
       "general": {
         "bzlTransitiveDigest": "mMd7W92jj5ZprZPux6C7taOsdhxKi2k+XRsw++W63RM=",
@@ -623,7 +638,7 @@
     },
     "//third_party/opencode:opencode-module-extension.bzl%opencode": {
       "general": {
-        "bzlTransitiveDigest": "IdWt91duNtQUVqrileH9cnnayPfO+QEcByAHC9d947w=",
+        "bzlTransitiveDigest": "xIFCRTRI4vECue5IkdVTKyra+k4EESI69f62FNR6Ihc=",
         "usagesDigest": "ydlH0euFxqFMnn1g6XWoVYrQEop73ZQDghdqqlKc+dc=",
         "recordedInputs": [],
         "generatedRepoSpecs": {

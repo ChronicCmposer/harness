@@ -1,0 +1,55 @@
+load(":bun_toolchain.bzl", "bun_toolchain")
+load(":bun_version_smoke.bzl", "bun_version_smoke")
+
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "bun-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+exports_files(
+    glob([
+        "LICENSE",
+        "NOTICE",
+        "README.md",
+    ]),
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "bun_bin",
+    actual = "@bun//:bun_bin",
+    visibility = ["//visibility:public"],
+)
+
+toolchain_type(
+    name = "toolchain_type",
+    visibility = ["//visibility:public"],
+)
+
+bun_toolchain(
+    name = "bun_linux_aarch64_impl",
+    bun = ":bun_bin",
+    visibility = ["//visibility:private"],
+)
+
+toolchain(
+    name = "bun_linux_aarch64",
+    exec_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
+    toolchain = ":bun_linux_aarch64_impl",
+    toolchain_type = ":toolchain_type",
+    visibility = ["//visibility:public"],
+)
+
+bun_version_smoke(
+    name = "bun_version_smoke",
+    expected_version = "1.4.4",
+    visibility = ["//visibility:public"],
+)

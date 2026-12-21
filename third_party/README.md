@@ -5,6 +5,12 @@ Vendored source code and third-party integration points live here.
 Prefer normal Bazel module dependencies in `MODULE.bazel`. When source must be
 vendored, add a `BUILD.bazel` beside it and define explicitly loaded targets.
 
+The `opencode` package pins the official prebuilt v2.6.6 linux-arm64 release
+archive and binary. The earlier source build is preserved under
+`third_party/opencode/source_build/` with `manual` targets; `bun` pins the Bun
+execution toolchain used by that preserved source build. See each package's
+`README.md` and `NOTICE` for provenance, verification, and update steps.
+
 ## Verification
 
 `//third_party:third_party_verification` runs the verifier against each

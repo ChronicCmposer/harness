@@ -1,0 +1,17 @@
+load("@rules_go//go:def.bzl", "go_test")
+
+package(default_visibility = ["//visibility:public"])
+
+go_test(
+    name = "opencode_auth_test",
+    srcs = ["auth_test.go"],
+    args = ["$(rootpath //third_party/opencode/source_build:opencode)"],
+    data = ["//third_party/opencode/source_build:opencode"],
+    pure = "on",
+    size = "small",
+    tags = ["manual"],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
+)

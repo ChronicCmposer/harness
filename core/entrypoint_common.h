@@ -38,8 +38,6 @@ static int run_entrypoint_supervisor(
     char *const envp[],
     const char *failure
 ) {
-    // PID 1 (or a subreaper) must reap adopted orphans, including exited
-    // daemonized processes such as a Bazel server.
 #ifdef __linux__
     (void)prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0);
 #endif

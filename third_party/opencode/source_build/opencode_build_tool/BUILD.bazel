@@ -1,0 +1,35 @@
+load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
+
+package(default_visibility = ["//visibility:public"])
+
+go_library(
+    name = "opencode_build_tool_lib",
+    srcs = [
+        "build.go",
+        "main.go",
+        "smoke.go",
+    ],
+    importpath = "harness/third_party/opencode/source_build/opencode_build_tool",
+    tags = ["manual"],
+    visibility = ["//visibility:private"],
+)
+
+go_binary(
+    name = "opencode_build_tool",
+    embed = [":opencode_build_tool_lib"],
+    pure = "on",
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)
+
+go_test(
+    name = "opencode_build_tool_test",
+    size = "small",
+    srcs = [
+        "build_test.go",
+        "smoke_test.go",
+    ],
+    embed = [":opencode_build_tool_lib"],
+    pure = "on",
+    tags = ["manual"],
+)

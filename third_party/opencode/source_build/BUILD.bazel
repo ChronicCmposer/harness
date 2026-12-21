@@ -1,0 +1,68 @@
+load(":opencode-platform.bzl", "unsupported_platform")
+load(":opencode_build.bzl", "opencode_build", "opencode_smoke")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files(
+    [
+        "NOTICE",
+        "README.md",
+        "npm.lock.json",
+        "opencode-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "overlay",
+    srcs = glob(["overlay/**"]),
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "linux_aarch64",
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+unsupported_platform(
+    name = "unsupported_platform",
+    tags = ["manual"],
+)
+
+opencode_build(
+    name = "opencode_bin",
+    source = "@opencode//:source",
+    source_package = "@opencode//:source_package",
+    overlay = ":overlay",
+    tarballs = "@opencode//:npm_packages",
+    manifest = ":npm.lock.json",
+    expect_version = "2.6.6",
+    target = "linux-arm64",
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "opencode",
+    actual = select({
+        ":linux_aarch64": ":opencode_bin",
+        "//conditions:default": ":unsupported_platform",
+    }),
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)
+
+opencode_smoke(
+    name = "opencode_smoke",
+    binary = ":opencode_bin",
+    expect_version = "2.6.6",
+    expect_bun_version = "1.4.4",
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)

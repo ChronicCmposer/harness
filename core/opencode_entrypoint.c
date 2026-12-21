@@ -1,4 +1,5 @@
 #include "entrypoint_common.h"
+#include "opencode_password.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -116,9 +117,20 @@ static void seed_magic_context_storage(void) {
 int main(int argc, char **argv, char **envp) {
     static const char failure[] =
         "opencode_entrypoint: execve /bin/opencode failed\n";
+    static const char password_failure_prefix[] = "opencode_entrypoint: ";
+    static const char newline[] = "\n";
 
     (void)argc;
     (void)envp;
+
+    char password_error[256];
+    if (load_opencode_password(password_error, sizeof(password_error)) != 0) {
+        (void)write(2, password_failure_prefix, sizeof(password_failure_prefix) - 1);
+        (void)write(2, password_error, strlen(password_error));
+        (void)write(2, newline, sizeof(newline) - 1);
+        return 1;
+    }
+
     write_nativelink_bazelrc();
     seed_magic_context_storage();
     export_cpu_limit();

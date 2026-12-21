@@ -10,6 +10,8 @@ pub struct Cli {
     pub bin_dir: PathBuf,
     pub nativelink_dir: PathBuf,
     pub credential_file: PathBuf,
+    pub password_credential_file: PathBuf,
+    pub rotate_password: bool,
     pub systemd_creds: String,
     pub log_level: LogLevel,
     pub merge_tool: Option<String>,
@@ -21,6 +23,7 @@ const DEFAULT_SYSTEMD_DIR: &str = "/etc/systemd/system";
 const DEFAULT_BIN_DIR: &str = "/usr/local/bin";
 const DEFAULT_NATIVELINK_DIR: &str = "/etc/nativelink";
 const DEFAULT_CREDENTIAL_FILE: &str = "/etc/opencode/credentials/opencode.env.cred";
+const DEFAULT_PASSWORD_CREDENTIAL_FILE: &str = "/etc/opencode/credentials/opencode-password.cred";
 const DEFAULT_SYSTEMD_CREDS: &str = "systemd-creds";
 
 pub const USAGE: &str = "\
@@ -34,6 +37,9 @@ Options:
   --bin-dir <PATH>           Binary install directory (default: /usr/local/bin)
   --nativelink-dir <PATH>    NativeLink config directory (default: /etc/nativelink)
   --credential-file <PATH>   Encrypted deploy credential file (default: /etc/opencode/credentials/opencode.env.cred)
+  --password-credential-file <PATH>
+                             Encrypted password credential file (default: /etc/opencode/credentials/opencode-password.cred)
+  --rotate-password          Replace existing password credential (default: preserve existing credential)
   --systemd-creds <PATH>     systemd-creds executable (default: systemd-creds on PATH)
   --log-level <LEVEL>        trace|debug|info|warn|error (default: info, fallback DEPLOY_LOG_LEVEL)
   --merge-tool <TEMPLATE>    Merge command using {old}, {new}, and optional {merged} (fallback DEPLOY_MERGE_TOOL)
@@ -76,6 +82,8 @@ impl Cli {
         let mut bin_dir: Option<PathBuf> = None;
         let mut nativelink_dir: Option<PathBuf> = None;
         let mut credential_file: Option<PathBuf> = None;
+        let mut password_credential_file: Option<PathBuf> = None;
+        let mut rotate_password = false;
         let mut systemd_creds: Option<String> = None;
         let mut log_level: Option<String> = None;
         let mut merge_tool: Option<String> = None;
@@ -115,6 +123,22 @@ impl Cli {
                 "--credential-file" => {
                     credential_file = Some(PathBuf::from(value_for("--credential-file")?));
                 }
+                "--password-credential-file" => {
+                    password_credential_file =
+                        Some(PathBuf::from(value_for("--password-credential-file")?));
+                }
+                "--rotate-password" => match inline.as_deref() {
+                    Some(value) => {
+                        rotate_password = value.parse::<bool>().map_err(|_| {
+                            format!(
+                                "invalid value {value:?} for --rotate-password; expected true or false"
+                            )
+                        })?;
+                    }
+                    None => {
+                        rotate_password = true;
+                    }
+                },
                 "--systemd-creds" => {
                     systemd_creds = Some(value_for("--systemd-creds")?);
                 }
@@ -141,6 +165,8 @@ impl Cli {
         let nativelink_dir = nativelink_dir.unwrap_or_else(|| PathBuf::from(DEFAULT_NATIVELINK_DIR));
         let credential_file =
             credential_file.unwrap_or_else(|| PathBuf::from(DEFAULT_CREDENTIAL_FILE));
+        let password_credential_file = password_credential_file
+            .unwrap_or_else(|| PathBuf::from(DEFAULT_PASSWORD_CREDENTIAL_FILE));
         let systemd_creds = systemd_creds
             .map(|value| value.trim().to_string())
             .filter(|value| !value.is_empty())
@@ -168,6 +194,8 @@ impl Cli {
             bin_dir,
             nativelink_dir,
             credential_file,
+            password_credential_file,
+            rotate_password,
             systemd_creds,
             log_level,
             merge_tool,
@@ -216,6 +244,11 @@ mod tests {
         assert_eq!(cli.bin_dir, PathBuf::from(DEFAULT_BIN_DIR));
         assert_eq!(cli.nativelink_dir, PathBuf::from(DEFAULT_NATIVELINK_DIR));
         assert_eq!(cli.credential_file, PathBuf::from(DEFAULT_CREDENTIAL_FILE));
+        assert_eq!(
+            cli.password_credential_file,
+            PathBuf::from(DEFAULT_PASSWORD_CREDENTIAL_FILE)
+        );
+        assert!(!cli.rotate_password);
         assert_eq!(cli.systemd_creds, DEFAULT_SYSTEMD_CREDS);
         assert_eq!(cli.log_level, LogLevel::Debug);
         assert_eq!(
@@ -238,6 +271,9 @@ mod tests {
                 "--nativelink-dir",
                 "/srv/nativelink",
                 "--credential-file=/srv/credentials/opencode.env.cred",
+                "--password-credential-file",
+                "/srv/credentials/opencode-password.cred",
+                "--rotate-password",
                 "--systemd-creds",
                 "/opt/bin/systemd-creds",
                 "--log-level",
@@ -258,6 +294,11 @@ mod tests {
             cli.credential_file,
             PathBuf::from("/srv/credentials/opencode.env.cred")
         );
+        assert_eq!(
+            cli.password_credential_file,
+            PathBuf::from("/srv/credentials/opencode-password.cred")
+        );
+        assert!(cli.rotate_password);
         assert_eq!(cli.systemd_creds, "/opt/bin/systemd-creds");
         assert_eq!(cli.log_level, LogLevel::Warn);
         assert_eq!(cli.merge_tool.as_deref(), Some("ed {old} {merged} {new}"));
@@ -283,5 +324,51 @@ mod tests {
             || Ok(PathBuf::from("/tmp")),
         )
         .is_err());
+        assert!(Cli::from_args_with_env(
+            args(&["--password-credential-file"]),
+            |_| None,
+            || Ok(PathBuf::from("/tmp")),
+        )
+        .is_err());
+        assert!(Cli::from_args_with_env(
+            args(&["--rotate-password=maybe"]),
+            |_| None,
+            || Ok(PathBuf::from("/tmp")),
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn parses_rotate_password_inline_boolean() {
+        let enabled = Cli::from_args_with_env(
+            args(&["--rotate-password=true"]),
+            |_| None,
+            || Ok(PathBuf::from("/tmp")),
+        )
+        .unwrap();
+        assert!(enabled.rotate_password);
+
+        let disabled = Cli::from_args_with_env(
+            args(&["--rotate-password=false"]),
+            |_| None,
+            || Ok(PathBuf::from("/tmp")),
+        )
+        .unwrap();
+        assert!(!disabled.rotate_password);
+
+        let overridden = Cli::from_args_with_env(
+            args(&[
+                "--password-credential-file=/tmp/override.cred",
+                "--rotate-password=false",
+            ]),
+            |_| None,
+            || Ok(PathBuf::from("/tmp")),
+        )
+        .unwrap();
+        assert_eq!(
+            overridden.password_credential_file,
+            PathBuf::from("/tmp/override.cred")
+        );
+        assert!(!overridden.rotate_password);
     }
 }

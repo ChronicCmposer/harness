@@ -1,26 +1,3 @@
-"""Module extension for the pinned opencode release archive.
-
-pin.json is the single source of truth for the archive's name, version, URL,
-sha256, asset, and binary_sha256. The extension downloads that archive, strips
-the conventional "<name>-<version>" prefix (or the pin's strip_prefix when
-present), and generates the external repo's BUILD.bazel from code.
-
-To use this as a starting point:
-
-1. Copy third_party/template to third_party/opencode.
-2. Fill in pin.json and keep the generated BUILD in
-   opencode-module-extension.bzl in sync with the upstream layout.
-3. In MODULE.bazel:
-
-       opencode = use_extension(
-           "//third_party/opencode:opencode-module-extension.bzl",
-           "opencode",
-       )
-       opencode.archive(name = "opencode")
-       use_repo(opencode, "opencode")
-
-Consumers then depend on @opencode//:opencode_bin.
-"""
 
 _PIN = Label("//third_party/opencode:pin.json")
 _HEX_DIGITS = "0123456789abcdef"

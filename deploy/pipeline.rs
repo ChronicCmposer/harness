@@ -497,6 +497,8 @@ mod tests {
             bin_dir: root.join("out-bin"),
             nativelink_dir: root.join("out-nativelink"),
             credential_file: root.join("out-credentials/opencode.env.cred"),
+            password_credential_file: root.join("out-credentials/opencode-password.cred"),
+            rotate_password: false,
             systemd_creds: "systemd-creds".to_string(),
             log_level: LogLevel::Info,
             merge_tool: None,

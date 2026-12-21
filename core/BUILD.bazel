@@ -1,4 +1,4 @@
-load("@rules_cc//cc:defs.bzl", "cc_binary")
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_test")
 load("@rules_oci//oci:defs.bzl", "oci_image", "oci_load")
 load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files", "strip_prefix")
@@ -33,9 +33,21 @@ cc_binary(
     srcs = [
         "entrypoint_common.h",
         "opencode_entrypoint.c",
+        "opencode_password.h",
     ],
     linkstatic = True,
     linkopts = ["-static"],
+)
+
+cc_test(
+    name = "opencode_password_test",
+    srcs = [
+        "opencode_password.h",
+        "opencode_password_test.c",
+    ],
+    linkstatic = True,
+    linkopts = ["-static"],
+    size = "small",
 )
 
 cc_binary(
@@ -172,6 +184,30 @@ go_test(
     ],
     size = "medium",
     tags = ["local", "no-sandbox"],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
+)
+
+go_test(
+    name = "opencode_deployment_auth_test",
+    srcs = [
+        "opencode_deployment_auth_test.go",
+        "opencode_image_test_helpers.go",
+    ],
+    pure = "on",
+    args = [
+        "$(rootpath :opencode_rootfs)",
+        "$(rootpath //third_party/cpython:cpython_runtime_tar)",
+        "$(rootpath //third_party/licenses:licenses_tar)",
+    ],
+    data = [
+        ":opencode_rootfs",
+        "//third_party/cpython:cpython_runtime_tar",
+        "//third_party/licenses:licenses_tar",
+    ],
+    size = "medium",
     target_compatible_with = [
         "@platforms//os:linux",
         "@platforms//cpu:aarch64",

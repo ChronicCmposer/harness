@@ -1,0 +1,34 @@
+load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
+
+package(default_visibility = ["//visibility:public"])
+
+go_library(
+    name = "opencode_deps_lib",
+    srcs = [
+        "generator.go",
+        "main.go",
+    ],
+    importpath = "harness/third_party/opencode/source_build/tools/opencode_deps",
+    tags = ["manual"],
+    visibility = ["//visibility:private"],
+)
+
+go_binary(
+    name = "opencode_deps",
+    embed = [":opencode_deps_lib"],
+    pure = "on",
+    tags = ["manual"],
+)
+
+go_test(
+    name = "opencode_deps_test",
+    size = "small",
+    srcs = [
+        "committed_test.go",
+        "generator_test.go",
+    ],
+    data = ["//third_party/opencode/source_build:npm.lock.json"],
+    embed = [":opencode_deps_lib"],
+    pure = "on",
+    tags = ["manual"],
+)

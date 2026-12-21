@@ -15,6 +15,15 @@ These texts are installed at `/THIRD_PARTY_LICENSES/` in `//core:opencode_image`
 The per-package `NOTICE` files under `third_party/` remain the provenance
 records. The plugin bundle also carries its own `THIRD_PARTY_LICENSES/`.
 
+The prebuilt `opencode` v2.6.6 binary and its embedded Bun runtime are
+MIT-licensed; see `third_party/opencode/LICENSE` and
+`third_party/opencode/NOTICE`. The preserved source-build work under
+`third_party/opencode/source_build/` records the Bun 1.4.4 toolchain provenance
+in `third_party/bun/LICENSE` and `third_party/bun/NOTICE`. Bun statically links
+JavaScriptCore/WebKit and other libraries whose license list is in
+`third_party/bun/LICENSE`; OpenCode's embedded dependency notices are covered
+by its upstream repository and binary.
+
 ## Model license: legal review required
 
 The upstream `Xenova/all-MiniLM-L6-v2` repository at the pinned commit has **no

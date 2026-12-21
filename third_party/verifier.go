@@ -1222,16 +1222,26 @@ func checkFetch(tokens []token, content, path string, pinHasBinary bool) []strin
 	}
 	for _, fetch := range fetches {
 		sha256, hasSHA := callNamedArg(tokens, content, fetch.call, "sha256")
+		integrity, hasIntegrity := callNamedArg(tokens, content, fetch.call, "integrity")
+		hashValue := ""
+		hashField := ""
 		switch {
-		case !hasSHA || strings.TrimSpace(sha256) == "":
+		case hasSHA && strings.TrimSpace(sha256) != "":
+			hashValue = sha256
+			hashField = "sha256"
+		case hasIntegrity && strings.TrimSpace(integrity) != "":
+			hashValue = integrity
+			hashField = "integrity"
+		default:
 			violations = append(violations, fmt.Sprintf(
 				"%s: ctx.%s(...) in repository implementation %s must pass a non-empty sha256 for integrity",
 				path, fetch.method, implName,
 			))
-		case !referencesPinnedInput(sha256, content):
+		}
+		if hashField != "" && !referencesPinnedInput(hashValue, content) {
 			violations = append(violations, fmt.Sprintf(
-				"%s: ctx.%s(...) in repository implementation %s must take sha256 from the pin or a pin-derived package loop",
-				path, fetch.method, implName,
+				"%s: ctx.%s(...) in repository implementation %s must take %s from the pin or a pin-derived package loop",
+				path, fetch.method, implName, hashField,
 			))
 		}
 		if fetch.method == "download" && pinHasBinary {
@@ -1287,9 +1297,9 @@ func referencesPin(value string) bool {
 	return false
 }
 
-// pinLoopVarPattern matches `for <name> in <expr>` where <expr> mentions pin,
-// e.g. `for entry in pin["runtime_packages"]:`.
-var pinLoopVarPattern = regexp.MustCompile(`(?m)^\s*for\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\s+[^\n]*\bpin\b[^\n]*:`)
+// pinLoopVarPattern matches `for <name> in <expr>` where <expr> mentions pin
+// or a pinned manifest, e.g. `for entry in pin["runtime_packages"]:`.
+var pinLoopVarPattern = regexp.MustCompile(`(?m)^\s*for\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\s+[^\n]*\b(pin|manifest)\b[^\n]*:`)
 
 // pinLoopVars returns the identifiers bound by a loop over a pin-derived
 // expression. A vendored extension iterates its pinned runtime packages and
@@ -1319,7 +1329,8 @@ func referencesPinnedInput(value, content string) bool {
 }
 
 // disallowedAttrRead returns the name of a repository-rule attribute passed to
-// ctx.read that is not the pin, or "" when every ctx.read(ctx.attr.*) uses pin.
+// ctx.read that is not the pin or pinned manifest, or "" when every
+// ctx.read(ctx.attr.*) uses one of those pinned inputs.
 // Simple aliases such as `attrs = ctx.attr` are resolved first.
 func disallowedAttrRead(tokens []token, aliases map[string]string) string {
 	for _, call := range findMethodCalls(tokens, "ctx", "read") {
@@ -1349,7 +1360,7 @@ func attrReference(argTokens []token, aliases map[string]string) string {
 		parts = append(parts, "?")
 	}
 	joined := strings.Join(parts, ".")
-	if joined == "ctx.attr.pin" {
+	if joined == "ctx.attr.pin" || joined == "ctx.attr.manifest" {
 		return ""
 	}
 	if strings.HasPrefix(joined, "ctx.attr.") {

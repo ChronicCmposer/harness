@@ -115,6 +115,10 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	hostBinDir := filepath.Join(hostRoot, "usr-local-bin")
 	hostNativelinkDir := filepath.Join(hostRoot, "etc-nativelink")
 	credentialFile := filepath.Join(hostRoot, "credentials", "opencode.env.cred")
+	passwordCredentialFile := filepath.Join(hostRoot, "credentials", "opencode-password.cred")
+	credentialNamesFile := filepath.Join(hostRoot, "credential-names")
+	envInputFile := filepath.Join(hostRoot, "env-input")
+	passwordInputFile := filepath.Join(hostRoot, "password-input")
 
 	deploymentRoot := filepath.Join(t.TempDir(), "deployment")
 	copyTestFile(t, pluginsIndex, filepath.Join(deploymentRoot, "plugins", "index.json"))
@@ -131,6 +135,9 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	copyTestFile(t, opencodeUnit, filepath.Join(deploymentRoot, "systemd", "harness-opencode.service"))
 	copyTestFile(t, nativelinkUnit, filepath.Join(deploymentRoot, "systemd", "harness-nativelink.service"))
 	copyTestFile(t, nativelinkBin, filepath.Join(deploymentRoot, "bin", "nativelink"))
+	if err := os.Chmod(filepath.Join(deploymentRoot, "bin", "nativelink"), 0o555); err != nil {
+		t.Fatalf("chmod nativelink deployment input: %v", err)
+	}
 	copyTestFile(t, nativelinkConfig, filepath.Join(deploymentRoot, "nativelink", "config.json5"))
 	for _, archive := range []string{"opencode-container.tar", "playwright-container.tar"} {
 		if err := os.WriteFile(filepath.Join(deploymentRoot, archive), []byte("placeholder-image-archive"), 0o644); err != nil {
@@ -154,7 +161,28 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 			"echo 'ctr github.com/containerd/containerd/v2 v2.1.9 0000000000000000000000000000000000000000'\n")
 	systemdCredsShim := filepath.Join(shimDir, "systemd-creds")
 	writeExecutable(t, systemdCredsShim,
-		"#!/bin/sh\nif [ \"$1\" = encrypt ]; then\n  printf 'CIPHERTEXT\\n' > \"$5\"\n  exit 0\nfi\nexit 1\n")
+		"#!/bin/sh\n"+
+			"set -eu\n"+
+			"if [ \"$1\" != encrypt ] || [ \"$2\" != --with-key=host ]; then\n"+
+			"  echo 'unexpected systemd-creds arguments' >&2\n"+
+			"  exit 1\n"+
+			"fi\n"+
+			"case \"$3\" in\n"+
+			"  --name=opencode-env)\n"+
+			"    printf '%s\\n' \"$3\" >> '"+credentialNamesFile+"'\n"+
+			"    cp \"$4\" '"+envInputFile+"'\n"+
+			"    printf 'CIPHERTEXT-opencode-env\\n' > \"$5\"\n"+
+			"    ;;\n"+
+			"  --name=opencode-password)\n"+
+			"    printf '%s\\n' \"$3\" >> '"+credentialNamesFile+"'\n"+
+			"    cp \"$4\" '"+passwordInputFile+"'\n"+
+			"    printf 'CIPHERTEXT-opencode-password\\n' > \"$5\"\n"+
+			"    ;;\n"+
+			"  *)\n"+
+			"    echo \"unexpected credential name: $3\" >&2\n"+
+			"    exit 1\n"+
+			"    ;;\n"+
+			"esac\n")
 
 	deployCmd := exec.Command(deployBin,
 		"--deployment-root", deploymentRoot,
@@ -164,6 +192,7 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 		"--bin-dir", hostBinDir,
 		"--nativelink-dir", hostNativelinkDir,
 		"--credential-file", credentialFile,
+		"--password-credential-file", passwordCredentialFile,
 		"--systemd-creds", systemdCredsShim)
 	deployEnv := []string{
 		"PATH=" + shimDir + string(os.PathListSeparator) + os.Getenv("PATH"),
@@ -171,8 +200,9 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 		"HOME=" + hostRoot,
 	}
 	deployCmd.Env = deployEnv
-	if out, err := deployCmd.CombinedOutput(); err != nil {
-		t.Fatalf("deploy failed while staging mounted plugins/config (err=%v): %s", err, out)
+	deployOutput, err := deployCmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("deploy failed while staging mounted plugins/config (err=%v): %s", err, deployOutput)
 	}
 
 	for _, name := range []string{"current-time", "direnv", "no-bash-contract", "count-deepseek-tokens", "magic-context"} {
@@ -362,6 +392,7 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	if err != nil {
 		t.Fatalf("deploy did not stage harness-opencode.service: %v", err)
 	}
+	stagedOpencodeText := string(stagedOpencodeUnit)
 	for _, want := range []string{
 		"harness/opencode:latest",
 		"Environment=OPENCODE_PORT=4096",
@@ -371,20 +402,51 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 		"src=/var/lib/opencode/plugins,dst=/config/opencode/plugins",
 		"src=/var/lib/opencode/dev,dst=/root/dev",
 		"LoadCredentialEncrypted=opencode-env:/etc/opencode/credentials/opencode.env.cred",
+		"LoadCredentialEncrypted=opencode-password:/etc/opencode/credentials/opencode-password.cred",
 		"Environment=NATIVELINK_HOST=127.0.0.1",
 		"Environment=NATIVELINK_PORT=50051",
 		"Environment=NATIVELINK_SCHEME=grpc",
 		"--net-host",
+		"--env-file ${CREDENTIALS_DIRECTORY}/opencode-env",
+		"--env OPENCODE_PASSWORD_FILE=/run/opencode-password",
 		"--env NATIVELINK_HOST=${NATIVELINK_HOST}",
 		"--env NATIVELINK_PORT=${NATIVELINK_PORT}",
 		"--env NATIVELINK_SCHEME=${NATIVELINK_SCHEME}",
 	} {
-		if !strings.Contains(string(stagedOpencodeUnit), want) {
-			t.Fatalf("staged harness-opencode.service missing %q:\n%s", want, stagedOpencodeUnit)
+		if !strings.Contains(stagedOpencodeText, want) {
+			t.Fatalf("staged harness-opencode.service missing %q:\n%s", want, stagedOpencodeText)
 		}
 	}
-	if strings.Contains(string(stagedOpencodeUnit), "src=/var/lib/opencode/config,dst=/config,options=rbind:ro") {
-		t.Fatalf("staged harness-opencode.service mounts /config read-only:\n%s", stagedOpencodeUnit)
+	if strings.Contains(stagedOpencodeText, "src=/var/lib/opencode/config,dst=/config,options=rbind:ro") {
+		t.Fatalf("staged harness-opencode.service mounts /config read-only:\n%s", stagedOpencodeText)
+	}
+	if strings.Contains(stagedOpencodeText, "src=${CREDENTIALS_DIRECTORY},dst=") {
+		t.Fatalf("staged harness-opencode.service mounts the whole credentials directory:\n%s", stagedOpencodeText)
+	}
+	credentialMountLines := 0
+	for _, line := range strings.Split(stagedOpencodeText, "\n") {
+		if !strings.Contains(line, "--mount") || !strings.Contains(line, "CREDENTIALS_DIRECTORY") {
+			continue
+		}
+		credentialMountLines++
+		cleaned := strings.TrimSpace(line)
+		cleaned = strings.TrimSpace(strings.TrimSuffix(cleaned, "\\"))
+		wantMount := "--mount type=bind,src=${CREDENTIALS_DIRECTORY}/opencode-password,dst=/run/opencode-password,options=ro"
+		if cleaned != wantMount {
+			t.Fatalf("staged harness-opencode.service credential mount = %q, want %q:\n%s", cleaned, wantMount, stagedOpencodeText)
+		}
+	}
+	if credentialMountLines != 1 {
+		t.Fatalf("staged harness-opencode.service has %d credential mount lines, want 1:\n%s", credentialMountLines, stagedOpencodeText)
+	}
+	for _, forbidden := range []string{
+		"OPENCODE_AUTH",
+		"OPENCODE_SERVER_PASSWORD",
+		"OPENCODE_PASSWORD=",
+	} {
+		if strings.Contains(stagedOpencodeText, forbidden) {
+			t.Fatalf("staged harness-opencode.service unexpectedly contains %s:\n%s", forbidden, stagedOpencodeText)
+		}
 	}
 	stagedNativelinkUnit, err := os.ReadFile(filepath.Join(hostSystemd, "harness-nativelink.service"))
 	if err != nil {
@@ -413,8 +475,52 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 		}
 	}
 	credentialRaw, err := os.ReadFile(credentialFile)
-	if err != nil || strings.Contains(string(credentialRaw), "mount-test-key") || !strings.Contains(string(credentialRaw), "CIPHERTEXT") {
-		t.Fatalf("deploy credential file was not encrypted with the shim: %v %s", err, credentialRaw)
+	if err != nil || strings.Contains(string(credentialRaw), "mount-test-key") || !strings.Contains(string(credentialRaw), "CIPHERTEXT-opencode-env") {
+		t.Fatalf("deploy env credential file was not encrypted with the shim: %v %s", err, credentialRaw)
+	}
+	passwordCredentialRaw, err := os.ReadFile(passwordCredentialFile)
+	if err != nil || !strings.Contains(string(passwordCredentialRaw), "CIPHERTEXT-opencode-password") {
+		t.Fatalf("deploy password credential file was not encrypted with the shim: %v %s", err, passwordCredentialRaw)
+	}
+	credentialNamesRaw, err := os.ReadFile(credentialNamesFile)
+	if err != nil {
+		t.Fatalf("read recorded systemd-creds credential names: %v", err)
+	}
+	if got := strings.TrimSpace(string(credentialNamesRaw)); got != "--name=opencode-env\n--name=opencode-password" {
+		t.Fatalf("systemd-creds credential names = %q, want opencode-env then opencode-password", got)
+	}
+	envInputRaw, err := os.ReadFile(envInputFile)
+	if err != nil || string(envInputRaw) != "BRAVE_API_KEY=mount-test-key\n" {
+		t.Fatalf("systemd-creds env input = %q (err=%v), want BRAVE_API_KEY=mount-test-key", envInputRaw, err)
+	}
+	passwordInputRaw, err := os.ReadFile(passwordInputFile)
+	if err != nil {
+		t.Fatalf("read recorded systemd-creds password input: %v", err)
+	}
+	passwordInput := string(passwordInputRaw)
+	if !strings.HasSuffix(passwordInput, "\n") || strings.Count(passwordInput, "\n") != 1 {
+		t.Fatalf("systemd-creds password input has unexpected newlines: %q", passwordInput)
+	}
+	passwordPlain := strings.TrimSuffix(passwordInput, "\n")
+	if len(passwordPlain) != 64 {
+		t.Fatalf("generated password length = %d, want 64: %q", len(passwordPlain), passwordPlain)
+	}
+	for i := 0; i < len(passwordPlain); i++ {
+		c := passwordPlain[i]
+		if !(c >= '0' && c <= '9') && !(c >= 'a' && c <= 'f') {
+			t.Fatalf("generated password contains non-lowercase-hex character %q: %q", c, passwordPlain)
+		}
+	}
+	for label, blob := range map[string]string{
+		"env credential file":      string(credentialRaw),
+		"password credential file": string(passwordCredentialRaw),
+		"env credential input":     string(envInputRaw),
+		"staged unit":              stagedOpencodeText,
+		"deploy output":            string(deployOutput),
+	} {
+		if strings.Contains(blob, passwordPlain) {
+			t.Fatalf("%s leaked the generated password", label)
+		}
 	}
 
 	// deploy must create the runtime mount destination /config/opencode/plugins

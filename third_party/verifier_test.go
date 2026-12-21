@@ -207,6 +207,62 @@ func TestCheckExtensionFetch(t *testing.T) {
 	}
 }
 
+func TestCheckExtensionPinnedManifestIntegrity(t *testing.T) {
+	const source = `"""Pinned manifest extension."""
+
+_PIN = Label("//third_party/test:pin.json")
+_MANIFEST = Label("//third_party/test:npm.lock.json")
+
+def _render_build_file():
+    return """package(default_visibility = ["//visibility:public"])
+
+filegroup(name = "tree", srcs = glob(["source/**"]))
+"""
+
+def _test_archive_impl(ctx):
+    pin = json.decode(ctx.read(ctx.attr.pin))
+    manifest = json.decode(ctx.read(ctx.attr.manifest))
+    ctx.download_and_extract(
+        url = pin["upstream"],
+        sha256 = pin["sha256"],
+        stripPrefix = pin["strip_prefix"],
+    )
+    index = 0
+    for pkg in manifest["packages"]:
+        ctx.download(
+            url = pkg["url"],
+            output = "tarballs/%s" % index,
+            integrity = pkg["integrity"],
+        )
+        index = index + 1
+    ctx.file("BUILD.bazel", _render_build_file())
+
+_test_archive = repository_rule(
+    implementation = _test_archive_impl,
+    attrs = {
+        "pin": attr.label(default = _PIN, allow_single_file = True),
+        "manifest": attr.label(default = _MANIFEST, allow_single_file = True),
+    },
+)
+
+def _test_impl(module_ctx):
+    pass
+
+test = module_extension(implementation = _test_impl)
+`
+	if violations := checkExtension("test-module-extension.bzl", []byte(source), "pin.json", false, false); len(violations) != 0 {
+		t.Fatalf("valid pinned manifest extension rejected: %v", violations)
+	}
+	unpinned := strings.Replace(source, `integrity = pkg["integrity"]`, `integrity = "sha512-unpinned"`, 1)
+	if got := hasAny(checkExtension("test-module-extension.bzl", []byte(unpinned), "pin.json", false, false), []string{"must take integrity from the pin or a pin-derived package loop"}); got == "" {
+		t.Error("unpinned integrity download was accepted")
+	}
+	disallowed := strings.Replace(source, `ctx.read(ctx.attr.manifest)`, `ctx.read(ctx.attr.build_file)`, 1)
+	if got := hasAny(checkExtension("test-module-extension.bzl", []byte(disallowed), "pin.json", false, false), []string{"must not read ctx.attr.build_file"}); got == "" {
+		t.Error("ctx.read of build_file was accepted")
+	}
+}
+
 // TestVerifyExecutableRequirement exercises the pin-driven executable rule end
 // to end: only a pin that declares a binary field requires executable = True on
 // its bare ctx.download(...) calls. Raw-file/patch downloads (no binary) must
@@ -985,13 +1041,13 @@ func TestCheckPinAcceptedRepositoryPins(t *testing.T) {
 }`,
 		"opencode": `{
   "name": "opencode",
-  "version": "2.4.5",
-  "upstream": "https://github.com/anomalyco/opencode/releases/download/v2.4.5/opencode-linux-arm64.tar.gz",
-  "sha256": "d9728b00903624972871c9c19d5c66a1851f8499d532c93666acf5a465454a5e",
+  "version": "2.6.6",
+  "upstream": "https://github.com/anomalyco/opencode/releases/download/v2.6.6/opencode-linux-arm64.tar.gz",
+  "sha256": "503b9673ef2d38ff0ac9253388b9eb51a239d7d11af2fc8388d9872e0a67bba2",
   "owner_repo": "anomalyco/opencode",
   "asset": "opencode-linux-arm64.tar.gz",
   "binary": "opencode",
-  "binary_sha256": "13b0607f3bf1f062866a84e657d8654e82c534c3e0c45cb39e5f72858e607a4e",
+  "binary_sha256": "d5eb9afd279ce040003a899e31dbd872a8cd8c48af4310d259f771623f461712",
   "strip_prefix": ""
 }`,
 		"template": `{

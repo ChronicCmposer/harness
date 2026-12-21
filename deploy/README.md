@@ -73,9 +73,12 @@ archive's sha256, and its exact file path list.
 | Binary install directory | `/usr/local/bin` | `--bin-dir <PATH>` |
 | NativeLink config directory | `/etc/nativelink` | `--nativelink-dir <PATH>` |
 | Encrypted credential file | `/etc/opencode/credentials/opencode.env.cred` | `--credential-file <PATH>` |
+| Encrypted password credential file | `/etc/opencode/credentials/opencode-password.cred` | `--password-credential-file <PATH>` |
 
 Additional flags:
 
+- `--rotate-password` — generate and replace the password credential
+  instead of reusing an existing file (default: preserve existing credential).
 - `--systemd-creds <PATH>` — `systemd-creds` executable (default
   `systemd-creds` on `PATH`).
 - `--log-level <LEVEL>` — `trace`, `debug`, `info`, `warn`, `error` (default
@@ -135,6 +138,14 @@ Additional flags:
    and file to `0600` (root-owned when run as root). Secret values are never
    logged or written into `config/` or the archive. Failure to find or run
    `systemd-creds` fails the run with remediation (`--systemd-creds <PATH>`).
+   `deploy` also manages a separate encrypted password credential at
+   `--password-credential-file` (default
+   `/etc/opencode/credentials/opencode-password.cred`, name
+   `opencode-password`): a missing file is created from 32 OS-random bytes
+   encoded as 64 lowercase hex characters, an existing file is left untouched
+   and never decrypted on ordinary deploys, and `--rotate-password` generates
+   and atomically replaces it. The plaintext temp file is deleted on every
+   path and secret values are never logged.
 9. Prints operator guidance for the staged systemd units (`systemctl
    daemon-reload` and `systemctl enable --now <unit>` for each staged unit).
    `deploy` never invokes `systemctl`.
@@ -173,9 +184,12 @@ controlled by `--log-level`/`DEPLOY_LOG_LEVEL`.
 
 `//core:opencode_image` is a scratch OCI image (linux/arm64) with no `USER`
 directive, so it runs as **root (uid 0, gid 0)**, tagged
-`harness/opencode:latest`. `/bin/opencode` (pinned OpenCode 2.4.5) and its
-glibc userland under `/lib` and `/usr/lib` are root-owned and mode
-`0555`/`0644`.
+`harness/opencode:latest`. `/bin/opencode` (official prebuilt OpenCode v2.6.6
+from the pinned `third_party/opencode/pin.json` release archive) and its glibc
+userland under `/lib` and `/usr/lib` are root-owned and mode `0555`/`0644`. The
+earlier hermetic source build is preserved under
+`third_party/opencode/source_build/` with manual targets and is not part of the
+active image graph.
 
 The image also provides:
 
@@ -248,9 +262,48 @@ time:
 supplies `PLAYWRIGHT_WS_ENDPOINT=ws://127.0.0.1:3000/`,
 `OPENCODE_DISABLE_AUTOUPDATE=1`, `OPENCODE_EXPERIMENTAL_CODE_MODE=1`, and
 `NATIVELINK_HOST=127.0.0.1`, `NATIVELINK_PORT=50051`,
-`NATIVELINK_SCHEME=grpc`, and loads encrypted credentials via
+`NATIVELINK_SCHEME=grpc`. It loads two encrypted credentials:
 `LoadCredentialEncrypted=opencode-env:/etc/opencode/credentials/opencode.env.cred`
-(`ctr run --env-file ${CREDENTIALS_DIRECTORY}/opencode-env`).
+is forwarded with `ctr run --env-file ${CREDENTIALS_DIRECTORY}/opencode-env`
+(for `BRAVE_API_KEY`/`OPENCODE_API_KEY`), and
+`LoadCredentialEncrypted=opencode-password:/etc/opencode/credentials/opencode-password.cred`
+is exposed by bind-mounting only the decrypted
+`${CREDENTIALS_DIRECTORY}/opencode-password` file read-only at
+`/run/opencode-password` (`--mount type=bind,src=...,dst=/run/opencode-password,options=ro`)
+and passing `--env OPENCODE_PASSWORD_FILE=/run/opencode-password`.
+
+The official prebuilt v2.6.6 server always requires a server password. On
+container start, `/bin/entrypoint` reads `OPENCODE_PASSWORD_FILE`, trims exactly
+one trailing newline, sets `OPENCODE_PASSWORD`, and fails closed (exit code 1
+without launching `/bin/opencode`) when the configured file is missing,
+unreadable, non-regular, empty, oversized, contains embedded `\r`/`\n`/NUL
+after trimming, or conflicts with an existing non-empty `OPENCODE_PASSWORD`. An
+unset or empty `OPENCODE_PASSWORD_FILE` is a no-op for development use.
+Diagnostics are fixed messages that never print file contents or the password.
+
+`deploy` creates `--password-credential-file` (default
+`/etc/opencode/credentials/opencode-password.cred`, credential name
+`opencode-password`) when missing from 32 OS-CSPRNG bytes encoded as 64
+lowercase hex characters, and leaves an existing credential untouched on
+ordinary deploys. `--rotate-password` generates and atomically replaces it.
+Rotation takes effect only on a subsequent service start: after rotating, run
+`systemctl restart harness-opencode.service` (with `systemctl daemon-reload`
+first if the unit changed) so systemd decrypts the new credential and the
+container receives the new password. Ordinary deploys preserve the same
+password across restarts.
+
+All server routes use HTTP Basic auth with username `opencode`: missing or
+wrong credentials receive `401` and valid `opencode:<password>` Basic
+credentials receive `200`. Browsers should store the stable password in their
+password manager, and local CLI users export `OPENCODE_PASSWORD` (or supply
+`opencode:<password>` Basic credentials) themselves; Harness does not provision
+client-side secrets. If the password is forgotten, the operator can decrypt the
+host credential with
+`systemd-creds decrypt --with-key=host --name=opencode-password /etc/opencode/credentials/opencode-password.cred -`
+or rotate it with `deploy --rotate-password` and restart the unit.
+Binding `127.0.0.1:4096` and running `ctr run --net-host` is not a security
+boundary; any host-local process can reach the server with the container's
+full agent and tool access, so restrict host access at the OS/network layer.
 
 Runtime auth/database files live under `/data/opencode/` (the container path
 for `XDG_DATA_HOME=/data`): `/data/opencode/opencode.db` and, for legacy
@@ -294,8 +347,8 @@ included in the same operator guidance block as the other units.
 
 `//core:playwright_image` is a separate scratch OCI image (linux/arm64),
 tagged `harness/playwright:latest` and archived as
-`playwright-container.tar`. It contains the pinned OpenCode binary in Bun mode
-as `/bin/bun`, Playwright 1.65.1 at `/opt/playwright/node_modules/playwright`
+`playwright-container.tar`. It contains the official prebuilt OpenCode v2.6.6
+binary in Bun mode as `/bin/bun`, Playwright 1.65.1 at `/opt/playwright/node_modules/playwright`
 and `playwright-core`, and Chrome for Testing `chromium-headless-shell`
 revision 1255 (`159.0.8154.6`) at
 `/opt/playwright/browsers/chromium_headless_shell-1255` with

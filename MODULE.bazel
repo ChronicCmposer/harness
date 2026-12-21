@@ -76,6 +76,10 @@ c_no_comments_targets(name = "c_no_comments_targets")
 go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk")
 go_sdk.download(version = "1.27.4")
 
+bun = use_extension("//third_party/bun:bun-module-extension.bzl", "bun")
+bun.archive(name = "bun")
+use_repo(bun, "bun")
+
 opencode = use_extension("//third_party/opencode:opencode-module-extension.bzl", "opencode")
 opencode.archive(name = "opencode")
 use_repo(opencode, "opencode")
@@ -206,6 +210,7 @@ use_repo(
     llvm_toolchain_minimal,
     "llvm-toolchain-minimal-linux-arm64",
 )
+register_toolchains("//third_party/bun:bun_linux_aarch64")
 register_toolchains("@llvm_toolchains//:linux_aarch64_to_linux_aarch64")
 register_toolchains("@default_rust_toolchains//rustc:default_linux_aarch64_to_non_bpf_targets_1_92_0")
 

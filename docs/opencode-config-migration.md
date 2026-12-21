@@ -49,7 +49,7 @@ this repository.
 | Plugins | Omitted the Vim plugin and host `file://` plugins; container plugins come from the deploy-staged plugin archives | Host file paths do not exist in the container; deploy stages the project's own plugin set |
 | MCP | Replaced `npx @brave/brave-search-mcp-server` with pinned single-file bundle at `/config/opencode/mcp/brave-search/index.js`, run by `/bin/bun`, env `BUN_BE_BUN=1` and `BRAVE_API_KEY: "{env:BRAVE_API_KEY}"` | No Node/npm/npx or network needed for MCP initialization; secrets come from the runtime environment |
 | Shell | Replaced the host shell script with compiled static `/bin/opencode-shell` | Container has `/bin/bash`, not the host's fish/ionice/chrt setup; compiled wrapper enforces nice behavior without a shell script |
-| Credentials | Omitted the literal host Brave key and all host auth files from the repository; runtime keys are supplied via encrypted systemd credentials | No secrets in the archive, config, logs, or docs |
+| Credentials | Omitted the literal host Brave key and all host auth files from the repository; runtime API keys are supplied via the encrypted `opencode-env` credential and the stable server password via a separate encrypted `opencode-password` credential mounted read-only | No secrets in the archive, config, logs, or docs |
 | `disabled_providers`, `tools` | Omitted | V1-only / host-only keys; V2 config uses ordered `permissions` |
 
 ## Runtime contract
@@ -76,11 +76,14 @@ DeepSeek archive remains unchanged.
 
 ### OpenCode image layout and mounts
 
-- Binaries: `/bin/opencode` (pinned OpenCode 2.4.5), `/bin/bun` (static wrapper
-  that sets `BUN_BE_BUN=1` and execs `/bin/opencode`), `/bin/opencode-shell`
-  (static Bash wrapper), `/bin/entrypoint`, `/bin/direnv`, `/usr/bin/python3`
-  symlinked to `/usr/bin/python3.15`, `/usr/bin/env` (BusyBox applet), and
-  `/usr/bin/yt-dlp`.
+- Binaries: `/bin/opencode` (official prebuilt OpenCode v2.6.6 from the pinned
+  release archive in `third_party/opencode/pin.json`; the earlier hermetic
+  source build is preserved under `third_party/opencode/source_build/` with
+  manual targets and is not in the active image graph), `/bin/bun` (static
+  wrapper that sets `BUN_BE_BUN=1` and execs `/bin/opencode`),
+  `/bin/opencode-shell` (static Bash wrapper), `/bin/entrypoint`, `/bin/direnv`,
+  `/usr/bin/python3` symlinked to `/usr/bin/python3.15`, `/usr/bin/env` (BusyBox
+  applet), and `/usr/bin/yt-dlp`.
 - Python: CPython 3.15 runtime with pinned core `yt_dlp` 2026.12.12 at
   `/usr/lib/python3.15/site-packages/yt_dlp`.
 - Environment: `HOME=/root`, `PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`
@@ -103,7 +106,14 @@ DeepSeek archive remains unchanged.
     operator's local development tree.
   - `/var/lib/opencode/data` → `/data`, `/var/lib/opencode/state` → `/state`,
     `/var/lib/opencode/cache` → `/cache` (read-write rbind).
-- The entrypoint seeds
+  - `${CREDENTIALS_DIRECTORY}/opencode-password` → `/run/opencode-password`
+    (read-only single-file bind mount, `options=ro`), the decrypted stable
+    server password credential; only that file is mounted, not the credential
+    directory.
+- The entrypoint reads `OPENCODE_PASSWORD_FILE` when set, trims exactly one
+  trailing newline, and sets `OPENCODE_PASSWORD`, failing closed without
+  launching `/bin/opencode` on missing, unreadable, non-regular, empty,
+  oversized, malformed, or conflicting configuration. It then seeds
   `/data/models/.pooling-metadata/<sha256>/resolution.json` and links
   `/data/models/Xenova/all-MiniLM-L6-v2` to the mounted magic-context model,
   exports the cgroup CPU limit as `MAGIC_CONTEXT_INTRA_OP_THREADS`, and writes
@@ -142,10 +152,11 @@ DeepSeek archive remains unchanged.
   (override with a systemd drop-in) and runs
   `/bin/entrypoint serve --hostname 127.0.0.1 --port ${OPENCODE_PORT}`. It
   forwards `OPENCODE_DISABLE_AUTOUPDATE=1`,
-  `OPENCODE_EXPERIMENTAL_CODE_MODE=1`, `NATIVELINK_HOST=127.0.0.1`,
+  `OPENCODE_EXPERIMENTAL_CODE_MODE=1`,
+  `OPENCODE_PASSWORD_FILE=/run/opencode-password`, `NATIVELINK_HOST=127.0.0.1`,
   `NATIVELINK_PORT=50051`, and `NATIVELINK_SCHEME=grpc`; it starts after and
-  wants `harness-nativelink.service`. `ctr run` uses `--net-host` for both
-  container units.
+  wants `harness-nativelink.service`. The unit no longer sets or forwards
+  `OPENCODE_AUTH`. `ctr run` uses `--net-host` for both container units.
 
 ### NativeLink host service
 
@@ -165,8 +176,13 @@ Staged by `deploy` into `--systemd-dir` (default `/etc/systemd/system`):
 `harness-playwright.service`. The container units use `ctr`
 container names fixed to `harness-opencode` / `harness-playwright` with
 pre-start cleanup and `Restart=always`. `harness-opencode.service` depends on
-`harness-playwright.service` and loads the encrypted credential file via
-`LoadCredentialEncrypted=opencode-env:/etc/opencode/credentials/opencode.env.cred`.
+`harness-playwright.service` and loads the encrypted `opencode-env` credential
+via
+`LoadCredentialEncrypted=opencode-env:/etc/opencode/credentials/opencode.env.cred`
+and the encrypted stable password via
+`LoadCredentialEncrypted=opencode-password:/etc/opencode/credentials/opencode-password.cred`.
+Only the decrypted password file is bind-mounted into the container, read-only
+at `/run/opencode-password`.
 
 `deploy` never invokes `systemctl`. After staging it prints operator guidance
 for only the units staged in that run:
@@ -209,6 +225,48 @@ stop/disable the old unit before enabling the Harness units.
   ${CREDENTIALS_DIRECTORY}/opencode-env`. The Brave MCP server receives
   `BRAVE_API_KEY` from the container environment through
   `{env:BRAVE_API_KEY}` in `opencode.jsonc`.
+- The server password is provisioned separately from `opencode-env` because
+  `deploy` rewrites `opencode.env.cred` on every run from
+  `BRAVE_API_KEY`/`OPENCODE_API_KEY`. `deploy` manages
+  `--password-credential-file` (default
+  `/etc/opencode/credentials/opencode-password.cred`, credential name
+  `opencode-password`): a missing file is created from 32 OS-CSPRNG bytes
+  encoded as 64 lowercase hex characters, an existing file is left untouched
+  and never decrypted on ordinary deploys, and `--rotate-password` generates
+  and atomically replaces it. The plaintext temp file is mode `0600` in a
+  mode-`0700` private temp directory and is deleted on every path; secret
+  values are never logged.
+- `systemd/harness-opencode.service` loads the encrypted password credential
+  with
+  `LoadCredentialEncrypted=opencode-password:/etc/opencode/credentials/opencode-password.cred`,
+  bind-mounts only `${CREDENTIALS_DIRECTORY}/opencode-password` read-only at
+  `/run/opencode-password` (`--mount type=bind,src=...,dst=/run/opencode-password,options=ro`),
+  and passes `--env OPENCODE_PASSWORD_FILE=/run/opencode-password`. The
+  prebuilt v2.6.6 server always requires a server password; `OPENCODE_AUTH` is
+  no longer an active Harness OpenCode setting.
+- `/bin/entrypoint` reads `OPENCODE_PASSWORD_FILE`, trims exactly one trailing
+  newline, sets `OPENCODE_PASSWORD`, and fails closed (exit code `1` without
+  launching `/bin/opencode`) on an open/stat/read failure, non-regular, empty,
+  or oversized file, embedded `\r`/`\n`/NUL after trimming, or a conflict with
+  an existing non-empty `OPENCODE_PASSWORD`. An unset or empty
+  `OPENCODE_PASSWORD_FILE` is a no-op. Diagnostics are fixed messages that
+  never include the file contents or password.
+- All server routes use HTTP Basic auth with username `opencode`: missing or
+  wrong credentials receive `401` and valid `opencode:<password>` credentials
+  receive `200`. Loopback binding (`127.0.0.1:4096`) and `ctr run --net-host`
+  are not a security boundary; any host-local process can reach the server
+  with full agent/tool access, so restrict host access at the OS/network
+  layer.
+- Rotation requires a service restart: after `deploy --rotate-password`, run
+  `systemctl restart harness-opencode.service` (with `systemctl daemon-reload`
+  first if the unit changed) so systemd decrypts the new credential and the
+  container receives the new password. Ordinary deploys preserve the same
+  password across restarts. Browsers should store the stable password in their
+  password manager; local CLI users export `OPENCODE_PASSWORD` (or supply
+  `opencode:<password>` credentials) themselves. Harness does not provision
+  client-side secrets. The operator can decrypt the host credential when
+  needed with
+  `systemd-creds decrypt --with-key=host --name=opencode-password /etc/opencode/credentials/opencode-password.cred -`.
 - `deploy` never runs `systemctl`; the operator loads/starts the staged units
   using the printed guidance.
 
@@ -258,7 +316,7 @@ stop/disable the old unit before enabling the Harness units.
 ```sh
 bazel build //:harness_opencode_arm64_deployment //:harness_deepseek_arm64_deployment //deploy:deploy
 bazel test //deploy:deploy_test --nocache_test_results
-bazel test //core:opencode_mount_test //core:opencode_image_test //core:playwright_image_test --nocache_test_results
+bazel test //core:opencode_mount_test //core:opencode_image_test //core:opencode_deployment_auth_test //core:playwright_image_test --nocache_test_results
 bazel test //third_party/brave-search-mcp:runtime_test //third_party:third_party_verification --nocache_test_results
 bazel test //tools/lint/starlark:no_comments //tools/lint:no_sh --nocache_test_results
 tar -tzf bazel-bin/harness-opencode-arm64-deployment.tar.gz
@@ -279,6 +337,20 @@ git diff --check
   image no longer launches a browser locally); the host no longer needs a
   Playwright browser runtime because Chromium and its libraries are baked into
   `harness/playwright:latest`.
+- Active OpenCode is the official prebuilt `opencode v2.6.6` linux-arm64
+  release archive pinned in `third_party/opencode/pin.json` (archive sha256
+  `503b9673ef2d38ff0ac9253388b9eb51a239d7d11af2fc8388d9872e0a67bba2`, extracted
+  binary sha256
+  `d5eb9afd279ce040003a899e31dbd872a8cd8c48af4310d259f771623f461712`), which
+  embeds the upstream Rune Web UI. The earlier hermetic source build is
+  preserved under `third_party/opencode/source_build/` with `manual` targets;
+  its notes cover the source-only build, headless `--skip-web-ui` limitation,
+  missing embedded ripgrep fallback, and historical `OPENCODE_AUTH` /
+  `serve --no-auth` toggle. That toggle is not part of the prebuilt binary and
+  is not an active Harness OpenCode feature; the prebuilt server always
+  requires or generates a server password. Bun compile in the preserved source
+  build embeds scratch-root module paths, so that binary is not bit-identical
+  across scratch roots (matching upstream behavior).
 - Deploy preflight needs a real containerd/`ctr` on the host for the image
   checks and smoke test; unit tests use fake shims and never require real
   containerd. Deploy imports `opencode-container.tar` and

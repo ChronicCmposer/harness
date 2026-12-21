@@ -1,0 +1,7 @@
+opencode v2.6.6 is licensed under the MIT License (see LICENSE).
+
+The binary is built from the pinned upstream v2.6.6 source archive, the
+committed build/auth overlay, and the pinned npm packages in npm.lock.json using
+the pinned Bun 1.4.4 execution toolchain from //third_party/bun. See the
+upstream repository (https://github.com/anomalyco/opencode) and the binary's
+embedded notices for the full set of third-party licenses.

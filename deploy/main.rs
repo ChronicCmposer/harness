@@ -50,6 +50,12 @@ fn run(cli: &Cli, logger: &Logger) -> Result<(), String> {
         |name| std::env::var(name).ok(),
         logger,
     )?;
+    credentials::ensure_password_credential(
+        &cli.password_credential_file,
+        &cli.systemd_creds,
+        cli.rotate_password,
+        logger,
+    )?;
     log_info!(
         logger,
         "deploy complete: {} plugin(s) staged, {} check(s) passed, credential keys: {}",

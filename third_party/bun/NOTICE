@@ -1,0 +1,14 @@
+Bun v1.4.4 is licensed under the MIT License (see LICENSE, copied verbatim
+from https://raw.githubusercontent.com/oven-sh/bun/bun-v1.4.4/LICENSE.md).
+
+Project:         https://github.com/oven-sh/bun
+Release:         https://github.com/oven-sh/bun/releases/tag/bun-v1.4.4
+Archive:         https://github.com/oven-sh/bun/releases/download/bun-v1.4.4/bun-linux-aarch64.zip
+SHA-256:         baa6bb36f51d6e58561e02bbea825038a9df454f673d6d776e8bbf86f8c7850e
+Binary:          bun-linux-aarch64/bun
+Binary SHA-256:  354c2b049c716aca07b2e5cddb887928ac58950675d1258bb6312083917793b6
+
+The archive hash was verified against the official bun-v1.4.4 SHASUMS256.txt
+and the GitHub release asset digest. The archive is fetched and verified at
+build time and is not committed to this repository. The pinned asset is the
+glibc linux/aarch64 build used as an execution tool; it is not the musl asset.

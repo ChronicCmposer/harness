@@ -15,6 +15,7 @@ Environment=NATIVELINK_HOST=127.0.0.1
 Environment=NATIVELINK_PORT=50051
 Environment=NATIVELINK_SCHEME=grpc
 LoadCredentialEncrypted=opencode-env:/etc/opencode/credentials/opencode.env.cred
+LoadCredentialEncrypted=opencode-password:/etc/opencode/credentials/opencode-password.cred
 # ctr keeps the container/task names after a stop or crash; clear them
 # before each start so Restart=always doesn't fail with "already exists".
 ExecStartPre=-/usr/bin/ctr task kill harness-opencode
@@ -26,12 +27,14 @@ ExecStartPre=/bin/mkdir -p /var/lib/opencode/config/opencode/plugins /var/lib/op
 # trees are bind-mounted from the host deploy state.
 ExecStart=/usr/bin/ctr run --rm --net-host \
   --env-file ${CREDENTIALS_DIRECTORY}/opencode-env \
+  --env OPENCODE_PASSWORD_FILE=/run/opencode-password \
   --env PLAYWRIGHT_WS_ENDPOINT=${PLAYWRIGHT_WS_ENDPOINT} \
   --env OPENCODE_DISABLE_AUTOUPDATE=${OPENCODE_DISABLE_AUTOUPDATE} \
   --env OPENCODE_EXPERIMENTAL_CODE_MODE=${OPENCODE_EXPERIMENTAL_CODE_MODE} \
   --env NATIVELINK_HOST=${NATIVELINK_HOST} \
   --env NATIVELINK_PORT=${NATIVELINK_PORT} \
   --env NATIVELINK_SCHEME=${NATIVELINK_SCHEME} \
+  --mount type=bind,src=${CREDENTIALS_DIRECTORY}/opencode-password,dst=/run/opencode-password,options=ro \
   --mount type=bind,src=/var/lib/opencode/config,dst=/config,options=rbind \
   --mount type=bind,src=/var/lib/opencode/plugins,dst=/config/opencode/plugins,options=rbind \
   --mount type=bind,src=/var/lib/opencode/dev,dst=/root/dev,options=rbind \
