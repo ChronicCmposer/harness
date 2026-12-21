@@ -91,6 +91,9 @@ func TestOpencodeImage(t *testing.T) {
 			t.Fatalf("image storage root /%s has mode %04o, want 0755", dir, perm)
 		}
 	}
+	if info, err := os.Stat(filepath.Join(root, "root/dev")); err != nil || !info.IsDir() {
+		t.Fatalf("image mountpoint /root/dev is missing or not a directory: %v", err)
+	}
 
 	// Plugins and deployment config are staged on the host and mounted at
 	// runtime; none of that payload may be baked into the image.

@@ -352,6 +352,7 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 		"PLAYWRIGHT_WS_ENDPOINT=ws://127.0.0.1:3000/",
 		"src=/var/lib/opencode/config,dst=/config",
 		"src=/var/lib/opencode/plugins,dst=/config/opencode/plugins",
+		"src=/var/lib/opencode/dev,dst=/root/dev",
 		"LoadCredentialEncrypted=opencode-env:/etc/opencode/credentials/opencode.env.cred",
 	} {
 		if !strings.Contains(string(stagedOpencodeUnit), want) {

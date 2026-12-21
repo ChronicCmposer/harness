@@ -238,7 +238,7 @@ pkg_tar(
         "//third_party/yt-dlp:yt_dlp_runtime_tar",
     ],
     extension = "tar.gz",
-    empty_dirs = ["data", "state", "cache", "config"],
+    empty_dirs = ["data", "state", "cache", "config", "root/dev"],
     files = {
         "@glibc_userland//:lib/aarch64-linux-gnu/ld-linux-aarch64.so.1": "lib/aarch64-linux-gnu/ld-linux-aarch64.so.1",
         "@glibc_userland//:lib/aarch64-linux-gnu/libc.so.6": "lib/aarch64-linux-gnu/libc.so.6",

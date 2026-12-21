@@ -222,7 +222,8 @@ time:
 
 `systemd/harness-opencode.service` bind-mounts `/var/lib/opencode/config` →
 `/config` (read-only), `/var/lib/opencode/plugins` →
-`/config/opencode/plugins` (read-write), and `/var/lib/opencode/data`,
+`/config/opencode/plugins` (read-write), `/var/lib/opencode/dev` →
+`/root/dev` (read-write), and `/var/lib/opencode/data`,
 `/var/lib/opencode/state`, `/var/lib/opencode/cache` → `/data`, `/state`,
 `/cache` (read-write), and runs `ctr run --rm --net-host`. It supplies
 `PLAYWRIGHT_WS_ENDPOINT=ws://127.0.0.1:3000/`,

@@ -97,6 +97,8 @@ and `BUILD-INFO.txt`. The DeepSeek archive remains unchanged.
   - `/var/lib/opencode/plugins` → `/config/opencode/plugins` (read-write
     rbind), containing the deploy-staged plugin directories `current-time`,
     `direnv`, `no-bash-contract`, `count-deepseek-tokens`, `magic-context`.
+  - `/var/lib/opencode/dev` → `/root/dev` (read-write rbind), exposing the
+    operator's local development tree.
   - `/var/lib/opencode/data` → `/data`, `/var/lib/opencode/state` → `/state`,
     `/var/lib/opencode/cache` → `/cache` (read-write rbind).
 - The entrypoint seeds
