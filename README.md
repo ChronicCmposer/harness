@@ -86,10 +86,9 @@ archives. It verifies provenance and target freshness before copying versioned
 archives to `~/Downloads` and printing SHA-256 checksums. Plain
 `bazel run //:publish` uses the default build configuration, which is
 unstamped (`GIT_TAG=v0.0.0` and a 40-zero commit); it can publish an unstamped
-artifact and must not be used as the release invocation. The release state
-for this commit is an annotated `v0.2.0` tag on `main`, with `main` and the
-tag pushed to all configured remotes. Publish preflight expects that tag
-state; do not fake a tag or bypass the preflight.
+artifact and must not be used as the release invocation. Publish preflight
+expects an annotated `vX.Y.Z` tag on `main` at HEAD with `main` and the tag
+pushed to all configured remotes; do not fake a tag or bypass the preflight.
 
 `//core:opencode_image_test`, `//core:opencode_mount_test`, and
 `//core:playwright_image_test` need `bwrap` and unprivileged user namespaces on

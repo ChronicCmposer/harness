@@ -39,7 +39,6 @@ Migration inventory/decisions and the runtime/secrets contract are in
   `publish` binary and publishes both the OpenCode and DeepSeek harness
   deployment archives. Plain `bazel run //:publish` uses the unstamped default
   build configuration and can publish an unstamped artifact; it must not be
-  used as the release invocation. The release state for this commit is an
-  annotated `v0.2.0` tag on `main`, with `main` and the tag pushed to all
-  configured remotes. Publish preflight expects that tag state; never fake a
-  tag or bypass the checks.
+  used as the release invocation. Publish preflight expects an annotated
+  `vX.Y.Z` tag on `main` at HEAD with `main` and the tag pushed to all
+  configured remotes; never fake a tag or bypass the checks.
