@@ -1,4 +1,4 @@
-use std::ffi::{c_char, c_int, c_uint, c_ulong, c_void};
+use std::ffi::{c_char, c_int, c_long, c_uint, c_ulong, c_void};
 
 #[repr(C)]
 pub struct PyObject {
@@ -15,7 +15,18 @@ pub type Wchar = c_int;
 pub type PyGilState = c_int;
 
 pub const PY_FILE_INPUT: c_int = 257;
+pub const METH_NOARGS: c_int = 4;
 pub const MFD_CLOEXEC: c_uint = 1;
+
+#[repr(C)]
+pub struct PyMethodDef {
+    pub ml_name: *const c_char,
+    pub ml_meth: Option<
+        unsafe extern "C" fn(*mut PyObject, *mut PyObject) -> *mut PyObject,
+    >,
+    pub ml_flags: c_int,
+    pub ml_doc: *const c_char,
+}
 
 #[repr(C)]
 pub struct PyStatus {
@@ -154,6 +165,12 @@ unsafe extern "C" {
         start: c_int,
     ) -> *mut PyObject;
     pub fn PyCallable_Check(obj: *mut PyObject) -> c_int;
+    pub fn PyCFunction_NewEx(
+        ml: *mut PyMethodDef,
+        self_obj: *mut PyObject,
+        module: *mut PyObject,
+    ) -> *mut PyObject;
+    pub fn PyBool_FromLong(value: c_long) -> *mut PyObject;
     pub fn PyTuple_New(size: PySsize) -> *mut PyObject;
     pub fn PyTuple_SetItem(tuple: *mut PyObject, pos: PySsize, item: *mut PyObject) -> c_int;
     pub fn PyTuple_Size(tuple: *mut PyObject) -> PySsize;

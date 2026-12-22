@@ -581,6 +581,12 @@ pub fn config_path() -> Result<PathBuf, ConfigError> {
     config_path_from(xdg.as_deref(), home.as_deref())
 }
 
+pub fn resolve_config_path(path: &Path) -> Result<PathBuf, ConfigError> {
+    fs::canonicalize(path).map_err(|error| {
+        ConfigError::new(format!("resolve config path {}: {error}", path.display()))
+    })
+}
+
 pub fn load_or_bootstrap_with<W, F>(
     path: &Path,
     prompt: &mut W,

@@ -1,0 +1,22 @@
+load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
+
+package(default_visibility = ["//visibility:public"])
+
+go_library(
+    name = "libpython_link_lib",
+    srcs = ["main.go"],
+    importpath = "harness/tools/lint/libpython_link",
+    visibility = ["//visibility:private"],
+)
+
+go_binary(
+    name = "check",
+    embed = [":libpython_link_lib"],
+)
+
+go_test(
+    name = "libpython_link_test",
+    size = "small",
+    srcs = ["main_test.go"],
+    embed = [":libpython_link_lib"],
+)

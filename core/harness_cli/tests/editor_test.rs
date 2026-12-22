@@ -6,13 +6,13 @@ use std::rc::Rc;
 
 use framework_core::CancellationToken;
 use harness_cli_core::editor::{
-    Editor, EditorAction, EditorCore, Row, Terminal, Tty, finish_sequence, layout,
+    Editor, EditorAction, EditorCore, EditorMode, Row, Terminal, Tty, finish_sequence, layout,
     redraw_sequence, write_protocol_enter, write_protocol_leave,
 };
 use harness_cli_core::input::{LineInput, ReadOutcome};
 use harness_cli_core::keys::{
-    BRACKETED_PASTE_OFF, BRACKETED_PASTE_ON, ESC_TIMEOUT, KITTY_POP, KITTY_PUSH, KeyDecoder,
-    KeyEvent,
+    BRACKETED_PASTE_OFF, BRACKETED_PASTE_ON, ESC_TIMEOUT, KITTY_POP, KITTY_PUSH,
+    MAX_PASTE_BYTES, PASTE_TIMEOUT, KeyDecoder, KeyEvent,
 };
 use harness_cli_core::render::PromptMode;
 use harness_cli_core::theme::{Color, StyleRole, Theme};
@@ -171,6 +171,126 @@ fn decoder_reads_bracketed_paste_as_literal_multiline_text() {
 }
 
 #[test]
+fn decoder_csi_u_maps_control_and_printable_keys() {
+    let mut decoder = KeyDecoder::new();
+    assert_eq!(
+        decoder.feed(
+            b"\x1b[99;5u\x1b[100;5u\x1b[110;5u\x1b[112;5u\x1b[114;5u\x1b[108;5u"
+        ),
+        vec![
+            KeyEvent::CtrlC,
+            KeyEvent::CtrlD,
+            KeyEvent::CtrlN,
+            KeyEvent::CtrlP,
+            KeyEvent::CtrlR,
+            KeyEvent::CtrlL,
+        ]
+    );
+    assert_eq!(
+        decoder.feed(b"\x1b[97;5u\x1b[101;5u\x1b[99;5:1u\x1b[108;5:1u"),
+        vec![
+            KeyEvent::Home,
+            KeyEvent::End,
+            KeyEvent::CtrlC,
+            KeyEvent::CtrlL,
+        ]
+    );
+    assert_eq!(
+        decoder.feed("\x1b[97u\x1b[32u\x1b[233u\x1b[128578u".as_bytes()),
+        vec![
+            KeyEvent::Char('a'),
+            KeyEvent::Char(' '),
+            KeyEvent::Char('é'),
+            KeyEvent::Char('🙂'),
+        ]
+    );
+    assert_eq!(decoder.feed(b"\x0c"), vec![KeyEvent::CtrlL]);
+    assert_eq!(
+        decoder.feed(b"\x1b[27;5;99~\x1b[27;5;108~"),
+        vec![KeyEvent::CtrlC, KeyEvent::CtrlL]
+    );
+}
+
+#[test]
+fn decoder_rejects_malformed_and_unknown_csi_u_sequences() {
+    let malformed: [&[u8]; 10] = [
+        b"\x1b[u",
+        b"\x1b[;5u",
+        b"\x1b[99;u",
+        b"\x1b[99;0u",
+        b"\x1b[99;5:u",
+        b"\x1b[99;5:9u",
+        b"\x1b[99;5:1:2u",
+        b"\x1b[99;5;1u",
+        b"\x1b[9:9;5u",
+        b"\x1b[42949672960;5u",
+    ];
+    for bytes in malformed {
+        let mut decoder = KeyDecoder::new();
+        assert_eq!(
+            decoder.feed(bytes),
+            vec![KeyEvent::Unknown],
+            "bytes {bytes:?}"
+        );
+        assert!(!decoder.has_pending(), "bytes {bytes:?}");
+    }
+    let mut decoder = KeyDecoder::new();
+    assert_eq!(decoder.feed(b"\x1b[999~"), vec![KeyEvent::Unknown]);
+    assert_eq!(decoder.feed(b"\x1b[13;9u"), vec![KeyEvent::Unknown]);
+}
+
+#[test]
+fn decoder_emits_control_keys_immediately_mid_sequence() {
+    let mut decoder = KeyDecoder::new();
+    assert!(decoder.feed(b"\x1b[99;").is_empty());
+    assert!(decoder.has_pending());
+    assert_eq!(decoder.feed(b"\x03"), vec![KeyEvent::CtrlC]);
+    assert!(!decoder.has_pending());
+    assert_eq!(decoder.feed(b"a"), vec![KeyEvent::Char('a')]);
+
+    assert!(decoder.feed(b"\x1b[200~unterminated").is_empty());
+    assert!(decoder.has_pending());
+    assert_eq!(decoder.feed(b"\x04"), vec![KeyEvent::CtrlD]);
+    assert!(!decoder.has_pending());
+
+    assert!(decoder.feed(&[0xf0, 0x9f]).is_empty());
+    assert!(decoder.has_pending());
+    assert_eq!(decoder.feed(b"\x0c"), vec![KeyEvent::CtrlL]);
+    assert!(!decoder.has_pending());
+    assert_eq!(decoder.feed(b"x"), vec![KeyEvent::Char('x')]);
+
+    assert!(decoder.feed(b"\x1bO").is_empty());
+    assert_eq!(decoder.feed(b"\x03"), vec![KeyEvent::CtrlC]);
+    assert!(!decoder.has_pending());
+}
+
+#[test]
+fn decoder_recovers_from_unterminated_and_oversized_bracketed_paste() {
+    let mut decoder = KeyDecoder::new();
+    assert!(decoder.feed(b"\x1b[200~partial\rtext").is_empty());
+    assert!(decoder.has_pending());
+    assert_eq!(decoder.pending_timeout(), Some(PASTE_TIMEOUT));
+    assert_eq!(decoder.timeout(), vec![KeyEvent::Unknown]);
+    assert!(!decoder.has_pending());
+    assert_eq!(
+        decoder.feed(b"ok"),
+        vec![KeyEvent::Char('o'), KeyEvent::Char('k')]
+    );
+
+    let mut oversized = b"\x1b[200~".to_vec();
+    oversized.extend(vec![b'x'; MAX_PASTE_BYTES + 1]);
+    oversized.extend_from_slice(b"\x1b[201~");
+    let mut decoder = KeyDecoder::new();
+    assert_eq!(decoder.feed(&oversized), vec![KeyEvent::Unknown]);
+    assert!(!decoder.has_pending());
+    assert_eq!(
+        decoder.feed(b"\x1b[200~a\r\nb\x1b[201~"),
+        vec![KeyEvent::Paste("a\nb".to_owned())]
+    );
+    assert_eq!(decoder.feed(b"\r"), vec![KeyEvent::Enter]);
+}
+
+#[test]
 fn core_inserts_and_moves_across_utf8_boundaries() {
     let mut core = EditorCore::new();
     type_text(&mut core, "aé🙂");
@@ -265,6 +385,9 @@ fn core_exposes_ctrl_c_ctrl_d_and_paste_actions() {
     assert_eq!(core.apply_key(KeyEvent::CtrlD), EditorAction::Continue);
     assert_eq!(core.text(), "xy");
     assert_eq!(core.apply_key(KeyEvent::CtrlC), EditorAction::Interrupted);
+    assert!(core.is_empty());
+    assert_eq!(core.mode(), EditorMode::Insert);
+    assert_eq!(core.apply_key(KeyEvent::CtrlC), EditorAction::Shutdown);
 
     let mut other = EditorCore::new();
     assert_eq!(
@@ -566,10 +689,51 @@ fn editor_inserts_bracketed_paste_without_submitting() {
 }
 
 #[test]
+fn core_ctrl_c_cancels_line_then_exits_and_resets_on_other_keys() {
+    let mut core = EditorCore::new();
+    type_text(&mut core, "draft");
+    assert_eq!(core.apply_key(KeyEvent::CtrlC), EditorAction::Interrupted);
+    assert!(core.is_empty());
+    assert_eq!(core.cursor(), 0);
+    assert_eq!(core.mode(), EditorMode::Insert);
+    assert_eq!(core.apply_key(KeyEvent::CtrlC), EditorAction::Shutdown);
+
+    let mut reset = EditorCore::new();
+    type_text(&mut reset, "draft");
+    assert_eq!(reset.apply_key(KeyEvent::CtrlC), EditorAction::Interrupted);
+    assert_eq!(reset.apply_key(KeyEvent::Char('x')), EditorAction::Continue);
+    assert_eq!(reset.text(), "x");
+    assert_eq!(reset.apply_key(KeyEvent::CtrlC), EditorAction::Interrupted);
+    assert!(reset.is_empty());
+    assert_eq!(reset.apply_key(KeyEvent::CtrlC), EditorAction::Shutdown);
+
+    let mut submitted = EditorCore::new();
+    type_text(&mut submitted, "first");
+    assert_eq!(submitted.apply_key(KeyEvent::CtrlC), EditorAction::Interrupted);
+    assert_eq!(
+        submitted.apply_key(KeyEvent::Enter),
+        EditorAction::Continue
+    );
+    type_text(&mut submitted, "second");
+    assert_eq!(submitted.apply_key(KeyEvent::CtrlC), EditorAction::Interrupted);
+    assert!(submitted.is_empty());
+}
+
+#[test]
 fn editor_exposes_ctrl_c_and_ctrl_d_actions() {
-    let (outcome, state) = run_steps(vec![Step::Bytes(b"\x03".to_vec())], 20);
+    let (outcome, state) = run_steps(vec![Step::Bytes(b"\x03".to_vec()), Step::Eof], 20);
+    assert_eq!(outcome, ReadOutcome::Eof);
+    assert_eq!(state.borrow().left, 1);
+
+    let (outcome, state) = run_steps(vec![Step::Bytes(b"\x03\x03".to_vec())], 20);
     assert_eq!(outcome, ReadOutcome::Shutdown);
     assert_eq!(state.borrow().left, 1);
+
+    let (outcome, _) = run_steps(
+        vec![Step::Bytes(b"draft\x03next\r".to_vec())],
+        20,
+    );
+    assert_eq!(outcome, ReadOutcome::Line("next".to_owned()));
 
     let (outcome, state) = run_steps(vec![Step::Bytes(b"\x04".to_vec())], 20);
     assert_eq!(outcome, ReadOutcome::Eof);
@@ -577,6 +741,23 @@ fn editor_exposes_ctrl_c_and_ctrl_d_actions() {
 
     let (outcome, _) = run_steps(vec![Step::Bytes(b"ab\x1b[D\x04\r".to_vec())], 20);
     assert_eq!(outcome, ReadOutcome::Line("a".to_owned()));
+}
+
+#[test]
+fn editor_ctrl_l_emits_clear_and_redraws_from_home() {
+    let (outcome, state) = run_steps(
+        vec![Step::Bytes(b"ab\x1b[13;2ucd\x0cX\r".to_vec())],
+        20,
+    );
+    assert_eq!(outcome, ReadOutcome::Line("ab\ncdX".to_owned()));
+    let output = String::from_utf8_lossy(&state.borrow().output).into_owned();
+    let clear = "\x1b[2J\x1b[H";
+    let mut segments = output.split(clear);
+    assert!(segments.next().is_some());
+    let after_clear = segments.next().expect("clear sequence emitted");
+    assert!(after_clear.starts_with("[I]> ab\r\n  cd"), "{after_clear:?}");
+    assert!(!after_clear.starts_with('\r'));
+    assert_eq!(state.borrow().left, 1);
 }
 
 #[test]
@@ -689,4 +870,13 @@ fn editor_trait_and_tty_fallbacks_work_without_a_tty() {
     let mut editor = Editor::new(Tty::new(-1, Vec::new()), theme(false));
     let outcome = editor.read_line(&token);
     assert!(matches!(outcome, ReadOutcome::Error(message) if message.contains("enter")));
+}
+
+#[test]
+fn editor_clear_screen_hook_writes_clear_and_redraws_current_frame() {
+    let (terminal, state) = FakeTerminal::new(vec![], 20);
+    let mut editor = Editor::new(terminal, theme(false));
+    LineInput::clear_screen(&mut editor).expect("clear screen");
+    let output = String::from_utf8_lossy(&state.borrow().output).into_owned();
+    assert_eq!(output, "\x1b[2J\x1b[H[I]> \r\x1b[5C");
 }

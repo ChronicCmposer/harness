@@ -3,9 +3,12 @@
 Developer tooling and repository scripts.
 
 - `bazel run //tools:verify` runs the canonical gate from the workspace root:
-  `bazel build //...` followed by
+  the libpython link guard, `bazel build //...`, then
   `bazel test //third_party/... //core/... //tools/...`. It stops at the first
   failing command and exits non-zero.
+- `bazel run //tools/lint/libpython_link:check` fails if a new link-producing
+  target transitively depends on `//third_party/cpython:libpython` without being
+  on the explicit allowlist; see `tools/lint/libpython_link/main.go`.
 - `bazel run //tools/bash_patch:bash_patch -- <context-diff> <unified-diff>`
   converts GNU Bash context-diff patch files into unified diffs accepted by
   Bazel `ctx.patch`; the committed files under `third_party/bash/patches/`

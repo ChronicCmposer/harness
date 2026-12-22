@@ -1,4 +1,4 @@
-use std::ffi::{CStr, CString, c_char, c_int, c_long, c_void};
+use std::ffi::{CStr, CString, c_char, c_int, c_long, c_uint, c_void};
 use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr;
@@ -48,18 +48,49 @@ const CURLINFO_RESPONSE_CODE: c_int = 0x200002;
 
 const CURL_GLOBAL_DEFAULT: c_long = 3;
 const CURLOPT_LONG_MAX: u64 = c_long::MAX as u64;
+const CURLM_OK: c_int = 0;
+const CURLM_CALL_MULTI_PERFORM: c_int = -1;
+const CURLMSG_DONE: c_int = 1;
+const MULTI_POLL_INTERVAL_MS: c_int = 50;
 
 type Curl = c_void;
+type CurlMulti = c_void;
 type CurlSlist = c_void;
+
+#[repr(C)]
+struct CurlMsg {
+    msg: c_int,
+    easy_handle: *mut Curl,
+    data: CurlMsgData,
+}
+
+#[repr(C)]
+union CurlMsgData {
+    whatever: *mut c_void,
+    result: c_int,
+}
 
 unsafe extern "C" {
     fn curl_global_init(flags: c_long) -> c_int;
     fn curl_easy_init() -> *mut Curl;
     fn curl_easy_cleanup(handle: *mut Curl);
     fn curl_easy_setopt(handle: *mut Curl, option: c_int, ...) -> c_int;
-    fn curl_easy_perform(handle: *mut Curl) -> c_int;
     fn curl_easy_getinfo(handle: *mut Curl, info: c_int, ...) -> c_int;
     fn curl_easy_strerror(code: c_int) -> *const c_char;
+    fn curl_multi_init() -> *mut CurlMulti;
+    fn curl_multi_cleanup(handle: *mut CurlMulti) -> c_int;
+    fn curl_multi_add_handle(handle: *mut CurlMulti, easy: *mut Curl) -> c_int;
+    fn curl_multi_remove_handle(handle: *mut CurlMulti, easy: *mut Curl) -> c_int;
+    fn curl_multi_perform(handle: *mut CurlMulti, running_handles: *mut c_int) -> c_int;
+    fn curl_multi_poll(
+        handle: *mut CurlMulti,
+        extra_fds: *mut c_void,
+        extra_nfds: c_uint,
+        timeout_ms: c_int,
+        numfds: *mut c_int,
+    ) -> c_int;
+    fn curl_multi_info_read(handle: *mut CurlMulti, msgs_in_queue: *mut c_int) -> *mut CurlMsg;
+    fn curl_multi_strerror(code: c_int) -> *const c_char;
     fn curl_slist_append(list: *mut CurlSlist, value: *const c_char) -> *mut CurlSlist;
     fn curl_slist_free_all(list: *mut CurlSlist);
 }
@@ -347,7 +378,81 @@ impl HttpClient {
             set_ptr(handle.ptr, CURLOPT_XFERINFODATA, context_ptr)?;
         }
 
-        let perform_code = unsafe { curl_easy_perform(handle.ptr) };
+        let multi = MultiHandle::new(handle.ptr)?;
+        let mut running: c_int = 0;
+        let mut completion_code: Option<c_int> = None;
+        let mut multi_failure: Option<AgentError> = None;
+        loop {
+            if context
+                .cancellation
+                .as_ref()
+                .is_some_and(CancellationToken::is_cancelled)
+            {
+                break;
+            }
+            let perform_code = unsafe { curl_multi_perform(multi.ptr, &mut running) };
+            if perform_code == CURLM_CALL_MULTI_PERFORM {
+                continue;
+            }
+            if perform_code != CURLM_OK {
+                multi_failure = Some(multi_error("curl_multi_perform", perform_code));
+                break;
+            }
+            if running == 0 {
+                let mut queue: c_int = 0;
+                loop {
+                    let message = unsafe { curl_multi_info_read(multi.ptr, &mut queue) };
+                    if message.is_null() {
+                        break;
+                    }
+                    let message = unsafe { &*message };
+                    if message.msg == CURLMSG_DONE && message.easy_handle == handle.ptr {
+                        completion_code = Some(unsafe { message.data.result });
+                        break;
+                    }
+                }
+                if completion_code.is_none() {
+                    multi_failure = Some(AgentError::transport(
+                        TransportKind::Other,
+                        "curl multi completed without a transfer result",
+                    ));
+                }
+                break;
+            }
+            if context.timed_out {
+                break;
+            }
+            if context
+                .cancellation
+                .as_ref()
+                .is_some_and(CancellationToken::is_cancelled)
+            {
+                break;
+            }
+            if context.last_activity.elapsed() >= context.read_timeout {
+                context.timed_out = true;
+                break;
+            }
+            let mut ready: c_int = 0;
+            let poll_code = unsafe {
+                curl_multi_poll(
+                    multi.ptr,
+                    ptr::null_mut(),
+                    0,
+                    MULTI_POLL_INTERVAL_MS,
+                    &mut ready,
+                )
+            };
+            if poll_code == CURLM_CALL_MULTI_PERFORM {
+                continue;
+            }
+            if poll_code != CURLM_OK {
+                multi_failure = Some(multi_error("curl_multi_poll", poll_code));
+                break;
+            }
+        }
+        drop(multi);
+        let perform_code = completion_code.unwrap_or(0);
 
         if context
             .cancellation
@@ -373,6 +478,9 @@ impl HttpClient {
                     request.read_timeout_ms
                 ),
             ));
+        }
+        if let Some(error) = multi_failure {
+            return Err(error);
         }
         if perform_code != 0 {
             return Err(classify_perform_error(
@@ -608,6 +716,63 @@ fn http_error(response: &HttpResponse, secrets: &[&str]) -> AgentError {
         retry_after_ms,
         log_id,
         excerpt,
+    )
+}
+
+struct MultiHandle {
+    ptr: *mut CurlMulti,
+    easy: *mut Curl,
+    attached: bool,
+}
+
+impl MultiHandle {
+    fn new(easy: *mut Curl) -> Result<Self, AgentError> {
+        let ptr = unsafe { curl_multi_init() };
+        if ptr.is_null() {
+            return Err(AgentError::transport(
+                TransportKind::Other,
+                "curl_multi_init failed",
+            ));
+        }
+        let code = unsafe { curl_multi_add_handle(ptr, easy) };
+        if code != CURLM_OK {
+            unsafe { curl_multi_cleanup(ptr) };
+            return Err(multi_error("curl_multi_add_handle", code));
+        }
+        Ok(Self {
+            ptr,
+            easy,
+            attached: true,
+        })
+    }
+
+    fn detach(&mut self) {
+        if self.attached {
+            self.attached = false;
+            unsafe { curl_multi_remove_handle(self.ptr, self.easy) };
+        }
+    }
+}
+
+impl Drop for MultiHandle {
+    fn drop(&mut self) {
+        self.detach();
+        unsafe { curl_multi_cleanup(self.ptr) };
+    }
+}
+
+fn multi_error(operation: &str, code: c_int) -> AgentError {
+    let message = unsafe { curl_multi_strerror(code) };
+    let reason = if message.is_null() {
+        format!("curl multi error {code}")
+    } else {
+        unsafe { CStr::from_ptr(message) }
+            .to_string_lossy()
+            .into_owned()
+    };
+    AgentError::transport(
+        TransportKind::Other,
+        format!("{operation} failed ({code}): {reason}"),
     )
 }
 

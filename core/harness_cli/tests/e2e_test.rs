@@ -224,17 +224,42 @@ fn text_reply(content: &str, prompt_tokens: u64, completion_tokens: u64) -> Resp
 }
 
 fn binary_path() -> PathBuf {
-    PathBuf::from(std::env::var("HARNESS_CLI_BIN").expect("HARNESS_CLI_BIN"))
+    let path = PathBuf::from(std::env::var("HARNESS_CLI_BIN").expect("HARNESS_CLI_BIN"));
+    if path.is_absolute() {
+        path
+    } else {
+        std::env::current_dir()
+            .expect("current dir")
+            .join(path)
+    }
 }
 
-fn run_binary(args: &[&str], stdin: &str) -> (i32, String, String) {
-    let mut child = Command::new(binary_path())
+fn run_binary_with(
+    args: &[&str],
+    stdin: &str,
+    cwd: Option<&Path>,
+    env: &[(&str, Option<&str>)],
+) -> (i32, String, String) {
+    let mut command = Command::new(binary_path());
+    command
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("spawn harness_cli");
+        .stderr(Stdio::piped());
+    if let Some(cwd) = cwd {
+        command.current_dir(cwd);
+    }
+    for (key, value) in env {
+        match value {
+            Some(value) => {
+                command.env(key, value);
+            }
+            None => {
+                command.env_remove(key);
+            }
+        }
+    }
+    let mut child = command.spawn().expect("spawn harness_cli");
     {
         let mut handle = child.stdin.take().expect("stdin");
         handle.write_all(stdin.as_bytes()).expect("write child stdin");
@@ -245,6 +270,35 @@ fn run_binary(args: &[&str], stdin: &str) -> (i32, String, String) {
         String::from_utf8(output.stdout).expect("utf8 child stdout"),
         String::from_utf8(output.stderr).expect("utf8 child stderr"),
     )
+}
+
+fn run_binary(args: &[&str], stdin: &str) -> (i32, String, String) {
+    run_binary_with(args, stdin, None, &[])
+}
+
+fn write_config(base_url: &str, path: &Path) {
+    let config = Config::with_required(String::new(), format!("{base_url}/v1"))
+        .validate()
+        .expect("valid config");
+    Config::write_atomic(path, &config).expect("write config");
+}
+
+fn build_info_reply() -> ResponseSpec {
+    let mut events = tool_call_events(&[("call_info", "build_info", "{}")]);
+    events.push(usage_event(8, 2));
+    ResponseSpec::sse(events)
+}
+
+fn parse_build_info(requests: &[CapturedRequest], request_index: usize) -> Value {
+    let body = requests[request_index].json();
+    let content = body["messages"]
+        .as_array()
+        .expect("messages")
+        .iter()
+        .find(|message| message["tool_call_id"] == "call_info")
+        .and_then(|message| message["content"].as_str())
+        .expect("build_info tool content");
+    serde_json::from_str(content).expect("build_info JSON")
 }
 
 #[test]
@@ -311,6 +365,7 @@ fn binary_bootstraps_config_at_path_override_and_runs_tool_repl() {
     assert!(out.contains("[build_info]"));
     assert!(out.contains(&format!("\"version\":\"{VERSION}\"")));
     assert!(out.contains(&format!("\"commit\":\"{COMMIT}\"")));
+    assert!(out.contains("\"configPath\":"));
     assert!(out.contains("binary tool reply"));
     assert!(out.contains("binary second reply"));
     assert!(out.contains("turns=2 assistant_steps=3 tool_calls=2"));
@@ -330,4 +385,138 @@ fn binary_bootstraps_config_at_path_override_and_runs_tool_repl() {
         .collect();
     assert_eq!(roles, vec!["user", "assistant", "tool", "tool"]);
     assert_eq!(requests[2].json()["messages"][5]["content"], "second turn");
+    let expected_config_path = fs::canonicalize(&config_path).expect("canonical config path");
+    assert_eq!(
+        parse_build_info(&requests, 1),
+        json!({
+            "version": VERSION,
+            "commit": COMMIT,
+            "configPath": expected_config_path.to_str().expect("utf8 config path"),
+        })
+    );
+}
+
+#[test]
+fn binary_build_info_reports_absolute_config_path_for_relative_override() {
+    let (base, captured) = spawn_server(vec![
+        build_info_reply(),
+        text_reply("relative config path ok", 10, 3),
+    ]);
+    let temp = TempDir::new("relative-config-path");
+    let nested = temp.path().join("nested");
+    fs::create_dir_all(&nested).expect("create nested config dir");
+    let config_path = nested.join("config.json");
+    write_config(&base, &config_path);
+    let relative_arg = Path::new("nested").join("config.json");
+    let (code, out, err) = run_binary_with(
+        &["--config", relative_arg.to_str().expect("relative config path")],
+        "info\n",
+        Some(temp.path()),
+        &[],
+    );
+    assert_eq!(code, 0, "stderr: {err}");
+    assert!(err.is_empty(), "{err}");
+    assert!(out.contains("relative config path ok"));
+    let expected_config_path = fs::canonicalize(&config_path).expect("canonical config path");
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 2);
+    assert_eq!(
+        parse_build_info(&requests, 1),
+        json!({
+            "version": VERSION,
+            "commit": COMMIT,
+            "configPath": expected_config_path.to_str().expect("utf8 config path"),
+        })
+    );
+}
+
+#[test]
+fn binary_build_info_reports_absolute_config_path_for_xdg_default() {
+    let (base, captured) = spawn_server(vec![
+        build_info_reply(),
+        text_reply("xdg config path ok", 10, 3),
+    ]);
+    let temp = TempDir::new("xdg-config-path");
+    let xdg = temp.path().join("xdg-config");
+    let config_path = xdg.join("harness").join("config.json");
+    write_config(&base, &config_path);
+    let (code, out, err) = run_binary_with(
+        &[],
+        "info\n",
+        None,
+        &[("XDG_CONFIG_HOME", Some(xdg.to_str().expect("xdg path")))],
+    );
+    assert_eq!(code, 0, "stderr: {err}");
+    assert!(err.is_empty(), "{err}");
+    assert!(out.contains("xdg config path ok"));
+    let expected_config_path = fs::canonicalize(&config_path).expect("canonical config path");
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 2);
+    assert_eq!(
+        parse_build_info(&requests, 1),
+        json!({
+            "version": VERSION,
+            "commit": COMMIT,
+            "configPath": expected_config_path.to_str().expect("utf8 config path"),
+        })
+    );
+}
+
+#[test]
+fn binary_build_info_reports_absolute_config_path_for_home_default() {
+    let (base, captured) = spawn_server(vec![
+        build_info_reply(),
+        text_reply("home config path ok", 10, 3),
+    ]);
+    let temp = TempDir::new("home-config-path");
+    let home = temp.path().join("home");
+    let config_path = home.join(".config").join("harness").join("config.json");
+    write_config(&base, &config_path);
+    let (code, out, err) = run_binary_with(
+        &[],
+        "info\n",
+        None,
+        &[
+            ("XDG_CONFIG_HOME", None),
+            ("HOME", Some(home.to_str().expect("home path"))),
+        ],
+    );
+    assert_eq!(code, 0, "stderr: {err}");
+    assert!(err.is_empty(), "{err}");
+    assert!(out.contains("home config path ok"));
+    let expected_config_path = fs::canonicalize(&config_path).expect("canonical config path");
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 2);
+    assert_eq!(
+        parse_build_info(&requests, 1),
+        json!({
+            "version": VERSION,
+            "commit": COMMIT,
+            "configPath": expected_config_path.to_str().expect("utf8 config path"),
+        })
+    );
+}
+
+#[test]
+fn binary_piped_slash_commands_exit_zero_and_keep_clear_ansi_free() {
+    let temp = TempDir::new("slash-commands");
+    let config_path = temp.path().join("config.json");
+    let config = Config::with_required(String::new(), "http://127.0.0.1:1/v1".to_owned())
+        .validate()
+        .expect("valid config");
+    Config::write_atomic(&config_path, &config).expect("write config");
+    let config_arg = config_path.to_str().expect("config path");
+
+    let (code, out, err) = run_binary(&["--config", config_arg], "/clear\n/exit\n");
+    assert_eq!(code, 0, "stderr: {err}");
+    assert!(err.is_empty(), "{err}");
+    assert!(!out.contains('\x1b'));
+    assert!(out.contains("[stats] summary"));
+    assert!(out.contains("turns=0 assistant_steps=0 tool_calls=0"));
+
+    let (code, out, err) = run_binary(&["--config", config_arg], "  /quit  \n");
+    assert_eq!(code, 0, "stderr: {err}");
+    assert!(err.is_empty(), "{err}");
+    assert!(out.contains("[stats] summary"));
+    assert!(out.contains("turns=0 assistant_steps=0 tool_calls=0"));
 }

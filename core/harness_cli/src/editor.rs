@@ -12,11 +12,15 @@ use crate::theme::{StyleRole, Theme};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EditorAction {
     Continue,
+    Clear,
     Submit(String),
     Interrupted,
+    Shutdown,
     Eof,
     Notice(String),
 }
+
+const INTERRUPT_NOTICE: &str = "harness-cli: input cancelled (press Ctrl+C again to exit)";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VisualKind {
@@ -175,6 +179,7 @@ pub struct EditorCore {
     last_search: Option<(String, SearchDirection)>,
     history: Vec<String>,
     history_nav: Option<HistoryNav>,
+    ctrl_c_armed: bool,
 }
 
 impl EditorCore {
@@ -196,6 +201,7 @@ impl EditorCore {
             last_search: None,
             history: Vec::new(),
             history_nav: None,
+            ctrl_c_armed: false,
         }
     }
 
@@ -352,6 +358,12 @@ impl EditorCore {
     }
 
     pub fn apply_key(&mut self, key: KeyEvent) -> EditorAction {
+        if key != KeyEvent::CtrlC {
+            self.ctrl_c_armed = false;
+        }
+        if key == KeyEvent::CtrlL {
+            return EditorAction::Clear;
+        }
         let state = std::mem::replace(&mut self.state, ModeState::Insert);
         match state {
             ModeState::Insert => self.apply_insert_key(key),
@@ -366,6 +378,17 @@ impl EditorCore {
                 query,
                 cursor,
             } => self.apply_search_key(key, direction, query, cursor),
+        }
+    }
+
+    fn handle_ctrl_c(&mut self) -> EditorAction {
+        let armed = self.ctrl_c_armed;
+        self.reset_for_prompt();
+        self.ctrl_c_armed = true;
+        if armed {
+            EditorAction::Shutdown
+        } else {
+            EditorAction::Interrupted
         }
     }
 
@@ -384,6 +407,7 @@ impl EditorCore {
             dirty: false,
         });
         self.history_nav = None;
+        self.ctrl_c_armed = false;
     }
 
     fn mark_insert_dirty(&mut self) {
@@ -547,12 +571,7 @@ impl EditorCore {
                 self.move_end();
                 EditorAction::Continue
             }
-            KeyEvent::CtrlC => {
-                self.state = ModeState::Normal {
-                    pending: Pending::idle(),
-                };
-                EditorAction::Interrupted
-            }
+            KeyEvent::CtrlC => self.handle_ctrl_c(),
             KeyEvent::CtrlD => {
                 if self.text.is_empty() {
                     EditorAction::Eof
@@ -570,6 +589,7 @@ impl EditorCore {
                 EditorAction::Continue
             }
             KeyEvent::CtrlR => EditorAction::Continue,
+            KeyEvent::CtrlL => EditorAction::Clear,
             KeyEvent::Paste(text) => {
                 self.insert_str(&text);
                 EditorAction::Continue
@@ -659,11 +679,14 @@ impl EditorCore {
                 };
                 return EditorAction::Continue;
             }
-            KeyEvent::CtrlC => {
-                self.state = ModeState::Normal {
-                    pending: Pending::idle(),
+            KeyEvent::CtrlC => return self.handle_ctrl_c(),
+            KeyEvent::CtrlL => {
+                self.state = ModeState::Search {
+                    direction,
+                    query,
+                    cursor,
                 };
-                return EditorAction::Interrupted;
+                return EditorAction::Clear;
             }
             _ => {}
         }
@@ -676,11 +699,15 @@ impl EditorCore {
     }
 
     fn apply_normal_key(&mut self, key: KeyEvent, pending: Pending) -> EditorAction {
+        if key == KeyEvent::CtrlL {
+            self.state = ModeState::Normal { pending };
+            return EditorAction::Clear;
+        }
         self.state = ModeState::Normal {
             pending: Pending::idle(),
         };
         match key {
-            KeyEvent::CtrlC => return EditorAction::Interrupted,
+            KeyEvent::CtrlC => return self.handle_ctrl_c(),
             KeyEvent::Enter => return self.submit_or_clear(),
             KeyEvent::Escape => {
                 self.state = ModeState::Normal {
@@ -707,6 +734,7 @@ impl EditorCore {
                 self.history_next();
                 return EditorAction::Continue;
             }
+            KeyEvent::CtrlL => return EditorAction::Clear,
             _ => {}
         }
         match pending {
@@ -987,6 +1015,7 @@ impl EditorCore {
             | KeyEvent::CtrlD
             | KeyEvent::CtrlN
             | KeyEvent::CtrlP
+            | KeyEvent::CtrlL
             | KeyEvent::Enter
             | KeyEvent::Escape
             | KeyEvent::Newline => {
@@ -1007,10 +1036,7 @@ impl EditorCore {
     ) -> EditorAction {
         match key {
             KeyEvent::CtrlC => {
-                self.state = ModeState::Normal {
-                    pending: Pending::idle(),
-                };
-                return EditorAction::Interrupted;
+                return self.handle_ctrl_c();
             }
             KeyEvent::Enter => {
                 self.state = ModeState::Normal {
@@ -1062,6 +1088,14 @@ impl EditorCore {
                 };
                 self.history_next();
                 return EditorAction::Continue;
+            }
+            KeyEvent::CtrlL => {
+                self.state = ModeState::Visual {
+                    kind,
+                    anchor,
+                    pending,
+                };
+                return EditorAction::Clear;
             }
             _ => {}
         }
@@ -3005,7 +3039,6 @@ impl<W: Write> Drop for Tty<W> {
 
 enum LoopExit {
     Submit(String),
-    Interrupted,
     Eof,
     Shutdown,
 }
@@ -3077,7 +3110,6 @@ impl<T: Terminal> Editor<T> {
                 match result {
                     Err(error) => ReadOutcome::Error(format!("terminal input: {error}")),
                     Ok(LoopExit::Submit(text)) => ReadOutcome::Line(text),
-                    Ok(LoopExit::Interrupted) => ReadOutcome::Shutdown,
                     Ok(LoopExit::Eof) => ReadOutcome::Eof,
                     Ok(LoopExit::Shutdown) => ReadOutcome::Shutdown,
                 }
@@ -3122,10 +3154,21 @@ impl<T: Terminal> Editor<T> {
         }
     }
 
+    pub fn clear_screen(&mut self) -> io::Result<()> {
+        self.terminal.write(b"\x1b[2J\x1b[H")?;
+        self.last_cursor_row = None;
+        self.last_frame = None;
+        self.redraw()
+    }
+
     fn apply_key(&mut self, key: KeyEvent) -> io::Result<Option<LoopExit>> {
         match self.core.apply_key(key) {
             EditorAction::Continue => {
                 self.redraw()?;
+                Ok(None)
+            }
+            EditorAction::Clear => {
+                self.clear_screen()?;
                 Ok(None)
             }
             EditorAction::Submit(text) => {
@@ -3133,8 +3176,15 @@ impl<T: Terminal> Editor<T> {
                 Ok(Some(LoopExit::Submit(text)))
             }
             EditorAction::Interrupted => {
+                self.error_writer.write_all(INTERRUPT_NOTICE.as_bytes())?;
+                self.error_writer.write_all(b"\n")?;
+                self.error_writer.flush()?;
+                self.redraw()?;
+                Ok(None)
+            }
+            EditorAction::Shutdown => {
                 self.finish()?;
-                Ok(Some(LoopExit::Interrupted))
+                Ok(Some(LoopExit::Shutdown))
             }
             EditorAction::Eof => {
                 self.finish()?;
@@ -3188,6 +3238,10 @@ impl<T: Terminal> Editor<T> {
 impl<T: Terminal> LineInput for Editor<T> {
     fn read_line(&mut self, shutdown: &CancellationToken, _secret: bool) -> ReadOutcome {
         Editor::read_line(self, shutdown)
+    }
+
+    fn clear_screen(&mut self) -> io::Result<()> {
+        Editor::clear_screen(self)
     }
 
     fn renders_prompt(&self) -> bool {

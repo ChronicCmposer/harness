@@ -5,7 +5,7 @@ mod worker;
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use framework::{ToolResult, cap_tool_output};
+use framework::{CancellationToken, ToolResult, cap_tool_output};
 use serde_json::{Value, json};
 
 pub use python_eval_config::{
@@ -94,12 +94,25 @@ impl PythonEval {
     }
 
     pub fn execute(&self, version: &str, code: &str) -> ToolResult {
+        let cancellation = CancellationToken::new();
+        self.execute_cancellable(version, code, &cancellation)
+    }
+
+    pub fn execute_cancellable(
+        &self,
+        version: &str,
+        code: &str,
+        cancellation: &CancellationToken,
+    ) -> ToolResult {
         if version != SUPPORTED_VERSION {
             return ToolResult::error(format!(
                 "python_eval: unsupported Python version '{version}'; supported version is {SUPPORTED_VERSION}"
             ));
         }
-        match self.worker.execute(code) {
+        if cancellation.is_cancelled() {
+            return ExecutionOutcome::cancelled().into_tool_result(&self.config);
+        }
+        match self.worker.execute(code, cancellation) {
             Ok(outcome) => outcome.into_tool_result(&self.config),
             Err(message) => ToolResult::error(format!("python_eval: {message}")),
         }
@@ -107,6 +120,15 @@ impl PythonEval {
 }
 
 impl ExecutionOutcome {
+    fn cancelled() -> Self {
+        Self {
+            exception_type: "CancelledError".to_owned(),
+            exception_message: "python_eval cancelled".to_owned(),
+            cancelled: true,
+            ..Self::default()
+        }
+    }
+
     fn into_tool_result(self, config: &PythonEvalConfig) -> ToolResult {
         let cap = config.output_cap_bytes;
         let stdout = cap_tool_output(&self.stdout, cap);
@@ -115,7 +137,7 @@ impl ExecutionOutcome {
         let stderr_truncated = stderr != self.stderr;
         let result_truncated = cap_tool_output(&self.result, cap);
         let has_exception = !self.exception_type.is_empty();
-        let ok = !has_exception && !self.timed_out;
+        let ok = !has_exception && !self.timed_out && !self.cancelled;
         let result_value = if self.has_result {
             Value::String(result_truncated)
         } else {
@@ -141,6 +163,7 @@ impl ExecutionOutcome {
                 "stderr": stderr_truncated,
             },
             "timed_out": self.timed_out,
+            "cancelled": self.cancelled,
         });
         let content = envelope.to_string();
         if ok {

@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use std::env;
 use std::fmt;
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -19,7 +19,7 @@ use harness_cli_core::config::{self, Config};
 use harness_cli_core::editor::{Editor, Tty};
 use harness_cli_core::input::{LineInput, ReadOutcome, StdinInput};
 use harness_cli_core::render::{PromptMode, Renderer};
-use harness_cli_core::signal::{Shutdown, ShutdownMonitor};
+use harness_cli_core::signal::{Shutdown, ShutdownMonitor, ShutdownState};
 use harness_cli_core::stats::{
     SessionStats, format_assistant_step, format_context_pruning, format_session_summary,
     format_tool_step,
@@ -52,7 +52,17 @@ impl fmt::Display for SessionError {
 
 impl std::error::Error for SessionError {}
 
-struct BuildInfoTool;
+struct BuildInfoTool {
+    config_path: Option<String>,
+}
+
+impl BuildInfoTool {
+    fn new(config_path: Option<PathBuf>) -> Self {
+        Self {
+            config_path: config_path.map(|path| path.to_string_lossy().into_owned()),
+        }
+    }
+}
 
 impl Tool for BuildInfoTool {
     fn name(&self) -> &str {
@@ -60,7 +70,7 @@ impl Tool for BuildInfoTool {
     }
 
     fn description(&self) -> &str {
-        "Return the harness-cli build version and commit SHA."
+        "Return the harness-cli build version, commit SHA, and loaded config path."
     }
 
     fn parameters(&self) -> Value {
@@ -71,10 +81,17 @@ impl Tool for BuildInfoTool {
         if let Err(result) = require_object(self.name(), arguments) {
             return result;
         }
-        let output = json!({
-            "version": VERSION,
-            "commit": COMMIT,
-        })
+        let output = match &self.config_path {
+            Some(config_path) => json!({
+                "version": VERSION,
+                "commit": COMMIT,
+                "configPath": config_path,
+            }),
+            None => json!({
+                "version": VERSION,
+                "commit": COMMIT,
+            }),
+        }
         .to_string();
         ToolResult::success(output)
     }
@@ -216,6 +233,15 @@ pub struct Session<W: Write> {
 
 impl<W: Write + 'static> Session<W> {
     pub fn new(config: &Config, out: W, theme: Theme) -> Result<Self, SessionError> {
+        Self::with_config_path(config, out, theme, None)
+    }
+
+    fn with_config_path(
+        config: &Config,
+        out: W,
+        theme: Theme,
+        config_path: Option<PathBuf>,
+    ) -> Result<Self, SessionError> {
         let endpoint = EndpointConfig::new(config.base_url.clone(), config.api_token.clone());
         let model = ModelOptions::new(config.model.clone());
         let agent_config =
@@ -231,7 +257,7 @@ impl<W: Write + 'static> Session<W> {
             .register(python)
             .map_err(|error| SessionError::new(format!("register python_eval: {error}")))?;
         registry
-            .register(BuildInfoTool)
+            .register(BuildInfoTool::new(config_path))
             .map_err(|error| SessionError::new(format!("register build_info: {error}")))?;
         let ui = Rc::new(RefCell::new(UiState::new(out, theme)));
         let observer = UiObserver {
@@ -321,6 +347,31 @@ fn write_failure<E: Write>(err: &mut E, message: &str) -> u8 {
     1
 }
 
+const SHUTDOWN_NOTICE: &str =
+    "harness-cli: shutting down gracefully (press Ctrl+C again to force exit)";
+
+fn write_shutdown_notice<E: Write>(err: &mut E, emitted: &mut bool, shutdown: &Shutdown) {
+    if *emitted || shutdown.state() != ShutdownState::ShuttingDown {
+        return;
+    }
+    *emitted = true;
+    let _ = writeln!(err, "{SHUTDOWN_NOTICE}");
+    let _ = err.flush();
+}
+
+enum ReplCommand {
+    Exit,
+    Clear,
+}
+
+fn parse_repl_command(line: &str) -> Option<ReplCommand> {
+    match line.trim() {
+        "/exit" | "/quit" => Some(ReplCommand::Exit),
+        "/clear" => Some(ReplCommand::Clear),
+        _ => None,
+    }
+}
+
 pub fn run_session<R: LineInput + ?Sized, W: Write + 'static, E: Write>(
     config: Config,
     input: &mut R,
@@ -343,7 +394,7 @@ pub fn run_session<R: LineInput + ?Sized, W: Write + 'static, E: Write>(
         Ok(theme) => theme,
         Err(message) => return write_failure(err, &message),
     };
-    run_session_with_theme(config, theme, input, out, err, options)
+    run_session_with_theme(config, theme, input, out, err, options, None)
 }
 
 fn run_session_with_theme<R: LineInput + ?Sized, W: Write + 'static, E: Write>(
@@ -353,12 +404,14 @@ fn run_session_with_theme<R: LineInput + ?Sized, W: Write + 'static, E: Write>(
     out: W,
     err: &mut E,
     options: SessionOptions,
+    config_path: Option<PathBuf>,
 ) -> u8 {
     let session_start = Instant::now();
     if options.shutdown.force_exit_requested() {
         return 130;
     }
-    let mut session = match Session::new(&config, out, theme) {
+    let mut shutdown_notice_emitted = options.shutdown.is_shutting_down();
+    let mut session = match Session::with_config_path(&config, out, theme, config_path) {
         Ok(session) => session,
         Err(error) => return write_failure(err, &error.to_string()),
     };
@@ -371,6 +424,7 @@ fn run_session_with_theme<R: LineInput + ?Sized, W: Write + 'static, E: Write>(
     let mut exit_code = 0u8;
     loop {
         if options.shutdown.is_shutting_down() {
+            write_shutdown_notice(err, &mut shutdown_notice_emitted, &options.shutdown);
             break;
         }
         if !input.renders_prompt() {
@@ -387,6 +441,22 @@ fn run_session_with_theme<R: LineInput + ?Sized, W: Write + 'static, E: Write>(
         }
         match outcome {
             ReadOutcome::Line(line) => {
+                match parse_repl_command(&line) {
+                    Some(ReplCommand::Exit) => {
+                        let _ = session.end_section();
+                        break;
+                    }
+                    Some(ReplCommand::Clear) => {
+                        if let Err(error) = input.clear_screen() {
+                            let _ = writeln!(err, "harness-cli: clear screen: {error}");
+                            let _ = err.flush();
+                            exit_code = 1;
+                            break;
+                        }
+                        continue;
+                    }
+                    None => {}
+                }
                 if line.trim().is_empty() {
                     continue;
                 }
@@ -401,6 +471,11 @@ fn run_session_with_theme<R: LineInput + ?Sized, W: Write + 'static, E: Write>(
                             if error.is_cancelled() {
                                 options.shutdown.request_graceful();
                             }
+                            write_shutdown_notice(
+                                err,
+                                &mut shutdown_notice_emitted,
+                                &options.shutdown,
+                            );
                             break;
                         }
                         let _ = writeln!(err, "harness-cli: {error}");
@@ -419,13 +494,16 @@ fn run_session_with_theme<R: LineInput + ?Sized, W: Write + 'static, E: Write>(
                 break;
             }
             ReadOutcome::Shutdown => {
-                options.shutdown.request_graceful();
+                if options.shutdown.is_shutting_down() {
+                    write_shutdown_notice(err, &mut shutdown_notice_emitted, &options.shutdown);
+                }
                 let _ = session.end_section();
                 break;
             }
             ReadOutcome::Error(message) => {
                 let _ = session.end_section();
                 if options.shutdown.is_shutting_down() {
+                    write_shutdown_notice(err, &mut shutdown_notice_emitted, &options.shutdown);
                     break;
                 }
                 let _ = writeln!(err, "harness-cli: {message}");
@@ -435,6 +513,7 @@ fn run_session_with_theme<R: LineInput + ?Sized, W: Write + 'static, E: Write>(
             }
         }
     }
+    write_shutdown_notice(err, &mut shutdown_notice_emitted, &options.shutdown);
     if options.shutdown.force_exit_requested() {
         let _ = session.end_section();
         return 130;
@@ -484,6 +563,10 @@ pub fn run_cli(config_path: Option<&Path>) -> u8 {
         Ok(config) => config,
         Err(error) => return write_failure(&mut err, error.message()),
     };
+    let absolute_config_path = match config::resolve_config_path(&path) {
+        Ok(path) => path,
+        Err(error) => return write_failure(&mut err, error.message()),
+    };
     let stdout_is_tty = theme::stdout_is_tty();
     let stdin_is_tty = theme::stdin_is_tty();
     let term = env::var("TERM").ok();
@@ -512,5 +595,13 @@ pub fn run_cli(config_path: Option<&Path>) -> u8 {
         live_signals: true,
     };
     let out = io::stdout();
-    run_session_with_theme(config, theme, &mut *input, out, &mut err, options)
+    run_session_with_theme(
+        config,
+        theme,
+        &mut *input,
+        out,
+        &mut err,
+        options,
+        Some(absolute_config_path),
+    )
 }

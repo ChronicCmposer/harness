@@ -1,4 +1,4 @@
-use framework::{Tool, ToolResult, malformed_arguments, require_object};
+use framework::{CancellationToken, Tool, ToolResult, malformed_arguments, require_object};
 use serde_json::{Value, json};
 
 use crate::{PythonEval, PythonEvalConfig, PythonEvalError, SUPPORTED_VERSION};
@@ -38,6 +38,34 @@ impl PythonEvalTool {
     pub fn is_poisoned(&self) -> bool {
         self.eval.is_poisoned()
     }
+
+    fn parse_arguments<'a>(
+        &self,
+        arguments: &'a Value,
+    ) -> Result<(&'a str, &'a str), ToolResult> {
+        let object = require_object(self.name(), arguments)?;
+        if let Some(key) = object
+            .keys()
+            .find(|key| !matches!(key.as_str(), "version" | "code"))
+        {
+            return Err(malformed_arguments(
+                self.name(),
+                &format!("unexpected argument '{key}'"),
+            ));
+        }
+        let Some(version) = object.get("version").and_then(Value::as_str) else {
+            return Err(malformed_arguments(
+                self.name(),
+                &format!(
+                    "version must be a string; supported Python version is {SUPPORTED_VERSION}"
+                ),
+            ));
+        };
+        let Some(code) = object.get("code").and_then(Value::as_str) else {
+            return Err(malformed_arguments(self.name(), "code must be a string"));
+        };
+        Ok((version, code))
+    }
 }
 
 impl Tool for PythonEvalTool {
@@ -69,28 +97,21 @@ impl Tool for PythonEvalTool {
     }
 
     fn execute(&self, arguments: &Value) -> ToolResult {
-        let object = match require_object(self.name(), arguments) {
-            Ok(object) => object,
-            Err(result) => return result,
-        };
-        if let Some(key) = object
-            .keys()
-            .find(|key| !matches!(key.as_str(), "version" | "code"))
-        {
-            return malformed_arguments(self.name(), &format!("unexpected argument '{key}'"));
+        match self.parse_arguments(arguments) {
+            Ok((version, code)) => self.eval.execute(version, code),
+            Err(result) => result,
         }
-        let Some(version) = object.get("version").and_then(Value::as_str) else {
-            return malformed_arguments(
-                self.name(),
-                &format!(
-                    "version must be a string; supported Python version is {SUPPORTED_VERSION}"
-                ),
-            );
-        };
-        let Some(code) = object.get("code").and_then(Value::as_str) else {
-            return malformed_arguments(self.name(), "code must be a string");
-        };
-        self.eval.execute(version, code)
+    }
+
+    fn execute_cancellable(
+        &self,
+        arguments: &Value,
+        cancellation: &CancellationToken,
+    ) -> ToolResult {
+        match self.parse_arguments(arguments) {
+            Ok((version, code)) => self.eval.execute_cancellable(version, code, cancellation),
+            Err(result) => result,
+        }
     }
 
     fn parallel_safe(&self) -> bool {

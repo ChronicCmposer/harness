@@ -5,11 +5,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use harness_cli_core::config::{
-    Config, ConfigError, config_path_from, load_or_bootstrap_with, DEFAULT_AGENT_RESPONSE_COLOR,
-    DEFAULT_CONTEXT_WINDOW_TOKENS, DEFAULT_MAX_TOOL_OUTPUT_BYTES, DEFAULT_MAX_TOOL_ROUNDS,
-    DEFAULT_MODEL, DEFAULT_PYTHON_OUTPUT_CAP_BYTES, DEFAULT_PYTHON_TIMEOUT_SECONDS,
-    DEFAULT_RESERVED_OUTPUT_TOKENS, DEFAULT_SAFETY_MARGIN_TOKENS, DEFAULT_TEXT_COLOR,
-    DEFAULT_THINKING_TEXT_COLOR, DEFAULT_TOOL_CALL_COLOR,
+    Config, ConfigError, config_path_from, load_or_bootstrap_with, resolve_config_path,
+    DEFAULT_AGENT_RESPONSE_COLOR, DEFAULT_CONTEXT_WINDOW_TOKENS, DEFAULT_MAX_TOOL_OUTPUT_BYTES,
+    DEFAULT_MAX_TOOL_ROUNDS, DEFAULT_MODEL, DEFAULT_PYTHON_OUTPUT_CAP_BYTES,
+    DEFAULT_PYTHON_TIMEOUT_SECONDS, DEFAULT_RESERVED_OUTPUT_TOKENS,
+    DEFAULT_SAFETY_MARGIN_TOKENS, DEFAULT_TEXT_COLOR, DEFAULT_THINKING_TEXT_COLOR,
+    DEFAULT_TOOL_CALL_COLOR,
 };
 
 static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(0);
@@ -455,6 +456,35 @@ fn config_path_uses_xdg_then_home_fallback() {
     assert!(config_path_from(None, None).is_err());
     assert!(config_path_from(Some(Path::new("")), Some(Path::new(""))).is_err());
     assert!(config_path_from(None, Some(Path::new(""))).is_err());
+}
+
+#[test]
+fn resolve_config_path_returns_canonical_absolute_path() {
+    let temp = TempDir::new("resolve-config-path");
+    let directory = temp.path().join("nested");
+    fs::create_dir_all(&directory).expect("create nested");
+    let config_path = directory.join("config.json");
+    fs::write(&config_path, minimal_json()).expect("write config");
+    let unresolved = directory
+        .join(".")
+        .join("..")
+        .join("nested")
+        .join("config.json");
+    let resolved = resolve_config_path(&unresolved).expect("resolve config path");
+    assert!(resolved.is_absolute());
+    assert_eq!(
+        resolved,
+        fs::canonicalize(&config_path).expect("canonical path")
+    );
+}
+
+#[test]
+fn resolve_config_path_reports_missing_path() {
+    let temp = TempDir::new("resolve-missing-config-path");
+    let missing = temp.path().join("missing.json");
+    let error = resolve_config_path(&missing).expect_err("missing path fails");
+    assert!(error.message().contains("resolve config path"));
+    assert!(error.message().contains("missing.json"));
 }
 
 #[test]

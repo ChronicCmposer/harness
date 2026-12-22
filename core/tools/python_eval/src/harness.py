@@ -15,6 +15,7 @@ def _build_runner():
     start_timeout = _policy_start_timeout
     stop_timeout = _policy_stop_timeout
     timeout_fired = _policy_timeout_fired
+    cancelled_fired = _policy_cancelled
     install_hooks()
     parse = _ast.parse
     Expr = _ast.Expr
@@ -78,6 +79,7 @@ def _build_runner():
         exc_message = ""
         exc_traceback = ""
         timed_out = False
+        cancelled = False
         deadline = monotonic() + timeout_seconds
         session = new_session()
         env = {
@@ -116,15 +118,26 @@ def _build_runner():
                         result_present = True
                         result_text = rendered
                 except BaseException as exc:
+                    was_cancelled = cancelled_fired()
                     was_timeout = timeout_fired()
                     stop_timeout()
                     exc_type = exception_name(exc)
                     exc_message = safe_str(exc)
                     exc_traceback = format_exception(exc)
                     timed_out = was_timeout
+                    cancelled = was_cancelled
                 finally:
                     stop_timeout()
-                if timeout_fired():
+                if cancelled_fired():
+                    cancelled = True
+                    timed_out = False
+                    if exc_type != "CancelledError":
+                        exc_type = "CancelledError"
+                        exc_message = "python_eval cancelled"
+                        exc_traceback = ""
+                    result_present = False
+                    result_text = ""
+                elif timeout_fired():
                     timed_out = True
                     if exc_type == "":
                         exc_type = "TimeoutError"
@@ -154,6 +167,7 @@ def _build_runner():
             exc_message,
             exc_traceback,
             timed_out,
+            cancelled,
         )
 
     return run

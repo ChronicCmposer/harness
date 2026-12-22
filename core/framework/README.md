@@ -243,9 +243,12 @@ the agent thread; a denial still produces a started/finished observer pair and a
 
 `CancellationToken` is a cloneable `Arc<AtomicBool>` with `cancel()` and `is_cancelled()`. Cancellation
 is checked before a turn, before and after model streaming, around policy decisions and tool-start
-callbacks, between tool calls, and during transport progress polling. Cancellation is cooperative:
-running tools are not forcibly killed, and the turn rolls history back before returning
-`AgentError::Cancelled` (parallel workers are joined before returning).
+callbacks, between tool calls, and between curl multi poll iterations. Streaming transport runs a
+`curl_multi_poll` loop with a 50 ms poll interval, checking cancellation and the activity/read
+timeout between polls so a stalled transfer returns `AgentError::Cancelled` promptly while preserving
+the existing callbacks and transfer error semantics. Cancellation is cooperative: running tools are
+not forcibly killed, and the turn rolls history back before returning `AgentError::Cancelled`
+(parallel workers are joined before returning).
 
 `AgentError` variants: `Config`, `Transport { kind }`, `Http { status, class, retry_after,
 retry_after_ms, log_id, body_excerpt }`, `Protocol`, `Context`, and `Cancelled`. Transport maps libcurl

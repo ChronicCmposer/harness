@@ -285,3 +285,97 @@ fn multiple_plugins_capture_independent_state() {
     assert_eq!(first.host().call_count(), 1);
     assert_eq!(second.host().call_count(), 1);
 }
+
+struct CancellationAwareTool {
+    observed: std::sync::Arc<std::sync::Mutex<Vec<bool>>>,
+}
+
+impl Tool for CancellationAwareTool {
+    fn name(&self) -> &str {
+        "aware"
+    }
+
+    fn description(&self) -> &str {
+        "reports the cancellation token state"
+    }
+
+    fn parameters(&self) -> Value {
+        empty_parameters()
+    }
+
+    fn execute(&self, _arguments: &Value) -> ToolResult {
+        ToolResult::success("plain")
+    }
+
+    fn execute_cancellable(
+        &self,
+        _arguments: &Value,
+        cancellation: &framework::CancellationToken,
+    ) -> ToolResult {
+        let cancelled = cancellation.is_cancelled();
+        self.observed
+            .lock()
+            .expect("observed lock")
+            .push(cancelled);
+        if cancelled {
+            ToolResult::error("cancelled")
+        } else {
+            ToolResult::success("active")
+        }
+    }
+}
+
+#[test]
+fn default_execute_cancellable_delegates_to_execute() {
+    let tool = EchoTool::new("echo");
+    let cancelled = framework::CancellationToken::new();
+    cancelled.cancel();
+    let direct = tool.execute_cancellable(&json!({"message": "hello"}), &cancelled);
+    assert_eq!(direct, ToolResult::success("hello"));
+    let mut registry = ToolRegistry::new();
+    registry.register(EchoTool::new("echo")).expect("register echo");
+    let dispatched = registry.execute_cancellable("echo", &json!({"message": "via registry"}), &cancelled);
+    assert_eq!(dispatched, ToolResult::success("via registry"));
+}
+
+#[test]
+fn registry_dispatches_cancellable_hook_with_token_state() {
+    let observed = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let mut registry = ToolRegistry::new();
+    registry
+        .register(CancellationAwareTool {
+            observed: std::sync::Arc::clone(&observed),
+        })
+        .expect("register aware");
+
+    let active = framework::CancellationToken::new();
+    assert_eq!(
+        registry.execute_cancellable("aware", &json!({}), &active),
+        ToolResult::success("active")
+    );
+    assert_eq!(
+        registry.execute("aware", &json!({})),
+        ToolResult::success("active")
+    );
+
+    let cancelled = framework::CancellationToken::new();
+    cancelled.cancel();
+    let by_value = registry.execute_cancellable("aware", &json!({}), &cancelled);
+    assert_eq!(by_value, ToolResult::error("cancelled"));
+    let by_raw = registry.execute_raw_cancellable("aware", "{}", &cancelled);
+    assert_eq!(by_raw, ToolResult::error("cancelled"));
+
+    let malformed = registry.execute_raw_cancellable("aware", "[1]", &cancelled);
+    assert_eq!(malformed, ToolResult::error("aware: arguments must be a JSON object"));
+    let unknown = registry.execute_cancellable("missing", &json!({}), &cancelled);
+    assert_eq!(unknown, ToolResult::error("missing: unknown tool"));
+
+    assert_eq!(
+        *observed.lock().expect("observed lock"),
+        vec![false, false, true, true]
+    );
+    assert_eq!(
+        registry.get("aware").expect("aware exists").execute(&json!({})),
+        ToolResult::success("plain")
+    );
+}

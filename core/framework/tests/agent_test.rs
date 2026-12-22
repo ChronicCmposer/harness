@@ -9,7 +9,7 @@ use example_plugin::{ExamplePlugin, HostState};
 use framework::{
     Agent, AgentConfig, AgentError, AssistantMessage, CancellationToken, ContextBudget,
     ContextPruning, ConversationHistory, EndpointConfig, HttpStatusClass, ModelOptions, Observer,
-    PendingToolCall, PromptInput, PromptTokenCounter, TemplateOptions, TokenCounter, ToolCall,
+    PendingToolCall, PromptInput, PromptTokenCounter, TemplateOptions, TokenCounter, Tool, ToolCall,
     ToolDecision, ToolDefinition, ToolPolicy, ToolRegistry, ToolResult, TurnMetadata,
     deepseek_exact_prompt_counter,
 };
@@ -1240,4 +1240,138 @@ fn agent_builder_requires_policy_and_validates_configuration() {
         .err()
         .expect("invalid budget");
     assert!(matches!(error, AgentError::Context { .. }));
+}
+
+struct LateResultTool {
+    token: CancellationToken,
+    observed: Arc<Mutex<Vec<String>>>,
+}
+
+impl Tool for LateResultTool {
+    fn name(&self) -> &str {
+        "cancel_late"
+    }
+
+    fn description(&self) -> &str {
+        "cancels while executing and returns a late result"
+    }
+
+    fn parameters(&self) -> Value {
+        json!({"type": "object", "properties": {}})
+    }
+
+    fn execute(&self, _arguments: &Value) -> ToolResult {
+        ToolResult::error("execute fallback should not be used")
+    }
+
+    fn execute_cancellable(
+        &self,
+        _arguments: &Value,
+        cancellation: &CancellationToken,
+    ) -> ToolResult {
+        let mut observed = self.observed.lock().expect("observed lock");
+        observed.push(format!("entry:{}", cancellation.is_cancelled()));
+        self.token.cancel();
+        observed.push(format!("after-cancel:{}", cancellation.is_cancelled()));
+        ToolResult::success("late result")
+    }
+}
+
+struct PanickingCancellableTool;
+
+impl Tool for PanickingCancellableTool {
+    fn name(&self) -> &str {
+        "panic_cancellable"
+    }
+
+    fn description(&self) -> &str {
+        "panics through the cancellable hook"
+    }
+
+    fn parameters(&self) -> Value {
+        json!({"type": "object", "properties": {}})
+    }
+
+    fn execute(&self, _arguments: &Value) -> ToolResult {
+        ToolResult::success("execute fallback should not be used")
+    }
+
+    fn execute_cancellable(
+        &self,
+        _arguments: &Value,
+        _cancellation: &CancellationToken,
+    ) -> ToolResult {
+        panic!("cancellable boom");
+    }
+}
+
+#[test]
+fn sequential_tool_cancellation_observes_token_and_suppresses_late_result() {
+    let mut call_events = tool_call_events(&[("call_1", "cancel_late", "{}")]);
+    call_events.push(usage_event(2, 1));
+    let (base, captured) = spawn_server(vec![ResponseSpec::sse(call_events)]);
+    let token = CancellationToken::new();
+    let observed = Arc::new(Mutex::new(Vec::new()));
+    let mut registry = ToolRegistry::new();
+    registry
+        .register(LateResultTool {
+            token: token.clone(),
+            observed: Arc::clone(&observed),
+        })
+        .expect("register late tool");
+    let events = event_log();
+    let config = config_for(&base, "deepseek-v4.1-flash", "");
+    let mut agent = Agent::builder(config, generous_budget())
+        .with_registry(registry)
+        .with_observer(TestObserver::new(Arc::clone(&events)))
+        .with_policy(ScriptedPolicy::new(Vec::new(), event_log()))
+        .with_cancellation_token(token)
+        .build()
+        .expect("build agent");
+
+    let error = agent.run_turn("go").expect_err("cancelled");
+    assert!(error.is_cancelled());
+    assert_eq!(
+        *observed.lock().expect("observed lock"),
+        vec!["entry:false".to_owned(), "after-cancel:true".to_owned()]
+    );
+    assert_eq!(agent.history().turn_count(), 0);
+    assert_eq!(agent.completed_turns(), 0);
+    assert_eq!(captured.lock().expect("captured lock").len(), 1);
+    let observed_events = events.lock().expect("events lock");
+    assert!(observed_events
+        .iter()
+        .any(|event| event == "tool-start:0:call_1:cancel_late"));
+    assert!(!observed_events.iter().any(|event| event.starts_with("tool-finish:")));
+}
+
+#[test]
+fn cancellable_tool_panics_become_error_results() {
+    let mut call_events = tool_call_events(&[("call_boom", "panic_cancellable", "{}")]);
+    call_events.push(usage_event(1, 1));
+    let mut final_events = text_events("done", "stop");
+    final_events.push(usage_event(2, 1));
+    let (base, _captured) = spawn_server(vec![
+        ResponseSpec::sse(call_events),
+        ResponseSpec::sse(final_events),
+    ]);
+    let mut registry = ToolRegistry::new();
+    registry
+        .register(PanickingCancellableTool)
+        .expect("register panicking tool");
+    let config = config_for(&base, "deepseek-v4.1-flash", "");
+    let mut agent = Agent::builder(config, generous_budget())
+        .with_registry(registry)
+        .with_policy(ScriptedPolicy::new(Vec::new(), event_log()))
+        .with_cancellation_token(CancellationToken::new())
+        .build()
+        .expect("build agent");
+
+    let report = agent.run_turn("panic").expect("turn survives panic");
+    assert_eq!(report.outcome.message.content, "done");
+    assert_eq!(report.tool_calls_handled, 1);
+    let results = agent.history().turns()[0].steps()[0].tool_results();
+    assert_eq!(results.len(), 1);
+    assert_eq!(results[0].tool_call_id, "call_boom");
+    assert_eq!(results[0].content, "panic_cancellable: tool execution panicked");
 }

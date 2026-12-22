@@ -1,4 +1,5 @@
-use std::ffi::{CStr, CString, c_char, c_void};
+use std::cell::RefCell;
+use std::ffi::{CStr, CString, c_char, c_long, c_void};
 use std::fs::File;
 use std::io::{Seek, SeekFrom, Write};
 use std::mem::MaybeUninit;
@@ -8,6 +9,8 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, sync_channel};
 use std::sync::{Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
+
+use framework::CancellationToken;
 
 use crate::PythonEvalConfig;
 use crate::ffi;
@@ -30,12 +33,14 @@ pub(crate) struct ExecutionOutcome {
     pub exception_message: String,
     pub exception_traceback: String,
     pub timed_out: bool,
+    pub cancelled: bool,
 }
 
 enum Request {
     Execute {
         code: String,
         reply: SyncSender<Result<ExecutionOutcome, String>>,
+        cancellation: CancellationToken,
     },
     Shutdown,
 }
@@ -80,7 +85,11 @@ impl Worker {
         }
     }
 
-    pub(crate) fn execute(&self, code: &str) -> Result<ExecutionOutcome, String> {
+    pub(crate) fn execute(
+        &self,
+        code: &str,
+        cancellation: &CancellationToken,
+    ) -> Result<ExecutionOutcome, String> {
         let mut inner = self.lock_inner();
         if inner.poisoned {
             return Err("worker is poisoned; recreate the tool to continue".to_owned());
@@ -93,6 +102,7 @@ impl Worker {
         let request = Request::Execute {
             code: code.to_owned(),
             reply: reply_sender,
+            cancellation: cancellation.clone(),
         };
         if sender.send(request).is_err() {
             inner.poison();
@@ -185,8 +195,12 @@ fn worker_main(
         };
         match request {
             Request::Shutdown => break,
-            Request::Execute { code, reply } => {
-                let result = state.execute(&code);
+            Request::Execute {
+                code,
+                reply,
+                cancellation,
+            } => {
+                let result = state.execute(&code, &cancellation);
                 let _ = reply.send(result);
             }
         }
@@ -221,9 +235,16 @@ impl WorkerState {
         Ok(state)
     }
 
-    fn execute(&mut self, code: &str) -> Result<ExecutionOutcome, String> {
+    fn execute(
+        &mut self,
+        code: &str,
+        cancellation: &CancellationToken,
+    ) -> Result<ExecutionOutcome, String> {
         let gil = unsafe { ffi::PyGILState_Ensure() };
-        let result = self.call_harness(code);
+        let result = {
+            let _guard = CancellationGuard::install(cancellation.clone());
+            self.call_harness(code)
+        };
         unsafe { ffi::PyGILState_Release(gil) };
         result
     }
@@ -268,7 +289,7 @@ impl WorkerState {
             return Err(take_python_error("execute harness"));
         }
         let tuple = result.as_ptr();
-        if unsafe { ffi::PyTuple_Size(tuple) } != 8 {
+        if unsafe { ffi::PyTuple_Size(tuple) } != 9 {
             return Err("harness returned a malformed result".to_owned());
         }
         Ok(ExecutionOutcome {
@@ -280,6 +301,7 @@ impl WorkerState {
             exception_message: tuple_string(tuple, 5)?,
             exception_traceback: tuple_string(tuple, 6)?,
             timed_out: tuple_bool(tuple, 7)?,
+            cancelled: tuple_bool(tuple, 8)?,
         })
     }
 
@@ -308,6 +330,26 @@ impl WorkerState {
             } != 0
         {
             return Err(take_python_error("install harness builtins"));
+        }
+        let cancel_check = OwnedPy::new(unsafe {
+            ffi::PyCFunction_NewEx(
+                &CANCEL_CHECK_METHOD.0 as *const ffi::PyMethodDef as *mut ffi::PyMethodDef,
+                ptr::null_mut(),
+                ptr::null_mut(),
+            )
+        });
+        if cancel_check.is_null() {
+            return Err(take_python_error("create cancellation check"));
+        }
+        if unsafe {
+            ffi::PyDict_SetItemString(
+                globals,
+                c"_python_eval_cancel_requested".as_ptr(),
+                cancel_check.as_ptr(),
+            )
+        } != 0
+        {
+            return Err(take_python_error("install cancellation check"));
         }
         self.eval_source(globals, POLICY_SOURCE, POLICY_FILENAME, "policy")?;
         self.eval_source(globals, HARNESS_SOURCE, HARNESS_FILENAME, "harness")?;
@@ -614,4 +656,52 @@ unsafe fn object_string(obj: *mut ffi::PyObject) -> Option<String> {
     }
     let bytes = unsafe { std::slice::from_raw_parts(pointer as *const u8, size as usize) };
     std::str::from_utf8(bytes).ok().map(str::to_owned)
+}
+
+struct SyncPyMethodDef(ffi::PyMethodDef);
+
+unsafe impl Sync for SyncPyMethodDef {}
+
+static CANCEL_CHECK_METHOD: SyncPyMethodDef = SyncPyMethodDef(ffi::PyMethodDef {
+    ml_name: c"python_eval_cancel_requested".as_ptr(),
+    ml_meth: Some(cancellation_requested),
+    ml_flags: ffi::METH_NOARGS,
+    ml_doc: ptr::null(),
+});
+
+thread_local! {
+    static ACTIVE_CANCELLATION: RefCell<Option<CancellationToken>> = const { RefCell::new(None) };
+}
+
+struct CancellationGuard {
+    previous: Option<CancellationToken>,
+}
+
+impl CancellationGuard {
+    fn install(token: CancellationToken) -> Self {
+        let previous = ACTIVE_CANCELLATION.with(|cell| cell.replace(Some(token)));
+        Self { previous }
+    }
+}
+
+impl Drop for CancellationGuard {
+    fn drop(&mut self) {
+        let previous = self.previous.take();
+        ACTIVE_CANCELLATION.with(|cell| {
+            cell.replace(previous);
+        });
+    }
+}
+
+unsafe extern "C" fn cancellation_requested(
+    _self: *mut ffi::PyObject,
+    _args: *mut ffi::PyObject,
+) -> *mut ffi::PyObject {
+    let cancelled = ACTIVE_CANCELLATION.with(|cell| {
+        cell.try_borrow()
+            .ok()
+            .and_then(|guard| guard.as_ref().map(CancellationToken::is_cancelled))
+            .unwrap_or(false)
+    });
+    unsafe { ffi::PyBool_FromLong(cancelled as c_long) }
 }

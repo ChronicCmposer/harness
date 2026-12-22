@@ -985,3 +985,170 @@ fn max_parallel_tools_defaults_to_available_parallelism_and_validates() {
         other => panic!("expected config error, got {other:?}"),
     }
 }
+
+type CancellableBehavior = dyn Fn(&Value, &CancellationToken) -> ToolResult + Send + Sync;
+
+struct CancellableCallbackTool {
+    name: &'static str,
+    parallel_safe: bool,
+    behavior: Arc<CancellableBehavior>,
+}
+
+impl CancellableCallbackTool {
+    fn new(
+        name: &'static str,
+        parallel_safe: bool,
+        behavior: impl Fn(&Value, &CancellationToken) -> ToolResult + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            name,
+            parallel_safe,
+            behavior: Arc::new(behavior),
+        }
+    }
+}
+
+impl Tool for CancellableCallbackTool {
+    fn name(&self) -> &str {
+        self.name
+    }
+
+    fn description(&self) -> &str {
+        "test cancellable callback tool"
+    }
+
+    fn parameters(&self) -> Value {
+        json!({
+            "type": "object",
+            "properties": {
+                "label": {"type": "string"}
+            }
+        })
+    }
+
+    fn execute(&self, arguments: &Value) -> ToolResult {
+        (self.behavior)(arguments, &CancellationToken::new())
+    }
+
+    fn execute_cancellable(
+        &self,
+        arguments: &Value,
+        cancellation: &CancellationToken,
+    ) -> ToolResult {
+        (self.behavior)(arguments, cancellation)
+    }
+
+    fn parallel_safe(&self) -> bool {
+        self.parallel_safe
+    }
+}
+
+#[test]
+fn parallel_tool_observes_cancellation_and_suppresses_late_result() {
+    let calls = [
+        ("call_first", "cancel_first", "{\"label\":\"first\"}"),
+        ("call_second", "second", "{\"label\":\"second\"}"),
+    ];
+    let (base, captured) = spawn_tool_turn_server(&calls);
+    let token = CancellationToken::new();
+    let observed = Arc::new(Mutex::new(Vec::<String>::new()));
+    let observed_first = Arc::clone(&observed);
+    let observed_second = Arc::clone(&observed);
+    let mut registry = ToolRegistry::new();
+    registry
+        .register(CancellableCallbackTool::new(
+            "cancel_first",
+            true,
+            move |_arguments, cancellation| {
+                observed_first
+                    .lock()
+                    .expect("observed lock")
+                    .push(format!("entry:{}", cancellation.is_cancelled()));
+                cancellation.cancel();
+                observed_first
+                    .lock()
+                    .expect("observed lock")
+                    .push(format!("after-cancel:{}", cancellation.is_cancelled()));
+                ToolResult::success("late first")
+            },
+        ))
+        .expect("register cancel_first");
+    registry
+        .register(CancellableCallbackTool::new(
+            "second",
+            true,
+            move |_arguments, _cancellation| {
+                observed_second
+                    .lock()
+                    .expect("observed lock")
+                    .push("second".to_owned());
+                ToolResult::success("second done")
+            },
+        ))
+        .expect("register second");
+    let events = event_log();
+    let config = config_for(&base);
+    let mut agent = Agent::builder(config, generous_budget())
+        .with_registry(registry)
+        .with_observer(RecordingObserver::new(Arc::clone(&events)))
+        .with_policy(RecordingPolicy::new(Vec::new(), event_log()))
+        .with_cancellation_token(token)
+        .with_max_parallel_tools(1)
+        .build()
+        .expect("build agent");
+
+    let error = agent.run_turn("cancel from tool").expect_err("cancelled");
+    assert!(error.is_cancelled());
+    assert_eq!(agent.history().turn_count(), 0);
+    assert_eq!(agent.completed_turns(), 0);
+    assert_eq!(captured.lock().expect("captured lock").len(), 1);
+    assert_eq!(
+        *observed.lock().expect("observed lock"),
+        vec!["entry:false".to_owned(), "after-cancel:true".to_owned()]
+    );
+    let observed_events = events.lock().expect("events lock");
+    assert!(observed_events.iter().any(|event| event == "start:0:cancel_first"));
+    assert!(observed_events.iter().any(|event| event == "start:1:second"));
+    assert!(!observed_events.iter().any(|event| event.starts_with("finish:")));
+}
+
+#[test]
+fn cancellable_parallel_tool_panics_become_error_results() {
+    let calls = [
+        ("call_pboom", "p_boom", "{\"label\":\"pboom\"}"),
+        ("call_ok", "p_ok", "{\"label\":\"ok\"}"),
+    ];
+    let (base, _captured) = spawn_tool_turn_server(&calls);
+    let mut registry = ToolRegistry::new();
+    registry
+        .register(CancellableCallbackTool::new(
+            "p_boom",
+            true,
+            |_arguments, _cancellation| panic!("cancellable parallel boom"),
+        ))
+        .expect("register p_boom");
+    registry
+        .register(CancellableCallbackTool::new(
+            "p_ok",
+            true,
+            |_arguments, _cancellation| ToolResult::success("ok"),
+        ))
+        .expect("register p_ok");
+    let config = config_for(&base);
+    let mut agent = Agent::builder(config, generous_budget())
+        .with_registry(registry)
+        .with_policy(RecordingPolicy::new(Vec::new(), event_log()))
+        .with_max_parallel_tools(2)
+        .build()
+        .expect("build agent");
+
+    let report = agent.run_turn("panic").expect("turn survives panic");
+    assert_eq!(report.outcome.message.content, "done");
+    assert_eq!(report.tool_calls_handled, 2);
+    let results = agent.history().turns()[0].steps()[0].tool_results();
+    assert_eq!(results.len(), 2);
+    assert_eq!(results[0].tool_call_id, "call_pboom");
+    assert_eq!(results[0].content, "p_boom: tool execution panicked");
+    assert_eq!(results[1].tool_call_id, "call_ok");
+    assert_eq!(results[1].content, "ok");
+}

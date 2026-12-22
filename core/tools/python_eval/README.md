@@ -19,8 +19,10 @@ The crate exports:
   `stdlib_path` or other runtime path option. Zero `timeout` or zero
   `output_cap_bytes` is rejected at construction with a clear error.
 - `PythonEval` — the underlying execution handle used by the tool; it exposes
-  the same `execute(version, code)` entry point, `config()`, `parallel_safe()`,
-  and `is_poisoned()`. It is `Send + Sync` and serializes calls internally.
+  the same `execute(version, code)` entry point,
+  `execute_cancellable(version, code, &CancellationToken)`, `config()`,
+  `parallel_safe()`, and `is_poisoned()`. It is `Send + Sync` and serializes
+  calls internally.
 - `SUPPORTED_VERSION` — `"3.15.2"`.
 - `PythonEvalError` — construction/configuration error with `message()`.
 
@@ -30,7 +32,9 @@ exact string `3.15.2`, `code` is a string, and no unknown properties are
 present (matching the schema's `additionalProperties: false`). Validation
 failures are plain `ToolResult::error("python_eval: ...")` text with
 `is_error = true` and no JSON envelope; version errors name the supported
-version `3.15.2`.
+version `3.15.2`. `PythonEvalTool::execute_cancellable` applies the same
+validation and observes the framework `CancellationToken` before and during
+execution.
 
 ### Tool schema
 
@@ -83,12 +87,13 @@ Successful and execution-failure results are a JSON string in
   "stderr": "",
   "exception": null,
   "truncated": {"stdout": false, "stderr": false},
-  "timed_out": false
+  "timed_out": false,
+  "cancelled": false
 }
 ```
 
-- `ok` is `true` only when there was no compile/runtime exception and the call
-  did not time out.
+- `ok` is `true` only when there was no compile/runtime exception, the call
+  did not time out, and the call was not cancelled.
 - `result` is the `repr` of a trailing top-level `ast.Expr` value, capped; it
   is `null` when there is no trailing expression and `"None"` when the value is
   `None`.
@@ -100,8 +105,9 @@ Successful and execution-failure results are a JSON string in
   Caps apply UTF-8-safe head+tail elision consistent with
   `core/framework/src/history.rs`; `result` uses the same cap.
 - `timed_out` is `true` when the execution timeout fired.
+- `cancelled` is `true` when execution observed a cancellation request.
 - `ToolResult.is_error` is `true` on compile errors, runtime exceptions,
-  timeouts, blocked imports, and worker/poison errors.
+  timeouts, cancels, blocked imports, and worker/poison errors.
 
 Execution errors that occur in Python return the JSON envelope with
 `is_error = true`. Worker-level failures (timeout without acknowledgement,
@@ -257,13 +263,21 @@ Additional consequences of in-process embedding:
 - If the worker does not acknowledge within the grace window, the worker is
   poisoned. Later calls return a plain `ToolResult::error` mentioning
   `poisoned` until a new `PythonEvalTool` is constructed.
+- Cooperative cancellation uses the framework `CancellationToken` checked
+  through the same `sys.monitoring` LINE callback via a shared atomic flag
+  exposed through the embedded-runtime FFI bridge. A pre-cancelled call
+  returns immediately without executing code. Cancellation during a running
+  loop raises `CancelledError`, returns the JSON envelope with
+  `cancelled = true`, `ok = false`, `timed_out = false`,
+  `exception.type = "CancelledError"`, and leaves the worker usable; catching
+  broad exceptions does not prevent cancellation. Blocking C calls may still
+  outlive the cancellation request until they return or the timeout path
+  poisons the worker, matching the timeout behavior.
 - `PythonEval::is_poisoned()` / `PythonEvalTool::is_poisoned()` reports worker
   state.
 - Dropping the tool sends a shutdown request, joins the worker thread, releases
   interpreter state, calls best-effort `Py_FinalizeEx`, and closes the stdlib
   memfd.
-- The timeout and poison path has no framework cancellation token or OS
-  rlimits.
 
 ## Build and test
 
@@ -273,7 +287,9 @@ bazel test //core/tools/python_eval/... --nocache_test_results --test_output=err
 bazel test //tools/lint/starlark:no_comments --nocache_test_results
 ```
 
-The targeted tests are:
+These test modules are compiled into the single
+`//core/tools/python_eval:python_eval_suite_test` binary (run serially with
+`--test-threads=1`):
 
 - `basic_semantics_test` — result envelope, stdout/stderr, trailing-expression
   `repr`, traceback stripping, caps/truncation.
@@ -289,7 +305,10 @@ The targeted tests are:
 - `restriction_timeout_test` — timeout hardenings and recovery.
 - `tool_test` — public `Tool` contract: name/schema/description, config
   validation, argument/version validation, execution envelope, restrictions and
-  subprocess launch, timeout/poison, `ToolRegistry` integration.
+  subprocess launch, timeout/poison, `ToolRegistry` integration, and cooperative
+  cancellation (pre-cancelled calls, cancellation during loops and
+  broad-exception handlers, prompt return, worker usability, unchanged
+  timeout/normal behavior).
 - `tool_self_contained_test` — embedded-stdlib execution through the public
   `Tool` interface with no external Python files and no temp-directory files.
 

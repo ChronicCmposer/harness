@@ -13,6 +13,10 @@ pub enum ReadOutcome {
 pub trait LineInput {
     fn read_line(&mut self, shutdown: &CancellationToken, secret: bool) -> ReadOutcome;
 
+    fn clear_screen(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+
     fn renders_prompt(&self) -> bool {
         false
     }

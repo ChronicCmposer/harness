@@ -405,11 +405,15 @@ impl Agent {
                     &self.registry,
                     &call.function.name,
                     &call.function.arguments,
+                    &self.cancellation,
                 ),
                 ToolDecision::Deny { reason } => {
                     ToolResult::error(format!("tool call denied: {reason}"))
                 }
             };
+            if self.cancellation.is_cancelled() {
+                return Err(AgentError::cancelled());
+            }
             self.record_tool_result(&pending, result, tool_calls_handled)?;
         }
         Ok(())
@@ -457,11 +461,15 @@ impl Agent {
                     &self.registry,
                     &entry.pending.name,
                     &entry.pending.arguments,
+                    &self.cancellation,
                 ),
                 ToolDecision::Deny { reason } => {
                     ToolResult::error(format!("tool call denied: {reason}"))
                 }
             };
+            if self.cancellation.is_cancelled() {
+                return Err(AgentError::cancelled());
+            }
             self.record_tool_result(&entry.pending, result, tool_calls_handled)?;
             if self.cancellation.is_cancelled() {
                 return Err(AgentError::cancelled());
@@ -496,6 +504,9 @@ impl Agent {
             max_parallel_tools,
             &cancellation,
             &mut |call_index, result| {
+                if cancellation.is_cancelled() {
+                    return Err(AgentError::cancelled());
+                }
                 let entry = &scheduled_ref[call_index];
                 let is_error = result.is_error;
                 let stored_content = history

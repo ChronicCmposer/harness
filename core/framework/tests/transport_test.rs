@@ -854,3 +854,67 @@ fn http_request_debug_redacts_url_headers_and_body() {
     assert!(debug.contains("https://example.test/v1/chat/completions"));
     assert!(debug.contains("<redacted>"));
 }
+
+struct ChunkSignalObserver {
+    events: Vec<String>,
+    chunk_tx: mpsc::Sender<()>,
+}
+
+impl Observer for ChunkSignalObserver {
+    fn on_text_delta(&mut self, delta: &str) {
+        self.events.push(format!("text:{delta}"));
+        let _ = self.chunk_tx.send(());
+    }
+}
+
+#[test]
+fn cancel_from_another_thread_after_chunk_returns_cancelled_and_closes_connection() {
+    let (chunk_tx, chunk_rx) = mpsc::channel();
+    let (disconnect_tx, disconnect_rx) = mpsc::channel();
+    let (base, server) = serve_once(move |_captured, stream| {
+        write_head(
+            stream,
+            "200 OK",
+            &[("Content-Type", "text/event-stream")],
+            Some(10_000),
+        );
+        let first = sse_line(json!({
+            "choices": [{"index": 0, "delta": {"content": "first"}}]
+        }));
+        if stream.write_all(first.as_bytes()).is_err() {
+            return;
+        }
+        let _ = stream.flush();
+        stream_until_disconnect(stream);
+        let _ = disconnect_tx.send(());
+    });
+    let mut endpoint = EndpointConfig::new(format!("{base}/v1"), "secret-token");
+    endpoint.read_timeout_ms = 10_000;
+    let spec = chat_spec(&endpoint, None);
+    let client = HttpClient::new().expect("client");
+    let token = CancellationToken::new();
+    let cancelling = token.clone();
+    let stream_thread = thread::spawn(move || {
+        let mut observer = ChunkSignalObserver {
+            events: Vec::new(),
+            chunk_tx,
+        };
+        let result = client.stream_chat(&spec, &endpoint, &token, &mut observer);
+        (result, observer.events)
+    });
+    chunk_rx
+        .recv_timeout(Duration::from_secs(5))
+        .expect("first chunk observed");
+    let started = std::time::Instant::now();
+    cancelling.cancel();
+    let (result, events) = stream_thread.join().expect("stream thread");
+    let elapsed = started.elapsed();
+    let error = result.expect_err("cancelled transfer");
+    assert!(matches!(error, AgentError::Cancelled));
+    assert_eq!(events, vec!["text:first"]);
+    assert!(elapsed < Duration::from_secs(2), "cancellation took {elapsed:?}");
+    disconnect_rx
+        .recv_timeout(Duration::from_secs(2))
+        .expect("connection closed promptly");
+    let _ = server.join();
+}

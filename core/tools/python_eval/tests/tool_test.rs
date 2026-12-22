@@ -1,10 +1,13 @@
 use std::env;
 use std::fs;
-use std::path::PathBuf;
-use std::time::Duration;
+use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::{Duration, Instant};
 
-use framework::{TOOL_OUTPUT_ELISION_MARKER, Tool, ToolRegistry, tool_definition};
-use python_eval::{PythonEvalConfig, PythonEvalTool, SUPPORTED_VERSION};
+use framework::{
+    CancellationToken, TOOL_OUTPUT_ELISION_MARKER, Tool, ToolRegistry, tool_definition,
+};
+use python_eval::{PythonEval, PythonEvalConfig, PythonEvalTool, SUPPORTED_VERSION};
 use serde_json::{Value, json};
 
 fn parse_envelope(content: &str) -> Value {
@@ -14,6 +17,42 @@ fn parse_envelope(content: &str) -> Value {
 
 fn new_tool() -> PythonEvalTool {
     PythonEvalTool::new(PythonEvalConfig::default()).expect("initialize python_eval tool")
+}
+
+fn work_path(name: &str) -> PathBuf {
+    let base = env::var_os("TEST_TMPDIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(env::temp_dir)
+        .join(format!("python_eval_cancel_{}", std::process::id()));
+    fs::create_dir_all(&base).expect("create work directory");
+    let path = base.join(name);
+    let _ = fs::remove_file(&path);
+    path
+}
+
+fn wait_for_path(path: &Path) -> bool {
+    for _ in 0..1000 {
+        if path.exists() {
+            return true;
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+    path.exists()
+}
+
+fn marker_code(path: &Path, body: &str) -> String {
+    let literal = serde_json::to_string(&path.to_string_lossy()).expect("encode marker path");
+    format!("from pathlib import Path\nPath({literal}).write_text('ready')\n{body}")
+}
+
+fn spawn_cancel_on_marker(
+    path: PathBuf,
+    cancellation: CancellationToken,
+) -> thread::JoinHandle<()> {
+    thread::spawn(move || {
+        assert!(wait_for_path(&path), "marker file was not written");
+        cancellation.cancel();
+    })
 }
 
 fn check_metadata_and_schema() {
@@ -419,6 +458,134 @@ fn check_timeout_and_poison() {
     assert!(tool.is_poisoned());
 }
 
+fn check_cancellation() {
+    let eval = PythonEval::new(PythonEvalConfig::default()).expect("initialize python_eval");
+    let pre = CancellationToken::new();
+    pre.cancel();
+    let result = eval.execute_cancellable(SUPPORTED_VERSION, "1 / 0\n", &pre);
+    assert!(result.is_error);
+    let value = parse_envelope(&result.content);
+    assert_eq!(value["ok"], false);
+    assert_eq!(value["cancelled"], true);
+    assert_eq!(value["timed_out"], false);
+    assert_eq!(value["exception"]["type"], "CancelledError");
+    assert_eq!(value["exception"]["message"], "python_eval cancelled");
+    assert!(!eval.is_poisoned());
+
+    let normal = eval.execute(SUPPORTED_VERSION, "1 + 1\n");
+    assert!(!normal.is_error, "{}", normal.content);
+    let value = parse_envelope(&normal.content);
+    assert_eq!(value["ok"], true);
+    assert_eq!(value["result"], "2");
+    assert_eq!(value["cancelled"], false);
+    assert!(!eval.is_poisoned());
+
+    let marker = work_path("loop_ready");
+    let code = marker_code(&marker, "while True:\n    pass\n");
+    let cancellation = CancellationToken::new();
+    let canceller = spawn_cancel_on_marker(marker.clone(), cancellation.clone());
+    let started = Instant::now();
+    let result = eval.execute_cancellable(SUPPORTED_VERSION, &code, &cancellation);
+    let elapsed = started.elapsed();
+    canceller.join().expect("cancellation thread");
+    assert!(result.is_error);
+    assert!(elapsed < Duration::from_secs(3), "took {elapsed:?}");
+    let value = parse_envelope(&result.content);
+    assert_eq!(value["ok"], false);
+    assert_eq!(value["cancelled"], true);
+    assert_eq!(value["timed_out"], false);
+    assert_eq!(value["exception"]["type"], "CancelledError");
+    assert!(!eval.is_poisoned());
+
+    let recovered = eval.execute(SUPPORTED_VERSION, "2 + 3\n");
+    assert!(!recovered.is_error, "{}", recovered.content);
+    let value = parse_envelope(&recovered.content);
+    assert_eq!(value["ok"], true);
+    assert_eq!(value["result"], "5");
+    assert!(!eval.is_poisoned());
+    let _ = fs::remove_file(&marker);
+
+    let caught_marker = work_path("caught_ready");
+    let caught_code = marker_code(
+        &caught_marker,
+        concat!(
+            "count = 0\n",
+            "while True:\n",
+            "    try:\n",
+            "        count += 1\n",
+            "    except BaseException:\n",
+            "        pass\n"
+        ),
+    );
+    let cancellation = CancellationToken::new();
+    let canceller = spawn_cancel_on_marker(caught_marker.clone(), cancellation.clone());
+    let started = Instant::now();
+    let result = eval.execute_cancellable(SUPPORTED_VERSION, &caught_code, &cancellation);
+    let elapsed = started.elapsed();
+    canceller.join().expect("cancellation thread");
+    assert!(result.is_error);
+    assert!(elapsed < Duration::from_secs(3), "took {elapsed:?}");
+    let value = parse_envelope(&result.content);
+    assert_eq!(value["cancelled"], true);
+    assert_eq!(value["timed_out"], false);
+    assert_eq!(value["exception"]["type"], "CancelledError");
+    assert!(!eval.is_poisoned());
+    let _ = fs::remove_file(&caught_marker);
+    drop(eval);
+
+    let timeout_eval = PythonEval::new(PythonEvalConfig::new(
+        Duration::from_millis(100),
+        16 * 1024,
+    ))
+    .expect("initialize timeout python_eval");
+    let token = CancellationToken::new();
+    let timed_out = timeout_eval.execute_cancellable(
+        SUPPORTED_VERSION,
+        "while True:\n    pass\n",
+        &token,
+    );
+    assert!(timed_out.is_error);
+    let value = parse_envelope(&timed_out.content);
+    assert_eq!(value["ok"], false);
+    assert_eq!(value["timed_out"], true);
+    assert_eq!(value["cancelled"], false);
+    assert_eq!(value["exception"]["type"], "TimeoutError");
+    assert!(!timeout_eval.is_poisoned());
+    drop(timeout_eval);
+
+    let tool = new_tool();
+    let arguments = json!({"version": SUPPORTED_VERSION, "code": "1 + 1\n"});
+    let result = tool.execute_cancellable(&arguments, &pre);
+    assert!(result.is_error);
+    let value = parse_envelope(&result.content);
+    assert_eq!(value["cancelled"], true);
+    assert_eq!(value["exception"]["type"], "CancelledError");
+
+    let marker = work_path("tool_ready");
+    let arguments = json!({
+        "version": SUPPORTED_VERSION,
+        "code": marker_code(&marker, "while True:\n    pass\n")
+    });
+    let cancellation = CancellationToken::new();
+    let canceller = spawn_cancel_on_marker(marker.clone(), cancellation.clone());
+    let started = Instant::now();
+    let result = tool.execute_cancellable(&arguments, &cancellation);
+    let elapsed = started.elapsed();
+    canceller.join().expect("cancellation thread");
+    assert!(result.is_error);
+    assert!(elapsed < Duration::from_secs(3), "took {elapsed:?}");
+    let value = parse_envelope(&result.content);
+    assert_eq!(value["cancelled"], true);
+    assert_eq!(value["timed_out"], false);
+    assert!(!tool.is_poisoned());
+
+    let after = tool.execute(&json!({"version": SUPPORTED_VERSION, "code": "7 + 8\n"}));
+    assert!(!after.is_error);
+    let value = parse_envelope(&after.content);
+    assert_eq!(value["result"], "15");
+    let _ = fs::remove_file(&marker);
+}
+
 #[test]
 fn tool_contract() {
     check_metadata_and_schema();
@@ -427,4 +594,5 @@ fn tool_contract() {
     check_execution_and_envelope();
     check_restrictions_and_subprocess();
     check_timeout_and_poison();
+    check_cancellation();
 }

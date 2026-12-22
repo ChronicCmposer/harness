@@ -1,5 +1,6 @@
 use serde_json::{Map, Value, json};
 
+use crate::cancel::CancellationToken;
 use crate::error::AgentError;
 use crate::types::{ToolDefinition, ToolResult};
 
@@ -11,6 +12,14 @@ pub trait Tool: Send + Sync {
     fn parameters(&self) -> Value;
 
     fn execute(&self, arguments: &Value) -> ToolResult;
+
+    fn execute_cancellable(
+        &self,
+        arguments: &Value,
+        _cancellation: &CancellationToken,
+    ) -> ToolResult {
+        self.execute(arguments)
+    }
 
     fn parallel_safe(&self) -> bool {
         false
@@ -99,21 +108,39 @@ impl ToolRegistry {
     }
 
     pub fn execute(&self, name: &str, arguments: &Value) -> ToolResult {
+        self.execute_cancellable(name, arguments, &CancellationToken::new())
+    }
+
+    pub fn execute_cancellable(
+        &self,
+        name: &str,
+        arguments: &Value,
+        cancellation: &CancellationToken,
+    ) -> ToolResult {
         let Some(tool) = self.get(name) else {
             return malformed_arguments(name, "unknown tool");
         };
         if let Err(result) = require_object(name, arguments) {
             return result;
         }
-        tool.execute(arguments)
+        tool.execute_cancellable(arguments, cancellation)
     }
 
     pub fn execute_raw(&self, name: &str, raw: &str) -> ToolResult {
+        self.execute_raw_cancellable(name, raw, &CancellationToken::new())
+    }
+
+    pub fn execute_raw_cancellable(
+        &self,
+        name: &str,
+        raw: &str,
+        cancellation: &CancellationToken,
+    ) -> ToolResult {
         let Some(tool) = self.get(name) else {
             return malformed_arguments(name, "unknown tool");
         };
         match parse_arguments(name, raw) {
-            Ok(arguments) => tool.execute(&arguments),
+            Ok(arguments) => tool.execute_cancellable(&arguments, cancellation),
             Err(result) => result,
         }
     }

@@ -29,6 +29,11 @@ Vim-style editor on a TTY.
   the filesystem untouched and exit `1`.
 - If `XDG_CONFIG_HOME` and `HOME` are both unset, config-path resolution fails
   with exit `1`.
+- After config load or bootstrap succeeds, the CLI resolves the loaded file's
+  canonical absolute path (relative `--config` paths are resolved against the
+  working directory; `.`/`..` components and symlinks are resolved). The
+  `build_info` tool returns this path as `configPath`; config contents and
+  tokens are never included.
 
 ### Schema and defaults
 
@@ -100,6 +105,20 @@ usage: harness-cli [--help | --version | --config <path>]
 
 ## REPL behavior
 
+### REPL commands
+
+- Typed lines are checked before blank-line handling and before any model
+  turn. Matching is exact and case-sensitive against the trimmed line.
+- `/exit` and `/quit` end the session gracefully: the session summary prints
+  and the process exits `0`, including zero-turn sessions. They work for both
+  TTY and piped/non-TTY stdin.
+- `/clear` invokes `LineInput::clear_screen()` and returns to the prompt. On a
+  TTY this clears the screen and redraws the prompt; on non-TTY input it is a
+  no-op and emits no ANSI sequences. It records no turn, stats, or history.
+- Any other input, including other slash-prefixed text such as `/help`,
+  `/exit now`, or `/clear extra`, is not intercepted and reaches the model
+  unchanged.
+
 ### Input modes
 
 - **TTY stdin**: the raw-mode multiline editor is used. It enables the kitty
@@ -111,6 +130,9 @@ usage: harness-cli [--help | --version | --config <path>]
   multiline continuation rows use two leading spaces.
 - **Non-TTY stdin**: each line is one submitted turn (LF and CRLF line endings
   are stripped; bare CR is preserved); EOF exits gracefully with the summary.
+  The `LineInput::clear_screen` host hook is a no-op for non-TTY inputs, so
+  piped or logged output stays free of ANSI clear sequences (including the
+  `/clear` REPL command).
 - Blank or whitespace-only buffers are ignored and never sent to the endpoint.
   Submitted content is sent verbatim with internal newlines and no trailing
   newline.
@@ -125,11 +147,21 @@ usage: harness-cli [--help | --version | --config <path>]
   without submitting.
 - Editing keys: UTF-8 text insertion, `Left`/`Right`, `Up`/`Down`,
   `Home`/`End`, `Ctrl+A`/`Ctrl+E` (home/end), `Backspace`, `Delete`.
+- `Ctrl+L` clears the screen (`\x1b[2J\x1b[H`), resets redraw tracking, and
+  redraws the current prompt. It works in Insert, Normal, Visual, Search, and
+  pending command states without changing text, cursor, mode, undo history, or
+  pending input. `Editor` implements `LineInput::clear_screen` with the same
+  behavior for host reuse.
 - `Up` on the first logical line and `Down` on the last logical line navigate
   submission history; `Ctrl+P`/`Ctrl+N` navigate history at any position.
 - `Escape` finishes the insert session and enters Normal mode.
-- `Ctrl+C` requests shutdown; `Ctrl+D` on an empty buffer exits gracefully,
-  otherwise it deletes forward.
+- `Ctrl+C` is a deterministic two-step interrupt: the first press cancels the
+  current input line (clearing the buffer and returning to a fresh Insert
+  prompt from any mode) and prints one stderr notice while keeping the session
+  alive; a consecutive `Ctrl+C` with no intervening key, submission, or
+  completed turn exits gracefully with the session summary. Any other key, a
+  submission, or a completed turn resets the armed state. `Ctrl+D` on an empty
+  buffer exits gracefully, otherwise it deletes forward.
 
 ### Normal mode
 
@@ -143,8 +175,9 @@ usage: harness-cli [--help | --version | --config <path>]
   command and per insert session.
 - One unnamed register backs `d`/`c`/`y`/`x`/`X`/`D`/`C`/`s`/`S` and `p`/`P`.
 - `Enter` submits from Normal mode; `Shift+Enter`/`Ctrl+J` insert a newline.
-- `Ctrl+C` requests shutdown; `Ctrl+D` on an empty buffer exits gracefully,
-  otherwise deletes under the cursor.
+- `Ctrl+C` follows the same two-step interrupt/cancel semantics as Insert mode;
+  `Ctrl+D` on an empty buffer exits gracefully, otherwise deletes under the
+  cursor.
 - `Up`/`Down` at the first/last logical line navigate history; elsewhere they
   move lines. `Ctrl+P`/`Ctrl+N` always navigate history.
 
@@ -164,8 +197,8 @@ usage: harness-cli [--help | --version | --config <path>]
   A missing pattern prints `Pattern not found: <pattern>` to stderr and leaves
   the cursor unchanged.
 - Search supports backspace/delete, left/right/home/end editing; pasted
-  newlines are flattened to spaces. `Ctrl+C` cancels search and requests
-  shutdown.
+  newlines are flattened to spaces. `Ctrl+C` cancels the current input line and
+  follows the same two-step interrupt semantics as all other modes.
 
 ### Exit, stats, and errors
 
@@ -189,11 +222,24 @@ usage: harness-cli [--help | --version | --config <path>]
   returned to the model as tool error results, rendered, and the turn
   continues. HTTP/protocol/context/turn errors print to stderr, roll history
   back for the failed turn, and keep the REPL alive.
-- First `SIGINT`/`SIGTERM` (or `Ctrl+C`) requests graceful shutdown: the active
-  turn's cancellation token is cancelled, the REPL stops, the session summary
-  is printed, and the process exits `0`. A second `SIGINT`/`SIGTERM` forces
-  exit `130` (terminal state restored, no summary). EOF and `Ctrl+D` on an
-  empty buffer exit gracefully with summary.
+- Prompt-level `Ctrl+C` is a deterministic two-step interrupt: the first press
+  cancels the current input line (clearing the buffer and returning to a fresh
+  Insert prompt from any mode), prints the stderr line
+  `harness-cli: input cancelled (press Ctrl+C again to exit)`, and keeps the
+  session alive. A consecutive `Ctrl+C` with no intervening key, submission, or
+  completed turn exits gracefully: the session summary prints to stdout and the
+  process exits `0`. Any other key, a submission, or a completed turn resets the
+  armed state. EOF, `Ctrl+D` on an empty buffer, and the `/exit`/`/quit`
+  commands exit gracefully with summary.
+- `SIGINT`/`SIGTERM` keep their two-stage signal shutdown: the first signal
+  during a live session or turn emits one stderr line
+  `harness-cli: shutting down gracefully (press Ctrl+C again to force exit)`,
+  cancels the active turn's cancellation token, stops the REPL, prints the
+  session summary to stdout, and exits `0`. A second signal during an active
+  turn (including `Ctrl+C` while a turn is running, which delivers `SIGINT`)
+  forces exit `130` with terminal state restored and no summary. Stalled
+  streaming transport is aborted promptly by the curl multi poll loop while
+  stdout section framing and terminal state remain intact.
 - Config/bootstrap/startup/terminal-capability failures and stdout write
   failures exit `1`; CLI usage errors exit `2`.
 
@@ -208,8 +254,14 @@ Exactly two tools are exposed to the model; the policy is allow-all and
   `pythonOutputCapBytes`. Results and errors use the JSON envelope documented
   in `core/tools/python_eval/README.md`; `parallel_safe` is `false`.
 - `build_info`: takes an empty object (`{"type":"object","properties":{}}`) and
-  returns `{"version":"<version>","commit":"<commit>"}` from Bazel build
-  provenance; `parallel_safe` is `false`.
+  returns `{"version":"<version>","commit":"<commit>","configPath":"<absolute path>"}`
+  for sessions that loaded or bootstrapped a config file from disk, where
+  `configPath` is the resolved absolute canonical filesystem path of that
+  `config.json`. In-process callers that construct a session without a
+  filesystem config path (`Session::new`, `run_session`) receive only
+  `{"version":"<version>","commit":"<commit>"}` with `configPath` omitted
+  deterministically and no environment or filesystem path discovery. Tool
+  parameters and error behavior are unchanged; `parallel_safe` is `false`.
 
 The framework caps stored tool output at `maxToolOutputBytes` with UTF-8-safe
 head+tail elision.

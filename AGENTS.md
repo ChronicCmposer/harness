@@ -13,6 +13,15 @@ verify = "bazel run //tools:verify"
 
 Do not add a `WORKSPACE` file. Load every rule symbol explicitly from its module.
 
+Do not add a new link-producing target (`rust_test`, `rust_binary`, `cc_test`,
+`cc_binary`, `go_test`, `go_binary`) that transitively depends on
+`//third_party/cpython:libpython`: it statically links the large libpython 3.15
+archive and adds a slow link action. The allowed link targets are enumerated in
+`tools/lint/libpython_link/main.go` and checked by `bazel run
+//tools/lint/libpython_link:check` (part of `//tools:verify`). Prefer folding new
+tests into an existing test binary (for example `core/tools/python_eval:python_eval_suite_test`)
+or update the allowlist with an explicit justification.
+
 `//core:opencode_image_test`, `//core:opencode_mount_test`, and
 `//core:playwright_image_test` compose the real image layers and run them under
 `bwrap`, so they need `bwrap` plus unprivileged user namespaces on a

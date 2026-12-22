@@ -76,6 +76,20 @@ fn stdin_input_reads_non_tty_lines_crlf_and_eof() {
 }
 
 #[test]
+fn non_tty_inputs_clear_screen_is_a_noop() {
+    let token = CancellationToken::new();
+    let mut memory = MemoryInput::new("one\n");
+    assert!(memory.clear_screen().is_ok());
+    assert_eq!(memory.read_line(&token, false), ReadOutcome::Line("one".to_owned()));
+
+    let fd = pipe_with(b"two\n");
+    let mut stdin = StdinInput::with_fd(fd);
+    assert!(stdin.clear_screen().is_ok());
+    assert_eq!(stdin.read_line(&token, false), ReadOutcome::Line("two".to_owned()));
+    assert_eq!(unsafe { libc::close(fd) }, 0);
+}
+
+#[test]
 fn stdin_input_checks_shutdown_and_reports_errors() {
     let fd = pipe_with(b"ignored\n");
     let token = CancellationToken::new();

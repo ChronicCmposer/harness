@@ -32,8 +32,11 @@ pub(crate) fn execute_tool_guarded(
     registry: &ToolRegistry,
     name: &str,
     arguments: &str,
+    cancellation: &CancellationToken,
 ) -> ToolResult {
-    match catch_unwind(AssertUnwindSafe(|| registry.execute_raw(name, arguments))) {
+    match catch_unwind(AssertUnwindSafe(|| {
+        registry.execute_raw_cancellable(name, arguments, cancellation)
+    })) {
         Ok(result) => result,
         Err(_) => ToolResult::error(format!("{name}: tool execution panicked")),
     }
@@ -83,8 +86,15 @@ where
                     {
                         break;
                     }
-                    let result =
-                        execute_tool_guarded(worker_registry, &job.name, &job.arguments);
+                    let result = execute_tool_guarded(
+                        worker_registry,
+                        &job.name,
+                        &job.arguments,
+                        &worker_cancellation,
+                    );
+                    if worker_cancellation.is_cancelled() {
+                        break;
+                    }
                     if worker_sender.send((job.call_index, result)).is_err() {
                         break;
                     }

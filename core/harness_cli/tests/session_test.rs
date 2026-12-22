@@ -28,6 +28,9 @@ use serde_json::{Value, json};
 
 static SESSION_LOCK: Mutex<()> = Mutex::new(());
 static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(0);
+const SHUTDOWN_NOTICE: &str =
+    "harness-cli: shutting down gracefully (press Ctrl+C again to force exit)";
+const INTERRUPT_NOTICE: &str = "harness-cli: input cancelled (press Ctrl+C again to exit)";
 
 fn session_guard() -> MutexGuard<'static, ()> {
     SESSION_LOCK
@@ -125,10 +128,16 @@ impl ResponseSpec {
         self
     }
 
+    fn forcing(mut self, shutdown: Shutdown) -> Self {
+        self.trigger = Some((shutdown, true));
+        self
+    }
+
     fn write(&self, stream: &mut TcpStream) {
         if let Some((shutdown, force)) = &self.trigger {
-            shutdown.trigger();
             if *force {
+                shutdown.request_force();
+            } else {
                 shutdown.trigger();
             }
             thread::sleep(Duration::from_millis(120));
@@ -441,14 +450,25 @@ fn run_editor_session(
     let mut steps: Vec<InputStep> = bytes_per_turn.into_iter().map(InputStep::Bytes).collect();
     steps.push(InputStep::Eof);
     let (terminal, terminal_state) = FakeTerminal::new(steps, 40);
-    let mut editor = Editor::new(terminal, theme);
+    let err_buffer = Arc::new(Mutex::new(Vec::new()));
+    let editor_errors = SharedWriter {
+        buffer: Arc::clone(&err_buffer),
+    };
+    let mut editor =
+        Editor::with_error_writer(terminal, theme, Box::new(editor_errors));
     let buffer = Arc::new(Mutex::new(Vec::new()));
     let writer = SharedWriter {
         buffer: Arc::clone(&buffer),
     };
-    let mut err = Vec::new();
+    let mut err = SharedWriter {
+        buffer: Arc::clone(&err_buffer),
+    };
     let code = run_session(config, &mut editor, writer, &mut err, options);
     let out = buffer
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .clone();
+    let err = err_buffer
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .clone();
@@ -601,6 +621,7 @@ fn build_info_tool_roundtrip_returns_version_and_commit() {
         parsed,
         json!({"version": VERSION, "commit": COMMIT})
     );
+    assert!(parsed.get("configPath").is_none());
 }
 
 #[test]
@@ -877,9 +898,10 @@ fn in_flight_turn_cancels_and_exits_zero_with_summary() {
     let (code, out, err) = run_harness(config, "cancel me\n", shutdown);
 
     assert_eq!(code, 0);
-    assert!(err.is_empty(), "{err}");
+    assert_eq!(err, format!("{SHUTDOWN_NOTICE}\n"));
     assert!(out.contains("[stats] summary"));
     assert!(!out.contains("late"));
+    assert!(!out.contains(SHUTDOWN_NOTICE));
     assert_eq!(captured.lock().expect("captured lock").len(), 1);
 }
 
@@ -1108,12 +1130,15 @@ fn ctrl_c_in_editor_prints_summary_and_exits_zero_and_force_exits_130() {
 
     let (code, out, err, terminal_state) = run_editor_session(
         loaded.clone(),
-        vec![b"draft\x03".to_vec()],
+        vec![b"draft\x03\x03".to_vec()],
         SessionOptions::new(Shutdown::new()),
     );
     assert_eq!(code, 0);
-    assert!(err.is_empty(), "{err}");
+    assert_eq!(err, format!("{INTERRUPT_NOTICE}\n"));
+    assert_eq!(err.lines().count(), 1);
+    assert!(!err.contains(SHUTDOWN_NOTICE));
     assert!(out.contains("[stats] summary"));
+    assert!(!out.contains(SHUTDOWN_NOTICE));
     assert!(out.contains("turns=0 assistant_steps=0 tool_calls=0"));
     let state = terminal_state.borrow();
     assert_eq!(state.entered, 1);
@@ -1142,4 +1167,298 @@ fn ctrl_c_in_editor_prints_summary_and_exits_zero_and_force_exits_130() {
     assert_eq!(code, 130);
     assert!(out.is_empty());
     assert!(err.is_empty(), "{}", String::from_utf8_lossy(&err));
+}
+
+#[test]
+fn prompt_ctrl_c_first_press_keeps_session_alive_and_resets_on_key_and_turn() {
+    let _guard = session_guard();
+    let (base, captured) = spawn_server(vec![
+        text_reply("after reset", 5, 2),
+        text_reply("second reply", 6, 2),
+    ]);
+    let config = config_for(&base, "");
+    let mut options = SessionOptions::new(Shutdown::new());
+    options.stdout_is_tty = true;
+    options.term = Some("xterm-256color".to_owned());
+
+    let (code, out, err, terminal_state) = run_editor_session(
+        config,
+        vec![
+            b"draft\x03x\x03hi\r".to_vec(),
+            b"draft\x03\x03".to_vec(),
+        ],
+        options,
+    );
+    assert_eq!(code, 0);
+    assert_eq!(
+        err,
+        format!("{INTERRUPT_NOTICE}\n{INTERRUPT_NOTICE}\n{INTERRUPT_NOTICE}\n")
+    );
+    assert!(!err.contains(SHUTDOWN_NOTICE));
+    assert!(out.contains("after reset"));
+    assert!(out.contains("turns=1 assistant_steps=1 tool_calls=0"));
+    let state = terminal_state.borrow();
+    assert_eq!(state.entered, 2);
+    assert_eq!(state.left, 2);
+    drop(state);
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0].json()["messages"][0]["content"], "hi");
+}
+
+#[test]
+fn prompt_ctrl_c_resets_armed_state_after_completed_turn() {
+    let _guard = session_guard();
+    let (base, captured) = spawn_server(vec![text_reply("first reply", 5, 2)]);
+    let config = config_for(&base, "");
+    let mut options = SessionOptions::new(Shutdown::new());
+    options.stdout_is_tty = true;
+    options.term = Some("xterm-256color".to_owned());
+
+    let (code, out, err, terminal_state) = run_editor_session(
+        config,
+        vec![b"hi\r".to_vec(), b"draft\x03\x03".to_vec()],
+        options,
+    );
+    assert_eq!(code, 0);
+    assert_eq!(err, format!("{INTERRUPT_NOTICE}\n"));
+    assert!(out.contains("first reply"));
+    assert!(out.contains("turns=1 assistant_steps=1 tool_calls=0"));
+    let state = terminal_state.borrow();
+    assert_eq!(state.entered, 2);
+    assert_eq!(state.left, 2);
+    drop(state);
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0].json()["messages"][0]["content"], "hi");
+}
+
+#[test]
+fn ctrl_d_on_empty_editor_buffer_exits_gracefully_with_summary() {
+    let _guard = session_guard();
+    let config = config_for("http://127.0.0.1:1", "");
+    let mut options = SessionOptions::new(Shutdown::new());
+    options.stdout_is_tty = true;
+    options.term = Some("xterm-256color".to_owned());
+
+    let (code, out, err, terminal_state) =
+        run_editor_session(config, vec![b"\x04".to_vec()], options);
+    assert_eq!(code, 0);
+    assert!(err.is_empty(), "{err}");
+    assert!(out.contains("[stats] summary"));
+    assert!(out.contains("turns=0 assistant_steps=0 tool_calls=0"));
+    let state = terminal_state.borrow();
+    assert_eq!(state.entered, 1);
+    assert_eq!(state.left, 1);
+}
+
+#[test]
+fn slash_exit_command_exits_zero_with_zero_turn_summary() {
+    let _guard = session_guard();
+    let (base, captured) = spawn_server(vec![ResponseSpec::sse(text_events("never", "stop"))]);
+    let config = config_for(&base, "");
+
+    let (code, out, err) = run_harness(config, "  /exit  \nignored\n", Shutdown::new());
+
+    assert_eq!(code, 0);
+    assert!(err.is_empty(), "{err}");
+    assert!(out.contains("[stats] summary"));
+    assert!(out.contains("turns=0 assistant_steps=0 tool_calls=0"));
+    assert!(captured.lock().expect("captured lock").is_empty());
+}
+
+#[test]
+fn slash_quit_command_prints_turn_aware_summary_and_stops_reading() {
+    let _guard = session_guard();
+    let (base, captured) = spawn_server(vec![text_reply("reply before quit", 5, 2)]);
+    let config = config_for(&base, "");
+
+    let (code, out, err) = run_harness(config, "hi\n/quit\nnever\n", Shutdown::new());
+
+    assert_eq!(code, 0);
+    assert!(err.is_empty(), "{err}");
+    assert!(out.contains("reply before quit"));
+    assert!(out.contains("[stats] summary"));
+    assert!(out.contains("turns=1 assistant_steps=1 tool_calls=0"));
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0].json()["messages"][0]["content"], "hi");
+}
+
+#[test]
+fn slash_clear_on_non_tty_continues_without_turn_stats_or_history_side_effects() {
+    let _guard = session_guard();
+    let (base, captured) = spawn_server(vec![text_reply("after clear", 5, 2)]);
+    let config = config_for(&base, "");
+
+    let (code, out, err) = run_harness(config, "  /clear  \nhi\n", Shutdown::new());
+
+    assert_eq!(code, 0);
+    assert!(err.is_empty(), "{err}");
+    assert!(!out.contains('\x1b'));
+    assert!(out.contains("after clear"));
+    assert!(out.contains("turns=1 assistant_steps=1 tool_calls=0"));
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0].json()["messages"][0]["content"], "hi");
+}
+
+#[test]
+fn slash_clear_alone_prints_zero_turn_summary_without_contacting_server() {
+    let _guard = session_guard();
+    let (base, captured) = spawn_server(vec![ResponseSpec::sse(text_events("never", "stop"))]);
+    let config = config_for(&base, "");
+
+    let (code, out, err) = run_harness(config, "/clear\n\t/clear\t\n", Shutdown::new());
+
+    assert_eq!(code, 0);
+    assert!(err.is_empty(), "{err}");
+    assert!(!out.contains('\x1b'));
+    assert!(out.contains("[stats] summary"));
+    assert!(out.contains("turns=0 assistant_steps=0 tool_calls=0"));
+    assert!(captured.lock().expect("captured lock").is_empty());
+}
+
+#[test]
+fn unknown_slash_lines_reach_the_model_verbatim() {
+    let _guard = session_guard();
+    let lines = [
+        "/help",
+        "/exit now",
+        "/clear extra",
+        "/EXIT",
+        "/quit!",
+        "  /help  ",
+    ];
+    let replies: Vec<ResponseSpec> = lines
+        .iter()
+        .enumerate()
+        .map(|(index, _)| text_reply(&format!("reply {index}"), 5, 2))
+        .collect();
+    let (base, captured) = spawn_server(replies);
+    let config = config_for(&base, "");
+    let input = format!("{}\n", lines.join("\n"));
+
+    let (code, out, err) = run_harness(config, &input, Shutdown::new());
+
+    assert_eq!(code, 0);
+    assert!(err.is_empty(), "{err}");
+    assert!(out.contains("turns=6 assistant_steps=6 tool_calls=0"));
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), lines.len());
+    for (index, line) in lines.iter().enumerate() {
+        let body = requests[index].json();
+        let messages = body["messages"].as_array().expect("messages");
+        let last_user = messages
+            .iter()
+            .rev()
+            .find(|message| message["role"] == "user")
+            .expect("user message");
+        assert_eq!(last_user["content"], *line);
+    }
+}
+
+#[test]
+fn editor_slash_clear_clears_screen_and_continues_without_turn_side_effects() {
+    let _guard = session_guard();
+    let (base, captured) = spawn_server(vec![text_reply("after tty clear", 5, 2)]);
+    let config = config_for(&base, "");
+    let mut options = SessionOptions::new(Shutdown::new());
+    options.stdout_is_tty = true;
+    options.term = Some("xterm-256color".to_owned());
+
+    let (code, out, err, terminal_state) = run_editor_session(
+        config,
+        vec![b"/clear\r".to_vec(), b"hi\r".to_vec()],
+        options,
+    );
+
+    assert_eq!(code, 0);
+    assert!(err.is_empty(), "{err}");
+    assert!(out.contains("after tty clear"));
+    assert!(out.contains("turns=1 assistant_steps=1 tool_calls=0"));
+    let state = terminal_state.borrow();
+    let terminal = String::from_utf8(state.output.clone()).expect("utf8 terminal");
+    assert!(terminal.contains("\x1b[2J\x1b[H"));
+    assert_eq!(state.entered, 3);
+    assert_eq!(state.left, 3);
+    drop(state);
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0].json()["messages"][0]["content"], "hi");
+}
+
+#[test]
+fn editor_slash_exit_prints_summary_and_exits_zero() {
+    let _guard = session_guard();
+    let config = config_for("http://127.0.0.1:1", "");
+    let mut options = SessionOptions::new(Shutdown::new());
+    options.stdout_is_tty = true;
+    options.term = Some("xterm-256color".to_owned());
+
+    let (code, out, err, terminal_state) =
+        run_editor_session(config, vec![b"/exit\r".to_vec()], options);
+
+    assert_eq!(code, 0);
+    assert!(err.is_empty(), "{err}");
+    assert!(out.contains("[stats] summary"));
+    assert!(out.contains("turns=0 assistant_steps=0 tool_calls=0"));
+    let state = terminal_state.borrow();
+    assert_eq!(state.entered, 1);
+    assert_eq!(state.left, 1);
+}
+
+#[test]
+fn graceful_shutdown_notice_preserves_tty_framing_and_terminal_state() {
+    let _guard = session_guard();
+    let shutdown = Shutdown::new();
+    let reply = ResponseSpec::sse(text_events("late", "stop")).triggering(shutdown.clone());
+    let (base, captured) = spawn_server(vec![reply]);
+    let config = config_for(&base, "");
+    let mut options = SessionOptions::new(shutdown);
+    options.stdout_is_tty = true;
+    options.term = Some("xterm-256color".to_owned());
+
+    let (code, out, err, terminal_state) =
+        run_editor_session(config, vec![b"hi\r".to_vec()], options);
+
+    assert_eq!(code, 0);
+    assert_eq!(err, format!("{SHUTDOWN_NOTICE}\n"));
+    assert_eq!(err.lines().count(), 1);
+    assert!(!out.contains(SHUTDOWN_NOTICE));
+    assert!(!out.contains("late"));
+    assert!(out.contains("[stats] summary"));
+    let state = terminal_state.borrow();
+    assert_eq!(state.entered, 1);
+    assert_eq!(state.left, 1);
+    let terminal = String::from_utf8(state.output.clone()).expect("utf8 terminal");
+    assert!(terminal.contains("[I]> "));
+    drop(state);
+    assert_eq!(captured.lock().expect("captured lock").len(), 1);
+}
+
+#[test]
+fn force_shutdown_during_live_turn_exits_130_without_summary_or_notice() {
+    let _guard = session_guard();
+    let shutdown = Shutdown::new();
+    let reply = ResponseSpec::sse(text_events("late", "stop")).forcing(shutdown.clone());
+    let (base, captured) = spawn_server(vec![reply]);
+    let config = config_for(&base, "");
+    let mut options = SessionOptions::new(shutdown);
+    options.stdout_is_tty = true;
+    options.term = Some("xterm-256color".to_owned());
+
+    let (code, out, err, terminal_state) =
+        run_editor_session(config, vec![b"cancel now\r".to_vec()], options);
+
+    assert_eq!(code, 130);
+    assert!(err.is_empty(), "{err}");
+    assert!(!out.contains("[stats]"));
+    assert!(!out.contains("late"));
+    assert!(!out.contains(SHUTDOWN_NOTICE));
+    let state = terminal_state.borrow();
+    assert_eq!(state.entered, 1);
+    assert_eq!(state.left, 1);
+    drop(state);
+    assert_eq!(captured.lock().expect("captured lock").len(), 1);
 }

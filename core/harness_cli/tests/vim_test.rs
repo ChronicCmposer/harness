@@ -77,6 +77,128 @@ fn decoder_maps_ctrl_history_redo_and_rejects_blockwise_visual_bytes() {
 }
 
 #[test]
+fn ctrl_l_preserves_text_cursor_mode_pending_and_undo_state_across_modes() {
+    let mut insert = EditorCore::new();
+    type_text(&mut insert, "abc");
+    assert_eq!(press(&mut insert, KeyEvent::CtrlL), EditorAction::Clear);
+    assert_eq!(insert.text(), "abc");
+    assert_eq!(insert.cursor(), 3);
+    assert_eq!(insert.mode(), EditorMode::Insert);
+    type_text(&mut insert, "d");
+    assert_eq!(press(&mut insert, KeyEvent::Escape), EditorAction::Continue);
+    assert_eq!(insert.mode(), EditorMode::Normal);
+    normal(&mut insert, "u");
+    assert_eq!(insert.text(), "");
+    assert_eq!(insert.mode(), EditorMode::Normal);
+
+    let mut normal_mode = active("abc");
+    assert_eq!(normal_mode.cursor(), 3);
+    assert_eq!(
+        press(&mut normal_mode, KeyEvent::CtrlL),
+        EditorAction::Clear
+    );
+    assert_eq!(normal_mode.text(), "abc");
+    assert_eq!(normal_mode.cursor(), 3);
+    assert_eq!(normal_mode.mode(), EditorMode::Normal);
+
+    let mut operator_pending = active("abc");
+    normal(&mut operator_pending, "0d");
+    assert_eq!(
+        press(&mut operator_pending, KeyEvent::CtrlL),
+        EditorAction::Clear
+    );
+    assert_eq!(operator_pending.text(), "abc");
+    assert_eq!(operator_pending.cursor(), 0);
+    assert_eq!(operator_pending.mode(), EditorMode::Normal);
+    assert_eq!(
+        press(&mut operator_pending, KeyEvent::Char('d')),
+        EditorAction::Continue
+    );
+    assert_eq!(operator_pending.text(), "");
+    assert_eq!(operator_pending.mode(), EditorMode::Normal);
+
+    let mut count_pending = active("abcd");
+    normal(&mut count_pending, "02");
+    assert_eq!(
+        press(&mut count_pending, KeyEvent::CtrlL),
+        EditorAction::Clear
+    );
+    assert_eq!(count_pending.text(), "abcd");
+    assert_eq!(count_pending.cursor(), 0);
+    assert_eq!(
+        press(&mut count_pending, KeyEvent::Char('x')),
+        EditorAction::Continue
+    );
+    assert_eq!(count_pending.text(), "cd");
+    assert_eq!(count_pending.mode(), EditorMode::Normal);
+
+    let mut replace_pending = active("ab");
+    normal(&mut replace_pending, "0r");
+    assert_eq!(
+        press(&mut replace_pending, KeyEvent::CtrlL),
+        EditorAction::Clear
+    );
+    assert_eq!(
+        press(&mut replace_pending, KeyEvent::Char('z')),
+        EditorAction::Continue
+    );
+    assert_eq!(replace_pending.text(), "zb");
+    assert_eq!(replace_pending.mode(), EditorMode::Normal);
+
+    let mut visual = active("abcd");
+    normal(&mut visual, "0v");
+    let selection_before = visual.selection();
+    assert!(selection_before.is_some());
+    assert_eq!(visual.mode(), EditorMode::Visual(VisualKind::Char));
+    assert_eq!(press(&mut visual, KeyEvent::CtrlL), EditorAction::Clear);
+    assert_eq!(visual.text(), "abcd");
+    assert_eq!(visual.cursor(), 0);
+    assert_eq!(visual.selection(), selection_before);
+    assert_eq!(visual.mode(), EditorMode::Visual(VisualKind::Char));
+    normal(&mut visual, "2");
+    assert_eq!(press(&mut visual, KeyEvent::CtrlL), EditorAction::Clear);
+    assert_eq!(visual.selection(), selection_before);
+    assert_eq!(
+        press(&mut visual, KeyEvent::Char('l')),
+        EditorAction::Continue
+    );
+    assert_eq!(visual.cursor(), 2);
+    assert_eq!(visual.mode(), EditorMode::Visual(VisualKind::Char));
+
+    let mut search = active("abc");
+    assert_eq!(
+        press(&mut search, KeyEvent::Char('/')),
+        EditorAction::Continue
+    );
+    type_text(&mut search, "b");
+    assert_eq!(search.display_text(), "b");
+    assert_eq!(search.display_cursor(), 1);
+    assert_eq!(
+        search.mode(),
+        EditorMode::Search(harness_cli_core::editor::SearchDirection::Forward)
+    );
+    assert_eq!(press(&mut search, KeyEvent::CtrlL), EditorAction::Clear);
+    assert_eq!(search.text(), "abc");
+    assert_eq!(search.display_text(), "b");
+    assert_eq!(search.display_cursor(), 1);
+    assert_eq!(
+        search.mode(),
+        EditorMode::Search(harness_cli_core::editor::SearchDirection::Forward)
+    );
+    assert_eq!(press(&mut search, KeyEvent::Enter), EditorAction::Continue);
+    assert_eq!(search.cursor(), 1);
+    assert_eq!(search.mode(), EditorMode::Normal);
+
+    let mut undo = active("abcd");
+    normal(&mut undo, "0x");
+    assert_eq!(undo.text(), "bcd");
+    assert_eq!(press(&mut undo, KeyEvent::CtrlL), EditorAction::Clear);
+    assert_eq!(undo.text(), "bcd");
+    normal(&mut undo, "u");
+    assert_eq!(undo.text(), "abcd");
+}
+
+#[test]
 fn modal_state_transitions_update_prompt_modes_and_reset_on_submission() {
     let mut core = EditorCore::new();
     assert_eq!(core.mode(), EditorMode::Insert);
@@ -818,8 +940,9 @@ fn search_is_literal_case_sensitive_and_reports_missing_patterns() {
     normal(&mut interrupt, "0");
     normal(&mut interrupt, "/");
     assert_eq!(press(&mut interrupt, KeyEvent::CtrlC), EditorAction::Interrupted);
-    assert_eq!(interrupt.mode(), EditorMode::Normal);
-    assert_eq!(interrupt.text(), "abc");
+    assert_eq!(interrupt.mode(), EditorMode::Insert);
+    assert_eq!(interrupt.text(), "");
+    assert_eq!(press(&mut interrupt, KeyEvent::CtrlC), EditorAction::Shutdown);
 }
 
 #[test]
@@ -906,10 +1029,20 @@ fn ctrl_c_and_ctrl_d_actions_work_in_normal_visual_and_insert() {
     let mut normal_ctrl_c = active("abc");
     normal(&mut normal_ctrl_c, "0");
     assert_eq!(press(&mut normal_ctrl_c, KeyEvent::CtrlC), EditorAction::Interrupted);
+    assert_eq!(normal_ctrl_c.mode(), EditorMode::Insert);
+    assert_eq!(normal_ctrl_c.text(), "");
+    assert_eq!(press(&mut normal_ctrl_c, KeyEvent::CtrlC), EditorAction::Shutdown);
     let mut visual_ctrl_c = active("abc");
     normal(&mut visual_ctrl_c, "0v");
     assert_eq!(press(&mut visual_ctrl_c, KeyEvent::CtrlC), EditorAction::Interrupted);
-    assert_eq!(visual_ctrl_c.mode(), EditorMode::Normal);
+    assert_eq!(visual_ctrl_c.mode(), EditorMode::Insert);
+    assert_eq!(visual_ctrl_c.text(), "");
+    assert_eq!(press(&mut visual_ctrl_c, KeyEvent::CtrlC), EditorAction::Shutdown);
+    let mut insert_ctrl_c = EditorCore::new();
+    type_text(&mut insert_ctrl_c, "abc");
+    assert_eq!(press(&mut insert_ctrl_c, KeyEvent::CtrlC), EditorAction::Interrupted);
+    assert!(insert_ctrl_c.is_empty());
+    assert_eq!(press(&mut insert_ctrl_c, KeyEvent::CtrlD), EditorAction::Eof);
 
     let mut normal_delete = active("abc");
     normal(&mut normal_delete, "0");
@@ -1204,13 +1337,92 @@ fn editor_persists_history_across_prompts_and_wires_ctrl_keys() {
     assert_eq!(state.borrow().entered, 2);
     assert_eq!(state.borrow().left, 2);
 
-    let (outcome, state, _) = run_editor(
+    let (outcome, state, errors) = run_editor(
         vec![Step::Bytes(b"abc\x1b0\x03".to_vec()), Step::Eof],
         theme(false),
     );
+    assert_eq!(outcome, ReadOutcome::Eof);
+    assert_eq!(state.borrow().left, 1);
+    let errors = String::from_utf8_lossy(&errors.borrow()).into_owned();
+    assert_eq!(
+        errors,
+        "harness-cli: input cancelled (press Ctrl+C again to exit)\n"
+    );
+
+    let (outcome, state, _) = run_editor(
+        vec![Step::Bytes(b"abc\x1b0\x03\x03".to_vec())],
+        theme(false),
+    );
     assert_eq!(outcome, ReadOutcome::Shutdown);
+    assert_eq!(state.borrow().entered, 1);
     assert_eq!(state.borrow().left, 1);
 
     let (outcome, _, _) = run_editor(vec![Step::Bytes(b"\x1b\x04".to_vec()), Step::Eof], theme(false));
     assert_eq!(outcome, ReadOutcome::Eof);
+}
+
+#[test]
+fn editor_ctrl_c_cancels_line_with_notice_and_resets_armed_state() {
+    let (terminal, state) = FakeTerminal::new(
+        vec![
+            Step::Bytes(b"draft\x03".to_vec()),
+            Step::Bytes(b"next\r".to_vec()),
+        ],
+        40,
+    );
+    let errors = Rc::new(RefCell::new(Vec::new()));
+    let mut editor = Editor::with_error_writer(
+        terminal,
+        theme(false),
+        Box::new(SharedBuffer {
+            data: errors.clone(),
+        }),
+    );
+    let token = CancellationToken::new();
+    assert_eq!(editor.read_line(&token), ReadOutcome::Line("next".to_owned()));
+    let errors_text = String::from_utf8_lossy(&errors.borrow()).into_owned();
+    assert_eq!(
+        errors_text,
+        "harness-cli: input cancelled (press Ctrl+C again to exit)\n"
+    );
+    let output = String::from_utf8_lossy(&state.borrow().output).into_owned();
+    assert!(output.contains("[I]> "));
+
+    let (outcome, state, errors) = run_editor(
+        vec![Step::Bytes(b"draft\x03x\x03".to_vec()), Step::Eof],
+        theme(false),
+    );
+    assert_eq!(outcome, ReadOutcome::Eof);
+    assert_eq!(state.borrow().entered, 1);
+    assert_eq!(state.borrow().left, 1);
+    let errors = String::from_utf8_lossy(&errors.borrow()).into_owned();
+    assert_eq!(
+        errors,
+        "harness-cli: input cancelled (press Ctrl+C again to exit)\nharness-cli: input cancelled (press Ctrl+C again to exit)\n"
+    );
+
+    let (terminal, state) = FakeTerminal::new(
+        vec![
+            Step::Bytes(b"\x03hi\r".to_vec()),
+            Step::Bytes(b"\x03\x03".to_vec()),
+        ],
+        40,
+    );
+    let errors = Rc::new(RefCell::new(Vec::new()));
+    let mut editor = Editor::with_error_writer(
+        terminal,
+        theme(false),
+        Box::new(SharedBuffer {
+            data: errors.clone(),
+        }),
+    );
+    assert_eq!(editor.read_line(&token), ReadOutcome::Line("hi".to_owned()));
+    assert_eq!(editor.read_line(&token), ReadOutcome::Shutdown);
+    assert_eq!(state.borrow().entered, 2);
+    assert_eq!(state.borrow().left, 2);
+    let errors = String::from_utf8_lossy(&errors.borrow()).into_owned();
+    assert_eq!(
+        errors,
+        "harness-cli: input cancelled (press Ctrl+C again to exit)\nharness-cli: input cancelled (press Ctrl+C again to exit)\n"
+    );
 }

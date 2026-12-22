@@ -389,6 +389,12 @@ _p_INSTALLED = False
 _p_MONITOR_TOOL = 4
 _p_LINE_EVENT = None
 _p_TIMEOUT_STATE = {"armed": False, "deadline": 0.0, "fired": False}
+_p_CANCEL_CHECK = None
+_p_CANCEL_STATE = {"fired": False}
+
+
+class CancelledError(BaseException):
+    pass
 
 
 def _p_matches_any(name, patterns):
@@ -715,6 +721,9 @@ def _p_on_line(code, line):
     filename = code.co_filename
     if filename in ("<python_eval_harness>", "<python_eval_policy>"):
         return None
+    if _p_CANCEL_CHECK is not None and _p_CANCEL_CHECK():
+        _p_CANCEL_STATE["fired"] = True
+        raise CancelledError("python_eval cancelled")
     if _p_time.monotonic() >= state["deadline"]:
         state["fired"] = True
         raise TimeoutError("python_eval timed out")
@@ -726,6 +735,7 @@ def _policy_start_timeout(deadline):
     state["deadline"] = deadline
     state["fired"] = False
     state["armed"] = True
+    _p_CANCEL_STATE["fired"] = False
     _p_sys.monitoring.set_events(_p_MONITOR_TOOL, _p_LINE_EVENT)
 
 
@@ -739,14 +749,20 @@ def _policy_timeout_fired():
     return _p_TIMEOUT_STATE["fired"]
 
 
+def _policy_cancelled():
+    return _p_CANCEL_STATE["fired"]
+
+
 def _policy_install_hooks():
     global _p_ENV_SNAPSHOT
     global _p_INSTALLED
     global _p_SYS_DECORATOR
     global _p_IO_DECORATOR
     global _p_LINE_EVENT
+    global _p_CANCEL_CHECK
     if _p_INSTALLED:
         return
+    _p_CANCEL_CHECK = _python_eval_cancel_requested
     if set(_p_BUILTIN_DECISIONS) != set(_p_sys.builtin_module_names):
         raise RuntimeError(
             "python_eval builtin module classification is incomplete"

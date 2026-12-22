@@ -42,6 +42,7 @@ func run(stdout, stderr *os.File) error {
 	}
 
 	steps := []step{
+		{"libpython link guard", []string{"run", "//tools/lint/libpython_link:check"}},
 		{"build", []string{"build", "//..."}},
 		{"test", []string{"test", "//third_party/...", "//core/...", "//tools/..."}},
 	}
