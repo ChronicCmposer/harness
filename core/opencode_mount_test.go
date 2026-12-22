@@ -256,6 +256,9 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 			t.Fatalf("staged V2 opencode.jsonc still contains V1 key %q", v1Key)
 		}
 	}
+	if opencodeConfig["default_agent"] != "assistant" {
+		t.Fatalf("staged V2 opencode.jsonc default_agent = %#v, want assistant", opencodeConfig["default_agent"])
+	}
 	skillsValue, ok := opencodeConfig["skills"].([]any)
 	if !ok || len(skillsValue) != 1 || skillsValue[0] != "/config/opencode/skills" {
 		t.Fatalf("staged V2 opencode.jsonc skills = %#v, want [/config/opencode/skills]", opencodeConfig["skills"])

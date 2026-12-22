@@ -147,9 +147,10 @@ Additional flags:
    and never decrypted on ordinary deploys, and `--rotate-password` generates
    and atomically replaces it. The plaintext temp file is deleted on every
    path and secret values are never logged.
-9. Prints operator guidance for the staged systemd units (`systemctl
-   daemon-reload` and `systemctl enable --now <unit>` for each staged unit).
-   `deploy` never invokes `systemctl`.
+9. Prints operator guidance for the staged systemd units as one
+   `&&`-joined shell command with `sudo` before every `systemctl`
+   (`sudo systemctl daemon-reload && sudo systemctl enable --now <unit>`
+   for each staged unit). `deploy` never invokes `systemctl`.
 
 ## Merge-tool contract and conflict behaviour
 
@@ -224,7 +225,7 @@ them on the host:
   `opencode/plugins/` destination created by deploy for the plugin bind mount.
 
 `opencode.jsonc` is native V2 shape: `$schema`, default model
-`opencode-go/deepseek-v4.1-flash`, `providers.opencode-go` limits, ordered
+`opencode-go/deepseek-v4.1-flash`, default agent `assistant`, `providers.opencode-go` limits, ordered
 `permissions` (broad allow; deny `question` and `read` of `*.env`/`*.env.*`),
 `experimental.subagent_depth: 2`, `skills: ["/config/opencode/skills"]`,
 `mcp.servers.brave-search` (local command `/bin/bun

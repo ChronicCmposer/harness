@@ -77,13 +77,14 @@ pub fn render_guidance(units: &[String]) -> Option<String> {
     }
     let mut sorted: Vec<&String> = units.iter().collect();
     sorted.sort();
+    let mut commands = vec!["sudo systemctl daemon-reload".to_string()];
+    for unit in sorted {
+        commands.push(format!("sudo systemctl enable --now {unit}"));
+    }
     let mut block = String::new();
     block.push_str("==== operator guidance: systemd units ====\n");
     block.push_str("deploy does not run systemctl; load and start the staged units with:\n");
-    block.push_str("  systemctl daemon-reload\n");
-    for unit in sorted {
-        block.push_str(&format!("  systemctl enable --now {unit}\n"));
-    }
+    block.push_str(&format!("  {}\n", commands.join(" && ")));
     Some(block)
 }
 
@@ -788,12 +789,23 @@ mod tests {
         assert_eq!(mode, 0o644);
 
         let many = render_guidance(&summary.staged_units).unwrap();
-        assert!(many.contains("systemctl daemon-reload\n"));
-        assert!(many.contains("  systemctl enable --now harness-opencode.service\n"));
-        assert!(many.contains("  systemctl enable --now harness-playwright.service\n"));
+        assert_eq!(
+            many,
+            concat!(
+                "==== operator guidance: systemd units ====\n",
+                "deploy does not run systemctl; load and start the staged units with:\n",
+                "  sudo systemctl daemon-reload && sudo systemctl enable --now harness-opencode.service && sudo systemctl enable --now harness-playwright.service\n"
+            )
+        );
         let one = render_guidance(&["harness-playwright.service".to_string()]).unwrap();
-        assert!(one.contains("systemctl daemon-reload\n"));
-        assert!(one.contains("  systemctl enable --now harness-playwright.service\n"));
+        assert_eq!(
+            one,
+            concat!(
+                "==== operator guidance: systemd units ====\n",
+                "deploy does not run systemctl; load and start the staged units with:\n",
+                "  sudo systemctl daemon-reload && sudo systemctl enable --now harness-playwright.service\n"
+            )
+        );
         assert!(!one.contains("harness-opencode.service"));
         assert!(render_guidance(&[]).is_none());
         let _ = std::fs::remove_dir_all(&root);

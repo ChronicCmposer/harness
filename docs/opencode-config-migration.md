@@ -42,7 +42,7 @@ this repository.
 | Omitted global skills | `prune-opencode-db`, `bazel-agents`, `parallel-inbox`, `stackctl-logs` | Excluded by the settled selection; these depend on host-local tooling/state (OpenCode DB maintenance, this Bazel repository, parallel inbox, stackctl logs) |
 | Omitted profile skills | `plan-review` | Excluded by the settled selection; review-workflow skill not shipped to the permissive Assistant container |
 | Skill tests/fixtures | Kept under repository `skills/video-search/tests/`, excluded from the runtime deployment archive; `capture_fixtures.sh` omitted entirely | Preserves tests in the repo while keeping the runtime tree small; omitting `capture_fixtures.sh` honors the repository's no-new-`.sh` policy |
-| V2 config | Added `core/opencode.jsonc` with `$schema`, default model, `providers.opencode-go.models.deepseek-v4.1-flash.limit`, ordered `permissions` array, `experimental.subagent_depth: 2`, `skills: ["/config/opencode/skills"]`, `mcp.servers.brave-search`, and `shell: "/bin/opencode-shell"` | Native V2 shape with no V1 keys (`permission`, `tools`, `disabled_providers`) |
+| V2 config | Added `core/opencode.jsonc` with `$schema`, default model, `default_agent: "assistant"`, `providers.opencode-go.models.deepseek-v4.1-flash.limit`, ordered `permissions` array, `experimental.subagent_depth: 2`, `skills: ["/config/opencode/skills"]`, `mcp.servers.brave-search`, and `shell: "/bin/opencode-shell"` | Native V2 shape with no V1 keys (`permission`, `tools`, `disabled_providers`) |
 | Permissions | V2 ordered rules: broad allow, then deny `question`, deny `read` of `*.env` and `*.env.*`; Assistant adds subagent/tool allows and destructive `shell` denials | Preserves the intent of the global permission map while dropping V1-only actions (`doom_loop`, `compress`, `todowrite`, `worktree_*`) |
 | Provider config | Kept only `opencode-go` model limits; omitted `llm` and `local` providers and their host base URLs | Host-only local network endpoints are not portable into the container |
 | LSPs | Omitted all host LSP entries and `clangd-wrapper` | Host-only binaries/paths are not part of the runtime image; wiring LSPs would require additional images/toolchains |
@@ -197,10 +197,7 @@ for only the units staged in that run:
 ```text
 ==== operator guidance: systemd units ====
 deploy does not run systemctl; load and start the staged units with:
-  systemctl daemon-reload
-  systemctl enable --now harness-nativelink.service
-  systemctl enable --now harness-opencode.service
-  systemctl enable --now harness-playwright.service
+  sudo systemctl daemon-reload && sudo systemctl enable --now harness-nativelink.service && sudo systemctl enable --now harness-opencode.service && sudo systemctl enable --now harness-playwright.service
 ```
 
 The pre-existing host `opencode-serve.service` unit is not modified or
