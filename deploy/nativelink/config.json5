@@ -51,6 +51,7 @@
         upload_action_result: {
           ac_store: "AC_MAIN_STORE",
         },
+        entrypoint: "/usr/local/bin/nativelink-worker-entrypoint",
         work_directory: "/var/lib/nativelink/work",
         platform_properties: {
           cpu_count: {

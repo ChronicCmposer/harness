@@ -70,8 +70,8 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 		}
 		testArgs = append(testArgs, arg)
 	}
-	if len(testArgs) != 21 {
-		t.Fatalf("expected 21 test inputs (3 image layers, deploy, plugin index, 5 plugin archives, 2 legacy config files, skills tar, V2 config, agent, MCP bundle, 3 systemd units, NativeLink binary, NativeLink config), got %d: %v", len(testArgs), testArgs)
+	if len(testArgs) != 22 {
+		t.Fatalf("expected 22 test inputs (3 image layers, deploy, plugin index, 5 plugin archives, 2 legacy config files, skills tar, V2 config, agent, MCP bundle, 3 systemd units, NativeLink binary, NativeLink config, NativeLink worker entrypoint), got %d: %v", len(testArgs), testArgs)
 	}
 
 	layers := make([]string, 3)
@@ -98,6 +98,7 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	nativelinkUnit := resolveTestPath(t, testArgs[18])
 	nativelinkBin := resolveTestPath(t, testArgs[19])
 	nativelinkConfig := resolveTestPath(t, testArgs[20])
+	nativelinkWorkerEntrypoint := resolveTestPath(t, testArgs[21])
 
 	if _, err := exec.LookPath("bwrap"); err != nil {
 		t.Fatalf("opencode_mount_test: required tool `bwrap` (bubblewrap) is not installed: %v", err)
@@ -137,6 +138,10 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	copyTestFile(t, nativelinkBin, filepath.Join(deploymentRoot, "bin", "nativelink"))
 	if err := os.Chmod(filepath.Join(deploymentRoot, "bin", "nativelink"), 0o555); err != nil {
 		t.Fatalf("chmod nativelink deployment input: %v", err)
+	}
+	copyTestFile(t, nativelinkWorkerEntrypoint, filepath.Join(deploymentRoot, "bin", "nativelink-worker-entrypoint"))
+	if err := os.Chmod(filepath.Join(deploymentRoot, "bin", "nativelink-worker-entrypoint"), 0o555); err != nil {
+		t.Fatalf("chmod nativelink worker entrypoint deployment input: %v", err)
 	}
 	copyTestFile(t, nativelinkConfig, filepath.Join(deploymentRoot, "nativelink", "config.json5"))
 	for _, archive := range []string{"opencode-container.tar", "playwright-container.tar"} {
@@ -455,15 +460,23 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	if !strings.Contains(string(stagedNativelinkUnit), "ExecStart=/usr/local/bin/nativelink /etc/nativelink/config.json5") {
 		t.Fatalf("staged harness-nativelink.service has unexpected ExecStart:\n%s", stagedNativelinkUnit)
 	}
+	if !strings.Contains(string(stagedNativelinkUnit), "OOMPolicy=continue") {
+		t.Fatalf("staged harness-nativelink.service missing OOMPolicy=continue:\n%s", stagedNativelinkUnit)
+	}
 	stagedNativelinkBin, err := os.Stat(filepath.Join(hostBinDir, "nativelink"))
 	if err != nil || stagedNativelinkBin.Mode().Perm() != 0o555 {
 		t.Fatalf("deploy did not stage mode-0555 bin/nativelink: %v", err)
+	}
+	stagedNativelinkWorkerEntrypoint, err := os.Stat(filepath.Join(hostBinDir, "nativelink-worker-entrypoint"))
+	if err != nil || stagedNativelinkWorkerEntrypoint.Mode().Perm() != 0o555 {
+		t.Fatalf("deploy did not stage mode-0555 bin/nativelink-worker-entrypoint: %v", err)
 	}
 	stagedNativelinkConfig, err := os.ReadFile(filepath.Join(hostNativelinkDir, "config.json5"))
 	if err != nil {
 		t.Fatalf("deploy did not stage nativelink/config.json5: %v", err)
 	}
 	for _, want := range []string{
+		`entrypoint: "/usr/local/bin/nativelink-worker-entrypoint"`,
 		`content_path: "/var/lib/nativelink/data/content_path-cas"`,
 		`work_directory: "/var/lib/nativelink/work"`,
 		`uri: "grpc://127.0.0.1:50061"`,

@@ -71,7 +71,8 @@ The OpenCode deployment archive
 `plugins/index.json`, the five plugin archives, `config/direnv/direnv.toml`,
 `config/cortexkit/magic-context.jsonc`, the V2 config/agent/MCP bundle, the
 skills runtime tree and shared Playwright client package, `bin/nativelink`,
-`nativelink/config.json5`, all three systemd units, and `BUILD-INFO.txt`. The
+`bin/nativelink-worker-entrypoint`, `nativelink/config.json5`, all three
+systemd units, and `BUILD-INFO.txt`. The
 DeepSeek archive remains unchanged.
 
 ### OpenCode image layout and mounts
@@ -162,9 +163,15 @@ DeepSeek archive remains unchanged.
 
 `deploy/nativelink/config.json5` is staged to `/etc/nativelink/config.json5`
 and the pinned NativeLink `v1.9.3` binary is staged to
-`/usr/local/bin/nativelink` by `deploy`. `systemd/harness-nativelink.service`
-runs `/usr/local/bin/nativelink /etc/nativelink/config.json5` on the host
-with `StateDirectory=nativelink` and `Restart=always`. It listens only on
+`/usr/local/bin/nativelink` by `deploy`. The local worker's `entrypoint` is
+`/usr/local/bin/nativelink-worker-entrypoint`, staged from the static C
+wrapper `core/nativelink_worker_entrypoint.c`; it applies nice `+10` with
+`setpriority` before execing the action command, so action subprocesses and
+their descendants inherit the positive nice value while the server stays at
+its default priority. `systemd/harness-nativelink.service` runs
+`/usr/local/bin/nativelink /etc/nativelink/config.json5` on the host with
+`StateDirectory=nativelink`, `Restart=always`, and `OOMPolicy=continue`. It
+listens only on
 `127.0.0.1:50051` for CAS/AC/execution/capabilities/bytestream (instances ``
 and `main`) and `127.0.0.1:50061` for worker API/admin/health; CAS and AC
 data and work directories live under `/var/lib/nativelink`.

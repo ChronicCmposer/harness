@@ -20,6 +20,7 @@ contains:
 | --- | --- | --- |
 | `deploy` | `0755` | Staging executable |
 | `bin/nativelink` | `0555` | Pinned NativeLink server binary |
+| `bin/nativelink-worker-entrypoint` | `0555` | NativeLink worker entrypoint setting nice +10 before exec |
 | `nativelink/config.json5` | `0644` | NativeLink host configuration |
 | `plugins/index.json` | `0644` | Plugin index (name, archive, sha256, relative paths) |
 | `plugins/current-time.tar.gz` | `0644` | Plugin archive |
@@ -321,10 +322,15 @@ chowning the rootfs and staged trees; that change is not made here.
 ## NativeLink host service
 
 `deploy/nativelink/config.json5` configures the pinned NativeLink `v1.9.3`
-binary staged at `/usr/local/bin/nativelink`. `systemd/harness-nativelink.service`
-runs it as a host service with `ExecStart=/usr/local/bin/nativelink
-/etc/nativelink/config.json5`, `StateDirectory=nativelink`, and
-`Restart=always`; it depends on no container runtime.
+binary staged at `/usr/local/bin/nativelink`. The local worker sets
+`entrypoint` to `/usr/local/bin/nativelink-worker-entrypoint`; that static C
+wrapper calls `setpriority` with nice `+10` and execs the action command so
+every worker action and its descendants inherit the lower priority while the
+NativeLink server itself keeps its default nice value.
+`systemd/harness-nativelink.service` runs it as a host service with
+`ExecStart=/usr/local/bin/nativelink /etc/nativelink/config.json5`,
+`StateDirectory=nativelink`, `Restart=always`, and `OOMPolicy=continue`; it
+depends on no container runtime.
 
 The service listens only on loopback: `127.0.0.1:50051` serves CAS, AC,
 execution, capabilities, and bytestream for the default and `main` instance

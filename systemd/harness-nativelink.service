@@ -10,6 +10,7 @@ ExecStartPre=/usr/bin/mkdir -p /var/lib/nativelink/data /var/lib/nativelink/work
 ExecStart=/usr/local/bin/nativelink /etc/nativelink/config.json5
 Restart=always
 RestartSec=2
+OOMPolicy=continue
 
 [Install]
 WantedBy=multi-user.target

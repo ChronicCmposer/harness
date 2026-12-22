@@ -68,6 +68,26 @@ cc_binary(
 )
 
 cc_binary(
+    name = "nativelink_worker_entrypoint",
+    srcs = ["nativelink_worker_entrypoint.c"],
+    linkstatic = True,
+    linkopts = ["-static"],
+)
+
+go_test(
+    name = "nativelink_worker_entrypoint_test",
+    srcs = ["nativelink_worker_entrypoint_test.go"],
+    pure = "on",
+    args = ["$(rootpath :nativelink_worker_entrypoint)"],
+    data = [":nativelink_worker_entrypoint"],
+    size = "small",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
+)
+
+cc_binary(
     name = "bun_wrapper",
     srcs = ["bun_wrapper.c"],
     linkstatic = True,
@@ -243,6 +263,7 @@ go_test(
         "$(rootpath //systemd:harness-nativelink.service)",
         "$(rootpath //third_party/nativelink:nativelink)",
         "$(rootpath //deploy/nativelink:config.json5)",
+        "$(rootpath :nativelink_worker_entrypoint)",
     ],
     data = [
         ":direnv.toml",
@@ -259,6 +280,7 @@ go_test(
         "//plugins/opencode/no-bash-contract:no_bash_contract_plugin_archive",
         "//skills:skills_runtime_tar",
         "//deploy/nativelink:config.json5",
+        ":nativelink_worker_entrypoint",
         "//systemd:harness-nativelink.service",
         "//systemd:harness-opencode.service",
         "//systemd:harness-playwright.service",

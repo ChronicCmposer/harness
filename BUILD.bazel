@@ -15,6 +15,7 @@ pkg_tar(
     files = {
         "//deploy:deploy": "deploy",
         "//third_party/nativelink:nativelink": "bin/nativelink",
+        "//core:nativelink_worker_entrypoint": "bin/nativelink-worker-entrypoint",
         "//deploy/nativelink:config.json5": "nativelink/config.json5",
         "//plugins:plugins_index": "plugins/index.json",
         "//plugins/opencode/current-time:current_time_plugin_archive": "plugins/current-time.tar.gz",
@@ -37,6 +38,7 @@ pkg_tar(
     modes = {
         "deploy": "0755",
         "bin/nativelink": "0555",
+        "bin/nativelink-worker-entrypoint": "0555",
     },
     srcs = [
         ":harness_opencode_arm64_deployment_build_info",
