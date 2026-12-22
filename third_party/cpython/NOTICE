@@ -17,18 +17,22 @@ against the pinned upstream binary SHA-256, then stripped with
 //third_party/llvm-strip:strip --strip-all and verified against the pinned
 stripped binary SHA-256.
 
-This package exposes only the trimmed runtime targets
+This package exposes the trimmed runtime targets
 (//third_party/cpython:interpreter, :runtime_files, :stdlib, and
-:cpython_runtime_tar). The fetched standard library is pruned to the Option C
-allowlist, and the image packages only /usr/bin/python3.15 and
-/usr/lib/python3.15/...; upstream pip/site-packages and Tcl/Tk support files
-are not packaged.
+:cpython_runtime_tar) plus the static embedding targets
+(//third_party/cpython:python_headers and :libpython). The fetched standard
+library is pruned to the Option C allowlist while retaining the versioned
+config directory and include/python3.15, and the image packages only
+/usr/bin/python3.15 and /usr/lib/python3.15/...; upstream pip/site-packages
+and Tcl/Tk support files are not packaged.
 
 LICENSE is extracted verbatim from python/install/lib/python3.15/LICENSE.txt in
 that archive.
 
 The interpreter statically links musl libc and embeds OpenSSL, zlib, expat,
-libmpdec, and libffi. The archive's LICENSE.txt does not contain license texts
-for Tcl/Tk support files, so consult those upstream projects or
-python-build-standalone's release licensing information. See
-THIRD_PARTY_NOTICES.md for details.
+libmpdec, and libffi. The exposed static libpython link closure also uses the
+pinned archive's build-tree archives for bzip2, lzma, zstd, sqlite3,
+ncursesw/panelw, libedit, Berkeley DB, libuuid, Tcl/Tk, and X11/Xau/xcb. The
+archive's LICENSE.txt does not contain license texts for those components, so
+consult those upstream projects or python-build-standalone's release licensing
+information. See THIRD_PARTY_NOTICES.md for details.

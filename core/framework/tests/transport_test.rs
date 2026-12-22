@@ -251,6 +251,46 @@ fn streaming_chat_assembles_sse_and_sends_request_contract() {
 }
 
 #[test]
+fn streaming_chat_with_empty_token_omits_authorization_header() {
+    let events = [
+        sse_line(json!({
+            "choices": [{"index": 0, "delta": {"content": "ok"}}]
+        })),
+        sse_line(json!({
+            "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]
+        })),
+        "data: [DONE]\n\n".to_owned(),
+    ]
+    .concat();
+    let (base, server) = serve_once(move |_captured, stream| {
+        write_response(
+            stream,
+            "200 OK",
+            &[("Content-Type", "text/event-stream")],
+            events.as_bytes(),
+        );
+    });
+    let endpoint = EndpointConfig::new(format!("{base}/v1"), "");
+    let spec = chat_spec(&endpoint, None);
+    let client = HttpClient::new().expect("client");
+    let outcome = client
+        .stream_chat(
+            &spec,
+            &endpoint,
+            &CancellationToken::new(),
+            &mut RecordingObserver::default(),
+        )
+        .expect("stream outcome");
+    assert_eq!(outcome.message.content, "ok");
+
+    let captured = server.join().expect("server");
+    let head = captured.head.to_ascii_lowercase();
+    assert!(!head.contains("authorization:"));
+    assert!(head.contains("content-type: application/json"));
+    assert!(head.contains(&format!("user-agent: {}", USER_AGENT).to_ascii_lowercase()));
+}
+
+#[test]
 fn http_rate_limit_error_maps_metadata_and_redacts_secrets() {
     let (base, server) = serve_once(|_captured, stream| {
         let body = json!({

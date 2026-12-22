@@ -195,14 +195,17 @@ pub fn build_headers(
     session_header: Option<(&str, &str)>,
 ) -> Result<Vec<(String, String)>, AgentError> {
     endpoint.validate()?;
-    let mut headers = vec![
-        (
+    let mut headers = Vec::new();
+    if !endpoint.api_token.is_empty() {
+        headers.push((
             "Authorization".to_owned(),
             format!("Bearer {}", endpoint.api_token),
-        ),
+        ));
+    }
+    headers.extend([
         ("Content-Type".to_owned(), "application/json".to_owned()),
         ("User-Agent".to_owned(), USER_AGENT.to_owned()),
-    ];
+    ]);
     if let Some((name, value)) = session_header {
         validate_header_name(name)?;
         validate_header_value(value)?;

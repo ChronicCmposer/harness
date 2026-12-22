@@ -1,4 +1,6 @@
+load("@rules_cc//cc:cc_test.bzl", "cc_test")
 load(":cpython-platform.bzl", "unsupported_platform")
+load(":stdlib_archive_test.bzl", "stdlib_archive_test")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files", "strip_prefix")
 load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
 
@@ -61,6 +63,36 @@ alias(
     visibility = ["//visibility:public"],
 )
 
+alias(
+    name = "libpython",
+    actual = select({
+        ":linux_aarch64": "@cpython//:libpython",
+        "//conditions:default": ":unsupported_platform",
+    }),
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "python_headers",
+    actual = select({
+        ":linux_aarch64": "@cpython//:python_headers",
+        "//conditions:default": ":unsupported_platform",
+    }),
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "stdlib_archive",
+    actual = select({
+        ":linux_aarch64": "@cpython//:stdlib_archive",
+        "//conditions:default": ":unsupported_platform",
+    }),
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)
+
 pkg_files(
     name = "interpreter_pkg",
     srcs = [":interpreter"],
@@ -84,5 +116,24 @@ pkg_tar(
         ":interpreter_pkg",
         ":stdlib_pkg",
     ],
+    visibility = ["//visibility:public"],
+)
+
+cc_test(
+    name = "libpython_smoke_test",
+    srcs = ["libpython_smoke_test.c"],
+    data = [":stdlib"],
+    linkstatic = True,
+    visibility = ["//visibility:public"],
+    deps = [
+        ":libpython",
+        ":python_headers",
+    ],
+)
+
+stdlib_archive_test(
+    name = "stdlib_archive_test",
+    archive = ":stdlib_archive",
+    rebuild = "@cpython//:stdlib_archive_rebuild",
     visibility = ["//visibility:public"],
 )

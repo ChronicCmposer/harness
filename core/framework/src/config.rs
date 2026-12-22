@@ -30,13 +30,11 @@ impl EndpointConfig {
 
     pub fn validate(&self) -> Result<(), AgentError> {
         validate_base_url(&self.base_url)?;
-        if self.api_token.trim().is_empty() {
-            return Err(AgentError::config("endpoint api_token must not be empty"));
-        }
-        if self
-            .api_token
-            .chars()
-            .any(|character| character.is_whitespace() || character.is_control())
+        if !self.api_token.is_empty()
+            && self
+                .api_token
+                .chars()
+                .any(|character| character.is_whitespace() || character.is_control())
         {
             return Err(AgentError::config(
                 "endpoint api_token must not contain whitespace or control characters",

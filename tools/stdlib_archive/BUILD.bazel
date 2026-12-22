@@ -1,0 +1,24 @@
+load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
+
+package(default_visibility = ["//visibility:public"])
+
+go_library(
+    name = "stdlib_archive_lib",
+    srcs = ["main.go"],
+    importpath = "harness/tools/stdlib_archive",
+    visibility = ["//visibility:private"],
+)
+
+go_binary(
+    name = "stdlib_archive",
+    embed = [":stdlib_archive_lib"],
+    pure = "on",
+)
+
+go_test(
+    name = "stdlib_archive_test",
+    size = "small",
+    srcs = ["main_test.go"],
+    embed = [":stdlib_archive_lib"],
+    pure = "on",
+)

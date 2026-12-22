@@ -7,6 +7,12 @@ build_info(
     out = "BUILD-INFO.txt",
 )
 
+build_info(
+    name = "harness_cli_build_info_rs",
+    out = "build_info.rs",
+    mode = "rust",
+)
+
 pkg_tar(
     name = "harness_opencode_arm64_deployment",
     deps = ["//skills:skills_runtime_tar"],

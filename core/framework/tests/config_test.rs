@@ -75,12 +75,13 @@ fn endpoint_rejects_invalid_base_urls() {
 }
 
 #[test]
-fn endpoint_rejects_missing_token_and_zero_timeouts() {
+fn endpoint_accepts_empty_token_and_rejects_invalid_tokens_and_zero_timeouts() {
     let mut endpoint = EndpointConfig::new("https://example.test/v1", "");
-    config_message(endpoint.validate());
+    assert!(endpoint.validate().is_ok());
 
     endpoint.api_token = "   ".to_owned();
-    config_message(endpoint.validate());
+    let message = config_message(endpoint.validate());
+    assert!(message.contains("whitespace or control characters"));
 
     for api_token in ["secret token", "secret\r\nX-Injected: yes", "token\0byte"] {
         endpoint.api_token = api_token.to_owned();
@@ -89,6 +90,8 @@ fn endpoint_rejects_missing_token_and_zero_timeouts() {
     }
 
     endpoint.api_token = "secret-token".to_owned();
+    assert!(endpoint.validate().is_ok());
+
     endpoint.connect_timeout_ms = 0;
     config_message(endpoint.validate());
 

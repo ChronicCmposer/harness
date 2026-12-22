@@ -8,9 +8,16 @@ tree, verifies the extracted interpreter against the upstream binary sha256,
 strips it in place with the pinned LLVM strip tool, verifies the stripped
 interpreter against the stripped binary sha256, and generates the external
 repo's BUILD.bazel from code. The generated BUILD exposes the trimmed
-allowlisted standard library and the stripped interpreter through the
-`:interpreter`, `:stdlib`, and `:runtime_files` targets so the interpreter
-keeps working after extraction and can back a Bazel Python toolchain.
+allowlisted standard library, the stripped interpreter, the Python C-API
+headers, and the static libpython link closure through the `:interpreter`,
+`:stdlib`, `:runtime_files`, `:python_headers`, `:libpython`, and
+`:stdlib_archive` targets so the interpreter keeps working after extraction
+and can back a Bazel Python toolchain or an embedded C/Rust host. The extracted
+config directory keeps lib/libpython3.15.a valid, and the pinned archive's
+build-tree static dependency archives and HACL objects are extracted into
+build_libs so the static libpython archive links hermetically. The
+`:stdlib_archive` target packs the pruned standard library into a
+deterministic zip for embedding in a self-contained runtime.
 
 Consumers wire this into MODULE.bazel:
 
@@ -22,9 +29,12 @@ Consumers wire this into MODULE.bazel:
        use_repo(cpython, "cpython")
 
 Consumers then depend on //third_party/cpython:interpreter,
-//third_party/cpython:stdlib, or //third_party/cpython:runtime_files;
-@cpython//:interpreter, @cpython//:stdlib, and @cpython//:runtime_files are the
-generated filegroups and are implementation details.
+//third_party/cpython:stdlib, //third_party/cpython:runtime_files,
+//third_party/cpython:python_headers, //third_party/cpython:libpython, or
+//third_party/cpython:stdlib_archive; @cpython//:interpreter,
+@cpython//:stdlib, @cpython//:runtime_files, @cpython//:python_headers,
+@cpython//:libpython, and @cpython//:stdlib_archive are the generated targets
+and are implementation details.
 
 The extension is deliberately stricter than third_party/verifier.go: it requires
 both `binary` and a non-empty `strip_prefix` even though the verifier treats them
@@ -213,26 +223,48 @@ def _strip_tool_path(ctx):
         )
     return resolved
 
-def _versioned_lib_dir(pin):
+def _versioned_lib_version(pin):
     version = pin["version"].split("+")[0]
     parts = version.split(".")
     if len(parts) < 2:
         fail("third_party/cpython/pin.json: version %r is not major.minor[.micro]" % pin["version"])
-    return "lib/python%s.%s" % (parts[0], parts[1])
+    return "%s.%s" % (parts[0], parts[1])
 
-def _prune_stdlib(ctx, lib_dir):
+def _prune_stdlib(ctx, lib_dir, config_prefix, include_dir, libpython_path):
     stdlib_root = ctx.path(lib_dir)
     if not stdlib_root.is_dir:
         fail("third_party/cpython: expected standard-library directory %r does not exist" % lib_dir)
+    archive_name = libpython_path.split("/")[-1]
+    preserved_config = False
     for entry in stdlib_root.readdir():
         if not entry.is_dir:
             continue
         if entry.basename in _STDLIB_PACKAGES:
             continue
+        if entry.basename.startswith(config_prefix):
+            if entry.get_child(archive_name).exists:
+                preserved_config = True
+            continue
         ctx.delete(entry)
+    if not preserved_config:
+        fail(
+            "third_party/cpython: expected %s/%s-* to contain %s" % (
+                lib_dir,
+                config_prefix,
+                archive_name,
+            ),
+        )
+    if not ctx.path(include_dir).is_dir:
+        fail("third_party/cpython: expected header directory %r does not exist" % include_dir)
+    if not ctx.path(libpython_path).exists:
+        fail("third_party/cpython: expected static library %r does not exist" % libpython_path)
 
-def _render_build_file(binary, lib_dir):
-    return """package(default_visibility = ["//visibility:public"])
+def _render_build_file(binary, lib_dir, include_dir, libpython_path):
+    return """load("@//third_party/cpython:stdlib_archive.bzl", "stdlib_archive")
+load("@rules_cc//cc:cc_import.bzl", "cc_import")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
 
 filegroup(
     name = "interpreter",
@@ -328,7 +360,181 @@ filegroup(
     ),
     visibility = ["//visibility:public"],
 )
-""" % (binary, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, binary, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir)
+
+cc_library(
+    name = "python_headers",
+    hdrs = glob(["%s/**"]),
+    includes = ["%s"],
+    linkstatic = True,
+    visibility = ["//visibility:public"],
+)
+
+cc_import(
+    name = "libpython_archive",
+    static_library = "%s",
+    visibility = ["//visibility:public"],
+)
+
+cc_import(
+    name = "hacl",
+    objects = [
+        "build_libs/hacl/Hacl_HMAC.o",
+        "build_libs/hacl/Hacl_Hash_Blake2b.o",
+        "build_libs/hacl/Hacl_Hash_Blake2s.o",
+        "build_libs/hacl/Hacl_Hash_MD5.o",
+        "build_libs/hacl/Hacl_Hash_SHA1.o",
+        "build_libs/hacl/Hacl_Hash_SHA2.o",
+        "build_libs/hacl/Hacl_Hash_SHA3.o",
+        "build_libs/hacl/Hacl_Streaming_HMAC.o",
+        "build_libs/hacl/Lib_Memzero0.o",
+    ],
+)
+
+cc_import(
+    name = "dep_ssl",
+    static_library = "build_libs/libssl.a",
+)
+
+cc_import(
+    name = "dep_crypto",
+    static_library = "build_libs/libcrypto.a",
+)
+
+cc_import(
+    name = "dep_z",
+    static_library = "build_libs/libz.a",
+)
+
+cc_import(
+    name = "dep_expat",
+    static_library = "build_libs/libexpat.a",
+)
+
+cc_import(
+    name = "dep_bz2",
+    static_library = "build_libs/libbz2.a",
+)
+
+cc_import(
+    name = "dep_lzma",
+    static_library = "build_libs/liblzma.a",
+)
+
+cc_import(
+    name = "dep_zstd",
+    static_library = "build_libs/libzstd.a",
+)
+
+cc_import(
+    name = "dep_sqlite3",
+    static_library = "build_libs/libsqlite3.a",
+)
+
+cc_import(
+    name = "dep_mpdec",
+    static_library = "build_libs/libmpdec.a",
+)
+
+cc_import(
+    name = "dep_ffi",
+    static_library = "build_libs/libffi.a",
+)
+
+cc_import(
+    name = "dep_ncursesw",
+    static_library = "build_libs/libncursesw.a",
+)
+
+cc_import(
+    name = "dep_panelw",
+    static_library = "build_libs/libpanelw.a",
+)
+
+cc_import(
+    name = "dep_edit",
+    static_library = "build_libs/libedit.a",
+)
+
+cc_import(
+    name = "dep_db",
+    static_library = "build_libs/libdb.a",
+)
+
+cc_import(
+    name = "dep_uuid",
+    static_library = "build_libs/libuuid.a",
+)
+
+cc_import(
+    name = "dep_tcl",
+    static_library = "build_libs/libtcl9.0.a",
+)
+
+cc_import(
+    name = "dep_tcltk",
+    static_library = "build_libs/libtcl9tk9.0.a",
+)
+
+cc_import(
+    name = "dep_x11",
+    static_library = "build_libs/libX11.a",
+)
+
+cc_import(
+    name = "dep_xcb",
+    static_library = "build_libs/libxcb.a",
+)
+
+cc_import(
+    name = "dep_xau",
+    static_library = "build_libs/libXau.a",
+)
+
+cc_library(
+    name = "libpython",
+    deps = [
+        ":libpython_archive",
+        ":python_headers",
+        ":hacl",
+        ":dep_ssl",
+        ":dep_crypto",
+        ":dep_z",
+        ":dep_expat",
+        ":dep_bz2",
+        ":dep_lzma",
+        ":dep_zstd",
+        ":dep_sqlite3",
+        ":dep_mpdec",
+        ":dep_ffi",
+        ":dep_tcltk",
+        ":dep_tcl",
+        ":dep_x11",
+        ":dep_xcb",
+        ":dep_xau",
+        ":dep_db",
+        ":dep_uuid",
+        ":dep_edit",
+        ":dep_panelw",
+        ":dep_ncursesw",
+    ],
+    linkstatic = True,
+    visibility = ["//visibility:public"],
+)
+
+stdlib_archive(
+    name = "stdlib_archive",
+    srcs = [":stdlib"],
+    strip_prefix = "%s",
+    visibility = ["//visibility:public"],
+)
+
+stdlib_archive(
+    name = "stdlib_archive_rebuild",
+    srcs = [":stdlib"],
+    strip_prefix = "%s",
+    visibility = ["//visibility:public"],
+)
+""" % (binary, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, binary, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, lib_dir, include_dir, include_dir, libpython_path, lib_dir, lib_dir)
 
 def _cpython_archive_impl(ctx):
     pin = _parse_pin(ctx)
@@ -337,6 +543,18 @@ def _cpython_archive_impl(ctx):
         url = pin["upstream"],
         sha256 = pin["sha256"],
         stripPrefix = pin["strip_prefix"],
+    )
+    ctx.download_and_extract(
+        url = pin["upstream"],
+        sha256 = pin["sha256"],
+        stripPrefix = "python/build/lib",
+        output = "build_libs",
+    )
+    ctx.download_and_extract(
+        url = pin["upstream"],
+        sha256 = pin["sha256"],
+        stripPrefix = "python/build/Modules/_hacl",
+        output = "build_libs/hacl",
     )
 
     binary_path = "bin/" + pin["binary"]
@@ -373,14 +591,20 @@ def _cpython_archive_impl(ctx):
             ),
         )
 
-    lib_dir = _versioned_lib_dir(pin)
-    _prune_stdlib(ctx, lib_dir)
+    lib_version = _versioned_lib_version(pin)
+    lib_dir = "lib/python%s" % lib_version
+    include_dir = "include/python%s" % lib_version
+    libpython_path = "lib/libpython%s.a" % lib_version
+    config_prefix = "config-%s-" % lib_version
+    _prune_stdlib(ctx, lib_dir, config_prefix, include_dir, libpython_path)
 
     ctx.file(
         "BUILD.bazel",
         _render_build_file(
             binary = pin["binary"],
             lib_dir = lib_dir,
+            include_dir = include_dir,
+            libpython_path = libpython_path,
         ),
     )
 

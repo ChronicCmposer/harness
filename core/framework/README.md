@@ -103,8 +103,9 @@ this pattern.
   `connect_timeout_ms` (`DEFAULT_CONNECT_TIMEOUT_MS = 10_000`) and `read_timeout_ms`
   (`DEFAULT_READ_TIMEOUT_MS = 60_000`). `base_url` must be an absolute `http`/`https` URL with a
   host and no userinfo, contain no
-  whitespace/control characters, and `api_token` must be non-empty without whitespace/control
-  characters. `Debug` redacts the token and extra-header values and strips URL userinfo.
+  whitespace/control characters; `api_token` may be empty (no `Authorization` header is emitted)
+  and non-empty tokens must not contain whitespace/control characters. `Debug` redacts the token
+  and extra-header values and strips URL userinfo.
 - `ModelOptions::new(model)` sets `stream = true` and `ToolChoice::Auto`; optional `temperature`,
   `top_p`, `max_tokens`, and `reasoning_effort` are emitted only when set. Validation rejects empty or
   padded model names, `stream = false`, non-finite/negative temperatures, `top_p` outside `0..=1`,
@@ -136,8 +137,8 @@ be greater than zero).
    `Observer::on_context_pruned`.
 2. Builds `/chat/completions` JSON (system prompt, projected messages, registered tool definitions,
    `stream: true`, `stream_options.include_usage: true`, explicit model options) and headers
-   (`Authorization: Bearer ...`, `Content-Type`, `User-Agent`, optional session header, configured
-   extra headers).
+   (`Authorization: Bearer ...` only when `api_token` is non-empty, `Content-Type`, `User-Agent`,
+   optional session header, configured extra headers).
 3. Streams SSE through `HttpClient::stream_chat`, forwarding text/reasoning deltas to the observer.
 4. Records usage, rejects tool-call rounds beyond `max_tool_rounds` with `AgentError::Protocol`,
    appends the assistant message, emits `on_turn_finished`, and stops if there are no tool calls.

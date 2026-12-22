@@ -270,7 +270,7 @@ is forwarded with `ctr run --env-file ${CREDENTIALS_DIRECTORY}/opencode-env`
 `LoadCredentialEncrypted=opencode-password:/etc/opencode/credentials/opencode-password.cred`
 is exposed by bind-mounting only the decrypted
 `${CREDENTIALS_DIRECTORY}/opencode-password` file read-only at
-`/run/opencode-password` (`--mount type=bind,src=...,dst=/run/opencode-password,options=ro`)
+`/run/opencode-password` (`--mount type=bind,src=...,dst=/run/opencode-password,options=rbind:ro`)
 and passing `--env OPENCODE_PASSWORD_FILE=/run/opencode-password`.
 
 The official prebuilt v2.6.6 server always requires a server password. On

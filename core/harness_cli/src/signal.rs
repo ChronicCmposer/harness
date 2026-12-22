@@ -1,0 +1,212 @@
+use std::io;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::thread::{self, JoinHandle};
+use std::time::Duration;
+
+use framework_core::CancellationToken;
+
+pub const RUNNING: u8 = 0;
+pub const GRACEFUL: u8 = 1;
+pub const FORCE: u8 = 2;
+
+static GLOBAL_SIGNAL_STATE: AtomicU8 = AtomicU8::new(RUNNING);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShutdownState {
+    Running,
+    ShuttingDown,
+    ForceExit,
+}
+
+extern "C" fn handle_signal(_signal: libc::c_int) {
+    let promoted = GLOBAL_SIGNAL_STATE.compare_exchange(
+        RUNNING,
+        GRACEFUL,
+        Ordering::SeqCst,
+        Ordering::SeqCst,
+    );
+    if promoted.is_err() {
+        GLOBAL_SIGNAL_STATE.store(FORCE, Ordering::SeqCst);
+    }
+}
+
+fn install_signal(signal: libc::c_int) -> io::Result<()> {
+    unsafe {
+        let mut action: libc::sigaction = std::mem::zeroed();
+        action.sa_sigaction = handle_signal as *const () as libc::sighandler_t;
+        libc::sigemptyset(&mut action.sa_mask);
+        action.sa_flags = 0;
+        if libc::sigaction(signal, &action, std::ptr::null_mut()) != 0 {
+            return Err(io::Error::last_os_error());
+        }
+    }
+    Ok(())
+}
+
+pub fn install_signal_handlers() -> io::Result<()> {
+    GLOBAL_SIGNAL_STATE.store(RUNNING, Ordering::SeqCst);
+    install_signal(libc::SIGINT)?;
+    install_signal(libc::SIGTERM)
+}
+
+pub fn global_signal_state() -> u8 {
+    GLOBAL_SIGNAL_STATE.load(Ordering::SeqCst)
+}
+
+#[derive(Debug, Clone)]
+pub struct Shutdown {
+    state: Arc<AtomicU8>,
+}
+
+impl Default for Shutdown {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Shutdown {
+    pub fn new() -> Self {
+        Self {
+            state: Arc::new(AtomicU8::new(RUNNING)),
+        }
+    }
+
+    pub fn install() -> io::Result<Self> {
+        install_signal_handlers()?;
+        Ok(Self::new())
+    }
+
+    pub fn trigger(&self) -> ShutdownState {
+        loop {
+            match self.state.load(Ordering::SeqCst) {
+                RUNNING => {
+                    if self
+                        .state
+                        .compare_exchange(
+                            RUNNING,
+                            GRACEFUL,
+                            Ordering::SeqCst,
+                            Ordering::SeqCst,
+                        )
+                        .is_ok()
+                    {
+                        return ShutdownState::ShuttingDown;
+                    }
+                }
+                GRACEFUL => {
+                    if self
+                        .state
+                        .compare_exchange(
+                            GRACEFUL,
+                            FORCE,
+                            Ordering::SeqCst,
+                            Ordering::SeqCst,
+                        )
+                        .is_ok()
+                    {
+                        return ShutdownState::ForceExit;
+                    }
+                }
+                _ => return ShutdownState::ForceExit,
+            }
+        }
+    }
+
+    pub fn request_graceful(&self) -> bool {
+        self.state
+            .compare_exchange(RUNNING, GRACEFUL, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+    }
+
+    pub fn request_force(&self) {
+        self.state.store(FORCE, Ordering::SeqCst);
+    }
+
+    pub fn raw_state(&self) -> u8 {
+        self.state.load(Ordering::SeqCst)
+    }
+
+    pub fn state(&self) -> ShutdownState {
+        match self.raw_state() {
+            RUNNING => ShutdownState::Running,
+            GRACEFUL => ShutdownState::ShuttingDown,
+            _ => ShutdownState::ForceExit,
+        }
+    }
+
+    pub fn is_shutting_down(&self) -> bool {
+        self.raw_state() != RUNNING
+    }
+
+    pub fn force_exit_requested(&self) -> bool {
+        self.raw_state() == FORCE
+    }
+}
+
+pub struct ShutdownMonitor {
+    stop: Arc<AtomicBool>,
+    handle: Option<JoinHandle<()>>,
+}
+
+impl ShutdownMonitor {
+    pub fn start(
+        shutdown: Shutdown,
+        cancellation: CancellationToken,
+        watch_signals: bool,
+    ) -> Self {
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_thread = Arc::clone(&stop);
+        let handle = thread::spawn(move || {
+            let mut last_signal = RUNNING;
+            loop {
+                if stop_thread.load(Ordering::SeqCst) {
+                    break;
+                }
+                if watch_signals {
+                    let current = global_signal_state();
+                    if current != last_signal {
+                        last_signal = current;
+                        if current >= FORCE {
+                            shutdown.request_force();
+                        } else if current == GRACEFUL {
+                            if shutdown.is_shutting_down() {
+                                shutdown.request_force();
+                            } else {
+                                shutdown.request_graceful();
+                            }
+                        }
+                    }
+                }
+                if shutdown.is_shutting_down() {
+                    cancellation.cancel();
+                }
+                if shutdown.force_exit_requested() {
+                    if watch_signals {
+                        crate::editor::restore_terminal_state();
+                        std::process::exit(130);
+                    }
+                    break;
+                }
+                thread::sleep(Duration::from_millis(20));
+            }
+        });
+        Self {
+            stop,
+            handle: Some(handle),
+        }
+    }
+
+    pub fn stop(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        if let Some(handle) = self.handle.take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+impl Drop for ShutdownMonitor {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}

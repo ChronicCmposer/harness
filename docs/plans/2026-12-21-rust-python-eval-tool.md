@@ -1,6 +1,6 @@
 ---
-status: not-started
-phase: 1
+status: in-progress
+phase: 2
 updated: 2026-12-21
 ---
 
@@ -13,7 +13,7 @@ Expose a compile-time `core/framework::Tool` plugin at `//core/tools/python_eval
 | Decision | Rationale | Source |
 |----------|-----------|--------|
 | Tool lives at `//core/tools/python_eval:python_eval` as a `rust_library` (`crate_name = "python_eval"`, edition 2024) implementing `core/framework::Tool`; tool name `python_eval`; no host binary wiring in this plan | Matches the compile-time Rust plugin model in `core/framework/src/tools.rs` and the agreed package path | Design session Q1, Q14; `core/framework/src/tools.rs`, `core/framework/BUILD.bazel` |
-| The plan is gated on the completed OpenCode v2.6.6 source-auth rollout; Phase 1 verifies completion before any new work | Checkout currently has `.ralph/20261221T174937Z-opencode-v2.6.6-source-auth/implementation-plan.md` at `status: in-progress, phase: 1` and `third_party/opencode/pin.json` at 2.4.5; do not silently assume completion or mix scopes | Design session Q2; `.ralph/20261221T174937Z-opencode-v2.6.6-source-auth/implementation-plan.md`, `third_party/opencode/pin.json` |
+| The plan is gated on the active OpenCode v2.6.6 deployment; Phase 1 verifies the completed prebuilt v2.6.6 stable-password rollout (`f27ec15`, `docs/plans/2026-12-21-opencode-stable-password-prebuilt-v2.6.6.md`) before any new work; source-auth materials are historical/superseded | The active checkout pins the prebuilt v2.6.6 release archive and uses the stable `opencode-password` credential; source-build/auth-off targets are preserved `manual` material and are not required | User decision (option 1); `third_party/opencode/pin.json`, `third_party/opencode/BUILD.bazel`, `systemd/harness-opencode.service` |
 | Required `version` argument accepts exactly `"3.15.2"`; the tool parameters JSON schema declares `"enum": ["3.15.2"]` with a description naming the supported version so the model can discover it from the tool definition; mismatch/malformed arguments return plain `ToolResult::error` text naming the supported version, while code execution returns the JSON envelope | `third_party/cpython/pin.json` pins CPython `3.15.2+20261201`; no multi-version dispatch in this plan; schema `enum` provides static discovery and synthetic `sys.version_info` provides in-code discovery | Design session Q5, Q41, version-discovery session; `third_party/cpython/pin.json` |
 | Execution model is full module execution (`Py_file_input`), not expression-only `eval`; top-level statements/imports/definitions are allowed | User requested full Python translation units | Design session Q3; `https://docs.python.org/3/c-api/veryhigh.html` |
 | In-process worker thread: statically linked libpython inside the host process, one dedicated OS thread owning one persistent CPython interpreter, calls serialized over bounded channels, `parallel_safe() == true` is false | User accepted the in-process/soft-sandbox security landscape (user code may launch child processes via `subprocess`/`os`); fresh namespace per call; no cross-call user variables | Design session Q4, Q8, Q11; subprocess decision update |
@@ -82,24 +82,24 @@ Denylist (direct and global where noted):
 - Output and result caps use UTF-8-safe head+tail elision consistent with `core/framework/src/history.rs`; default 16 KiB per stream, configurable.
 - Worker poisoning: after timeout, if the worker does not acknowledge within a 250 ms grace window, mark it poisoned; subsequent calls return a clear error (`is_error = true`) until the plugin is recreated.
 
-## Phase 1: Verify OpenCode v2.6.6 source-auth prerequisite [PENDING]
+## Phase 1: Verify OpenCode v2.6.6 stable-password prerequisite [COMPLETE]
 **Phase prompt:** Act as the implementing agent for this phase only. Before editing, load the relevant skills with the `skill` tool: `plan-protocol`, `code-philosophy`, `testing-philosophy`, and `code-review`; follow their guidance. Implement the gate, verify it, review it, and classify/log defects as `D-1-NN` in `docs/plans/2026-12-21-rust-python-eval-tool-defects.md`. Do not begin Phase 2 work if the gate fails.
 
-**Files in scope:** read-only inspection of `.ralph/20261221T174937Z-opencode-v2.6.6-source-auth/implementation-plan.md`, `third_party/opencode/pin.json`, source-built OpenCode targets/auth tests, and `third_party/verifier_test.go`; this plan and the defect log only.
+**Files in scope:** read-only inspection of `docs/plans/2026-12-21-opencode-stable-password-prebuilt-v2.6.6.md`, `.ralph/20261221T174937Z-opencode-v2.6.6-source-auth/implementation-plan.md` (historical context), `third_party/opencode/pin.json`, `third_party/opencode/BUILD.bazel`, `third_party/opencode/README.md`, `MODULE.bazel`, `systemd/harness-opencode.service`, `core/opencode_mount_test.go`, `core/opencode_deployment_auth_test`, and `third_party/verifier_test.go`; this plan and the defect log only.
 
 **Implementation**
-- [ ] 1.1 Verify the source-auth rollout completion precondition: implementation plan status complete, `third_party/opencode/pin.json` at `2.6.6`, source-built OpenCode target present, auth-disabled deployment config and source auth tests present/green; record the exact evidence (paths, commands, statuses) in the Notes section.
-- [ ] 1.2 If the precondition is not met, mark this plan `status: blocked` with the missing evidence and stop; do not modify OpenCode files or mix auth implementation into this plan.
-- [ ] 1.3 If met, mark Phase 1 complete and keep the plan `status: in-progress, phase: 2`.
+- [x] 1.1 Verify the active OpenCode v2.6.6 prebuilt/stable-password prerequisite: `pin.json` is `2.6.6` prebuilt release archive; `//third_party/opencode:opencode` resolves to `@opencode//:opencode_bin`; README states stable-password/prebuilt behavior with `OPENCODE_AUTH` inactive; deployment uses the `opencode-password` credential mounted at `/run/opencode-password` with `OPENCODE_PASSWORD_FILE` and no `OPENCODE_AUTH`; historical `manual` source-build/auth-off material is not required; record exact evidence in Notes.
+- [x] 1.2 Gate passed: mark Phase 1 complete and keep the plan `status: in-progress, phase: 2`; if missing, mark `status: blocked` with the missing evidence and stop without modifying OpenCode files.
+- [x] 1.3 Phase 1 gate closed after user accepted option 1 (active prebuilt v2.6.6 stable-password rollout satisfies the prerequisite).
 
 **Verification**
-- [ ] 1.4 Run the source-auth verification commands documented by the completed rollout (at minimum `bazel test //third_party:verifier_test` plus the plan’s auth/source-build tests with `--nocache_test_results` where host state is involved) and record results.
+- [x] 1.4 Run `bazel test //third_party:verifier_test --nocache_test_results --test_output=errors` and `bazel test //core:opencode_deployment_auth_test --nocache_test_results --test_output=errors`; record results. Do not use the preserved `manual` source-build auth test as a gate.
 
 **Review**
-- [ ] 1.5 Review the evidence against the exact precondition (not a nearby commit or an in-progress plan); confirm no files were edited outside this plan/defect log.
+- [x] 1.5 Review the evidence against the active prebuilt/stable-password rollout, not the superseded source-auth materials; confirm no files were edited outside this plan/defect log.
 
 **Defect classification and logging**
-- [ ] 1.6 Classify any gate issue (Critical/Major/Minor/Nitpick), log `D-1-NN` in the defect log with evidence, and link to remediation; close any Critical/Major before Phase 2.
+- [x] 1.6 Reconcile any gate issue with `D-01-NN`; close all Critical/Major before Phase 2. Gate decision accepted; Phase 2 unblocked.
 
 ## Phase 2: Expose pinned libpython and Python headers [PENDING]
 **Phase prompt:** Act as the implementing agent for this phase only. Before editing, load the relevant skills with the `skill` tool: `code-philosophy`, `internal-logic-philosophy`, `testing-philosophy`, and `code-review`; follow their guidance. Implement the libpython/headers targets and smoke test, verify with hermetic commands, review the change, and classify/log defects as `D-2-NN` in `docs/plans/2026-12-21-rust-python-eval-tool-defects.md`.
@@ -216,3 +216,4 @@ Denylist (direct and global where noted):
 - 2026-12-21: Added self-contained embedded-stdlib requirement (hermetic `stdlib_archive`, memfd in-memory loading, no external Python/stdlib files) and split the work into six phases (Phase 3 = embedded stdlib archive); prompt stages renumbered 01–06.
 
 - 2026-12-21: Updated subprocess decision: child-process/subprocess launching is now allowed (`subprocess` module plus `os` process-launch/management functions); thread creation, threading/multiprocessing, pickle-family/ctypes, and global denied-module rules remain; subprocesses inherit host context and are documented as outside the Python restriction layer.
+- 2026-12-21: User chose option 1 for the OpenCode prerequisite gate: accept the active prebuilt v2.6.6 stable-password rollout as satisfying Phase 1; source-auth materials are historical/superseded. Rewrote Stage 01 prompt and unblocked the plan to `status: in-progress, phase: 2`.

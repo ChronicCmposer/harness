@@ -108,7 +108,7 @@ DeepSeek archive remains unchanged.
   - `/var/lib/opencode/data` → `/data`, `/var/lib/opencode/state` → `/state`,
     `/var/lib/opencode/cache` → `/cache` (read-write rbind).
   - `${CREDENTIALS_DIRECTORY}/opencode-password` → `/run/opencode-password`
-    (read-only single-file bind mount, `options=ro`), the decrypted stable
+    (read-only single-file bind mount, `options=rbind:ro`), the decrypted stable
     server password credential; only that file is mounted, not the credential
     directory.
 - The entrypoint reads `OPENCODE_PASSWORD_FILE` when set, trims exactly one
@@ -247,7 +247,7 @@ stop/disable the old unit before enabling the Harness units.
   with
   `LoadCredentialEncrypted=opencode-password:/etc/opencode/credentials/opencode-password.cred`,
   bind-mounts only `${CREDENTIALS_DIRECTORY}/opencode-password` read-only at
-  `/run/opencode-password` (`--mount type=bind,src=...,dst=/run/opencode-password,options=ro`),
+  `/run/opencode-password` (`--mount type=bind,src=...,dst=/run/opencode-password,options=rbind:ro`),
   and passes `--env OPENCODE_PASSWORD_FILE=/run/opencode-password`. The
   prebuilt v2.6.6 server always requires a server password; `OPENCODE_AUTH` is
   no longer an active Harness OpenCode setting.

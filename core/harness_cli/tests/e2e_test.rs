@@ -1,0 +1,333 @@
+use std::fs;
+use std::io::{Read, Write};
+use std::net::{Shutdown as SocketShutdown, TcpListener, TcpStream};
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use harness_cli_core::config::Config;
+use harness_cli_core::{COMMIT, VERSION};
+use serde_json::{Value, json};
+
+static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(0);
+
+struct TempDir {
+    path: PathBuf,
+}
+
+impl TempDir {
+    fn new(label: &str) -> Self {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0);
+        let id = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "harness-cli-e2e-{label}-{}-{nanos}-{id}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&path).expect("create temp dir");
+        Self { path }
+    }
+
+    fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.path);
+    }
+}
+
+struct CapturedRequest {
+    head: String,
+    body: Vec<u8>,
+}
+
+impl CapturedRequest {
+    fn json(&self) -> Value {
+        serde_json::from_slice(&self.body).expect("request body JSON")
+    }
+}
+
+struct ResponseSpec {
+    status: &'static str,
+    content_type: Option<&'static str>,
+    body: Vec<u8>,
+    chunk_size: usize,
+}
+
+impl ResponseSpec {
+    fn sse(events: Vec<Value>) -> Self {
+        let mut body = String::new();
+        for event in events {
+            body.push_str(&format!("data: {event}\n\n"));
+        }
+        body.push_str("data: [DONE]\n\n");
+        Self {
+            status: "200 OK",
+            content_type: Some("text/event-stream"),
+            body: body.into_bytes(),
+            chunk_size: 19,
+        }
+    }
+
+    fn write(&self, stream: &mut TcpStream) {
+        let mut head = format!(
+            "HTTP/1.1 {}\r\nConnection: close\r\nContent-Length: {}\r\n",
+            self.status,
+            self.body.len()
+        );
+        if let Some(content_type) = self.content_type {
+            head.push_str(&format!("Content-Type: {content_type}\r\n"));
+        }
+        head.push_str("\r\n");
+        if stream.write_all(head.as_bytes()).is_err() {
+            return;
+        }
+        for chunk in self.body.chunks(self.chunk_size.max(1)) {
+            if stream.write_all(chunk).is_err() {
+                return;
+            }
+            let _ = stream.flush();
+        }
+    }
+}
+
+fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    haystack
+        .windows(needle.len())
+        .position(|window| window == needle)
+}
+
+fn content_length(head: &str) -> usize {
+    for line in head.lines() {
+        let Some((name, value)) = line.split_once(':') else {
+            continue;
+        };
+        if name.trim().eq_ignore_ascii_case("content-length") {
+            return value.trim().parse().unwrap_or(0);
+        }
+    }
+    0
+}
+
+fn read_request(stream: &mut TcpStream) -> CapturedRequest {
+    let mut buffer = Vec::new();
+    let mut temp = [0u8; 1024];
+    loop {
+        if let Some(position) = find_bytes(&buffer, b"\r\n\r\n") {
+            let head = String::from_utf8_lossy(&buffer[..position]).to_string();
+            let expected = content_length(&head);
+            let mut body = buffer[position + 4..].to_vec();
+            while body.len() < expected {
+                match stream.read(&mut temp) {
+                    Ok(0) | Err(_) => break,
+                    Ok(read) => body.extend_from_slice(&temp[..read]),
+                }
+            }
+            body.truncate(expected);
+            return CapturedRequest { head, body };
+        }
+        match stream.read(&mut temp) {
+            Ok(0) | Err(_) => {
+                return CapturedRequest {
+                    head: String::from_utf8_lossy(&buffer).to_string(),
+                    body: Vec::new(),
+                };
+            }
+            Ok(read) => buffer.extend_from_slice(&temp[..read]),
+        }
+    }
+}
+
+fn spawn_server(replies: Vec<ResponseSpec>) -> (String, Arc<Mutex<Vec<CapturedRequest>>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+    let address = listener.local_addr().expect("local addr");
+    let captured = Arc::new(Mutex::new(Vec::new()));
+    let captured_thread = Arc::clone(&captured);
+    thread::spawn(move || {
+        for reply in replies {
+            let Ok((mut stream, _)) = listener.accept() else {
+                return;
+            };
+            let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+            let request = read_request(&mut stream);
+            captured_thread.lock().expect("captured lock").push(request);
+            reply.write(&mut stream);
+            let _ = stream.shutdown(SocketShutdown::Write);
+        }
+    });
+    (format!("http://{address}"), captured)
+}
+
+fn text_events(content: &str, finish_reason: &str) -> Vec<Value> {
+    vec![
+        json!({"choices": [{"index": 0, "delta": {"content": content}}]}),
+        json!({"choices": [{"index": 0, "delta": {}, "finish_reason": finish_reason}]}),
+    ]
+}
+
+fn usage_event(prompt_tokens: u64, completion_tokens: u64) -> Value {
+    json!({
+        "choices": [],
+        "usage": {
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion_tokens,
+            "total_tokens": prompt_tokens + completion_tokens
+        }
+    })
+}
+
+fn tool_call_events(calls: &[(&str, &str, &str)]) -> Vec<Value> {
+    let deltas: Vec<Value> = calls
+        .iter()
+        .enumerate()
+        .map(|(index, (id, name, arguments))| {
+            json!({
+                "index": index,
+                "id": id,
+                "type": "function",
+                "function": {
+                    "name": name,
+                    "arguments": arguments
+                }
+            })
+        })
+        .collect();
+    vec![
+        json!({"choices": [{"index": 0, "delta": {"tool_calls": deltas}}]}),
+        json!({"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]}),
+    ]
+}
+
+fn tool_reply() -> ResponseSpec {
+    let arguments = json!({"version": "3.15.2", "code": "2 ** 5"}).to_string();
+    let mut events = tool_call_events(&[
+        ("call_py", "python_eval", &arguments),
+        ("call_info", "build_info", "{}"),
+    ]);
+    events.push(usage_event(10, 5));
+    ResponseSpec::sse(events)
+}
+
+fn text_reply(content: &str, prompt_tokens: u64, completion_tokens: u64) -> ResponseSpec {
+    let mut events = text_events(content, "stop");
+    events.push(usage_event(prompt_tokens, completion_tokens));
+    ResponseSpec::sse(events)
+}
+
+fn binary_path() -> PathBuf {
+    PathBuf::from(std::env::var("HARNESS_CLI_BIN").expect("HARNESS_CLI_BIN"))
+}
+
+fn run_binary(args: &[&str], stdin: &str) -> (i32, String, String) {
+    let mut child = Command::new(binary_path())
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn harness_cli");
+    {
+        let mut handle = child.stdin.take().expect("stdin");
+        handle.write_all(stdin.as_bytes()).expect("write child stdin");
+    }
+    let output = child.wait_with_output().expect("wait for harness_cli");
+    (
+        output.status.code().unwrap_or(-1),
+        String::from_utf8(output.stdout).expect("utf8 child stdout"),
+        String::from_utf8(output.stderr).expect("utf8 child stderr"),
+    )
+}
+
+#[test]
+fn binary_help_version_and_invalid_arguments() {
+    let (code, out, err) = run_binary(&["--help"], "");
+    assert_eq!(code, 0);
+    assert!(err.is_empty(), "{err}");
+    assert!(out.contains("usage: harness-cli [--help | --version | --config <path>]"));
+    assert!(out.contains("--help"));
+    assert!(out.contains("--version"));
+    assert!(out.contains("--config <path>"));
+
+    let (code, out, err) = run_binary(&["--version"], "");
+    assert_eq!(code, 0);
+    assert!(err.is_empty(), "{err}");
+    assert_eq!(out, format!("harness-cli {VERSION} ({COMMIT})\n"));
+
+    let (code, out, err) = run_binary(&["--nope"], "");
+    assert_eq!(code, 2);
+    assert!(out.is_empty());
+    assert!(err.contains("harness-cli: unknown argument: --nope"));
+    assert!(err.contains("usage: harness-cli"));
+
+    let (code, out, err) = run_binary(&["--config"], "");
+    assert_eq!(code, 2);
+    assert!(out.is_empty());
+    assert!(err.contains("--config requires a path"));
+}
+
+#[test]
+fn binary_bootstraps_config_at_path_override_and_runs_tool_repl() {
+    let (base, captured) = spawn_server(vec![
+        tool_reply(),
+        text_reply("binary tool reply", 20, 4),
+        text_reply("binary second reply", 30, 5),
+    ]);
+    let temp = TempDir::new("binary-bootstrap");
+    let config_path = temp.path().join("nested").join("config.json");
+    let stdin = format!("\n{base}/v1\nfirst turn\nsecond turn\n");
+
+    let (code, out, err) = run_binary(
+        &["--config", config_path.to_str().expect("config path")],
+        &stdin,
+    );
+
+    assert_eq!(code, 0, "stderr: {err}");
+    assert!(err.contains("apiToken (optional): "), "{err}");
+    assert!(err.contains("baseUrl: "), "{err}");
+    assert!(!err.contains("harness-cli:"), "{err}");
+    let saved = fs::read_to_string(&config_path).expect("saved config");
+    let parsed = Config::parse_json(&saved).expect("saved config parses");
+    assert_eq!(parsed.api_token, "");
+    assert_eq!(parsed.base_url, format!("{base}/v1"));
+    assert_eq!(parsed.model, "minicpm5-2b");
+    let mode = fs::metadata(&config_path)
+        .expect("config metadata")
+        .permissions()
+        .mode()
+        & 0o777;
+    assert_eq!(mode, 0o600);
+
+    assert!(out.contains("[python_eval]"));
+    assert!(out.contains("\"result\":\"32\""));
+    assert!(out.contains("[build_info]"));
+    assert!(out.contains(&format!("\"version\":\"{VERSION}\"")));
+    assert!(out.contains(&format!("\"commit\":\"{COMMIT}\"")));
+    assert!(out.contains("binary tool reply"));
+    assert!(out.contains("binary second reply"));
+    assert!(out.contains("turns=2 assistant_steps=3 tool_calls=2"));
+    assert!(out.contains("python_eval x1"));
+    assert!(out.contains("build_info x1"));
+
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 3);
+    assert!(!requests[0].head.to_ascii_lowercase().contains("authorization"));
+    assert_eq!(requests[0].json()["messages"][0]["content"], "first turn");
+    let tool_round = requests[1].json();
+    let roles: Vec<&str> = tool_round["messages"]
+        .as_array()
+        .expect("messages")
+        .iter()
+        .map(|message| message["role"].as_str().expect("role"))
+        .collect();
+    assert_eq!(roles, vec!["user", "assistant", "tool", "tool"]);
+    assert_eq!(requests[2].json()["messages"][5]["content"], "second turn");
+}

@@ -1,9 +1,6 @@
 pub mod agent;
 pub mod budget;
-pub mod cancel;
-pub mod config;
 pub mod context;
-pub mod error;
 pub mod history;
 pub mod observer;
 mod parallel;
@@ -13,8 +10,8 @@ pub mod sse;
 pub mod tokenizer;
 pub mod tools;
 pub mod transport;
-pub mod types;
-pub mod wire;
+
+pub use framework_core::{cancel, config, error, types, wire};
 
 pub use agent::{
     Agent, AgentBuilder, DEFAULT_MAX_TOOL_ROUNDS, TurnReport, default_max_parallel_tools,
@@ -22,14 +19,14 @@ pub use agent::{
 pub use budget::{
     ContextBudget, DEFAULT_MAX_TOOL_OUTPUT_BYTES, DEFAULT_SAFETY_MARGIN_TOKENS,
 };
-pub use cancel::CancellationToken;
-pub use config::{
-    AgentConfig, DEFAULT_CONNECT_TIMEOUT_MS, DEFAULT_READ_TIMEOUT_MS, EndpointConfig, ModelOptions,
-    TemplateOptions, ToolChoice,
-};
 pub use context::{ContextError, ContextManager, RequestProjection};
-pub use error::{
-    AgentError, HttpStatusClass, TransportKind, redact_excerpt, redact_secret, redact_secrets,
+pub use framework_core::{
+    AgentConfig, AgentError, AssistantMessage, CHAT_COMPLETIONS_PATH, CancellationToken,
+    ChatMessage, ChatRequestInput, ChatRequestSpec, ContextPruning, DEFAULT_CONNECT_TIMEOUT_MS,
+    DEFAULT_READ_TIMEOUT_MS, EndpointConfig, FunctionCall, HttpStatusClass, ModelOptions,
+    SESSION_HEADER, TemplateOptions, ToolCall, ToolChoice, ToolDefinition, ToolResult,
+    TransportKind, TurnMetadata, TurnOutcome, USER_AGENT, UsageMetadata, build_body,
+    build_chat_request, build_headers, join_url, redact_excerpt, redact_secret, redact_secrets,
     strip_url_userinfo,
 };
 pub use history::{
@@ -59,12 +56,4 @@ pub use tools::{
 };
 pub use transport::{
     DEFAULT_BODY_EXCERPT_BYTES, HttpClient, HttpRequest, HttpResponse,
-};
-pub use types::{
-    AssistantMessage, ChatMessage, ContextPruning, FunctionCall, ToolCall, ToolDefinition,
-    ToolResult, TurnMetadata, TurnOutcome, UsageMetadata,
-};
-pub use wire::{
-    CHAT_COMPLETIONS_PATH, ChatRequestInput, ChatRequestSpec, SESSION_HEADER, USER_AGENT,
-    build_body, build_chat_request, build_headers, join_url,
 };

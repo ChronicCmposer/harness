@@ -1,0 +1,157 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_rs//rs:rust_library.bzl", "rust_library")
+load("@rules_rs//rs:rust_test.bzl", "rust_test")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "cpython_native",
+    linkstatic = True,
+    deps = [
+        "//third_party/cpython:libpython",
+        "//third_party/cpython:python_headers",
+    ],
+)
+
+rust_library(
+    name = "config",
+    srcs = ["src/config.rs"],
+    crate_name = "python_eval_config",
+    crate_root = "src/config.rs",
+    edition = "2024",
+)
+
+rust_library(
+    name = "python_eval",
+    srcs = [
+        "src/ffi.rs",
+        "src/lib.rs",
+        "src/tool.rs",
+        "src/worker.rs",
+    ],
+    compile_data = [
+        "src/harness.py",
+        "src/policy.py",
+        "//third_party/cpython:stdlib_archive",
+    ],
+    crate_name = "python_eval",
+    crate_root = "src/lib.rs",
+    edition = "2024",
+    rustc_env = {
+        "PYTHON_EVAL_STDLIB_ARCHIVE": "$(execpath //third_party/cpython:stdlib_archive)",
+    },
+    deps = [
+        ":config",
+        ":cpython_native",
+        "//core/framework:framework",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "config_test",
+    srcs = ["tests/config_test.rs"],
+    crate_name = "config_test",
+    crate_root = "tests/config_test.rs",
+    edition = "2024",
+    deps = [":config"],
+)
+
+rust_test(
+    name = "basic_semantics_test",
+    srcs = ["tests/basic_semantics_test.rs"],
+    crate_name = "basic_semantics_test",
+    crate_root = "tests/basic_semantics_test.rs",
+    edition = "2024",
+    deps = [
+        ":python_eval",
+        "//core/framework:framework",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "timeout_poison_test",
+    srcs = ["tests/timeout_poison_test.rs"],
+    crate_name = "timeout_poison_test",
+    crate_root = "tests/timeout_poison_test.rs",
+    edition = "2024",
+    deps = [
+        ":python_eval",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "serialized_shutdown_test",
+    srcs = ["tests/serialized_shutdown_test.rs"],
+    crate_name = "serialized_shutdown_test",
+    crate_root = "tests/serialized_shutdown_test.rs",
+    edition = "2024",
+    deps = [
+        ":python_eval",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "self_contained_test",
+    srcs = ["tests/self_contained_test.rs"],
+    crate_name = "self_contained_test",
+    crate_root = "tests/self_contained_test.rs",
+    edition = "2024",
+    deps = [
+        ":python_eval",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "restrictions_test",
+    srcs = ["tests/restrictions_test.rs"],
+    crate_name = "restrictions_test",
+    crate_root = "tests/restrictions_test.rs",
+    edition = "2024",
+    deps = [
+        ":python_eval",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "restriction_timeout_test",
+    srcs = ["tests/restriction_timeout_test.rs"],
+    crate_name = "restriction_timeout_test",
+    crate_root = "tests/restriction_timeout_test.rs",
+    edition = "2024",
+    deps = [
+        ":python_eval",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "tool_test",
+    srcs = ["tests/tool_test.rs"],
+    crate_name = "tool_test",
+    crate_root = "tests/tool_test.rs",
+    edition = "2024",
+    deps = [
+        ":python_eval",
+        "//core/framework:framework",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "tool_self_contained_test",
+    srcs = ["tests/tool_self_contained_test.rs"],
+    crate_name = "tool_self_contained_test",
+    crate_root = "tests/tool_self_contained_test.rs",
+    edition = "2024",
+    deps = [
+        ":python_eval",
+        "//core/framework:framework",
+        "//third_party/serde_json:serde_json",
+    ],
+)

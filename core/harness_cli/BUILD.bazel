@@ -1,0 +1,201 @@
+load("@rules_rs//rs:rust_binary.bzl", "rust_binary")
+load("@rules_rs//rs:rust_library.bzl", "rust_library")
+load("@rules_rs//rs:rust_test.bzl", "rust_test")
+load("//rules:build_info.bzl", "build_info")
+
+package(default_visibility = ["//visibility:public"])
+
+build_info(
+    name = "build_info_rs",
+    out = "build_info.rs",
+    mode = "rust",
+)
+
+rust_library(
+    name = "harness_cli_core",
+    srcs = [
+        "src/cli.rs",
+        "src/config.rs",
+        "src/core_lib.rs",
+        "src/editor.rs",
+        "src/input.rs",
+        "src/keys.rs",
+        "src/render.rs",
+        "src/signal.rs",
+        "src/stats.rs",
+        "src/theme.rs",
+    ],
+    compile_data = [":build_info_rs"],
+    crate_name = "harness_cli_core",
+    crate_root = "src/core_lib.rs",
+    edition = "2024",
+    rustc_env = {
+        "BUILD_INFO_RS": "$(execpath :build_info_rs)",
+    },
+    deps = [
+        "//core/framework:framework_core",
+        "//core/tools/python_eval:config",
+        "//third_party/libc:libc",
+        "//third_party/serde:serde",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_library(
+    name = "harness_cli_session",
+    srcs = [
+        "src/session.rs",
+        "src/session_lib.rs",
+    ],
+    crate_name = "harness_cli_session",
+    crate_root = "src/session_lib.rs",
+    edition = "2024",
+    deps = [
+        ":harness_cli_core",
+        "//core/framework:framework",
+        "//core/tools/python_eval:python_eval",
+        "//third_party/libc:libc",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_library(
+    name = "harness_cli_lib",
+    srcs = ["src/lib.rs"],
+    crate_name = "harness_cli",
+    crate_root = "src/lib.rs",
+    edition = "2024",
+    deps = [
+        ":harness_cli_core",
+        ":harness_cli_session",
+    ],
+)
+
+rust_binary(
+    name = "harness_cli",
+    srcs = ["src/main.rs"],
+    crate_name = "harness_cli_bin",
+    edition = "2024",
+    deps = [":harness_cli_lib"],
+)
+
+rust_test(
+    name = "cli_test",
+    srcs = ["tests/cli_test.rs"],
+    crate_name = "cli_test",
+    crate_root = "tests/cli_test.rs",
+    edition = "2024",
+    deps = [":harness_cli_core"],
+)
+
+rust_test(
+    name = "config_test",
+    srcs = ["tests/config_test.rs"],
+    crate_name = "config_test",
+    crate_root = "tests/config_test.rs",
+    edition = "2024",
+    deps = [
+        ":harness_cli_core",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "theme_test",
+    srcs = ["tests/theme_test.rs"],
+    crate_name = "theme_test",
+    crate_root = "tests/theme_test.rs",
+    edition = "2024",
+    deps = [":harness_cli_core"],
+)
+
+rust_test(
+    name = "render_test",
+    srcs = ["tests/render_test.rs"],
+    crate_name = "render_test",
+    crate_root = "tests/render_test.rs",
+    edition = "2024",
+    deps = [
+        ":harness_cli_core",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "stats_test",
+    srcs = ["tests/stats_test.rs"],
+    crate_name = "stats_test",
+    crate_root = "tests/stats_test.rs",
+    edition = "2024",
+    deps = [
+        ":harness_cli_core",
+        "//core/framework:framework_core",
+    ],
+)
+
+rust_test(
+    name = "input_test",
+    srcs = ["tests/input_test.rs"],
+    crate_name = "input_test",
+    crate_root = "tests/input_test.rs",
+    edition = "2024",
+    deps = [
+        ":harness_cli_core",
+        "//core/framework:framework_core",
+        "//third_party/libc:libc",
+    ],
+)
+
+rust_test(
+    name = "editor_test",
+    srcs = ["tests/editor_test.rs"],
+    crate_name = "editor_test",
+    crate_root = "tests/editor_test.rs",
+    edition = "2024",
+    deps = [
+        ":harness_cli_core",
+        "//core/framework:framework_core",
+    ],
+)
+
+rust_test(
+    name = "vim_test",
+    srcs = ["tests/vim_test.rs"],
+    crate_name = "vim_test",
+    crate_root = "tests/vim_test.rs",
+    edition = "2024",
+    deps = [
+        ":harness_cli_core",
+        "//core/framework:framework_core",
+    ],
+)
+
+rust_test(
+    name = "session_test",
+    srcs = ["tests/session_test.rs"],
+    crate_name = "session_test",
+    crate_root = "tests/session_test.rs",
+    edition = "2024",
+    deps = [
+        ":harness_cli_lib",
+        "//core/framework:framework",
+        "//third_party/libc:libc",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "e2e_test",
+    srcs = ["tests/e2e_test.rs"],
+    crate_name = "e2e_test",
+    crate_root = "tests/e2e_test.rs",
+    data = [":harness_cli"],
+    env = {
+        "HARNESS_CLI_BIN": "$(rootpath :harness_cli)",
+    },
+    edition = "2024",
+    deps = [
+        ":harness_cli_core",
+        "//third_party/serde_json:serde_json",
+    ],
+)

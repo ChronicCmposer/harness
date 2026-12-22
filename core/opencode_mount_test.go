@@ -436,7 +436,7 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 		credentialMountLines++
 		cleaned := strings.TrimSpace(line)
 		cleaned = strings.TrimSpace(strings.TrimSuffix(cleaned, "\\"))
-		wantMount := "--mount type=bind,src=${CREDENTIALS_DIRECTORY}/opencode-password,dst=/run/opencode-password,options=ro"
+		wantMount := "--mount type=bind,src=${CREDENTIALS_DIRECTORY}/opencode-password,dst=/run/opencode-password,options=rbind:ro"
 		if cleaned != wantMount {
 			t.Fatalf("staged harness-opencode.service credential mount = %q, want %q:\n%s", cleaned, wantMount, stagedOpencodeText)
 		}

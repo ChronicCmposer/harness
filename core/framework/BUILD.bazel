@@ -39,14 +39,27 @@ compressed_asset(
 )
 
 rust_library(
+    name = "framework_core",
+    srcs = [
+        "src/cancel.rs",
+        "src/config.rs",
+        "src/core_lib.rs",
+        "src/error.rs",
+        "src/types.rs",
+        "src/wire.rs",
+    ],
+    crate_name = "framework_core",
+    crate_root = "src/core_lib.rs",
+    edition = "2024",
+    deps = ["//third_party/serde_json:serde_json"],
+)
+
+rust_library(
     name = "framework",
     srcs = [
         "src/agent.rs",
         "src/budget.rs",
-        "src/cancel.rs",
-        "src/config.rs",
         "src/context.rs",
-        "src/error.rs",
         "src/history.rs",
         "src/lib.rs",
         "src/observer.rs",
@@ -65,8 +78,6 @@ rust_library(
         "src/tokenizer/mod.rs",
         "src/tools.rs",
         "src/transport.rs",
-        "src/types.rs",
-        "src/wire.rs",
     ],
     compile_data = [
         ":deepseek_chat_template_deflate",
@@ -85,6 +96,7 @@ rust_library(
     },
     deps = [
         ":curl_native",
+        ":framework_core",
         "//third_party/flate2:flate2",
         "//third_party/regex:regex",
         "//third_party/serde_json:serde_json",

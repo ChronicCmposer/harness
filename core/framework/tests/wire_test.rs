@@ -64,6 +64,27 @@ fn request_headers_include_managed_session_and_extra_headers() {
 }
 
 #[test]
+fn request_headers_omit_authorization_for_empty_token() {
+    let mut endpoint = EndpointConfig::new("https://example.test/v1", "");
+    endpoint
+        .extra_headers
+        .push(("X-Trace".to_owned(), "trace-1".to_owned()));
+
+    let headers = build_headers(&endpoint, Some((SESSION_HEADER, "session-123")))
+        .expect("headers without token");
+    assert_eq!(header_value(&headers, "authorization"), None);
+    assert_eq!(
+        headers,
+        vec![
+            ("Content-Type".to_owned(), "application/json".to_owned()),
+            ("User-Agent".to_owned(), USER_AGENT.to_owned()),
+            (SESSION_HEADER.to_owned(), "session-123".to_owned()),
+            ("X-Trace".to_owned(), "trace-1".to_owned()),
+        ]
+    );
+}
+
+#[test]
 fn request_headers_reject_conflicts_and_invalid_values_without_secrets() {
     let mut endpoint = EndpointConfig::new("https://example.test/v1", "secret-token");
     endpoint

@@ -1,41 +1,108 @@
-// Command build_info_writer converts Bazel's stable-status.txt into the
-// deployment provenance manifest (BUILD-INFO.txt).
 package main
 
 import (
 	"bufio"
 	"fmt"
+	"io"
 	"os"
+	"regexp"
+	"strconv"
 	"strings"
 )
 
-func main() {
-	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, "build_info_writer:", err)
-		os.Exit(1)
-	}
+const (
+	placeholderVersion = "0.0.0"
+	placeholderCommit  = "0000000000000000000000000000000000000000"
+)
+
+var releaseTagPattern = regexp.MustCompile(`^v([0-9]+)\.([0-9]+)\.([0-9]+)$`)
+
+type options struct {
+	statusPath string
+	mode       string
+	outputPath string
 }
 
-func run() error {
-	if len(os.Args) != 3 {
-		return fmt.Errorf("usage: build_info_writer <stable-status.txt> <output>")
-	}
-	statusPath := os.Args[1]
-	outputPath := os.Args[2]
+func main() {
+	os.Exit(run(os.Args[1:], os.Stderr))
+}
 
-	statuses, err := parseStatusFile(statusPath)
+func run(args []string, stderr io.Writer) int {
+	if err := execute(args); err != nil {
+		fmt.Fprintln(stderr, "build_info_writer:", err)
+		return 1
+	}
+	return 0
+}
+
+func execute(args []string) error {
+	opts, err := parseArgs(args)
 	if err != nil {
 		return err
 	}
 
-	tag := nonEmptyOr(statuses["STABLE_GIT_TAG"], "unknown")
-	commit := nonEmptyOr(statuses["STABLE_GIT_COMMIT"], "unknown")
+	statuses, err := parseStatusFile(opts.statusPath)
+	if err != nil {
+		return err
+	}
 
-	manifest := fmt.Sprintf("GIT_TAG=%s\nGIT_COMMIT=%s\n", tag, commit)
-	if err := os.WriteFile(outputPath, []byte(manifest), 0o644); err != nil {
-		return fmt.Errorf("write %s: %w", outputPath, err)
+	var output string
+	switch opts.mode {
+	case "manifest":
+		output = renderManifest(statuses)
+	case "rust":
+		output = renderRust(statuses)
+	}
+	if err := os.WriteFile(opts.outputPath, []byte(output), 0o644); err != nil {
+		return fmt.Errorf("write %s: %w", opts.outputPath, err)
 	}
 	return nil
+}
+
+func parseArgs(args []string) (options, error) {
+	switch len(args) {
+	case 2:
+		return options{
+			statusPath: args[0],
+			mode:       "manifest",
+			outputPath: args[1],
+		}, nil
+	case 3:
+		if args[1] != "manifest" && args[1] != "rust" {
+			return options{}, fmt.Errorf(
+				"unknown mode %q (expected manifest or rust): usage: build_info_writer <stable-status.txt> <output> or build_info_writer <stable-status.txt> <mode> <output>",
+				args[1],
+			)
+		}
+		return options{
+			statusPath: args[0],
+			mode:       args[1],
+			outputPath: args[2],
+		}, nil
+	default:
+		return options{}, fmt.Errorf(
+			"expected 2 or 3 arguments: usage: build_info_writer <stable-status.txt> <output> or build_info_writer <stable-status.txt> <mode> <output>",
+		)
+	}
+}
+
+func renderManifest(statuses map[string]string) string {
+	tag := nonEmptyOr(statuses["STABLE_GIT_TAG"], "unknown")
+	commit := nonEmptyOr(statuses["STABLE_GIT_COMMIT"], "unknown")
+	return fmt.Sprintf("GIT_TAG=%s\nGIT_COMMIT=%s\n", tag, commit)
+}
+
+func renderRust(statuses map[string]string) string {
+	version := placeholderVersion
+	if match := releaseTagPattern.FindStringSubmatch(statuses["STABLE_GIT_TAG"]); match != nil {
+		version = match[1] + "." + match[2] + "." + match[3]
+	}
+	commit := nonEmptyOr(statuses["STABLE_GIT_COMMIT"], placeholderCommit)
+	return fmt.Sprintf(
+		"pub const VERSION: &str = %s;\npub const COMMIT: &str = %s;\n",
+		strconv.Quote(version),
+		strconv.Quote(commit),
+	)
 }
 
 func parseStatusFile(path string) (map[string]string, error) {

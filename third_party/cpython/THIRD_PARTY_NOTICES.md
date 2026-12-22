@@ -31,6 +31,13 @@ and statically embeds third-party code:
 - libmpdec
 - libffi
 
+The exposed `//third_party/cpython:libpython` link closure also consumes the
+archive's pinned build-tree static archives and objects for bzip2, lzma, zstd,
+sqlite3, ncursesw/panelw, libedit, Berkeley DB, libuuid, Tcl/Tk, and
+X11/Xau/xcb. These are part of the same upstream python-build-standalone
+release and are extracted from the same pinned archive; their upstream license
+terms apply and are not restated here.
+
 In addition, Tcl/Tk support files are present under `lib/` in the fetched tree
 (`tcl9/`, `tcl9.0/`, `tk9.0/`, `itcl4.3.8/`, and `thread3.0.6/`), but they are
 not packaged in the image.
