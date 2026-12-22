@@ -53,6 +53,10 @@
           "BUN_BE_BUN": "1",
           "BRAVE_API_KEY": "{env:BRAVE_API_KEY}"
         }
+      },
+      "browse": {
+        "type": "remote",
+        "url": "http://opencode.browse.relay:19988/"
       }
     }
   },
