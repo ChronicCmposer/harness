@@ -360,6 +360,25 @@ fn restriction_policy() {
 
     let open_error = expect_error(&eval, "open('plain.txt')\n");
     assert_eq!(open_error["exception"]["type"], "NameError");
+    let open_message = open_error["exception"]["message"]
+        .as_str()
+        .expect("open error message");
+    for needle in [
+        "os.open",
+        "os.read",
+        "os.write",
+        "pathlib.Path.read_text",
+        "pathlib.Path.write_text",
+    ] {
+        assert!(
+            open_message.contains(needle),
+            "open error message must mention {needle}: {open_message}"
+        );
+    }
+    let open_traceback = open_error["exception"]["traceback"]
+        .as_str()
+        .expect("open error traceback");
+    assert!(open_traceback.contains("os.open"), "{open_traceback}");
     let eval_error = expect_error(&eval, "eval('1')\n");
     assert_eq!(eval_error["exception"]["type"], "NameError");
     let compile_error = expect_error(&eval, "compile('1', '<x>', 'eval')\n");

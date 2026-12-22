@@ -1,3 +1,5 @@
+use std::fs;
+use std::path::Path;
 use std::time::Duration;
 
 use framework::TOOL_OUTPUT_ELISION_MARKER;
@@ -163,4 +165,43 @@ fn basic_semantics() {
     assert!(result.contains(TOOL_OUTPUT_ELISION_MARKER));
     assert!(result.len() <= 64);
     assert!(result.contains('é'));
+}
+
+fn spilled_path(text: &str) -> &str {
+    let marker = "full output saved to ";
+    let start = text.find(marker).expect("truncation notice with temp path") + marker.len();
+    let end = start + text[start..].find(']').expect("closing bracket of temp path");
+    &text[start..end]
+}
+
+#[test]
+fn output_spilling_to_temp_file() {
+    let eval = PythonEval::new(PythonEvalConfig::default()).expect("initialize python_eval");
+    let full_stdout = "a".repeat(300);
+    let stdout_result = eval.execute(
+        SUPPORTED_VERSION,
+        &format!("print('{full_stdout}', end='')\n"),
+    );
+    assert!(!stdout_result.is_error, "{}", stdout_result.content);
+    let value = parse_result(&stdout_result.content);
+    assert_eq!(value["truncated"]["stdout"], true);
+    let stdout = value["stdout"].as_str().expect("stdout string");
+    assert!(stdout.starts_with(&"a".repeat(256)), "{stdout}");
+    assert!(stdout.contains("output truncated"), "{stdout}");
+    let path = spilled_path(stdout);
+    assert!(Path::new(path).is_absolute(), "path is not absolute: {path}");
+    assert_eq!(fs::read_to_string(path).expect("read spilled stdout"), full_stdout);
+    let _ = fs::remove_file(path);
+
+    let full_result = format!("'{}'", "b".repeat(300));
+    let result_output = eval.execute(SUPPORTED_VERSION, &format!("{full_result}\n"));
+    assert!(!result_output.is_error, "{}", result_output.content);
+    let value = parse_result(&result_output.content);
+    assert_eq!(value["result"], full_result.as_str());
+    assert!(
+        !value["result"]
+            .as_str()
+            .expect("result string")
+            .contains("output truncated")
+    );
 }

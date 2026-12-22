@@ -3,7 +3,11 @@ mod tool;
 mod worker;
 
 use std::fmt;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::fs::OpenOptions;
+use std::io::Write;
+use std::os::unix::fs::OpenOptionsExt;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use framework::{CancellationToken, ToolResult, cap_tool_output};
 use serde_json::{Value, json};
@@ -13,6 +17,9 @@ pub use python_eval_config::{
 };
 pub use tool::PythonEvalTool;
 use worker::{ExecutionOutcome, Worker};
+
+const OUTPUT_SPILL_THRESHOLD_BYTES: usize = 256;
+static OUTPUT_FILE_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PythonEvalError {
@@ -131,15 +138,14 @@ impl ExecutionOutcome {
 
     fn into_tool_result(self, config: &PythonEvalConfig) -> ToolResult {
         let cap = config.output_cap_bytes;
-        let stdout = cap_tool_output(&self.stdout, cap);
-        let stdout_truncated = stdout != self.stdout;
+        let (stdout, stdout_truncated) = prepare_stdout_output(&self.stdout, cap);
         let stderr = cap_tool_output(&self.stderr, cap);
         let stderr_truncated = stderr != self.stderr;
-        let result_truncated = cap_tool_output(&self.result, cap);
+        let result_text = cap_tool_output(&self.result, cap);
         let has_exception = !self.exception_type.is_empty();
         let ok = !has_exception && !self.timed_out && !self.cancelled;
         let result_value = if self.has_result {
-            Value::String(result_truncated)
+            Value::String(result_text)
         } else {
             Value::Null
         };
@@ -171,5 +177,79 @@ impl ExecutionOutcome {
         } else {
             ToolResult::error(content)
         }
+    }
+}
+
+fn prepare_stdout_output(raw: &str, cap: usize) -> (String, bool) {
+    if raw.len() > OUTPUT_SPILL_THRESHOLD_BYTES {
+        return match spill_stdout(raw) {
+            Ok(path) => {
+                let preview = preview_prefix(raw);
+                let output = format!(
+                    "{preview}\n[output truncated: showing first {OUTPUT_SPILL_THRESHOLD_BYTES} bytes; full output saved to {}]\n",
+                    path.display()
+                );
+                (output, true)
+            }
+            Err(error) => {
+                let preview = cap_tool_output(raw, cap);
+                (
+                    format!(
+                        "{preview}\n[output truncated; failed to save full output to a temp file: {error}]\n"
+                    ),
+                    true,
+                )
+            }
+        };
+    }
+    let capped = cap_tool_output(raw, cap);
+    let truncated = capped != raw;
+    (capped, truncated)
+}
+
+fn preview_prefix(raw: &str) -> &str {
+    let mut end = raw.len().min(OUTPUT_SPILL_THRESHOLD_BYTES);
+    while end > 0 && !raw.is_char_boundary(end) {
+        end -= 1;
+    }
+    &raw[..end]
+}
+
+fn spill_stdout(content: &str) -> Result<PathBuf, String> {
+    let directory = absolute_temp_dir()?;
+    for _ in 0..1024 {
+        let counter = OUTPUT_FILE_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let path = directory.join(format!(
+            "python_eval_{}_stdout_{counter}.txt",
+            std::process::id()
+        ));
+        match OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&path)
+        {
+            Ok(mut file) => {
+                file.write_all(content.as_bytes())
+                    .map_err(|error| format!("write {}: {error}", path.display()))?;
+                return Ok(path);
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => {
+                return Err(format!("create {}: {error}", path.display()));
+            }
+        }
+    }
+    Err("exhausted temp output file names".to_owned())
+}
+
+fn absolute_temp_dir() -> Result<PathBuf, String> {
+    let directory = std::env::temp_dir();
+    if directory.is_absolute() {
+        Ok(directory)
+    } else {
+        std::env::current_dir()
+            .map(|current| current.join(&directory))
+            .map_err(|error| format!("resolve temp directory: {error}"))
     }
 }

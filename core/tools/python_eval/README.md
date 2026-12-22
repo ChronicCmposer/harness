@@ -103,7 +103,11 @@ Successful and execution-failure results are a JSON string in
   frames, leaving user frames under `<python_eval>`.
 - `truncated` reports whether each stream exceeded the configured byte cap.
   Caps apply UTF-8-safe head+tail elision consistent with
-  `core/framework/src/history.rs`; `result` uses the same cap.
+  `core/framework/src/history.rs`; `result` uses the same cap. When `stdout` is
+  longer than 256 bytes, the full stdout is written to a mode-0600 temp file
+  with an absolute path, the `stdout` field is replaced by the first 256 bytes
+  followed by a truncation notice naming that path, and `truncated.stdout` is
+  `true`.
 - `timed_out` is `true` when the execution timeout fired.
 - `cancelled` is `true` when execution observed a cancellation request.
 - `ToolResult.is_error` is `true` on compile errors, runtime exceptions,
@@ -200,7 +204,9 @@ the facades. `xml` is allowed only as `xml.etree.ElementTree`.
 
 Removed from the per-call builtins: `open`, `exec`, `eval`, `compile`, `input`,
 `breakpoint`, `help`, `exit`, `quit`. Core computation and introspection
-builtins remain.
+builtins remain. Calling the missing `open` raises `NameError` with a message
+pointing to `os.open` with `os.read`/`os.write` and to
+`pathlib.Path.read_text`/`pathlib.Path.write_text` as alternatives.
 
 Operation-specific rules enforced by the audit hook and facades:
 
