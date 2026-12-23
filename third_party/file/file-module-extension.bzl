@@ -127,7 +127,7 @@ cc_binary(
         "src",
     ],
     copts = _MAGIC_COPTS,
-    linkopts = ["-static", "-lm"],
+    linkopts = ["-static", "-lm", "-Wl,-s"],
     linkstatic = True,
     deps = [":libmagic"],
 )

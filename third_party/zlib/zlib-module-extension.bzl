@@ -131,7 +131,7 @@ cc_binary(
     includes = ["."],
     linkstatic = True,
     linkshared = True,
-    linkopts = ["-Wl,-soname,libz.so.1"],
+    linkopts = ["-Wl,-soname,libz.so.1", "-Wl,-s"],
 )
 """
 

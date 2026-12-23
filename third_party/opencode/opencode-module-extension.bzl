@@ -13,7 +13,7 @@ def _require(pin, field):
 def _parse_pin(ctx):
     pin = json.decode(ctx.read(ctx.attr.pin))
 
-    for field in ["name", "version", "upstream", "sha256", "asset", "binary_sha256"]:
+    for field in ["name", "version", "upstream", "sha256", "asset", "binary_sha256", "stripped_binary_sha256"]:
         _require(pin, field)
 
     if not pin["upstream"].startswith("https://"):
@@ -30,6 +30,12 @@ def _parse_pin(ctx):
         fail("third_party/opencode/pin.json: binary_sha256 %r is not 64 hex digits" % binary_sha256)
     if not _is_lower_hex(binary_sha256):
         fail("third_party/opencode/pin.json: binary_sha256 %r is not lowercase hex" % binary_sha256)
+
+    stripped_binary_sha256 = pin["stripped_binary_sha256"]
+    if len(stripped_binary_sha256) != 64:
+        fail("third_party/opencode/pin.json: stripped_binary_sha256 %r is not 64 hex digits" % stripped_binary_sha256)
+    if not _is_lower_hex(stripped_binary_sha256):
+        fail("third_party/opencode/pin.json: stripped_binary_sha256 %r is not lowercase hex" % stripped_binary_sha256)
 
     return pin
 
@@ -96,6 +102,42 @@ def _sha256_of(ctx, path):
         return digest
     fail("third_party/opencode: unable to compute sha256 of %r" % path)
 
+def _strip_tool_path(ctx):
+    tool_path = ctx.path(ctx.attr.strip_tool)
+    if tool_path.exists:
+        return tool_path
+    package = ctx.attr.strip_tool.package
+    target = ctx.attr.strip_tool.name
+    wrapper = ctx.read(Label("//%s:BUILD.bazel" % package))
+    name_marker = 'name = "%s"' % target
+    name_at = wrapper.find(name_marker)
+    if name_at < 0:
+        fail(
+            "third_party/opencode: strip_tool %r is not a file and has no alias declaration" %
+            ctx.attr.strip_tool,
+        )
+    actual_marker = 'actual = "'
+    actual_at = wrapper.find(actual_marker, name_at)
+    if actual_at < 0:
+        fail(
+            "third_party/opencode: strip_tool alias %r has no actual target" %
+            ctx.attr.strip_tool,
+        )
+    actual_start = actual_at + len(actual_marker)
+    actual_end = wrapper.find('"', actual_start)
+    if actual_end < 0:
+        fail(
+            "third_party/opencode: strip_tool alias %r has a malformed actual target" %
+            ctx.attr.strip_tool,
+        )
+    resolved = ctx.path(Label(wrapper[actual_start:actual_end]))
+    if not resolved.exists:
+        fail(
+            "third_party/opencode: resolved strip_tool %r does not exist" %
+            wrapper[actual_start:actual_end],
+        )
+    return resolved
+
 def _opencode_archive_impl(ctx):
     pin = _parse_pin(ctx)
     binary = _validate_binary(pin)
@@ -116,6 +158,29 @@ def _opencode_archive_impl(ctx):
             ),
         )
 
+    strip_result = ctx.execute([
+        str(_strip_tool_path(ctx)),
+        "--strip-all",
+        str(ctx.path(binary)),
+    ])
+    if strip_result.return_code != 0:
+        fail(
+            "third_party/opencode: llvm-strip failed for %r: %s" % (
+                binary,
+                strip_result.stderr,
+            ),
+        )
+
+    stripped_sha256 = _sha256_of(ctx, binary)
+    if stripped_sha256 != pin["stripped_binary_sha256"]:
+        fail(
+            "third_party/opencode: stripped_binary_sha256 mismatch for %r: expected %s, got %s" % (
+                binary,
+                pin["stripped_binary_sha256"],
+                stripped_sha256,
+            ),
+        )
+
     ctx.file("BUILD.bazel", _render_build_file(binary))
 
 _opencode_archive = repository_rule(
@@ -125,8 +190,12 @@ _opencode_archive = repository_rule(
             default = _PIN,
             allow_single_file = True,
         ),
+        "strip_tool": attr.label(
+            default = Label("//third_party/llvm-strip:strip"),
+            allow_single_file = True,
+        ),
     },
-    doc = "Fetches the archive pinned in pin.json and generates BUILD.bazel.",
+    doc = "Fetches the archive pinned in pin.json, verifies and strips the binary, and generates BUILD.bazel.",
 )
 
 def _opencode_impl(module_ctx):

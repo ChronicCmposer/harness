@@ -188,7 +188,9 @@ controlled by `--log-level`/`DEPLOY_LOG_LEVEL`.
 `//core:opencode_image` is a scratch OCI image (linux/arm64) with no `USER`
 directive, so it runs as **root (uid 0, gid 0)**, tagged
 `harness/opencode:latest`. `/bin/opencode` (official prebuilt OpenCode v2.6.6
-from the pinned `third_party/opencode/pin.json` release archive) and its glibc
+from the pinned `third_party/opencode/pin.json` release archive, stripped with
+the pinned LLVM `llvm-strip --strip-all` and verified against the pinned
+stripped sha256) and its glibc
 userland under `/lib` and `/usr/lib` are root-owned and mode `0555`/`0644`. The
 earlier hermetic source build is preserved under
 `third_party/opencode/source_build/` with manual targets and is not part of the
@@ -375,7 +377,8 @@ included in the same operator guidance block as the other units.
 `//core:playwright_image` is a separate scratch OCI image (linux/arm64),
 tagged `harness/playwright:latest` and archived as
 `playwright-container.tar`. It contains the official prebuilt OpenCode v2.6.6
-binary in Bun mode as `/bin/bun`, Playwright 1.65.1 at `/opt/playwright/node_modules/playwright`
+binary (stripped with the pinned LLVM `llvm-strip --strip-all`) in Bun mode as
+`/bin/bun`, Playwright 1.65.1 at `/opt/playwright/node_modules/playwright`
 and `playwright-core`, and Chrome for Testing `chromium-headless-shell`
 revision 1255 (`159.0.8154.6`) at
 `/opt/playwright/browsers/chromium_headless_shell-1255` with

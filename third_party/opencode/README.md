@@ -3,8 +3,10 @@
 This package pins and downloads the official prebuilt `opencode v2.6.6`
 linux-arm64 binary from the upstream GitHub release pinned in `pin.json`. It
 does not build OpenCode from source or vendor the archive bytes; Bazel fetches
-the release archive at build time from the pinned URL and verifies both the
-archive and the extracted binary against `pin.json`.
+the release archive at build time from the pinned URL, verifies the archive and
+the extracted binary against `pin.json`, strips the extracted binary with the
+pinned `//third_party/llvm-strip:strip` tool, and verifies the stripped binary
+against `pin.json`.
 
 ## Supported entrypoint
 
@@ -31,13 +33,19 @@ at analysis time when built explicitly.
   `503b9673ef2d38ff0ac9253388b9eb51a239d7d11af2fc8388d9872e0a67bba2`;
 - extracted binary `opencode` with binary sha256
   `d5eb9afd279ce040003a899e31dbd872a8cd8c48af4310d259f771623f461712`;
+- stripped binary sha256
+  `a7bafd849c418b47adb4ca8dbeaade92aff6bac2de38c6343dbb45ddf1762e37`
+  (produced by the pinned `//third_party/llvm-strip:strip --strip-all`);
 - empty `strip_prefix` (the archive stores `opencode` at its root).
 
 `opencode-module-extension.bzl` exposes the `opencode` module extension used in
 `MODULE.bazel`. It downloads and extracts the verified release archive,
-verifies the extracted binary sha256 against `pin.json`, and generates the
-external `@opencode` repository's `BUILD.bazel` with a `native_binary` named
-`opencode_bin` whose `src` and `out` are the pin-derived `opencode` binary.
+verifies the extracted binary sha256 against `pin.json`, runs the pinned
+`//third_party/llvm-strip:strip` tool with `--strip-all` on the extracted
+binary, verifies the resulting stripped binary sha256 against `pin.json`, and
+generates the external `@opencode` repository's `BUILD.bazel` with a
+`native_binary` named `opencode_bin` whose `src` and `out` are the pin-derived
+stripped `opencode` binary.
 
 Only linux/aarch64 is currently pinned; add a platform-specific pin before
 consuming opencode on another host.
@@ -87,9 +95,11 @@ operator contract.
 ## Bumping the pin
 
 Edit `pin.json` and update `version`, `upstream`, `sha256`, `asset`, `binary`,
-`binary_sha256`, and `strip_prefix` together. `sha256` pins the release tarball;
-`binary_sha256` pins the extracted binary named by `binary`. There is no
-overlay file: the module extension constructs the external `BUILD.bazel` in
+`binary_sha256`, `stripped_binary_sha256`, and `strip_prefix` together.
+`sha256` pins the release tarball; `binary_sha256` pins the extracted binary
+named by `binary`; `stripped_binary_sha256` pins the binary after the repository
+rule runs the pinned `//third_party/llvm-strip:strip --strip-all` on it. There
+is no overlay file: the module extension constructs the external `BUILD.bazel` in
 code from `pin.json`. Update this README, `NOTICE`, and the OpenCode pin fixture
 in `third_party/verifier_test.go` alongside the pin.
 

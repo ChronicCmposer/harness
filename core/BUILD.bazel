@@ -37,7 +37,7 @@ cc_binary(
         "opencode_password.h",
     ],
     linkstatic = True,
-    linkopts = ["-static"],
+    linkopts = ["-static", "-Wl,-s"],
 )
 
 cc_test(
@@ -65,7 +65,7 @@ cc_binary(
     name = "opencode_shell",
     srcs = ["opencode_shell.c"],
     linkstatic = True,
-    linkopts = ["-static"],
+    linkopts = ["-static", "-Wl,-s"],
 )
 
 cc_binary(
@@ -92,7 +92,7 @@ cc_binary(
     name = "bun_wrapper",
     srcs = ["bun_wrapper.c"],
     linkstatic = True,
-    linkopts = ["-static"],
+    linkopts = ["-static", "-Wl,-s"],
 )
 
 pkg_files(
@@ -215,6 +215,30 @@ go_test(
     name = "opencode_deployment_auth_test",
     srcs = [
         "opencode_deployment_auth_test.go",
+        "opencode_image_test_helpers.go",
+    ],
+    pure = "on",
+    args = [
+        "$(rootpath :opencode_rootfs)",
+        "$(rootpath //third_party/cpython:cpython_runtime_tar)",
+        "$(rootpath //third_party/licenses:licenses_tar)",
+    ],
+    data = [
+        ":opencode_rootfs",
+        "//third_party/cpython:cpython_runtime_tar",
+        "//third_party/licenses:licenses_tar",
+    ],
+    size = "medium",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
+)
+
+go_test(
+    name = "opencode_image_strip_test",
+    srcs = [
+        "opencode_image_strip_test.go",
         "opencode_image_test_helpers.go",
     ],
     pure = "on",

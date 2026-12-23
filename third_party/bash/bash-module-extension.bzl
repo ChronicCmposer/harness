@@ -387,7 +387,7 @@ cc_binary(
     ],
     includes = [".", "include", "lib", "lib/termcap"],
     copts = ["-DHAVE_CONFIG_H", "-DSHELL", "-include", "buildflags.h", "-O2"],
-    linkopts = ["-static"],
+    linkopts = ["-static", "-Wl,-s"],
     linkstatic = True,
     deps = [
         ":bash_headers",

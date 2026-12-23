@@ -774,7 +774,7 @@ cc_binary(
         "-std=gnu99",
         "-funsigned-char",
     ],
-    linkopts = ["-static"],
+    linkopts = ["-static", "-Wl,-s"],
     linkstatic = True,
     deps = [":busybox_headers"],
 )

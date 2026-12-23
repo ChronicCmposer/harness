@@ -7,5 +7,6 @@
   "asset": "opencode-linux-arm64.tar.gz",
   "binary": "opencode",
   "binary_sha256": "d5eb9afd279ce040003a899e31dbd872a8cd8c48af4310d259f771623f461712",
+  "stripped_binary_sha256": "a7bafd849c418b47adb4ca8dbeaade92aff6bac2de38c6343dbb45ddf1762e37",
   "strip_prefix": ""
 }

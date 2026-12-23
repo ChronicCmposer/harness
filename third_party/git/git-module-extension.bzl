@@ -255,7 +255,7 @@ cc_binary(
         "git.c",
     ] + glob(["builtin/*.c"]),
     copts = _COMMON_COPTS,
-    linkopts = ["-static"],
+    linkopts = ["-static", "-Wl,-s"],
     deps = [":git_lib"],
 )
 
@@ -271,7 +271,7 @@ cc_binary(
         "remote-curl.c",
     ],
     copts = _COMMON_COPTS,
-    linkopts = ["-static"],
+    linkopts = ["-static", "-Wl,-s"],
     deps = [
         ":git_lib",
         "@curl//:curl",
