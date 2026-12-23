@@ -35,8 +35,15 @@ The crate exports:
 exact string `3.15.2`, `code` is a string, and no unknown properties are
 present (matching the schema's `additionalProperties: false`). Validation
 failures are plain `ToolResult::error("python_eval: ...")` text with
-`is_error = true` and no JSON envelope; version errors name the supported
-version `3.15.2`. `PythonEvalTool::execute_cancellable` applies the same
+`is_error = true` and no JSON envelope; a missing `version` reports
+`python_eval: missing required argument 'version'. Arguments must include both
+'version' and 'code', for example {"version":"3.15.2","code":"<python source>"}.`,
+a present but non-string `version` reports
+`python_eval: 'version' must be the string "3.15.2". Include both required
+arguments, for example {"version":"3.15.2","code":"<python source>"}.`, and a
+string `version` other than `3.15.2` reports
+`python_eval: unsupported Python version '<value>'; supported version is
+3.15.2`. `PythonEvalTool::execute_cancellable` applies the same
 validation and observes the framework `CancellationToken` before and during
 execution.
 
@@ -52,7 +59,7 @@ execution.
     "version": {
       "type": "string",
       "enum": ["3.15.2"],
-      "description": "Python interpreter version to use; 3.15.2 is the only supported version."
+      "description": "Python interpreter version to use; 3.15.2 is the only supported version. This argument is required alongside code."
     },
     "code": {
       "type": "string",

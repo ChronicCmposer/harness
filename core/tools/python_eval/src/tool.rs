@@ -57,13 +57,20 @@ impl PythonEvalTool {
                 &format!("unexpected argument '{key}'"),
             ));
         }
-        let Some(version) = object.get("version").and_then(Value::as_str) else {
-            return Err(malformed_arguments(
-                self.name(),
-                &format!(
-                    "version must be a string; supported Python version is {SUPPORTED_VERSION}"
-                ),
-            ));
+        let version = match object.get("version") {
+            None => {
+                return Err(malformed_arguments(
+                    self.name(),
+                    "missing required argument 'version'. Arguments must include both 'version' and 'code', for example {\"version\":\"3.15.2\",\"code\":\"<python source>\"}.",
+                ));
+            }
+            Some(Value::String(value)) => value.as_str(),
+            Some(_) => {
+                return Err(malformed_arguments(
+                    self.name(),
+                    "'version' must be the string \"3.15.2\". Include both required arguments, for example {\"version\":\"3.15.2\",\"code\":\"<python source>\"}.",
+                ));
+            }
         };
         let Some(code) = object.get("code").and_then(Value::as_str) else {
             return Err(malformed_arguments(self.name(), "code must be a string"));
@@ -88,7 +95,7 @@ impl Tool for PythonEvalTool {
                 "version": {
                     "type": "string",
                     "enum": [SUPPORTED_VERSION],
-                    "description": "Python interpreter version to use; 3.15.2 is the only supported version."
+                    "description": "Python interpreter version to use; 3.15.2 is the only supported version. This argument is required alongside code."
                 },
                 "code": {
                     "type": "string",

@@ -182,14 +182,22 @@ fn check_argument_validation() {
     let missing_version = tool.execute(&json!({"code": "1 + 1"}));
     assert!(missing_version.is_error);
     assert!(!missing_version.content.starts_with('{'));
-    assert!(missing_version.content.contains("version must be a string"));
-    assert!(missing_version.content.contains("3.15.2"));
+    assert_eq!(
+        missing_version.content,
+        "python_eval: missing required argument 'version'. Arguments must include both 'version' and 'code', for example {\"version\":\"3.15.2\",\"code\":\"<python source>\"}."
+    );
+    assert!(missing_version.content.contains("version"));
+    assert!(missing_version.content.contains("code"));
 
     let numeric_version = tool.execute(&json!({"version": 3, "code": "1 + 1"}));
     assert!(numeric_version.is_error);
     assert!(!numeric_version.content.starts_with('{'));
-    assert!(numeric_version.content.contains("version must be a string"));
-    assert!(numeric_version.content.contains("3.15.2"));
+    assert_eq!(
+        numeric_version.content,
+        "python_eval: 'version' must be the string \"3.15.2\". Include both required arguments, for example {\"version\":\"3.15.2\",\"code\":\"<python source>\"}."
+    );
+    assert!(numeric_version.content.contains("version"));
+    assert!(numeric_version.content.contains("code"));
 
     let mismatch = tool.execute(&json!({"version": "3.14.0", "code": "1 + 1"}));
     assert!(mismatch.is_error);
