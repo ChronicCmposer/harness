@@ -30,8 +30,9 @@
 //     repaired by re-running the entrypoint.
 //  9. Version: /bin/opencode --version reports opencode v2.6.6.
 //  10. Direnv: /bin/direnv version reports 2.37.1.
-//  11. CPython: /usr/bin/python3.15 reports Python 3.15.
-//  12. glibc support: libz.so.1 has SONAME libz.so.1 and the en_US.UTF-8
+//  11. Browse: /bin/browse --version reports 0.5.1.
+//  12. CPython: /usr/bin/python3.15 reports Python 3.15.
+//  13. glibc support: libz.so.1 has SONAME libz.so.1 and the en_US.UTF-8
 //      locale archive exists at /usr/lib/locale/locale-archive.
 //
 // bwrap needs user namespaces and mount privileges, which the Bazel sandbox
@@ -145,6 +146,14 @@ func TestOpencodeImage(t *testing.T) {
 	}
 	if perm := direnvInfo.Mode().Perm(); perm != 0o555 {
 		t.Fatalf("bin/direnv has mode %04o, want 0555", perm)
+	}
+
+	browseInfo, err := os.Stat(filepath.Join(root, "bin/browse"))
+	if err != nil {
+		t.Fatalf("bin/browse is missing from the composed image: %v", err)
+	}
+	if perm := browseInfo.Mode().Perm(); perm != 0o555 {
+		t.Fatalf("bin/browse has mode %04o, want 0555", perm)
 	}
 
 	libzPath := filepath.Join(root, "lib/aarch64-linux-gnu/libz.so.1")
@@ -271,6 +280,11 @@ func TestOpencodeImage(t *testing.T) {
 	direnvOut, direnvErr := runBwrap(t, root, "/bin/direnv", "version")
 	if got := strings.TrimSpace(direnvOut); got != "2.37.1" {
 		t.Fatalf("/bin/direnv version = %q, want 2.37.1 (err=%v)", got, direnvErr)
+	}
+
+	browseOut, browseErr := runBwrap(t, root, "/bin/browse", "--version")
+	if got := strings.TrimSpace(browseOut); got != "0.5.1" {
+		t.Fatalf("/bin/browse --version = %q, want 0.5.1 (err=%v)", got, browseErr)
 	}
 
 	pythonOut, pythonErr := runBwrap(t, root, "/usr/bin/python3.15", "--version")

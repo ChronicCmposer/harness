@@ -70,8 +70,8 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 		}
 		testArgs = append(testArgs, arg)
 	}
-	if len(testArgs) != 22 {
-		t.Fatalf("expected 22 test inputs (3 image layers, deploy, plugin index, 5 plugin archives, 2 legacy config files, skills tar, V2 config, agent, MCP bundle, 3 systemd units, NativeLink binary, NativeLink config, NativeLink worker entrypoint), got %d: %v", len(testArgs), testArgs)
+	if len(testArgs) != 23 {
+		t.Fatalf("expected 23 test inputs (3 image layers, deploy, plugin index, 5 plugin archives, 2 legacy config files, skills tar, V2 config, agent, MCP bundle, 3 systemd units, NativeLink binary, NativeLink config, NativeLink worker entrypoint, Browse config), got %d: %v", len(testArgs), testArgs)
 	}
 
 	layers := make([]string, 3)
@@ -99,6 +99,7 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	nativelinkBin := resolveTestPath(t, testArgs[19])
 	nativelinkConfig := resolveTestPath(t, testArgs[20])
 	nativelinkWorkerEntrypoint := resolveTestPath(t, testArgs[21])
+	browseConfig := resolveTestPath(t, testArgs[22])
 
 	if _, err := exec.LookPath("bwrap"); err != nil {
 		t.Fatalf("opencode_mount_test: required tool `bwrap` (bubblewrap) is not installed: %v", err)
@@ -130,6 +131,7 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	copyTestFile(t, direnvToml, filepath.Join(deploymentRoot, "config", "direnv", "direnv.toml"))
 	copyTestFile(t, magicContextJsonc, filepath.Join(deploymentRoot, "config", "cortexkit", "magic-context.jsonc"))
 	copyTestFile(t, opencodeJsonc, filepath.Join(deploymentRoot, "config", "opencode", "opencode.jsonc"))
+	copyTestFile(t, browseConfig, filepath.Join(deploymentRoot, "config", "browse", "config.json"))
 	copyTestFile(t, assistantMd, filepath.Join(deploymentRoot, "config", "opencode", "agents", "assistant.md"))
 	copyTestFile(t, braveIndex, filepath.Join(deploymentRoot, "config", "opencode", "mcp", "brave-search", "index.js"))
 	copyTestFile(t, playwrightUnit, filepath.Join(deploymentRoot, "systemd", "harness-playwright.service"))
@@ -239,6 +241,17 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(hostConfig, "cortexkit", "magic-context.jsonc")); err != nil {
 		t.Fatalf("deploy did not stage config/cortexkit/magic-context.jsonc: %v", err)
 	}
+	stagedBrowseConfigRaw, err := os.ReadFile(filepath.Join(hostConfig, "browse", "config.json"))
+	if err != nil {
+		t.Fatalf("deploy did not stage config/browse/config.json: %v", err)
+	}
+	var stagedBrowseConfig map[string]any
+	if err := json.Unmarshal(stagedBrowseConfigRaw, &stagedBrowseConfig); err != nil {
+		t.Fatalf("staged config/browse/config.json is not valid JSON: %v\n%s", err, stagedBrowseConfigRaw)
+	}
+	if stagedBrowseConfig["hostname"] != "0.0.0.0" {
+		t.Fatalf("staged config/browse/config.json hostname = %#v, want 0.0.0.0", stagedBrowseConfig["hostname"])
+	}
 
 	// V2 OpenCode config, agent, MCP bundle, selected skills, shared
 	// Playwright package, and systemd units must all be staged.
@@ -335,6 +348,30 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	}
 	if strings.Join(commandParts, " ") != "/bin/bun /config/opencode/mcp/brave-search/index.js" {
 		t.Fatalf("staged MCP command = %q, want /bin/bun /config/opencode/mcp/brave-search/index.js", strings.Join(commandParts, " "))
+	}
+	browseServer, ok := mcpServers["browse"].(map[string]any)
+	if !ok {
+		t.Fatalf("staged V2 opencode.jsonc is missing mcp.servers.browse: %#v", mcpServers)
+	}
+	if browseServer["type"] != "local" {
+		t.Fatalf("staged V2 opencode.jsonc mcp.servers.browse.type = %#v, want local", browseServer["type"])
+	}
+	if _, hasURL := browseServer["url"]; hasURL {
+		t.Fatalf("staged V2 opencode.jsonc mcp.servers.browse unexpectedly has remote url: %#v", browseServer)
+	}
+	browseCommandSlice, _ := browseServer["command"].([]any)
+	browseCommandParts := make([]string, 0, len(browseCommandSlice))
+	for _, part := range browseCommandSlice {
+		if text, ok := part.(string); ok {
+			browseCommandParts = append(browseCommandParts, text)
+		}
+	}
+	if strings.Join(browseCommandParts, " ") != "/bin/browse mcp" {
+		t.Fatalf("staged Browse MCP command = %q, want /bin/browse mcp", strings.Join(browseCommandParts, " "))
+	}
+	browseEnv, ok := browseServer["environment"].(map[string]any)
+	if !ok || browseEnv["OPENCODE_BROWSER_AUTO_UPDATE"] != "off" || browseEnv["OPENCODE_BROWSER_PORT"] != "19988" {
+		t.Fatalf("staged V2 opencode.jsonc mcp.servers.browse.environment = %#v, want OPENCODE_BROWSER_AUTO_UPDATE=off and OPENCODE_BROWSER_PORT=19988", browseServer["environment"])
 	}
 	if opencodeConfig["shell"] != "/bin/opencode-shell" {
 		t.Fatalf("staged opencode.jsonc shell = %#v, want /bin/opencode-shell", opencodeConfig["shell"])
@@ -580,12 +617,14 @@ const expected = [
   "/config/cortexkit/magic-context.jsonc",
   "/config/opencode/opencode.jsonc",
   "/config/opencode/agents/assistant.md",
+  "/config/browse/config.json",
   "/config/opencode/mcp/brave-search/index.js",
   "/config/opencode/skills/node_modules/playwright/package.json",
   "/config/opencode/skills/node_modules/playwright-core/package.json",
   "/bin/opencode",
   "/bin/bun",
   "/bin/opencode-shell",
+  "/bin/browse",
   "/usr/bin/env",
   "/usr/bin/python3",
   "/usr/bin/yt-dlp",
@@ -641,6 +680,9 @@ console.log("V2_V1_PERMISSION=" + Object.prototype.hasOwnProperty.call(cfg, "per
 console.log("V2_V1_TOOLS=" + Object.prototype.hasOwnProperty.call(cfg, "tools"));
 console.log("V2_V1_DISABLED_PROVIDERS=" + Object.prototype.hasOwnProperty.call(cfg, "disabled_providers"));
 console.log("V2_MCP_COMMAND=" + cfg.mcp.servers["brave-search"].command.join(" "));
+console.log("V2_BROWSE_TYPE=" + cfg.mcp.servers.browse.type);
+console.log("V2_BROWSE_COMMAND=" + cfg.mcp.servers.browse.command.join(" "));
+console.log("V2_BROWSE_HAS_URL=" + Object.prototype.hasOwnProperty.call(cfg.mcp.servers.browse, "url"));
 console.log("V2_SHELL=" + cfg.shell);
 `
 	v2Out, v2Err := runMounted("--setenv", "BUN_BE_BUN", "1", "/bin/opencode", "-e", v2Check)
@@ -654,6 +696,9 @@ console.log("V2_SHELL=" + cfg.shell);
 		"V2_V1_TOOLS=false",
 		"V2_V1_DISABLED_PROVIDERS=false",
 		"V2_MCP_COMMAND=/bin/bun /config/opencode/mcp/brave-search/index.js",
+		"V2_BROWSE_TYPE=local",
+		"V2_BROWSE_COMMAND=/bin/browse mcp",
+		"V2_BROWSE_HAS_URL=false",
 		"V2_SHELL=/bin/opencode-shell",
 	} {
 		if !strings.Contains(v2Out, want) {
@@ -737,6 +782,12 @@ console.log("V2_SHELL=" + cfg.shell);
 	}
 	if !strings.Contains(invalidOut, "invalid OPENCODE_BASH_NICE") {
 		t.Fatalf("invalid OPENCODE_BASH_NICE did not explain the failure: %s", invalidOut)
+	}
+
+	// /bin/browse must execute inside the mounted rootfs with its pinned version.
+	browseVersionOut, browseVersionErr := runMounted("/bin/browse", "--version")
+	if got := strings.TrimSpace(browseVersionOut); got != "0.5.1" {
+		t.Fatalf("/bin/browse --version in mounted rootfs = %q, want 0.5.1 (err=%v)", got, browseVersionErr)
 	}
 
 	// /bin/bun must run Bun without the caller setting BUN_BE_BUN.

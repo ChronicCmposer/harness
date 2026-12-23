@@ -1,0 +1,6 @@
+browse v0.5.1 is licensed under the MIT License (see LICENSE).
+
+The native linux-arm64 binary is published in the npm package
+@opencode/browse-linux-arm64@0.5.1, distributed by the upstream project
+https://github.com/anomalyco/browse. See the upstream repository and release
+archive for the complete set of third-party notices.

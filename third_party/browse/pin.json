@@ -1,0 +1,11 @@
+{
+  "name": "browse",
+  "version": "0.5.1",
+  "upstream": "https://registry.npmjs.org/@opencode/browse-linux-arm64/-/browse-linux-arm64-0.5.1.tgz",
+  "sha256": "88bb50c73d80fe380b2730d3aa42b1707e8c7f85e27a7d165c5fde2cf98f5ea3",
+  "owner_repo": "anomalyco/browse",
+  "asset": "browse-linux-arm64-0.5.1.tgz",
+  "binary": "browse",
+  "binary_sha256": "7b76fe774d8798b5aad465d01f2b43e48d8c21d6bba4cd7d56bef55070a6b442",
+  "strip_prefix": "package/bin"
+}

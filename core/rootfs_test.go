@@ -77,6 +77,10 @@ func TestRootfsGit(t *testing.T) {
 	requireSymlink(t, headers, "bin/bazel", "/bin/bazelisk",
 		"bin/bazel must be a symlink to /bin/bazelisk")
 
+	// Public CA bundle alias must point at the shipped CA bundle.
+	requireSymlink(t, headers, "etc/ssl/cert.pem", "/etc/ssl/certs/ca-certificates.crt",
+		"etc/ssl/cert.pem must be a symlink to /etc/ssl/certs/ca-certificates.crt")
+
 	// Template hook samples are executable; template data files are not.
 	if mode := headers["share/git-core/templates/hooks/pre-commit.sample"].FileInfo().Mode().Perm(); mode != 0o755 {
 		t.Fatalf("template hook samples must be executable")

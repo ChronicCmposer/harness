@@ -343,6 +343,21 @@
         }
       }
     },
+    "//third_party/browse:browse-module-extension.bzl%browse": {
+      "general": {
+        "bzlTransitiveDigest": "4R/MQFLvNDXuaYA+qKFt3LvjKi1vQGJpvpbPqqms7Ls=",
+        "usagesDigest": "liJLxjs6oZc41ubsqOW9S/7EHQJUFzbappshRBLtaM4=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "browse": {
+            "repoRuleId": "@@//third_party/browse:browse-module-extension.bzl%_browse_archive",
+            "attributes": {
+              "pin": "@@//third_party/browse:pin.json"
+            }
+          }
+        }
+      }
+    },
     "//third_party/bun:bun-module-extension.bzl%bun": {
       "general": {
         "bzlTransitiveDigest": "Sq5ioW64gvA0iKT7XFq/0YET9BE8y+9xL1QsnLjtdxU=",

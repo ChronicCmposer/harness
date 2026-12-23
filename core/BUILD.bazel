@@ -15,6 +15,7 @@ _BINARY_SYMLINKS = dict(
         ("bin/bazel", "/bin/bazelisk"),
         ("bin/git-remote-https", "/bin/git-remote-http"),
         ("bin/sh", "/bin/bash"),
+        ("etc/ssl/cert.pem", "/etc/ssl/certs/ca-certificates.crt"),
         ("usr/bin/env", "/bin/busybox"),
     ],
 )
@@ -115,7 +116,7 @@ pkg_tar(
     srcs = [":git_hook_samples", ":git_template_data"],
 )
 
-exports_files([".bazelrc", "direnv.toml", "opencode.jsonc"])
+exports_files([".bazelrc", "browse_config.json", "direnv.toml", "opencode.jsonc"])
 
 pkg_tar(
     name = "rootfs_base",
@@ -264,6 +265,7 @@ go_test(
         "$(rootpath //third_party/nativelink:nativelink)",
         "$(rootpath //deploy/nativelink:config.json5)",
         "$(rootpath :nativelink_worker_entrypoint)",
+        "$(rootpath :browse_config.json)",
     ],
     data = [
         ":direnv.toml",
@@ -280,6 +282,7 @@ go_test(
         "//plugins/opencode/no-bash-contract:no_bash_contract_plugin_archive",
         "//skills:skills_runtime_tar",
         "//deploy/nativelink:config.json5",
+        ":browse_config.json",
         ":nativelink_worker_entrypoint",
         "//systemd:harness-nativelink.service",
         "//systemd:harness-opencode.service",
@@ -322,6 +325,7 @@ pkg_tar(
         ":nsswitch.conf": "etc/nsswitch.conf",
         "@glibc_userland//:usr/lib/aarch64-linux-gnu/libstdc++.so.6.0.30": "usr/lib/aarch64-linux-gnu/libstdc++.so.6",
         "//third_party/opencode:opencode": "bin/opencode",
+        "//third_party/browse:browse": "bin/browse",
         "//third_party/direnv:direnv": "bin/direnv",
         ":opencode_shell": "bin/opencode-shell",
         ":bun_wrapper": "bin/bun",

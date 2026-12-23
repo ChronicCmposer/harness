@@ -84,6 +84,10 @@ opencode = use_extension("//third_party/opencode:opencode-module-extension.bzl",
 opencode.archive(name = "opencode")
 use_repo(opencode, "opencode")
 
+browse = use_extension("//third_party/browse:browse-module-extension.bzl", "browse")
+browse.archive(name = "browse")
+use_repo(browse, "browse")
+
 deepseek_harness = use_extension("//third_party/deepseek-harness:deepseek-harness-module-extension.bzl", "deepseek_harness")
 deepseek_harness.archive(name = "deepseek_harness")
 use_repo(deepseek_harness, "deepseek_harness")

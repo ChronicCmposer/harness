@@ -48,6 +48,7 @@ this repository.
 | LSPs | Omitted all host LSP entries and `clangd-wrapper` | Host-only binaries/paths are not part of the runtime image; wiring LSPs would require additional images/toolchains |
 | Plugins | Omitted the Vim plugin and host `file://` plugins; container plugins come from the deploy-staged plugin archives | Host file paths do not exist in the container; deploy stages the project's own plugin set |
 | MCP | Replaced `npx @brave/brave-search-mcp-server` with pinned single-file bundle at `/config/opencode/mcp/brave-search/index.js`, run by `/bin/bun`, env `BUN_BE_BUN=1` and `BRAVE_API_KEY: "{env:BRAVE_API_KEY}"` | No Node/npm/npx or network needed for MCP initialization; secrets come from the runtime environment |
+| Browse MCP | `mcp.servers.browse` is a local server `["/bin/browse", "mcp"]` with `OPENCODE_BROWSER_AUTO_UPDATE=off` and `OPENCODE_BROWSER_PORT=19988`; no remote URL or bearer token is stored in repo config | Option 1 runs a single Browse install inside the OpenCode container. The binary is pinned from npm `@opencode/browse-linux-arm64@0.5.1`, `browse mcp` starts the relay on demand, and the relay reads its own token file under `/data` |
 | Shell | Replaced the host shell script with compiled static `/bin/opencode-shell` | Container has `/bin/bash`, not the host's fish/ionice/chrt setup; compiled wrapper enforces nice behavior without a shell script |
 | Credentials | Omitted the literal host Brave key and all host auth files from the repository; runtime API keys are supplied via the encrypted `opencode-env` credential and the stable server password via a separate encrypted `opencode-password` credential mounted read-only | No secrets in the archive, config, logs, or docs |
 | `disabled_providers`, `tools` | Omitted | V1-only / host-only keys; V2 config uses ordered `permissions` |
@@ -83,8 +84,9 @@ DeepSeek archive remains unchanged.
   manual targets and is not in the active image graph), `/bin/bun` (static
   wrapper that sets `BUN_BE_BUN=1` and execs `/bin/opencode`),
   `/bin/opencode-shell` (static Bash wrapper), `/bin/entrypoint`, `/bin/direnv`,
-  `/usr/bin/python3` symlinked to `/usr/bin/python3.15`, `/usr/bin/env` (BusyBox
-  applet), and `/usr/bin/yt-dlp`.
+  `/bin/browse` (pinned `@opencode/browse-linux-arm64` v0.5.1 relay/MCP
+  binary), `/usr/bin/python3` symlinked to `/usr/bin/python3.15`,
+  `/usr/bin/env` (BusyBox applet), and `/usr/bin/yt-dlp`.
 - Python: CPython 3.15 runtime with pinned core `yt_dlp` 2026.12.12 at
   `/usr/lib/python3.15/site-packages/yt_dlp`.
 - Environment: `HOME=/root`, `PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`
@@ -95,8 +97,8 @@ DeepSeek archive remains unchanged.
   - `/var/lib/opencode/config` → `/config` (read-write rbind), containing
     `opencode/opencode.jsonc`, `opencode/agents/assistant.md`,
     `opencode/mcp/brave-search/index.js`, `opencode/skills/...` (including
-    `node_modules/playwright` and `playwright-core`), `direnv/direnv.toml`,
-    and `cortexkit/magic-context.jsonc`; OpenCode writes
+    `node_modules/playwright` and `playwright-core`), `browse/config.json`,
+    `direnv/direnv.toml`, and `cortexkit/magic-context.jsonc`; OpenCode writes
     `/config/opencode/service.json` there at startup, so this mount must be
     writable; `deploy` (and the unit's `ExecStartPre`) also creates the empty
     `opencode/plugins/` bind-mount destination for the plugin tree.
@@ -106,7 +108,13 @@ DeepSeek archive remains unchanged.
   - `/var/lib/opencode/dev` → `/root/dev` (read-write rbind), exposing the
     operator's local development tree.
   - `/var/lib/opencode/data` → `/data`, `/var/lib/opencode/state` → `/state`,
-    `/var/lib/opencode/cache` → `/cache` (read-write rbind).
+    `/var/lib/opencode/cache` → `/cache` (read-write rbind). Browse persists
+    its generated relay token at `/var/lib/opencode/data/browse/relay-token`
+    (in-container `/data/browse/relay-token`), pairing codes at
+    `/var/lib/opencode/state/browse/pairing-codes.json` (in-container
+    `/state/browse/pairing-codes.json`), and reads its relay hostname config
+    from `/var/lib/opencode/config/browse/config.json` (in-container
+    `/config/browse/config.json`).
   - `${CREDENTIALS_DIRECTORY}/opencode-password` → `/run/opencode-password`
     (read-only single-file bind mount, `options=rbind:ro`), the decrypted stable
     server password credential; only that file is mounted, not the credential
@@ -303,6 +311,48 @@ stop/disable the old unit before enabling the Harness units.
   ESM bundle of `@brave/brave-search-mcp-server@2.2.0` (pinned source
   closure, no committed bundle). It initializes under `/bin/bun` with no Node
   binary on `PATH` and no network access for the `initialize` request.
+- `/bin/browse` is the pinned `@opencode/browse-linux-arm64@0.5.1` native
+  linux-arm64 binary (archive sha256
+  `88bb50c73d80fe380b2730d3aa42b1707e8c7f85e27a7d165c5fde2cf98f5ea3`, binary
+  sha256
+  `7b76fe774d8798b5aad465d01f2b43e48d8c21d6bba4cd7d56bef55070a6b442`), run as
+  the local MCP server `["/bin/browse", "mcp"]`. The `browse` MCP entry sets
+  `OPENCODE_BROWSER_AUTO_UPDATE=off` and `OPENCODE_BROWSER_PORT=19988`; it has
+  no remote URL or bearer token. `browse mcp` starts the relay on demand on
+  loopback/port `19988`.
+
+## Browse remote-browser mode
+
+- `core/browse_config.json` is staged by `deploy` to
+  `config/browse/config.json` under the existing `/config` mount and contains
+  `{"hostname": "0.0.0.0"}`. This is the baked equivalent of
+  `browse set hostname 0.0.0.0`: the relay's extension WebSocket link listens
+  on all interfaces so the host/external browser extension can reach it, while
+  the relay's HTTP API remains bound to `127.0.0.1` only.
+- The OpenCode unit uses `ctr run --net-host`, so the container relay's
+  listening port `19988` is already exposed on the host with no additional
+  `--publish` mount or port mapping. If the browser extension runs on another
+  computer, allow TCP `19988` to the host at the OS/network firewall and use a
+  trusted encrypted network (for example Tailscale or WireGuard); Browse's
+  extension connection is not encrypted by Browse itself.
+- `deploy` does not create a relay token. It is generated at runtime under the
+  existing `/data` mount at `/data/browse/relay-token` (host
+  `/var/lib/opencode/data/browse/relay-token`), readable by the container root
+  user. `browse mcp` and the CLI read it automatically; no token is stored in
+  the repository, config, archive, or logs.
+- Pairing persists under the existing `/state` mount at
+  `/state/browse/pairing-codes.json` (host
+  `/var/lib/opencode/state/browse/pairing-codes.json`). After starting the
+  container, print a one-time pairing code from inside the container with
+  `ctr task exec --exec-id browse-pair harness-opencode /bin/browse pair` (or
+  `browse pair` through an equivalent container exec), then in the browser
+  extension choose **Connect an agent on another computer** and enter the host
+  address with port `19988` and the pairing code. The code works once within
+  10 minutes. Re-running `browse pair --list` inside the container lists paired
+  browsers; `browse pair --revoke <browser>` unpairs one.
+- No external Browse relay, relay bearer-token workaround, or host-side Browse
+  binary is used. The old remote MCP URL approach (which pointed at the relay's
+  private REST API rather than its MCP surface) is discarded.
 
 ## Deploy preflight checks and remediation
 

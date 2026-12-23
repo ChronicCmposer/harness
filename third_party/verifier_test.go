@@ -1011,7 +1011,7 @@ func TestCheckPin(t *testing.T) {
 	}
 }
 
-// TestCheckPinAcceptedRepositoryPins pins the exact shapes of the five
+// TestCheckPinAcceptedRepositoryPins pins the exact shapes of the six
 // repository pins. The live files are exercised by
 // //third_party:third_party_verification; these in-package cases keep the
 // accepted-pin contract visible beside checkPin.
@@ -1038,6 +1038,17 @@ func TestCheckPinAcceptedRepositoryPins(t *testing.T) {
   "binary": "nativelink",
   "binary_sha256": "ab0042a2e51ec468666426d3562f9609ddc43c997c9a5fe8ad4cf5e2e2ab4f09",
   "strip_prefix": ""
+}`,
+		"browse": `{
+  "name": "browse",
+  "version": "0.5.1",
+  "upstream": "https://registry.npmjs.org/@opencode/browse-linux-arm64/-/browse-linux-arm64-0.5.1.tgz",
+  "sha256": "88bb50c73d80fe380b2730d3aa42b1707e8c7f85e27a7d165c5fde2cf98f5ea3",
+  "owner_repo": "anomalyco/browse",
+  "asset": "browse-linux-arm64-0.5.1.tgz",
+  "binary": "browse",
+  "binary_sha256": "7b76fe774d8798b5aad465d01f2b43e48d8c21d6bba4cd7d56bef55070a6b442",
+  "strip_prefix": "package/bin"
 }`,
 		"opencode": `{
   "name": "opencode",

@@ -28,6 +28,7 @@ contains:
 | `plugins/no-bash-contract.tar.gz` | `0644` | Plugin archive |
 | `plugins/count-deepseek-tokens.tar.gz` | `0644` | Plugin archive |
 | `plugins/magic-context.tar.gz` | `0644` | Plugin archive (includes model and onnxruntime-node) |
+| `config/browse/config.json` | `0644` | Browse relay config with hostname `0.0.0.0` (source `core/browse_config.json`) |
 | `config/direnv/direnv.toml` | `0644` | Direnv config (source `core/direnv.toml`) |
 | `config/cortexkit/magic-context.jsonc` | `0644` | Magic Context config |
 | `config/opencode/opencode.jsonc` | `0644` | V2 OpenCode config (source `core/opencode.jsonc`) |
@@ -208,6 +209,9 @@ The image also provides:
   `yt-dlp` 2026.12.12 at `/usr/lib/python3.15/site-packages/yt_dlp` and the
   `/usr/bin/yt-dlp` launcher (`#!/usr/bin/python3`). yt-dlp discovers `/bin/bun`
   on `PATH`; no Node is packaged.
+- `/bin/browse` — pinned `@opencode/browse-linux-arm64` v0.5.1 native
+  linux-arm64 relay/MCP binary, run by OpenCode as local `["/bin/browse",
+  "mcp"]`.
 - `/bin/direnv` and `/bin/entrypoint`, plus the base rootfs tooling (Bash,
   BusyBox applets, git, jq, yq, file, ssh/scp/sftp, CA certificates).
 
@@ -221,7 +225,8 @@ them on the host:
   `opencode/opencode.jsonc`, `opencode/agents/assistant.md`,
   `opencode/mcp/brave-search/index.js`, `opencode/skills/...` (selected skills
   plus shared `node_modules/playwright` and `playwright-core`),
-  `direnv/direnv.toml`, `cortexkit/magic-context.jsonc`, and the empty
+  `browse/config.json`, `direnv/direnv.toml`, `cortexkit/magic-context.jsonc`,
+  and the empty
   `opencode/plugins/` destination created by deploy for the plugin bind mount.
 
 `opencode.jsonc` is native V2 shape: `$schema`, default model
@@ -230,7 +235,10 @@ them on the host:
 `experimental.subagent_depth: 2`, `skills: ["/config/opencode/skills"]`,
 `mcp.servers.brave-search` (local command `/bin/bun
 /config/opencode/mcp/brave-search/index.js`, env `BUN_BE_BUN=1` and
-`BRAVE_API_KEY: "{env:BRAVE_API_KEY}"`), and `shell: "/bin/opencode-shell"`.
+`BRAVE_API_KEY: "{env:BRAVE_API_KEY}"`), `mcp.servers.browse` (local command
+`["/bin/browse", "mcp"]`, env `OPENCODE_BROWSER_AUTO_UPDATE=off` and
+`OPENCODE_BROWSER_PORT=19988`; no remote URL or bearer token), and
+`shell: "/bin/opencode-shell"`.
 It contains no V1 keys (`permission`, `tools`, `disabled_providers`) and no
 host-only LSPs/providers/plugins or secrets. The MCP bundle is a Bazel-built
 single-file bundle that initializes with no Node/npm/npx and no network.
@@ -248,10 +256,10 @@ time:
 
 | Env | Root | OpenCode resolves |
 | --- | --- | --- |
-| `XDG_DATA_HOME` | `/data` | `/data/opencode` (plugin state still uses `/data` directly via `MAGIC_CONTEXT_STORAGE_DIR`) |
-| `XDG_STATE_HOME` | `/state` | `/state/opencode` |
+| `XDG_DATA_HOME` | `/data` | `/data/opencode` (plugin state still uses `/data` directly via `MAGIC_CONTEXT_STORAGE_DIR`); Browse writes `/data/browse/relay-token` |
+| `XDG_STATE_HOME` | `/state` | `/state/opencode`; Browse writes `/state/browse/pairing-codes.json` |
 | `XDG_CACHE_HOME` | `/cache` | `/cache/opencode` |
-| `XDG_CONFIG_HOME` | `/config` | `/config/opencode` (discovered `opencode` config subtree and mounted plugins; Magic Context config is injected from `/config/cortexkit/magic-context.jsonc`) |
+| `XDG_CONFIG_HOME` | `/config` | `/config/opencode` (discovered `opencode` config subtree and mounted plugins); Browse reads `/config/browse/config.json`; Magic Context config is injected from `/config/cortexkit/magic-context.jsonc` |
 
 `systemd/harness-opencode.service` bind-mounts `/var/lib/opencode/config` →
 `/config` (read-write), `/var/lib/opencode/plugins` →
@@ -260,7 +268,19 @@ time:
 `/var/lib/opencode/state`, `/var/lib/opencode/cache` → `/data`, `/state`,
 `/cache` (read-write), and runs `ctr run --rm --net-host`. It supplies
 `OPENCODE_PORT=4096` (override with a systemd drop-in) and runs
-`/bin/entrypoint serve --hostname 127.0.0.1 --port ${OPENCODE_PORT}`. It also
+`/bin/entrypoint serve --hostname 127.0.0.1 --port ${OPENCODE_PORT}`. The
+staged `/config/browse/config.json` sets `"hostname": "0.0.0.0"`, so the
+in-container Browse relay's extension link listens on all interfaces at port
+`19988` (the OpenCode MCP entry pins `OPENCODE_BROWSER_PORT=19988` and turns
+auto-update off); because the unit uses `--net-host`, port `19988` is reachable
+from the host/external browser extension while the relay HTTP API stays on
+`127.0.0.1`. Pair a browser with
+`ctr task exec --exec-id browse-pair harness-opencode /bin/browse pair` and
+enter the host address with port `19988` plus the one-time code in the
+extension's **Connect an agent on another computer** flow; the relay token and
+pairing state persist under the existing `/data/browse` and `/state/browse`
+host mounts. Browse's extension connection is not encrypted by Browse; use a
+trusted network and firewall TCP `19988` only as needed. It also
 supplies `PLAYWRIGHT_WS_ENDPOINT=ws://127.0.0.1:3000/`,
 `OPENCODE_DISABLE_AUTOUPDATE=1`, `OPENCODE_EXPERIMENTAL_CODE_MODE=1`, and
 `NATIVELINK_HOST=127.0.0.1`, `NATIVELINK_PORT=50051`,

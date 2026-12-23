@@ -29,6 +29,7 @@ pkg_tar(
         "//plugins/opencode/no-bash-contract:no_bash_contract_plugin_archive": "plugins/no-bash-contract.tar.gz",
         "//plugins/opencode/count-deepseek-tokens:count_deepseek_tokens_plugin_archive": "plugins/count-deepseek-tokens.tar.gz",
         "//plugins/opencode/magic-context:magic_context_plugin_archive": "plugins/magic-context.tar.gz",
+        "//core:browse_config.json": "config/browse/config.json",
         "//core:direnv.toml": "config/direnv/direnv.toml",
         "//plugins/opencode/magic-context:magic-context.jsonc": "config/cortexkit/magic-context.jsonc",
         "//core:opencode.jsonc": "config/opencode/opencode.jsonc",
