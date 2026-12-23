@@ -8,7 +8,8 @@ use harness_cli_core::config::{
     Config, ConfigError, config_path_from, load_or_bootstrap_with, resolve_config_path,
     DEFAULT_AGENT_RESPONSE_COLOR, DEFAULT_CONTEXT_WINDOW_TOKENS, DEFAULT_MAX_TOOL_OUTPUT_BYTES,
     DEFAULT_MAX_TOOL_ROUNDS, DEFAULT_MODEL, DEFAULT_PYTHON_OUTPUT_CAP_BYTES,
-    DEFAULT_PYTHON_TIMEOUT_SECONDS, DEFAULT_RESERVED_OUTPUT_TOKENS,
+    DEFAULT_PYTHON_STDOUT_TRUNCATION_BYTES, DEFAULT_PYTHON_TIMEOUT_SECONDS,
+    DEFAULT_RESERVED_OUTPUT_TOKENS,
     DEFAULT_SAFETY_MARGIN_TOKENS, DEFAULT_TEXT_COLOR, DEFAULT_THINKING_TEXT_COLOR,
     DEFAULT_TOOL_CALL_COLOR,
 };
@@ -81,6 +82,12 @@ fn defaults_are_applied() {
         config.python_output_cap_bytes,
         DEFAULT_PYTHON_OUTPUT_CAP_BYTES
     );
+    assert_eq!(
+        config.python_stdout_truncation_bytes,
+        DEFAULT_PYTHON_STDOUT_TRUNCATION_BYTES
+    );
+    let python = config.python_eval_config();
+    assert_eq!(python.stdout_truncation_bytes, 256);
     assert_eq!(config.text_color, DEFAULT_TEXT_COLOR);
     assert_eq!(config.thinking_text_color, DEFAULT_THINKING_TEXT_COLOR);
     assert_eq!(config.tool_call_color, DEFAULT_TOOL_CALL_COLOR);
@@ -101,6 +108,7 @@ fn all_fields_override_defaults() {
         "maxToolRounds": 4,
         "pythonTimeoutSeconds": 9,
         "pythonOutputCapBytes": 2048,
+        "pythonStdoutTruncationBytes": 128,
         "textColor": "#AbCdEf",
         "thinkingTextColor": "#111111",
         "toolCallColor": "#222222",
@@ -118,6 +126,9 @@ fn all_fields_override_defaults() {
     assert_eq!(config.max_tool_rounds, 4);
     assert_eq!(config.python_timeout_seconds, 9);
     assert_eq!(config.python_output_cap_bytes, 2048);
+    assert_eq!(config.python_stdout_truncation_bytes, 128);
+    let python = config.python_eval_config();
+    assert_eq!(python.stdout_truncation_bytes, 128);
     assert_eq!(config.text_color, "#AbCdEf");
     assert_eq!(config.thinking_text_color, "#111111");
     assert_eq!(config.tool_call_color, "#222222");
@@ -269,6 +280,16 @@ fn invalid_colors_are_rejected() {
 }
 
 #[test]
+fn zero_python_stdout_truncation_is_rejected_with_message() {
+    let json = with_field("pythonStdoutTruncationBytes", "0");
+    let error = Config::parse_json(&json).expect_err("zero truncation rejected");
+    assert_eq!(
+        error.message(),
+        "invalid config: pythonStdoutTruncationBytes must be greater than zero"
+    );
+}
+
+#[test]
 fn zero_limits_are_rejected() {
     for field in [
         "contextWindowTokens",
@@ -278,6 +299,7 @@ fn zero_limits_are_rejected() {
         "maxToolRounds",
         "pythonTimeoutSeconds",
         "pythonOutputCapBytes",
+        "pythonStdoutTruncationBytes",
     ] {
         let json = with_field(field, "0");
         assert!(
@@ -297,6 +319,7 @@ fn numeric_fields_reject_non_integers() {
         "maxToolRounds",
         "pythonTimeoutSeconds",
         "pythonOutputCapBytes",
+        "pythonStdoutTruncationBytes",
     ] {
         for value in ["-1", "1.5", "\"many\"", "null", "true"] {
             let json = with_field(field, value);
@@ -407,7 +430,7 @@ fn write_atomic_creates_parents_writes_full_config_and_sets_0600() {
     assert!(contents.ends_with('\n'));
     let value: serde_json::Value = serde_json::from_str(&contents).expect("valid written json");
     let object = value.as_object().expect("object");
-    assert_eq!(object.len(), 15);
+    assert_eq!(object.len(), 16);
     for key in [
         "apiToken",
         "baseUrl",
@@ -420,6 +443,7 @@ fn write_atomic_creates_parents_writes_full_config_and_sets_0600() {
         "maxToolRounds",
         "pythonTimeoutSeconds",
         "pythonOutputCapBytes",
+        "pythonStdoutTruncationBytes",
         "textColor",
         "thinkingTextColor",
         "toolCallColor",

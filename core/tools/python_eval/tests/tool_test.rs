@@ -98,6 +98,8 @@ fn check_metadata_and_schema() {
         "JSON result envelope",
         "5 second timeout",
         "16 KiB",
+        "configurable truncation limit",
+        "256 bytes by default",
         "Thread creation is disabled",
         "threading",
         "multiprocessing",
@@ -134,6 +136,15 @@ fn check_config_validation() {
         .expect("zero output cap must fail");
     assert!(zero_cap.message().contains("output_cap_bytes"));
     assert!(zero_cap.message().contains("greater than zero"));
+
+    let zero_truncation = PythonEvalTool::new(
+        PythonEvalConfig::new(Duration::from_secs(1), 16 * 1024)
+            .with_stdout_truncation_bytes(0),
+    )
+    .err()
+    .expect("zero stdout truncation must fail");
+    assert!(zero_truncation.message().contains("stdout_truncation_bytes"));
+    assert!(zero_truncation.message().contains("greater than zero"));
 
     let active = new_tool();
     let concurrent = PythonEvalTool::new(PythonEvalConfig::default())

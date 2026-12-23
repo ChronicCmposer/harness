@@ -15,9 +15,11 @@ fn basic_semantics() {
     let defaults = PythonEvalConfig::default();
     assert_eq!(defaults.timeout, Duration::from_secs(5));
     assert_eq!(defaults.output_cap_bytes, 16 * 1024);
+    assert_eq!(defaults.stdout_truncation_bytes, 256);
 
     let config = PythonEvalConfig::new(Duration::from_secs(5), 64);
     let eval = PythonEval::new(config.clone()).expect("initialize python_eval");
+    assert_eq!(config.stdout_truncation_bytes, 256);
     assert_eq!(eval.config(), &config);
     assert!(!eval.parallel_safe());
     assert!(!eval.is_poisoned());
@@ -187,6 +189,7 @@ fn output_spilling_to_temp_file() {
     assert_eq!(value["truncated"]["stdout"], true);
     let stdout = value["stdout"].as_str().expect("stdout string");
     assert!(stdout.starts_with(&"a".repeat(256)), "{stdout}");
+    assert!(stdout.contains("first 256 bytes"), "{stdout}");
     assert!(stdout.contains("output truncated"), "{stdout}");
     let path = spilled_path(stdout);
     assert!(Path::new(path).is_absolute(), "path is not absolute: {path}");
@@ -204,4 +207,26 @@ fn output_spilling_to_temp_file() {
             .expect("result string")
             .contains("output truncated")
     );
+
+    drop(eval);
+    let custom_eval = PythonEval::new(
+        PythonEvalConfig::default().with_stdout_truncation_bytes(16),
+    )
+    .expect("initialize python_eval with custom truncation");
+    let custom_result = custom_eval.execute(
+        SUPPORTED_VERSION,
+        &format!("print('{full_stdout}', end='')\n"),
+    );
+    assert!(!custom_result.is_error, "{}", custom_result.content);
+    let value = parse_result(&custom_result.content);
+    assert_eq!(value["truncated"]["stdout"], true);
+    let stdout = value["stdout"].as_str().expect("stdout string");
+    assert!(stdout.starts_with(&"a".repeat(16)), "{stdout}");
+    assert!(!stdout.starts_with(&"a".repeat(17)), "{stdout}");
+    assert!(stdout.contains("first 16 bytes"), "{stdout}");
+    assert!(!stdout.contains("256"), "{stdout}");
+    let path = spilled_path(stdout);
+    assert!(Path::new(path).is_absolute(), "path is not absolute: {path}");
+    assert_eq!(fs::read_to_string(path).expect("read spilled stdout"), full_stdout);
+    let _ = fs::remove_file(path);
 }

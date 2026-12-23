@@ -18,6 +18,7 @@ pub const DEFAULT_MAX_TOOL_OUTPUT_BYTES: usize = 16_384;
 pub const DEFAULT_MAX_TOOL_ROUNDS: usize = 16;
 pub const DEFAULT_PYTHON_TIMEOUT_SECONDS: u64 = 5;
 pub const DEFAULT_PYTHON_OUTPUT_CAP_BYTES: usize = 16_384;
+pub const DEFAULT_PYTHON_STDOUT_TRUNCATION_BYTES: usize = 256;
 pub const DEFAULT_TEXT_COLOR: &str = "#ffffff";
 pub const DEFAULT_THINKING_TEXT_COLOR: &str = "#b0b0b0";
 pub const DEFAULT_TOOL_CALL_COLOR: &str = "#ffffff";
@@ -35,6 +36,7 @@ const CONFIG_FIELDS: &[&str] = &[
     "maxToolRounds",
     "pythonTimeoutSeconds",
     "pythonOutputCapBytes",
+    "pythonStdoutTruncationBytes",
     "textColor",
     "thinkingTextColor",
     "toolCallColor",
@@ -85,6 +87,7 @@ pub struct Config {
     pub max_tool_rounds: usize,
     pub python_timeout_seconds: u64,
     pub python_output_cap_bytes: usize,
+    pub python_stdout_truncation_bytes: usize,
     pub text_color: String,
     pub thinking_text_color: String,
     pub tool_call_color: String,
@@ -106,6 +109,10 @@ impl fmt::Debug for Config {
             .field("max_tool_rounds", &self.max_tool_rounds)
             .field("python_timeout_seconds", &self.python_timeout_seconds)
             .field("python_output_cap_bytes", &self.python_output_cap_bytes)
+            .field(
+                "python_stdout_truncation_bytes",
+                &self.python_stdout_truncation_bytes,
+            )
             .field("text_color", &self.text_color)
             .field("thinking_text_color", &self.thinking_text_color)
             .field("tool_call_color", &self.tool_call_color)
@@ -119,7 +126,7 @@ impl Serialize for Config {
     where
         S: Serializer,
     {
-        let mut state = serializer.serialize_struct("Config", 15)?;
+        let mut state = serializer.serialize_struct("Config", 16)?;
         state.serialize_field("apiToken", &self.api_token)?;
         state.serialize_field("baseUrl", &self.base_url)?;
         state.serialize_field("model", &self.model)?;
@@ -131,6 +138,10 @@ impl Serialize for Config {
         state.serialize_field("maxToolRounds", &self.max_tool_rounds)?;
         state.serialize_field("pythonTimeoutSeconds", &self.python_timeout_seconds)?;
         state.serialize_field("pythonOutputCapBytes", &self.python_output_cap_bytes)?;
+        state.serialize_field(
+            "pythonStdoutTruncationBytes",
+            &self.python_stdout_truncation_bytes,
+        )?;
         state.serialize_field("textColor", &self.text_color)?;
         state.serialize_field("thinkingTextColor", &self.thinking_text_color)?;
         state.serialize_field("toolCallColor", &self.tool_call_color)?;
@@ -153,6 +164,7 @@ impl Config {
             max_tool_rounds: DEFAULT_MAX_TOOL_ROUNDS,
             python_timeout_seconds: DEFAULT_PYTHON_TIMEOUT_SECONDS,
             python_output_cap_bytes: DEFAULT_PYTHON_OUTPUT_CAP_BYTES,
+            python_stdout_truncation_bytes: DEFAULT_PYTHON_STDOUT_TRUNCATION_BYTES,
             text_color: DEFAULT_TEXT_COLOR.to_owned(),
             thinking_text_color: DEFAULT_THINKING_TEXT_COLOR.to_owned(),
             tool_call_color: DEFAULT_TOOL_CALL_COLOR.to_owned(),
@@ -197,6 +209,11 @@ impl Config {
                 &object,
                 "pythonOutputCapBytes",
                 DEFAULT_PYTHON_OUTPUT_CAP_BYTES,
+            )?,
+            python_stdout_truncation_bytes: optional_usize(
+                &object,
+                "pythonStdoutTruncationBytes",
+                DEFAULT_PYTHON_STDOUT_TRUNCATION_BYTES,
             )?,
             text_color: optional_string(&object, "textColor", DEFAULT_TEXT_COLOR)?,
             thinking_text_color: optional_string(
@@ -245,6 +262,11 @@ impl Config {
                 "invalid config: pythonOutputCapBytes must be greater than zero",
             ));
         }
+        if python.stdout_truncation_bytes == 0 {
+            return Err(ConfigError::new(
+                "invalid config: pythonStdoutTruncationBytes must be greater than zero",
+            ));
+        }
         validate_context_budget(&self)?;
         Ok(self)
     }
@@ -254,6 +276,7 @@ impl Config {
             Duration::from_secs(self.python_timeout_seconds),
             self.python_output_cap_bytes,
         )
+        .with_stdout_truncation_bytes(self.python_stdout_truncation_bytes)
     }
 
     pub fn load_from_path(path: &Path) -> Result<Self, ConfigError> {

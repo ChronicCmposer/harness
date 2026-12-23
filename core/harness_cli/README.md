@@ -53,6 +53,7 @@ field; unknown fields and invalid types are rejected.
 | `maxToolRounds` | integer | `16` | Greater than zero |
 | `pythonTimeoutSeconds` | integer | `5` | Greater than zero |
 | `pythonOutputCapBytes` | integer | `16384` | Greater than zero; `python_eval` stdout/stderr/result cap |
+| `pythonStdoutTruncationBytes` | integer | `256` | Greater than zero; `python_eval` stdout spill/truncation limit |
 | `textColor` | string | `#ffffff` | `#RRGGBB`; used for prompt, text, tool results, errors, and stats |
 | `thinkingTextColor` | string | `#b0b0b0` | `#RRGGBB`; reasoning deltas |
 | `toolCallColor` | string | `#ffffff` | `#RRGGBB`; compact `[tool] args` lines |
@@ -250,8 +251,9 @@ Exactly two tools are exposed to the model; the policy is allow-all and
 
 - `python_eval`: evaluates model-authored Python in the embedded CPython
   3.15.2 runtime. Arguments are `{"version":"3.15.2","code":"..."}`. The
-  timeout and output cap come from `pythonTimeoutSeconds` and
-  `pythonOutputCapBytes`. Results and errors use the JSON envelope documented
+  timeout, output cap, and stdout truncation limit come from
+  `pythonTimeoutSeconds`, `pythonOutputCapBytes`, and
+  `pythonStdoutTruncationBytes`. Results and errors use the JSON envelope documented
   in `core/tools/python_eval/README.md`; `parallel_safe` is `false`.
 - `build_info`: takes an empty object (`{"type":"object","properties":{}}`) and
   returns `{"version":"<version>","commit":"<commit>","configPath":"<absolute path>"}`

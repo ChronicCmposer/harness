@@ -14,10 +14,14 @@ The crate exports:
   Construct it with `PythonEvalTool::new(PythonEvalConfig)`; construction can
   fail with `PythonEvalError`. `parallel_safe()` is always `false` because all
   calls are serialized through one worker thread.
-- `PythonEvalConfig` — `{ timeout: Duration, output_cap_bytes: usize }`, with
-  defaults of 5 seconds and 16 KiB (`16 * 1024` bytes). There is no
-  `stdlib_path` or other runtime path option. Zero `timeout` or zero
-  `output_cap_bytes` is rejected at construction with a clear error.
+- `PythonEvalConfig` — `{ timeout: Duration, output_cap_bytes: usize,
+  stdout_truncation_bytes: usize }`, with defaults of 5 seconds, 16 KiB
+  (`16 * 1024` bytes), and 256 bytes. `PythonEvalConfig::new(timeout,
+  output_cap_bytes)` defaults `stdout_truncation_bytes` to 256 and
+  `with_stdout_truncation_bytes(usize)` overrides it. There is no `stdlib_path`
+  or other runtime path option. Zero `timeout`, zero `output_cap_bytes`, or
+  zero `stdout_truncation_bytes` is rejected at construction with a clear
+  error.
 - `PythonEval` — the underlying execution handle used by the tool; it exposes
   the same `execute(version, code)` entry point,
   `execute_cancellable(version, code, &CancellationToken)`, `config()`,
@@ -104,8 +108,9 @@ Successful and execution-failure results are a JSON string in
 - `truncated` reports whether each stream exceeded the configured byte cap.
   Caps apply UTF-8-safe head+tail elision consistent with
   `core/framework/src/history.rs`; `result` uses the same cap. When `stdout` is
-  longer than 256 bytes, the full stdout is written to a mode-0600 temp file
-  with an absolute path, the `stdout` field is replaced by the first 256 bytes
+  longer than the configured `stdout_truncation_bytes` limit (default 256
+  bytes), the full stdout is written to a mode-0600 temp file with an absolute
+  path, the `stdout` field is replaced by the first configured number of bytes
   followed by a truncation notice naming that path, and `truncated.stdout` is
   `true`.
 - `timed_out` is `true` when the execution timeout fired.

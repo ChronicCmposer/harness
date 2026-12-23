@@ -13,12 +13,12 @@ use framework::{CancellationToken, ToolResult, cap_tool_output};
 use serde_json::{Value, json};
 
 pub use python_eval_config::{
-    DEFAULT_OUTPUT_CAP_BYTES, DEFAULT_TIMEOUT, PythonEvalConfig, SUPPORTED_VERSION,
+    DEFAULT_OUTPUT_CAP_BYTES, DEFAULT_STDOUT_TRUNCATION_BYTES, DEFAULT_TIMEOUT, PythonEvalConfig,
+    SUPPORTED_VERSION,
 };
 pub use tool::PythonEvalTool;
 use worker::{ExecutionOutcome, Worker};
 
-const OUTPUT_SPILL_THRESHOLD_BYTES: usize = 256;
 static OUTPUT_FILE_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -138,7 +138,8 @@ impl ExecutionOutcome {
 
     fn into_tool_result(self, config: &PythonEvalConfig) -> ToolResult {
         let cap = config.output_cap_bytes;
-        let (stdout, stdout_truncated) = prepare_stdout_output(&self.stdout, cap);
+        let (stdout, stdout_truncated) =
+            prepare_stdout_output(&self.stdout, cap, config.stdout_truncation_bytes);
         let stderr = cap_tool_output(&self.stderr, cap);
         let stderr_truncated = stderr != self.stderr;
         let result_text = cap_tool_output(&self.result, cap);
@@ -180,13 +181,13 @@ impl ExecutionOutcome {
     }
 }
 
-fn prepare_stdout_output(raw: &str, cap: usize) -> (String, bool) {
-    if raw.len() > OUTPUT_SPILL_THRESHOLD_BYTES {
+fn prepare_stdout_output(raw: &str, cap: usize, truncation_bytes: usize) -> (String, bool) {
+    if raw.len() > truncation_bytes {
         return match spill_stdout(raw) {
             Ok(path) => {
-                let preview = preview_prefix(raw);
+                let preview = preview_prefix(raw, truncation_bytes);
                 let output = format!(
-                    "{preview}\n[output truncated: showing first {OUTPUT_SPILL_THRESHOLD_BYTES} bytes; full output saved to {}]\n",
+                    "{preview}\n[output truncated: showing first {truncation_bytes} bytes; full output saved to {}]\n",
                     path.display()
                 );
                 (output, true)
@@ -207,8 +208,8 @@ fn prepare_stdout_output(raw: &str, cap: usize) -> (String, bool) {
     (capped, truncated)
 }
 
-fn preview_prefix(raw: &str) -> &str {
-    let mut end = raw.len().min(OUTPUT_SPILL_THRESHOLD_BYTES);
+fn preview_prefix(raw: &str, truncation_bytes: usize) -> &str {
+    let mut end = raw.len().min(truncation_bytes);
     while end > 0 && !raw.is_char_boundary(end) {
         end -= 1;
     }
