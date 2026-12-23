@@ -220,7 +220,6 @@ _p_DENIED_MODULES = frozenset(
         "antigravity",
         "getpass",
         "__phello__",
-        "importlib",
         "zipimport",
         "pkgutil",
         "modulefinder",
@@ -378,7 +377,7 @@ _p_BUILTIN_DECISIONS = {
     "zlib": "deny",
 }
 
-_p_FACADE_NAMES = ("os", "sys", "io")
+_p_FACADE_NAMES = ("os", "sys", "io", "importlib")
 _p_PUBLIC_BUILTIN_ALLOW = frozenset(
     name for name, decision in _p_BUILTIN_DECISIONS.items() if decision == "allow"
 )
@@ -433,6 +432,15 @@ class _p_ModuleDecorator:
             original = getattr(module, name, None)
             setattr(view, name, factory(original))
         return view
+
+
+class _p_ImportlibFacade(_p_types.ModuleType):
+    def __getattr__(self, name):
+        if name.startswith("_"):
+            raise AttributeError(name)
+        raise ImportError(
+            f"import of module 'importlib.{name}' is blocked by python_eval policy"
+        )
 
 
 class _p_EnvironView(_p_MutableMapping):
@@ -683,12 +691,35 @@ class _p_PolicySession:
             return cached
         if name == "os":
             decorator = _p_build_os_decorator(self._environ)
+            view = decorator.apply(module)
         elif name == "sys":
-            decorator = _p_SYS_DECORATOR
+            view = _p_SYS_DECORATOR.apply(module)
+        elif name == "io":
+            view = _p_IO_DECORATOR.apply(module)
         else:
-            decorator = _p_IO_DECORATOR
-        view = decorator.apply(module)
+            view = self._build_importlib_facade(module)
         self._facades[name] = view
+        return view
+
+    def _build_importlib_facade(self, module):
+        session = self
+        view = _p_ImportlibFacade(module.__name__)
+
+        def import_module(name, package=None):
+            if not isinstance(name, str):
+                raise TypeError(
+                    f"import_module() argument 'name' must be str, not {type(name).__name__}"
+                )
+            if name.startswith("."):
+                raise ImportError(
+                    "relative imports are blocked by python_eval policy"
+                )
+            if not _p_request_allowed(name, ()):
+                raise ImportError(_p_blocked_message(name))
+            loaded = module.import_module(name, package)
+            return session._view_for(loaded)
+
+        view.import_module = import_module
         return view
 
     def _view_for(self, module):

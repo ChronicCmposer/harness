@@ -78,6 +78,7 @@ const ALLOWED_MODULES: &[&str] = &[
     "__hello__",
     "secrets",
     "uuid",
+    "importlib",
     "logging",
     "unittest",
     "doctest",
@@ -171,7 +172,6 @@ const DENIED_MODULES: &[&str] = &[
     "antigravity",
     "getpass",
     "__phello__",
-    "importlib",
     "zipimport",
     "pkgutil",
     "modulefinder",
@@ -419,6 +419,59 @@ fn restriction_policy() {
         ),
     );
     assert_eq!(submodule_imports, "True");
+
+    let importlib_probe = result_repr(
+        &eval,
+        concat!(
+            "import importlib\n",
+            "issues = []\n",
+            "if sorted(n for n in dir(importlib) if not n.startswith('_')) != ['import_module']:\n",
+            "    issues.append(('surface', sorted(n for n in dir(importlib) if not n.startswith('_'))))\n",
+            "json_module = importlib.import_module('json')\n",
+            "if json_module.dumps({'a': 1}) != '{\"a\": 1}':\n",
+            "    issues.append('json')\n",
+            "os_module = importlib.import_module('os')\n",
+            "if hasattr(os_module, 'getenvb') or not callable(getattr(os_module, 'system', None)):\n",
+            "    issues.append('os-facade')\n",
+            "for name in ('threading', 'asyncio', 'http.server', 'pickle', 'zipimport', 'importlib.util'):\n",
+            "    try:\n",
+            "        importlib.import_module(name)\n",
+            "        issues.append((name, 'allowed'))\n",
+            "    except ImportError as exc:\n",
+            "        text = str(exc)\n",
+            "        expected_global = name in ('pickle', 'zipimport')\n",
+            "        if name not in text or 'blocked by python_eval' not in text:\n",
+            "            issues.append((name, 'message', text))\n",
+            "        elif expected_global != ('global policy' in text):\n",
+            "            issues.append((name, 'scope', text))\n",
+            "    except BaseException as exc:\n",
+            "        issues.append((name, type(exc).__name__, str(exc)))\n",
+            "try:\n",
+            "    from importlib import util\n",
+            "    issues.append('from-util-allowed')\n",
+            "except ImportError as exc:\n",
+            "    if 'importlib.util' not in str(exc) or 'blocked by python_eval' not in str(exc):\n",
+            "        issues.append(('from-util', 'message', str(exc)))\n",
+            "except BaseException as exc:\n",
+            "    issues.append(('from-util', type(exc).__name__, str(exc)))\n",
+            "issues\n",
+        ),
+    );
+    assert_eq!(importlib_probe, "[]");
+
+    let importlib_submodule = expect_error(&eval, "import importlib.util\n");
+    assert_eq!(importlib_submodule["exception"]["type"], "ImportError");
+    let importlib_submodule_message = importlib_submodule["exception"]["message"]
+        .as_str()
+        .expect("message");
+    assert!(
+        importlib_submodule_message.contains("importlib.util"),
+        "{importlib_submodule_message}"
+    );
+    assert!(
+        importlib_submodule_message.contains("blocked by python_eval"),
+        "{importlib_submodule_message}"
+    );
 
     let os_path_probe = result_repr(
         &eval,

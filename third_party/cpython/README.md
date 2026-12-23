@@ -49,8 +49,9 @@ globally denied paths are `pickle.py`, `shelve.py`, `pickletools.py`,
 `zipimport.py`, `_compat_pickle.py`, `multiprocessing/**`, and `ctypes/**`;
 `marshal.py` and `math.py` are also rejected by policy because `marshal` and
 `math` are built-in C modules with no stdlib source file. `importlib` is
-retained because interpreter startup requires it internally even though
-user-visible imports are denied by the restriction layer. Non-allowlisted
+retained because interpreter startup requires it internally and is exposed to
+user code through a policy-checking `import_module` facade in the restriction
+layer; its submodules and loader APIs remain denied. Non-allowlisted
 stdlib sources that remain in the pruned tree are not a security boundary:
 the Phase 5 import gate and audit hook enforce the user-visible allowlist and
 denylist at runtime.

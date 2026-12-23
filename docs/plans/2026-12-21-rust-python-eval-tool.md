@@ -39,13 +39,13 @@ Allowlist (grouped):
 - Filesystem/OS (with `os` facade): `os` (facade exposing process-launch/management functions `system`, `popen`, `exec*`, `spawn*`, `fork*`, `kill*`; keeps `_exit`/`abort` dropped; sanitized `environ`; `putenv`/`unsetenv`/`getenv` limited to the copy), `posixpath`, `ntpath`, `genericpath`, `pathlib`, `shutil`, `tempfile`, `glob`, `fileinput`, `linecache`, `tokenize`, `mmap`, `filecmp`, `sysconfig`, `platform`, `locale`, `gettext`, `mimetypes`, `stat`, `inspect`, `zoneinfo`.
 - Network/client: `socket`, `ssl`, `http` client modules (deny `http.server`), `urllib` full package, `ftplib`, `imaplib`, `smtplib`, `poplib`, `email`, `xmlrpc.client`.
 - Compression/database/archive: `dbm`, `sqlite3`, `zipfile`, `tarfile`, `gzip`, `bz2`, `lzma`, `zipapp`, `wave`, `plistlib`, `mailbox`.
-- Synthetic facades: `sys` exposing only `version`, `version_info`, `platform`, `maxsize`; `io` exposing only `StringIO`/`BytesIO` (and safe in-memory helpers).
+- Synthetic facades: `sys` exposing only `version`, `version_info`, `platform`, `maxsize`; `io` exposing only `StringIO`/`BytesIO` (and safe in-memory helpers); `importlib` exposing only a policy-checking `import_module` facade (submodules and loader APIs denied).
 
 Denylist (direct and global where noted):
 - Builtins removed from user globals: `open`, `exec`, `eval`, `compile`, `input`, `breakpoint`, `help`, `exit`, `quit`; custom `__import__` installed; core computation builtins and introspection builtins (`getattr`, `setattr`, etc.) remain.
 - Child-process launching: `subprocess` (allowed; child processes inherit host uid/filesystem/network and default environment, outside the Python restriction layer).
 - Concurrency/process/profiling (denied; except `subprocess` above): `threading`, `_threading_local`, `multiprocessing`, `concurrent`, `asyncio`, `selectors`, `socketserver`, `queue`, `sched`, `signal`, `resource`, `pty`, `tty`, `curses`, `termios`, `fcntl`, `timeit`, `trace`, `tracemalloc`, `cProfile`, `profile`, `pstats`, `codeop`, `code`, `bdb`, `pdb`, `cmd`, `_pyrepl`, `turtle`, `antigravity`, `getpass`, `__phello__`.
-- Import machinery / packaging / exec helpers: `importlib`, `zipimport`, `pkgutil`, `modulefinder`, `runpy`, `site`, `venv`, `ensurepip`, `pydoc`, `rlcompleter`, `py_compile`, `compileall`, `tabnanny`.
+- Import machinery / packaging / exec helpers: `zipimport`, `pkgutil`, `modulefinder`, `runpy`, `site`, `venv`, `ensurepip`, `pydoc`, `rlcompleter`, `py_compile`, `compileall`, `tabnanny` (`importlib` is allowed only through its `import_module` facade).
 - Serialization/FFI/web servers: `pickle`, `shelve`, `pickletools`, `marshal`, `ctypes`, `netrc`, `webbrowser`, `wsgiref`, `xmlrpc.server`, `http.server`.
 - Globally denied imports (also enforced by the global import hook): `pickle`, `shelve`, `pickletools`, `marshal`, `multiprocessing`, `ctypes`, `zipimport`.
 - Built-in C modules not explicitly allowed are denied by name (inventory test enumerates `sys.builtin_module_names`; `posix` and other aliases must not bypass the `os` facade).

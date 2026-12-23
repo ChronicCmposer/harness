@@ -195,18 +195,24 @@ clear `ImportError` naming the blocked module.
   `UnsupportedOperation`, and safe constants); `os` keeps process-launch and
   management functions (`system`, `popen`, `exec*`, `spawn*`, `fork*`, `kill*`)
   and drops `_exit`, `abort`, `sys`, `environb`, `getenvb`, and
-  `reload_environ`.
+  `reload_environ`; `importlib` exposes only `import_module(name, package=None)`.
+- `importlib` facade: `import_module` applies the same per-session
+  allowlist/denylist as `__import__` before delegating, rejects relative names,
+  and returns session facades for `os`, `sys`, `io`, and `importlib`. Submodules
+  (`importlib.util`, `importlib.machinery`, `importlib.abc`, etc.), loader APIs,
+  `reload`, and the rest of the real module are blocked by policy, so loader
+  APIs cannot execute host `.py` files or bypass the import gate.
 
 Denied modules include `threading`, `_threading_local`, `multiprocessing`,
 `concurrent`, `asyncio`, `selectors`, `socketserver`, `queue`, `sched`,
 `signal`, `resource`, `pty`, `tty`, `curses`, `termios`, `fcntl`, `timeit`,
 `trace`, `tracemalloc`, `cProfile`, `profile`, `pstats`, `codeop`, `code`,
 `bdb`, `pdb`, `cmd`, `_pyrepl`, `turtle`, `antigravity`, `getpass`,
-`__phello__`, import machinery and packaging helpers (`importlib`,
-`zipimport`, `pkgutil`, `modulefinder`, `runpy`, `site`, `venv`, `ensurepip`,
-`pydoc`, `rlcompleter`, `py_compile`, `compileall`, `tabnanny`), serialization
-and FFI (`pickle`, `shelve`, `pickletools`, `marshal`, `ctypes`), and server
-modules (`netrc`, `webbrowser`, `wsgiref`, `xmlrpc.server`, `http.server`).
+`__phello__`, import machinery and packaging helpers (`zipimport`, `pkgutil`,
+`modulefinder`, `runpy`, `site`, `venv`, `ensurepip`, `pydoc`, `rlcompleter`,
+`py_compile`, `compileall`, `tabnanny`), serialization and FFI (`pickle`,
+`shelve`, `pickletools`, `marshal`, `ctypes`), and server modules (`netrc`,
+`webbrowser`, `wsgiref`, `xmlrpc.server`, `http.server`).
 Globally denied imports are enforced by the meta-path guard, builtins import
 wrapper, and audit hook: `pickle`, `shelve`, `pickletools`, `marshal`,
 `multiprocessing`, `ctypes`, `zipimport`, plus aliases `_pickle`, `_ctypes`,
