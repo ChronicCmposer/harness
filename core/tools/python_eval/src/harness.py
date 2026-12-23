@@ -1,5 +1,4 @@
 import ast as _ast
-import builtins as _builtins
 import io as _io
 import sys as _sys
 import time as _time
@@ -8,11 +7,6 @@ import traceback as _traceback
 _HARNESS_FILENAME = "<python_eval_harness>"
 _POLICY_FILENAME = "<python_eval_policy>"
 _USER_FILENAME = "<python_eval>"
-_OPEN_UNAVAILABLE_MESSAGE = (
-    "name 'open' is not defined: python_eval disables the built-in open function; "
-    "use os.open() with os.read() and os.write() for file descriptors, or "
-    "pathlib.Path.read_text() and pathlib.Path.write_text() for text files"
-)
 
 def _build_runner():
     install_hooks = _policy_install_hooks
@@ -50,13 +44,6 @@ def _build_runner():
             return type_fn(exc).__name__
         except BaseException:
             return "Exception"
-
-    def add_open_hint(exc):
-        try:
-            if isinstance_fn(exc, _builtins.NameError) and exc.name == "open":
-                exc.args = (_OPEN_UNAVAILABLE_MESSAGE,)
-        except BaseException:
-            pass
 
     def format_exception(exc):
         try:
@@ -117,7 +104,6 @@ def _build_runner():
                         "eval",
                     )
             except BaseException as exc:
-                add_open_hint(exc)
                 exc_type = exception_name(exc)
                 exc_message = safe_str(exc)
                 exc_traceback = format_exception(exc)
@@ -131,7 +117,6 @@ def _build_runner():
                         result_present = True
                         result_text = rendered
                 except BaseException as exc:
-                    add_open_hint(exc)
                     was_cancelled = cancelled_fired()
                     was_timeout = timeout_fired()
                     stop_timeout()

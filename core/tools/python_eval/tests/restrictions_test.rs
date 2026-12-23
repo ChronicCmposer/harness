@@ -314,76 +314,82 @@ fn restriction_policy() {
         concat!(
             "import sys\n",
             "(\n",
-            "    sorted(n for n in dir(sys) if not n.startswith('_')),\n",
             "    sys.version_info[:3],\n",
             "    sys.platform,\n",
             "    type(sys.maxsize).__name__,\n",
             "    isinstance(sys.version, str),\n",
-            "    hasattr(sys, 'path'),\n",
+            "    isinstance(sys.path, list),\n",
+            "    isinstance(sys.modules, dict),\n",
             "    hasattr(sys, 'settrace'),\n",
+            "    hasattr(sys, 'stdin'),\n",
+            "    hasattr(sys, 'stdout'),\n",
+            "    hasattr(sys, 'stderr'),\n",
+            "    sys.stdout is not None,\n",
             ")\n",
         ),
     );
     assert_eq!(
         facades,
-        "(['maxsize', 'platform', 'version', 'version_info'], (3, 15, 2), 'linux', 'int', True, False, False)"
+        "((3, 15, 2), 'linux', 'int', True, True, True, True, True, True, True, True)"
     );
 
-    let io_facade = result_repr(
+    let io_probe = result_repr(
         &eval,
         concat!(
             "import io\n",
+            "names = (\n",
+            "    'open', 'open_code', 'FileIO', 'TextIOWrapper', 'TextIOBase',\n",
+            "    'BufferedReader', 'BufferedWriter', 'BufferedRandom', 'BufferedRWPair',\n",
+            "    'BufferedIOBase', 'RawIOBase', 'IOBase', 'IncrementalNewlineDecoder',\n",
+            "    'StringIO', 'BytesIO',\n",
+            ")\n",
             "(\n",
-            "    sorted(n for n in dir(io) if not n.startswith('_')),\n",
-            "    hasattr(io, 'open'),\n",
-            "    hasattr(io, 'FileIO'),\n",
-            "    hasattr(io, 'TextIOWrapper'),\n",
+            "    [n for n in names if not hasattr(io, n)],\n",
             "    io.StringIO('x').read(),\n",
             "    io.BytesIO(b'y').read(),\n",
             ")\n",
         ),
     );
-    assert_eq!(
-        io_facade,
-        "(['BytesIO', 'DEFAULT_BUFFER_SIZE', 'SEEK_CUR', 'SEEK_END', 'SEEK_SET', 'StringIO', 'UnsupportedOperation'], False, False, False, 'x', b'y')"
-    );
+    assert_eq!(io_probe, "([], 'x', b'y')");
 
     let builtins_check = result_repr(
         &eval,
         concat!(
-            "missing = [n for n in ('open', 'exec', 'eval', 'compile', 'input', 'breakpoint', 'help', 'exit', 'quit') if n in __builtins__]\n",
+            "missing = [n for n in ('exit', 'quit') if n in __builtins__]\n",
+            "restored = [n for n in ('open', 'exec', 'eval', 'compile', 'input', 'breakpoint', 'help') if n not in __builtins__]\n",
             "core = all(n in __builtins__ for n in ('getattr', 'setattr', 'hasattr', 'dir', 'vars', 'type', 'isinstance', 'print', 'range', 'len'))\n",
             "import_ok = __builtins__['__import__'] is __import__\n",
-            "(missing, core, import_ok)\n",
+            "(missing, restored, core, import_ok)\n",
         ),
     );
-    assert_eq!(builtins_check, "([], True, True)");
+    assert_eq!(builtins_check, "([], [], True, True)");
 
-    let open_error = expect_error(&eval, "open('plain.txt')\n");
-    assert_eq!(open_error["exception"]["type"], "NameError");
-    let open_message = open_error["exception"]["message"]
-        .as_str()
-        .expect("open error message");
-    for needle in [
-        "os.open",
-        "os.read",
-        "os.write",
-        "pathlib.Path.read_text",
-        "pathlib.Path.write_text",
-    ] {
-        assert!(
-            open_message.contains(needle),
-            "open error message must mention {needle}: {open_message}"
-        );
-    }
-    let open_traceback = open_error["exception"]["traceback"]
-        .as_str()
-        .expect("open error traceback");
-    assert!(open_traceback.contains("os.open"), "{open_traceback}");
-    let eval_error = expect_error(&eval, "eval('1')\n");
-    assert_eq!(eval_error["exception"]["type"], "NameError");
-    let compile_error = expect_error(&eval, "compile('1', '<x>', 'eval')\n");
-    assert_eq!(compile_error["exception"]["type"], "NameError");
+    let restored_builtins = result_repr(
+        &eval,
+        concat!(
+            "namespace = {}\n",
+            "exec('value = 4', namespace)\n",
+            "compiled = compile('2 + 3', '<x>', 'eval')\n",
+            "(eval('1 + 1'), namespace['value'], eval(compiled))\n",
+        ),
+    );
+    assert_eq!(restored_builtins, "(2, 4, 5)");
+
+    let open_probe_path = work.join("open_probe.txt");
+    let open_probe = result_repr(
+        &eval,
+        &format!(
+            concat!(
+                "with open({path}, 'w') as handle:\n",
+                "    handle.write('opened-content')\n",
+                "with open({path}) as handle:\n",
+                "    content = handle.read()\n",
+                "content\n",
+            ),
+            path = path_literal(&open_probe_path),
+        ),
+    );
+    assert_eq!(open_probe, "'opened-content'");
 
     let allowed_literal = serde_json::to_string(&ALLOWED_MODULES).expect("encode allowed modules");
     let imports = result_repr(
@@ -750,6 +756,23 @@ fn restriction_policy() {
         fs::read_to_string(&new_env).expect("read created env"),
         "created"
     );
+
+    let open_env_probe = result_repr(
+        &eval,
+        &format!(
+            concat!(
+                "result = 'unexpected'\n",
+                "try:\n",
+                "    open({secret}).read()\n",
+                "    result = 'read-allowed'\n",
+                "except PermissionError as exc:\n",
+                "    result = 'blocked' if 'blocked by python_eval' in str(exc) else str(exc)\n",
+                "result\n",
+            ),
+            secret = path_literal(&secret_env),
+        ),
+    );
+    assert_eq!(open_env_probe, "'blocked'");
 
     let network_probe = result_repr(
         &eval,

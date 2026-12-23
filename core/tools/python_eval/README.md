@@ -190,24 +190,24 @@ clear `ImportError` naming the blocked module.
   `gzip`, `bz2`, `lzma`, `zipapp`, `wave`, `plistlib`, `mailbox`.
 - Child processes: `subprocess` (and the `os` process-launch/management
   functions) is allowed. See the security warning below.
-- Synthetic facades: `sys` exposes only `version`, `version_info`, `platform`,
-  and `maxsize`; `io` exposes only in-memory facades (`StringIO`, `BytesIO`,
-  `UnsupportedOperation`, and safe constants); `os` keeps process-launch and
-  management functions (`system`, `popen`, `exec*`, `spawn*`, `fork*`, `kill*`)
-  and drops `_exit`, `abort`, `sys`, `environb`, `getenvb`, and
-  `reload_environ`; `importlib` exposes `import_module(name, package=None)` and
-  the full `importlib.util` submodule.
+- Synthetic facades: `os` keeps process-launch and management functions
+  (`system`, `popen`, `exec*`, `spawn*`, `fork*`, `kill*`) and drops `_exit`,
+  `abort`, `sys`, `environb`, `getenvb`, and `reload_environ`; `importlib`
+  exposes `import_module(name, package=None)` and the full `importlib.util`
+  submodule. `sys` and `io` expose the full real modules, including
+  `sys.stdin`/`sys.stdout`/`sys.stderr`, `sys.path`, `sys.modules`, `io.open`,
+  `io.open_code`, and the `io` file/stream classes.
 - `importlib` facade: `import_module` applies the same per-session
   allowlist/denylist as `__import__` before delegating, rejects relative names,
-  and returns session facades for `os`, `sys`, `io`, and `importlib`. The full
-  `importlib.util` submodule is exposed via `import importlib.util`,
-  `from importlib import util`, and `importlib.import_module("importlib.util")`.
-  Other submodules (`importlib.machinery`, `importlib.abc`, etc.), `reload`, and
-  the rest of the real `importlib` module remain blocked by policy.
-  `importlib.util` includes loader APIs (`spec_from_file_location`, etc.) that
-  can load and execute arbitrary host `.py` files, bypassing the removed
-  `exec`/`compile` builtins and the import gate; this is a documented
-  soft-sandbox risk rather than a security boundary.
+  and returns session facades for `os` and `importlib`. The full `importlib.util`
+  submodule is exposed via `import importlib.util`, `from importlib import util`,
+  and `importlib.import_module("importlib.util")`. Other submodules
+  (`importlib.machinery`, `importlib.abc`, etc.), `reload`, and the rest of the
+  real `importlib` module remain blocked by policy. `importlib.util` includes
+  loader APIs (`spec_from_file_location`, etc.) that can load and execute
+  arbitrary host `.py` files, bypassing the import gate and remaining
+  restrictions; this is a documented soft-sandbox risk rather than a security
+  boundary.
 
 Denied modules include `threading`, `_threading_local`, `multiprocessing`,
 `concurrent`, `asyncio`, `selectors`, `socketserver`, `queue`, `sched`,
@@ -226,11 +226,12 @@ wrapper, and audit hook: `pickle`, `shelve`, `pickletools`, `marshal`,
 name; aliases such as `posix`, `_io`, `_thread`, and `marshal` cannot bypass
 the facades. `xml` is allowed only as `xml.etree.ElementTree`.
 
-Removed from the per-call builtins: `open`, `exec`, `eval`, `compile`, `input`,
-`breakpoint`, `help`, `exit`, `quit`. Core computation and introspection
-builtins remain. Calling the missing `open` raises `NameError` with a message
-pointing to `os.open` with `os.read`/`os.write` and to
-`pathlib.Path.read_text`/`pathlib.Path.write_text` as alternatives.
+Removed from the per-call builtins: `exit`, `quit`. The builtins `open`,
+`exec`, `eval`, `compile`, `input`, `breakpoint`, and `help` are available;
+built-in `open`, the full `io` module, and the full `sys` module expose ordinary
+Python file/stream read and write operations (file-object `.read()`/`.write()`,
+`sys.stdin`/`sys.stdout`/`sys.stderr`), subject to the audit-hook restrictions
+below.
 
 Operation-specific rules enforced by the audit hook and facades:
 
@@ -261,8 +262,10 @@ network. The restriction layer reduces accidental capabilities but is
 bypassable, for example through object traversal that reaches real modules
 exposed as attributes of allowed modules (`logging.sys`, `logging.threading`),
 which can bypass facades and disable the timeout monitor, frame or interpreter
-state manipulation, or C-level side effects. Do not treat Python-level
-restrictions as a security boundary.
+state manipulation, or C-level side effects. Built-in `open`, `exec`, `eval`,
+`compile`, the full `sys`/`io` modules, and `importlib.util` loader APIs are
+also exposed, so Python-level restrictions are not a security boundary. Do not
+treat Python-level restrictions as a security boundary.
 
 Additional consequences of in-process embedding:
 

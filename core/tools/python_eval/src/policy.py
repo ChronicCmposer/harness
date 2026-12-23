@@ -1,3 +1,4 @@
+import _sitebuiltins as _p_sitebuiltins
 import builtins as _p_builtins
 from collections.abc import MutableMapping as _p_MutableMapping
 import fnmatch as _p_fnmatch
@@ -20,13 +21,6 @@ _p_ENV_MARKERS = (
 )
 _p_ENV_DROP_KEYS = ("HOME", "CREDENTIALS_DIRECTORY")
 _p_REMOVED_BUILTINS = (
-    "open",
-    "exec",
-    "eval",
-    "compile",
-    "input",
-    "breakpoint",
-    "help",
     "exit",
     "quit",
 )
@@ -378,12 +372,10 @@ _p_BUILTIN_DECISIONS = {
     "zlib": "deny",
 }
 
-_p_FACADE_NAMES = ("os", "sys", "io", "importlib")
+_p_FACADE_NAMES = ("os", "importlib")
 _p_PUBLIC_BUILTIN_ALLOW = frozenset(
     name for name, decision in _p_BUILTIN_DECISIONS.items() if decision == "allow"
 )
-_p_SYS_DECORATOR = None
-_p_IO_DECORATOR = None
 _p_ENV_SNAPSHOT = None
 _p_INSTALLED = False
 _p_MONITOR_TOOL = 4
@@ -683,6 +675,7 @@ class _p_PolicySession:
         restricted = dict(_p_builtins.__dict__)
         for name in _p_REMOVED_BUILTINS:
             restricted.pop(name, None)
+        restricted["help"] = _p_sitebuiltins._Helper()
         restricted["__import__"] = self._import
         self.builtins = restricted
 
@@ -693,10 +686,6 @@ class _p_PolicySession:
         if name == "os":
             decorator = _p_build_os_decorator(self._environ)
             view = decorator.apply(module)
-        elif name == "sys":
-            view = _p_SYS_DECORATOR.apply(module)
-        elif name == "io":
-            view = _p_IO_DECORATOR.apply(module)
         else:
             view = self._build_importlib_facade(module)
         self._facades[name] = view
@@ -789,8 +778,6 @@ def _policy_cancelled():
 def _policy_install_hooks():
     global _p_ENV_SNAPSHOT
     global _p_INSTALLED
-    global _p_SYS_DECORATOR
-    global _p_IO_DECORATOR
     global _p_LINE_EVENT
     global _p_CANCEL_CHECK
     if _p_INSTALLED:
@@ -801,20 +788,6 @@ def _policy_install_hooks():
             "python_eval builtin module classification is incomplete"
         )
     _p_ENV_SNAPSHOT = _p_sanitized_environ()
-    _p_SYS_DECORATOR = _p_ModuleDecorator(
-        keep=("version", "version_info", "platform", "maxsize")
-    )
-    _p_IO_DECORATOR = _p_ModuleDecorator(
-        keep=(
-            "StringIO",
-            "BytesIO",
-            "UnsupportedOperation",
-            "DEFAULT_BUFFER_SIZE",
-            "SEEK_SET",
-            "SEEK_CUR",
-            "SEEK_END",
-        )
-    )
     _p_LINE_EVENT = _p_sys.monitoring.events.LINE
     _p_sys.monitoring.use_tool_id(_p_MONITOR_TOOL, "python_eval")
     _p_sys.monitoring.register_callback(
