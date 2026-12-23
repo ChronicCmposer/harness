@@ -195,13 +195,19 @@ clear `ImportError` naming the blocked module.
   `UnsupportedOperation`, and safe constants); `os` keeps process-launch and
   management functions (`system`, `popen`, `exec*`, `spawn*`, `fork*`, `kill*`)
   and drops `_exit`, `abort`, `sys`, `environb`, `getenvb`, and
-  `reload_environ`; `importlib` exposes only `import_module(name, package=None)`.
+  `reload_environ`; `importlib` exposes `import_module(name, package=None)` and
+  the full `importlib.util` submodule.
 - `importlib` facade: `import_module` applies the same per-session
   allowlist/denylist as `__import__` before delegating, rejects relative names,
-  and returns session facades for `os`, `sys`, `io`, and `importlib`. Submodules
-  (`importlib.util`, `importlib.machinery`, `importlib.abc`, etc.), loader APIs,
-  `reload`, and the rest of the real module are blocked by policy, so loader
-  APIs cannot execute host `.py` files or bypass the import gate.
+  and returns session facades for `os`, `sys`, `io`, and `importlib`. The full
+  `importlib.util` submodule is exposed via `import importlib.util`,
+  `from importlib import util`, and `importlib.import_module("importlib.util")`.
+  Other submodules (`importlib.machinery`, `importlib.abc`, etc.), `reload`, and
+  the rest of the real `importlib` module remain blocked by policy.
+  `importlib.util` includes loader APIs (`spec_from_file_location`, etc.) that
+  can load and execute arbitrary host `.py` files, bypassing the removed
+  `exec`/`compile` builtins and the import gate; this is a documented
+  soft-sandbox risk rather than a security boundary.
 
 Denied modules include `threading`, `_threading_local`, `multiprocessing`,
 `concurrent`, `asyncio`, `selectors`, `socketserver`, `queue`, `sched`,

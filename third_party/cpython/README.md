@@ -51,7 +51,8 @@ globally denied paths are `pickle.py`, `shelve.py`, `pickletools.py`,
 `math` are built-in C modules with no stdlib source file. `importlib` is
 retained because interpreter startup requires it internally and is exposed to
 user code through a policy-checking `import_module` facade in the restriction
-layer; its submodules and loader APIs remain denied. Non-allowlisted
+layer; the full `importlib.util` submodule is also exposed, while the other
+submodules remain denied. Non-allowlisted
 stdlib sources that remain in the pruned tree are not a security boundary:
 the Phase 5 import gate and audit hook enforce the user-visible allowlist and
 denylist at runtime.

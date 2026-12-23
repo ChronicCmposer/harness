@@ -102,6 +102,7 @@ _p_ALLOWED_MODULES = frozenset(
         "symtable",
         "this",
         "__hello__",
+        "importlib.util",
         "secrets",
         "uuid",
         "logging",
@@ -720,6 +721,7 @@ class _p_PolicySession:
             return session._view_for(loaded)
 
         view.import_module = import_module
+        view.util = module.import_module("importlib.util")
         return view
 
     def _view_for(self, module):

@@ -79,6 +79,7 @@ const ALLOWED_MODULES: &[&str] = &[
     "secrets",
     "uuid",
     "importlib",
+    "importlib.util",
     "logging",
     "unittest",
     "doctest",
@@ -425,7 +426,7 @@ fn restriction_policy() {
         concat!(
             "import importlib\n",
             "issues = []\n",
-            "if sorted(n for n in dir(importlib) if not n.startswith('_')) != ['import_module']:\n",
+            "if sorted(n for n in dir(importlib) if not n.startswith('_')) != ['import_module', 'util']:\n",
             "    issues.append(('surface', sorted(n for n in dir(importlib) if not n.startswith('_'))))\n",
             "json_module = importlib.import_module('json')\n",
             "if json_module.dumps({'a': 1}) != '{\"a\": 1}':\n",
@@ -433,7 +434,12 @@ fn restriction_policy() {
             "os_module = importlib.import_module('os')\n",
             "if hasattr(os_module, 'getenvb') or not callable(getattr(os_module, 'system', None)):\n",
             "    issues.append('os-facade')\n",
-            "for name in ('threading', 'asyncio', 'http.server', 'pickle', 'zipimport', 'importlib.util'):\n",
+            "util_module = importlib.import_module('importlib.util')\n",
+            "if util_module is not importlib.util or not callable(util_module.spec_from_file_location):\n",
+            "    issues.append('util-surface')\n",
+            "if not isinstance(util_module.MAGIC_NUMBER, bytes):\n",
+            "    issues.append('util-magic')\n",
+            "for name in ('threading', 'asyncio', 'http.server', 'pickle', 'zipimport', 'importlib.machinery', 'importlib.abc'):\n",
             "    try:\n",
             "        importlib.import_module(name)\n",
             "        issues.append((name, 'allowed'))\n",
@@ -446,26 +452,34 @@ fn restriction_policy() {
             "            issues.append((name, 'scope', text))\n",
             "    except BaseException as exc:\n",
             "        issues.append((name, type(exc).__name__, str(exc)))\n",
-            "try:\n",
-            "    from importlib import util\n",
-            "    issues.append('from-util-allowed')\n",
-            "except ImportError as exc:\n",
-            "    if 'importlib.util' not in str(exc) or 'blocked by python_eval' not in str(exc):\n",
-            "        issues.append(('from-util', 'message', str(exc)))\n",
-            "except BaseException as exc:\n",
-            "    issues.append(('from-util', type(exc).__name__, str(exc)))\n",
             "issues\n",
         ),
     );
     assert_eq!(importlib_probe, "[]");
 
-    let importlib_submodule = expect_error(&eval, "import importlib.util\n");
+    let importlib_util_probe = result_repr(
+        &eval,
+        concat!(
+            "import importlib.util\n",
+            "from importlib import util as util_alias\n",
+            "from importlib.util import spec_from_file_location\n",
+            "import importlib\n",
+            "(\n",
+            "    importlib.util is util_alias,\n",
+            "    util_alias is importlib.import_module('importlib.util'),\n",
+            "    spec_from_file_location is util_alias.spec_from_file_location,\n",
+            ")\n",
+        ),
+    );
+    assert_eq!(importlib_util_probe, "(True, True, True)");
+
+    let importlib_submodule = expect_error(&eval, "import importlib.machinery\n");
     assert_eq!(importlib_submodule["exception"]["type"], "ImportError");
     let importlib_submodule_message = importlib_submodule["exception"]["message"]
         .as_str()
         .expect("message");
     assert!(
-        importlib_submodule_message.contains("importlib.util"),
+        importlib_submodule_message.contains("importlib.machinery"),
         "{importlib_submodule_message}"
     );
     assert!(
