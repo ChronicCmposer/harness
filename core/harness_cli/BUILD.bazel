@@ -71,12 +71,21 @@ rust_library(
     ],
 )
 
+config_setting(
+    name = "harness_cli_dbg",
+    values = {"compilation_mode": "dbg"},
+)
+
 rust_binary(
     name = "harness_cli",
     srcs = ["src/main.rs"],
     crate_name = "harness_cli_bin",
     edition = "2024",
     deps = [":harness_cli_lib"],
+    rustc_flags = select({
+        ":harness_cli_dbg": [],
+        "//conditions:default": ["-Cstrip=symbols"],
+    }),
 )
 
 rust_test(

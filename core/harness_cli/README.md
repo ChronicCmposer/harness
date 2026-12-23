@@ -331,6 +331,28 @@ bazel test //tools/lint/starlark:no_comments --nocache_test_results
 bazel run //tools:verify
 ```
 
+## Binary stripping and debug info
+
+`//core/harness_cli:harness_cli` is built with `rustc_flags = ["-Cstrip=symbols"]`
+by default, so the primary output is stripped of all symbols and debug
+sections (no `.debug_*`, `.symtab`, or `.strtab`; about 37 MB instead of 77 MB
+unstripped). `rustc` runs its strip pass after linking, so the stamped
+`VERSION`/`COMMIT` strings embedded in `.rodata` and `--version` output are
+unchanged. Every consumer of the label (including `e2e_test`'s
+`HARNESS_CLI_BIN` runfile and any packaging that embeds the binary) therefore
+receives the stripped artifact. No separate split-debug (`--only-keep-debug`)
+artifact is produced; shipped binaries carry no debug symbols.
+
+For local debugging, build an unstripped binary with full debug info:
+
+```sh
+bazel build -c dbg //core/harness_cli:harness_cli
+```
+
+The `:harness_cli_dbg` config setting omits `-Cstrip=symbols` in `dbg`
+compilation mode while `-c fastbuild` and `-c opt` outputs remain stripped.
+Do not ship the `-c dbg` output.
+
 All tests are offline and deterministic: loopback mock OpenAI SSE servers,
 injected memory input, and fake terminals/streams. No external network,
 wall-clock, or random dependencies are used for assertions.
