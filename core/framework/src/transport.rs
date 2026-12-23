@@ -37,6 +37,7 @@ const CURLOPT_FOLLOWLOCATION: c_int = 52;
 const CURLOPT_XFERINFODATA: c_int = 10057;
 const CURLOPT_POSTFIELDSIZE: c_int = 60;
 const CURLOPT_SSL_VERIFYPEER: c_int = 64;
+const CURLOPT_CAINFO: c_int = 10065;
 const CURLOPT_HEADERFUNCTION: c_int = 20079;
 const CURLOPT_SSL_VERIFYHOST: c_int = 81;
 const CURLOPT_NOSIGNAL: c_int = 99;
@@ -280,6 +281,7 @@ impl HttpClient {
             .map_err(|_| AgentError::transport(TransportKind::Other, "invalid protocols value"))?;
         let accept_encoding = CString::new("")
             .map_err(|_| AgentError::transport(TransportKind::Other, "invalid accept-encoding value"))?;
+        let ca_bundle = ca_bundle_path().and_then(|path| CString::new(path).ok());
         let body_size = c_long::try_from(request.body.len())
             .map_err(|_| AgentError::config("request body is too large"))?;
         let read_timeout = Duration::from_millis(request.read_timeout_ms);
@@ -338,6 +340,9 @@ impl HttpClient {
             set_long(handle.ptr, CURLOPT_NOSIGNAL, 1)?;
             set_long(handle.ptr, CURLOPT_SSL_VERIFYPEER, 1)?;
             set_long(handle.ptr, CURLOPT_SSL_VERIFYHOST, 2)?;
+            if let Some(path) = ca_bundle.as_ref() {
+                set_ptr(handle.ptr, CURLOPT_CAINFO, path.as_ptr().cast())?;
+            }
             set_long(handle.ptr, CURLOPT_FOLLOWLOCATION, 0)?;
             set_long(handle.ptr, CURLOPT_POST, 1)?;
             set_ptr(handle.ptr, CURLOPT_POSTFIELDS, request.body.as_ptr().cast())?;
@@ -1039,6 +1044,12 @@ fn check_setopt(code: c_int, option: c_int) -> Result<(), AgentError> {
 
 fn clamp_timeout(timeout_ms: u64) -> c_long {
     timeout_ms.min(CURLOPT_LONG_MAX) as c_long
+}
+
+fn ca_bundle_path() -> Option<&'static str> {
+    ["/etc/ssl/certs/ca-certificates.crt", "/etc/ssl/cert.pem"]
+        .into_iter()
+        .find(|path| std::path::Path::new(path).is_file())
 }
 
 fn curl_error_text(code: c_int) -> String {

@@ -283,7 +283,9 @@ rejects zero with `AgentError::Config`; `Agent::max_parallel_tools()` exposes th
 ## Build, test, and verification
 
 The crate is Bazel-only (bzlmod, Rust edition 2024), statically links pinned curl/openssl through
-`:curl_native`, and depends on pinned `serde_json`, `regex`, and `flate2`. All tests are offline:
+`:curl_native`, and depends on pinned `serde_json`, `regex`, and `flate2`. HTTPS requests verify
+server certificates against `/etc/ssl/certs/ca-certificates.crt` or, when that file is absent,
+`/etc/ssl/cert.pem` via libcurl `CURLOPT_CAINFO`. All tests are offline:
 transport and agent tests use loopback `TcpListener` mock servers, tokenizer/template tests use
 embedded assets and committed golden fixtures, and no host-tool shims or `WORKSPACE` file are used.
 
