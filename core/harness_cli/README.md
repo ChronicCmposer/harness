@@ -66,7 +66,9 @@ A minimal config is:
 ```
 
 There is no startup network preflight; the first HTTP request happens only
-after the first non-blank user turn.
+after the first non-blank user turn. Each session generates one random
+`ses_<32 hex>` identifier and sends it as `x-opencode-session` on every model
+request so OpenCode Go/Console can route and cache the conversation.
 
 ### Empty-token behavior
 

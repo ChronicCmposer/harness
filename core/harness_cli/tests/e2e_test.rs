@@ -118,6 +118,15 @@ fn content_length(head: &str) -> usize {
     0
 }
 
+fn header_value<'a>(head: &'a str, name: &str) -> Option<&'a str> {
+    head.lines().find_map(|line| {
+        let (key, value) = line.split_once(':')?;
+        key.trim()
+            .eq_ignore_ascii_case(name)
+            .then(|| value.trim())
+    })
+}
+
 fn read_request(stream: &mut TcpStream) -> CapturedRequest {
     let mut buffer = Vec::new();
     let mut temp = [0u8; 1024];
@@ -375,6 +384,17 @@ fn binary_bootstraps_config_at_path_override_and_runs_tool_repl() {
     let requests = captured.lock().expect("captured lock");
     assert_eq!(requests.len(), 3);
     assert!(!requests[0].head.to_ascii_lowercase().contains("authorization"));
+    let session_ids: Vec<&str> = requests
+        .iter()
+        .map(|request| header_value(&request.head, "x-opencode-session").expect("session header"))
+        .collect();
+    assert_eq!(session_ids.len(), 3);
+    assert!(session_ids.iter().all(|id| *id == session_ids[0]));
+    assert!(
+        session_ids[0].starts_with("ses_")
+            && session_ids[0].len() == 36
+            && session_ids[0][4..].bytes().all(|byte| byte.is_ascii_hexdigit())
+    );
     assert_eq!(requests[0].json()["messages"][0]["content"], "first turn");
     let tool_round = requests[1].json();
     let roles: Vec<&str> = tool_round["messages"]

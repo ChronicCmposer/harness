@@ -2,7 +2,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::env;
 use std::fmt;
-use std::io::{self, Write};
+use std::fs::File;
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -10,7 +11,8 @@ use std::time::{Duration, Instant};
 use framework::{
     Agent, AgentConfig, AgentError, CancellationToken, ContextBudget, ContextPruning,
     EndpointConfig, ModelOptions, Observer, PendingToolCall, Tool, ToolDecision, ToolPolicy,
-    ToolRegistry, ToolResult, TurnMetadata, TurnReport, empty_parameters, require_object,
+    SESSION_HEADER, ToolRegistry, ToolResult, TurnMetadata, TurnReport, empty_parameters,
+    require_object,
 };
 use python_eval::PythonEvalTool;
 use serde_json::{Map, Value, json};
@@ -225,6 +227,21 @@ fn parse_tool_display_args(raw: &str) -> Value {
     }
 }
 
+fn new_session_id() -> Result<String, SessionError> {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut bytes = [0u8; 16];
+    File::open("/dev/urandom")
+        .and_then(|mut file| file.read_exact(&mut bytes))
+        .map_err(|error| SessionError::new(format!("generate session id: {error}")))?;
+    let mut id = String::with_capacity(36);
+    id.push_str("ses_");
+    for byte in bytes {
+        id.push(HEX[(byte >> 4) as usize] as char);
+        id.push(HEX[(byte & 0x0f) as usize] as char);
+    }
+    Ok(id)
+}
+
 pub struct Session<W: Write> {
     agent: Agent,
     ui: Rc<RefCell<UiState<W>>>,
@@ -264,8 +281,10 @@ impl<W: Write + 'static> Session<W> {
             ui: Rc::clone(&ui),
         };
         let cancellation = CancellationToken::new();
+        let session_id = new_session_id()?;
         let agent = Agent::builder(agent_config, budget)
             .with_registry(registry)
+            .with_session_header(SESSION_HEADER, session_id)
             .with_policy(AllowAll)
             .with_observer(observer)
             .with_cancellation_token(cancellation.clone())
