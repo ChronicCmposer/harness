@@ -1,0 +1,11 @@
+{
+  "name": "regex",
+  "version": "1.13.2",
+  "upstream": "https://static.crates.io/crates/regex/regex-1.13.2.crate",
+  "sha256": "9807af0e638c12e753aa1b4e601791bf2a8f71274023c8bbeec12fc149950857",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "regex-1.13.2.crate",
+  "source_only": true,
+  "strip_prefix": "regex-1.13.2",
+  "license": "MIT OR Apache-2.0"
+}

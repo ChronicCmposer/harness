@@ -1,6 +1,9 @@
 package(default_visibility = ["//visibility:public"])
 
-exports_files(["BUILD.regex_automata"])
+exports_files([
+    "pin.json",
+    "regex_automata-module-extension.bzl",
+])
 
 alias(
     name = "regex_automata",

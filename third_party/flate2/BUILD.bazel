@@ -1,6 +1,9 @@
 package(default_visibility = ["//visibility:public"])
 
-exports_files(["BUILD.flate2"])
+exports_files([
+    "pin.json",
+    "flate2-module-extension.bzl",
+])
 
 alias(
     name = "flate2",

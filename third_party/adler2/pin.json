@@ -1,0 +1,11 @@
+{
+  "name": "adler2",
+  "version": "2.0.1",
+  "upstream": "https://static.crates.io/crates/adler2/adler2-2.0.1.crate",
+  "sha256": "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "adler2-2.0.1.crate",
+  "source_only": true,
+  "strip_prefix": "adler2-2.0.1",
+  "license": "0BSD OR MIT OR Apache-2.0"
+}

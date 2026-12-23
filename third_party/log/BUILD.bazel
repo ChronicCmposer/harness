@@ -1,6 +1,9 @@
 package(default_visibility = ["//visibility:public"])
 
-exports_files(["BUILD.log"])
+exports_files([
+    "pin.json",
+    "log-module-extension.bzl",
+])
 
 alias(
     name = "log",

@@ -1,0 +1,11 @@
+{
+  "name": "log",
+  "version": "0.4.28",
+  "upstream": "https://static.crates.io/crates/log/log-0.4.28.crate",
+  "sha256": "34080505efa8e45a4b816c349525ebe327ceaa8559756f0356cba97ef3bf7432",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "log-0.4.28.crate",
+  "source_only": true,
+  "strip_prefix": "log-0.4.28",
+  "license": "MIT OR Apache-2.0"
+}

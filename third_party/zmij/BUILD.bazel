@@ -1,6 +1,9 @@
 package(default_visibility = ["//visibility:public"])
 
-exports_files(["BUILD.zmij"])
+exports_files([
+    "pin.json",
+    "zmij-module-extension.bzl",
+])
 
 alias(
     name = "zmij",

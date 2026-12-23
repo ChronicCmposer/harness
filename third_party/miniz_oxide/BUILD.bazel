@@ -1,6 +1,9 @@
 package(default_visibility = ["//visibility:public"])
 
-exports_files(["BUILD.miniz_oxide"])
+exports_files([
+    "pin.json",
+    "miniz_oxide-module-extension.bzl",
+])
 
 alias(
     name = "miniz_oxide",

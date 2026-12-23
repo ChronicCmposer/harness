@@ -1,0 +1,11 @@
+{
+  "name": "regex_automata",
+  "version": "0.4.19",
+  "upstream": "https://static.crates.io/crates/regex-automata/regex-automata-0.4.19.crate",
+  "sha256": "41d60ef07df457506a0a1a2073112eb4aae5733dbd2813c3da77d1b0fd441158",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "regex-automata-0.4.19.crate",
+  "source_only": true,
+  "strip_prefix": "regex-automata-0.4.19",
+  "license": "MIT OR Apache-2.0"
+}

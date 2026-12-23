@@ -1,6 +1,9 @@
 package(default_visibility = ["//visibility:public"])
 
-exports_files(["BUILD.crc32fast"])
+exports_files([
+    "pin.json",
+    "crc32fast-module-extension.bzl",
+])
 
 alias(
     name = "crc32fast",

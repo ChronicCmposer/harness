@@ -1,7 +1,8 @@
 package(default_visibility = ["//visibility:public"])
 
 exports_files([
-    "BUILD.serde_json",
+    "pin.json",
+    "serde_json-module-extension.bzl",
     "patches/serde_json_private_include.patch",
     "overlays/private.rs",
 ])

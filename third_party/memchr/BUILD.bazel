@@ -1,6 +1,9 @@
 package(default_visibility = ["//visibility:public"])
 
-exports_files(["BUILD.memchr"])
+exports_files([
+    "pin.json",
+    "memchr-module-extension.bzl",
+])
 
 alias(
     name = "memchr",

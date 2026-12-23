@@ -1,0 +1,11 @@
+{
+  "name": "tar",
+  "version": "0.4.47",
+  "upstream": "https://static.crates.io/crates/tar/tar-0.4.47.crate",
+  "sha256": "371538b942cd836601a670383ddda29bd103594ebfeec5b0aa66e3de8365287c",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "tar-0.4.47.crate",
+  "source_only": true,
+  "strip_prefix": "tar-0.4.47",
+  "license": "MIT OR Apache-2.0"
+}

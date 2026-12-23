@@ -1,6 +1,9 @@
 package(default_visibility = ["//visibility:public"])
 
-exports_files(["BUILD.filetime"])
+exports_files([
+    "pin.json",
+    "filetime-module-extension.bzl",
+])
 
 alias(
     name = "filetime",

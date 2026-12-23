@@ -1,0 +1,11 @@
+{
+  "name": "flate2",
+  "version": "1.1.4",
+  "upstream": "https://static.crates.io/crates/flate2/flate2-1.1.4.crate",
+  "sha256": "dc5a4e564e38c699f2880d3fda590bedc2e69f3f84cd48b457bd892ce61d0aa9",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "flate2-1.1.4.crate",
+  "source_only": true,
+  "strip_prefix": "flate2-1.1.4",
+  "license": "MIT OR Apache-2.0"
+}

@@ -1,6 +1,9 @@
 package(default_visibility = ["//visibility:public"])
 
-exports_files(["BUILD.libc"])
+exports_files([
+    "pin.json",
+    "libc-module-extension.bzl",
+])
 
 alias(
     name = "libc",

@@ -1,6 +1,9 @@
 package(default_visibility = ["//visibility:public"])
 
-exports_files(["BUILD.tar"])
+exports_files([
+    "pin.json",
+    "tar-module-extension.bzl",
+])
 
 alias(
     name = "tar",

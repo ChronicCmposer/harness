@@ -1,6 +1,9 @@
 package(default_visibility = ["//visibility:public"])
 
-exports_files(["BUILD.regex_syntax"])
+exports_files([
+    "pin.json",
+    "regex_syntax-module-extension.bzl",
+])
 
 alias(
     name = "regex_syntax",

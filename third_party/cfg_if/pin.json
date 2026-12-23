@@ -1,0 +1,11 @@
+{
+  "name": "cfg_if",
+  "version": "1.0.4",
+  "upstream": "https://static.crates.io/crates/cfg-if/cfg-if-1.0.4.crate",
+  "sha256": "9330f8b2ff13f34540b44e946ef35111825727b38d33286ef986142615121801",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "cfg-if-1.0.4.crate",
+  "source_only": true,
+  "strip_prefix": "cfg-if-1.0.4",
+  "license": "MIT OR Apache-2.0"
+}

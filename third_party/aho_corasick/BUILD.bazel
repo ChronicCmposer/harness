@@ -1,6 +1,9 @@
 package(default_visibility = ["//visibility:public"])
 
-exports_files(["BUILD.aho_corasick"])
+exports_files([
+    "pin.json",
+    "aho_corasick-module-extension.bzl",
+])
 
 alias(
     name = "aho_corasick",

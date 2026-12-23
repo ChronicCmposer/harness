@@ -1,0 +1,11 @@
+{
+  "name": "filetime",
+  "version": "0.2.30",
+  "upstream": "https://static.crates.io/crates/filetime/filetime-0.2.30.crate",
+  "sha256": "e1255e7a9f1902190d4c10a75f2f7f495d3d3ce13e9ba26e6c48683a0f4dbed7",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "filetime-0.2.30.crate",
+  "source_only": true,
+  "strip_prefix": "filetime-0.2.30",
+  "license": "MIT OR Apache-2.0"
+}

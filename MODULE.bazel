@@ -24,26 +24,81 @@ use_repo(rust_toolchains, "default_rust_toolchains")
 rules_rust = use_extension("@rules_rs//rs:rules_rust.bzl", "rules_rust")
 use_repo(rules_rust, "rules_rust")
 
-rust_crate = use_repo_rule("//third_party/rust:rust_crate.bzl", "rust_crate")
-rust_crate(name = "adler2")
-rust_crate(name = "aho_corasick")
-rust_crate(name = "cfg_if")
-rust_crate(name = "crc32fast")
-rust_crate(name = "filetime")
-rust_crate(name = "flate2")
-rust_crate(name = "itoa")
-rust_crate(name = "libc")
-rust_crate(name = "log")
-rust_crate(name = "memchr")
-rust_crate(name = "miniz_oxide")
-rust_crate(name = "regex")
-rust_crate(name = "regex_automata")
-rust_crate(name = "regex_syntax")
-rust_crate(name = "serde")
-rust_crate(name = "serde_core")
-rust_crate(name = "serde_json")
-rust_crate(name = "tar")
-rust_crate(name = "zmij")
+adler2 = use_extension("//third_party/adler2:adler2-module-extension.bzl", "adler2")
+adler2.archive(name = "adler2")
+use_repo(adler2, "adler2")
+
+aho_corasick = use_extension("//third_party/aho_corasick:aho_corasick-module-extension.bzl", "aho_corasick")
+aho_corasick.archive(name = "aho_corasick")
+use_repo(aho_corasick, "aho_corasick")
+
+cfg_if = use_extension("//third_party/cfg_if:cfg_if-module-extension.bzl", "cfg_if")
+cfg_if.archive(name = "cfg_if")
+use_repo(cfg_if, "cfg_if")
+
+crc32fast = use_extension("//third_party/crc32fast:crc32fast-module-extension.bzl", "crc32fast")
+crc32fast.archive(name = "crc32fast")
+use_repo(crc32fast, "crc32fast")
+
+filetime = use_extension("//third_party/filetime:filetime-module-extension.bzl", "filetime")
+filetime.archive(name = "filetime")
+use_repo(filetime, "filetime")
+
+flate2 = use_extension("//third_party/flate2:flate2-module-extension.bzl", "flate2")
+flate2.archive(name = "flate2")
+use_repo(flate2, "flate2")
+
+itoa = use_extension("//third_party/itoa:itoa-module-extension.bzl", "itoa")
+itoa.archive(name = "itoa")
+use_repo(itoa, "itoa")
+
+libc = use_extension("//third_party/libc:libc-module-extension.bzl", "libc")
+libc.archive(name = "libc")
+use_repo(libc, "libc")
+
+log = use_extension("//third_party/log:log-module-extension.bzl", "log")
+log.archive(name = "log")
+use_repo(log, "log")
+
+memchr = use_extension("//third_party/memchr:memchr-module-extension.bzl", "memchr")
+memchr.archive(name = "memchr")
+use_repo(memchr, "memchr")
+
+miniz_oxide = use_extension("//third_party/miniz_oxide:miniz_oxide-module-extension.bzl", "miniz_oxide")
+miniz_oxide.archive(name = "miniz_oxide")
+use_repo(miniz_oxide, "miniz_oxide")
+
+regex = use_extension("//third_party/regex:regex-module-extension.bzl", "regex")
+regex.archive(name = "regex")
+use_repo(regex, "regex")
+
+regex_automata = use_extension("//third_party/regex_automata:regex_automata-module-extension.bzl", "regex_automata")
+regex_automata.archive(name = "regex_automata")
+use_repo(regex_automata, "regex_automata")
+
+regex_syntax = use_extension("//third_party/regex_syntax:regex_syntax-module-extension.bzl", "regex_syntax")
+regex_syntax.archive(name = "regex_syntax")
+use_repo(regex_syntax, "regex_syntax")
+
+serde = use_extension("//third_party/serde:serde-module-extension.bzl", "serde")
+serde.archive(name = "serde")
+use_repo(serde, "serde")
+
+serde_core = use_extension("//third_party/serde_core:serde_core-module-extension.bzl", "serde_core")
+serde_core.archive(name = "serde_core")
+use_repo(serde_core, "serde_core")
+
+serde_json = use_extension("//third_party/serde_json:serde_json-module-extension.bzl", "serde_json")
+serde_json.archive(name = "serde_json")
+use_repo(serde_json, "serde_json")
+
+tar = use_extension("//third_party/tar:tar-module-extension.bzl", "tar")
+tar.archive(name = "tar")
+use_repo(tar, "tar")
+
+zmij = use_extension("//third_party/zmij:zmij-module-extension.bzl", "zmij")
+zmij.archive(name = "zmij")
+use_repo(zmij, "zmij")
 
 linters = use_extension("//third_party/linters:linters-module-extension.bzl", "linters")
 linters.archive(name = "linters_c_aarch64", pin = "//third_party/linters:pin_c_aarch64.json")

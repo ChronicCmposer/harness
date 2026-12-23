@@ -18,11 +18,12 @@ execution toolchain used by that preserved source build. See each package's
 third-party subpackage's `pin.json`, `BUILD.bazel`, and
 `*-module-extension.bzl` contract.
 
-The Rust crates (`adler2`, `cfg_if`, `crc32fast`, `filetime`, `flate2`, `libc`,
-`log`, `miniz_oxide`, `tar`, plus the `rust` manifest package) use a different
-pinning model: `third_party/rust/pins.json` is the single source of truth and
-`third_party/rust/rust_crate.bzl` validates and renders each crate's BUILD
-overlay when the repository rule runs. They are listed as explicit overrides in
-`third_party/BUILD.bazel` so the module-extension verifier does not require
-per-crate `pin.json`/extension files; they remain pinned and sha256-checked by
-the crate repo rule.
+The Rust crates (`adler2`, `aho_corasick`, `cfg_if`, `crc32fast`, `filetime`,
+`flate2`, `itoa`, `libc`, `log`, `memchr`, `miniz_oxide`, `regex`,
+`regex_automata`, `regex_syntax`, `serde`, `serde_core`, `serde_json`, `tar`,
+`zmij`) follow the same per-package contract: `third_party/<crate>/pin.json`
+pins the crates.io `.crate` archive as a `source_only` download, the matching
+`<crate>-module-extension.bzl` fetches it and generates the crate's BUILD from
+that pin, and `BUILD.bazel` exports both plus a public `@<crate>//:<crate>`
+alias. The serde crates also keep their source `patches/` and `overlays/`
+beside the pin and apply them when the extension renders the BUILD.
