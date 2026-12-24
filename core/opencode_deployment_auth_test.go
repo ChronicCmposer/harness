@@ -106,9 +106,10 @@ func deploymentEnv(root string, extra map[string]string) []string {
 	return env
 }
 
-func startDeploymentServer(t *testing.T, binary, workRoot string, extra map[string]string) *deploymentServer {
+func startDeploymentServer(t *testing.T, binary, workRoot string, extra map[string]string, extraArgs ...string) *deploymentServer {
 	t.Helper()
-	cmd := exec.Command(binary, "serve", "--hostname", "127.0.0.1", "--port", "0")
+	args := append([]string{"serve", "--hostname", "127.0.0.1", "--port", "0"}, extraArgs...)
+	cmd := exec.Command(binary, args...)
 	cmd.Dir = workRoot
 	cmd.Env = deploymentEnv(workRoot, extra)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -195,6 +196,10 @@ func deploymentBasicAuthorization(username, password string) string {
 }
 
 func deploymentInfoRequest(baseURL, authorization string) (int, string, error) {
+	return deploymentInfoRequestWithHeaders(baseURL, authorization, nil)
+}
+
+func deploymentInfoRequestWithHeaders(baseURL, authorization string, headers map[string]string) (int, string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), deploymentRequestTimeout)
 	defer cancel()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/api/info", nil)
@@ -203,6 +208,9 @@ func deploymentInfoRequest(baseURL, authorization string) (int, string, error) {
 	}
 	if authorization != "" {
 		request.Header.Set("Authorization", authorization)
+	}
+	for name, value := range headers {
+		request.Header.Set(name, value)
 	}
 	client := &http.Client{Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true}}
 	response, err := client.Do(request)
@@ -285,7 +293,7 @@ func TestOpencodeImageDeploymentRequiresPassword(t *testing.T) {
 	workRoot := deploymentIsolatedRoot(t)
 	process := startDeploymentServer(t, binary, workRoot, map[string]string{
 		"OPENCODE_PASSWORD": secret,
-	})
+	}, "--cors", "https://code.cmposer.cc")
 	baseURL := waitForDeploymentListening(t, process)
 	status, body := waitForDeploymentInfo(t, baseURL, "", process)
 	if status != http.StatusUnauthorized {
@@ -307,6 +315,36 @@ func TestOpencodeImageDeploymentRequiresPassword(t *testing.T) {
 	if strings.Contains(body, secret) {
 		t.Fatalf("valid-credentials /api/info response leaked the configured password")
 	}
+
+	allowedHeaders := map[string]string{
+		"Origin":          "https://code.cmposer.cc",
+		"Sec-Fetch-Site":  "cross-site",
+		"Sec-Fetch-Mode":  "cors",
+		"Sec-Fetch-Dest":  "empty",
+	}
+	status, body, err := deploymentInfoRequestWithHeaders(baseURL, deploymentBasicAuthorization(deploymentAuthUser, secret), allowedHeaders)
+	if err != nil || status != http.StatusOK {
+		t.Fatalf("allowed-cors /api/info status = %d, want 200 (err=%v); body=%s", status, err, body)
+	}
+	assertDeploymentInfoVersion(t, body)
+
+	allowedHeaders["Origin"] = "https://example.com"
+	status, body, err = deploymentInfoRequestWithHeaders(baseURL, deploymentBasicAuthorization(deploymentAuthUser, secret), allowedHeaders)
+	if err != nil || status != http.StatusForbidden || !strings.Contains(body, "Cross-site requests to the API are not allowed") {
+		t.Fatalf("disallowed-cors /api/info status = %d, want 403 ForbiddenError (err=%v); body=%s", status, err, body)
+	}
+
+	navigationHeaders := map[string]string{
+		"Origin":          "https://code.cmposer.cc",
+		"Sec-Fetch-Site":  "cross-site",
+		"Sec-Fetch-Mode":  "navigate",
+		"Sec-Fetch-Dest":  "document",
+	}
+	status, body, err = deploymentInfoRequestWithHeaders(baseURL, deploymentBasicAuthorization(deploymentAuthUser, secret), navigationHeaders)
+	if err != nil || status != http.StatusForbidden || !strings.Contains(body, "Cross-site requests to the API are not allowed") {
+		t.Fatalf("navigation /api/info status = %d, want 403 ForbiddenError (err=%v); body=%s", status, err, body)
+	}
+
 	process.stop()
 	if strings.Contains(process.stdout.String(), secret) || strings.Contains(process.stderr.String(), secret) || strings.Contains(deploymentLogs(workRoot), secret) {
 		t.Fatalf("always-auth server leaked the configured password")

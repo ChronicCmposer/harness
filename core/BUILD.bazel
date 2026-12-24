@@ -33,11 +33,23 @@ cc_binary(
     name = "opencode_entrypoint",
     srcs = [
         "entrypoint_common.h",
+        "opencode_cors.h",
         "opencode_entrypoint.c",
         "opencode_password.h",
     ],
     linkstatic = True,
     linkopts = ["-static", "-Wl,-s"],
+)
+
+cc_test(
+    name = "opencode_cors_test",
+    srcs = [
+        "opencode_cors.h",
+        "opencode_cors_test.c",
+    ],
+    linkstatic = True,
+    linkopts = ["-static"],
+    size = "small",
 )
 
 cc_test(

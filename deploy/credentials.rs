@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 pub const CREDENTIAL_NAME: &str = "opencode-env";
-pub const CREDENTIAL_KEYS: &[&str] = &["BRAVE_API_KEY", "OPENCODE_API_KEY"];
+pub const CREDENTIAL_KEYS: &[&str] = &["BRAVE_API_KEY", "OPENCODE_API_KEY", "OPENCODE_CORS"];
 pub const PASSWORD_CREDENTIAL_NAME: &str = "opencode-password";
 
 struct PrivateTemp {
@@ -62,7 +62,7 @@ where
     }
     if entries.is_empty() {
         return Err(
-            "no credential values found: set BRAVE_API_KEY (and optionally OPENCODE_API_KEY) in the deploy environment"
+            "no credential values found: set BRAVE_API_KEY (and optionally OPENCODE_API_KEY or OPENCODE_CORS) in the deploy environment"
                 .to_string(),
         );
     }
@@ -415,9 +415,31 @@ mod tests {
             vec![("BRAVE_API_KEY".to_string(), "brave-secret".to_string())]
         );
 
+        let with_cors = collect_secret_entries(|name| match name {
+            "BRAVE_API_KEY" => Some("brave-secret".to_string()),
+            "OPENCODE_CORS" => Some("https://code.cmposer.cc".to_string()),
+            _ => None,
+        })
+        .unwrap();
+        assert_eq!(
+            with_cors,
+            vec![
+                ("BRAVE_API_KEY".to_string(), "brave-secret".to_string()),
+                (
+                    "OPENCODE_CORS".to_string(),
+                    "https://code.cmposer.cc".to_string()
+                )
+            ]
+        );
+
         assert!(collect_secret_entries(|_| None).is_err());
         assert!(collect_secret_entries(|name| match name {
             "BRAVE_API_KEY" => Some("line1\nline2".to_string()),
+            _ => None,
+        })
+        .is_err());
+        assert!(collect_secret_entries(|name| match name {
+            "OPENCODE_CORS" => Some("https://code.cmposer.cc\n".to_string()),
             _ => None,
         })
         .is_err());
@@ -444,12 +466,16 @@ mod tests {
             |name| match name {
                 "BRAVE_API_KEY" => Some("brave-secret".to_string()),
                 "OPENCODE_API_KEY" => Some("opencode-secret".to_string()),
+                "OPENCODE_CORS" => Some("https://code.cmposer.cc".to_string()),
                 _ => None,
             },
             &logger,
         )
         .unwrap();
-        assert_eq!(keys, vec!["BRAVE_API_KEY", "OPENCODE_API_KEY"]);
+        assert_eq!(
+            keys,
+            vec!["BRAVE_API_KEY", "OPENCODE_API_KEY", "OPENCODE_CORS"]
+        );
 
         let args: Vec<String> = std::fs::read_to_string(&args_file)
             .unwrap()
@@ -469,7 +495,10 @@ mod tests {
             .unwrap()
             .read_to_string(&mut copied)
             .unwrap();
-        assert_eq!(copied, "BRAVE_API_KEY=brave-secret\nOPENCODE_API_KEY=opencode-secret\n");
+        assert_eq!(
+            copied,
+            "BRAVE_API_KEY=brave-secret\nOPENCODE_API_KEY=opencode-secret\nOPENCODE_CORS=https://code.cmposer.cc\n"
+        );
         assert_eq!(
             std::fs::read_to_string(&credential_file).unwrap(),
             "CIPHERTEXT\n"

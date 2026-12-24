@@ -204,6 +204,7 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	deployEnv := []string{
 		"PATH=" + shimDir + string(os.PathListSeparator) + os.Getenv("PATH"),
 		"BRAVE_API_KEY=mount-test-key",
+		"OPENCODE_CORS=https://code.cmposer.cc",
 		"HOME=" + hostRoot,
 	}
 	deployCmd.Env = deployEnv
@@ -528,7 +529,7 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 		}
 	}
 	credentialRaw, err := os.ReadFile(credentialFile)
-	if err != nil || strings.Contains(string(credentialRaw), "mount-test-key") || !strings.Contains(string(credentialRaw), "CIPHERTEXT-opencode-env") {
+	if err != nil || strings.Contains(string(credentialRaw), "mount-test-key") || strings.Contains(string(credentialRaw), "https://code.cmposer.cc") || !strings.Contains(string(credentialRaw), "CIPHERTEXT-opencode-env") {
 		t.Fatalf("deploy env credential file was not encrypted with the shim: %v %s", err, credentialRaw)
 	}
 	passwordCredentialRaw, err := os.ReadFile(passwordCredentialFile)
@@ -543,8 +544,8 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 		t.Fatalf("systemd-creds credential names = %q, want opencode-env then opencode-password", got)
 	}
 	envInputRaw, err := os.ReadFile(envInputFile)
-	if err != nil || string(envInputRaw) != "BRAVE_API_KEY=mount-test-key\n" {
-		t.Fatalf("systemd-creds env input = %q (err=%v), want BRAVE_API_KEY=mount-test-key", envInputRaw, err)
+	if err != nil || string(envInputRaw) != "BRAVE_API_KEY=mount-test-key\nOPENCODE_CORS=https://code.cmposer.cc\n" {
+		t.Fatalf("systemd-creds env input = %q (err=%v), want BRAVE_API_KEY=mount-test-key and OPENCODE_CORS=https://code.cmposer.cc", envInputRaw, err)
 	}
 	passwordInputRaw, err := os.ReadFile(passwordInputFile)
 	if err != nil {

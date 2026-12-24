@@ -82,7 +82,11 @@ deploys, and `--rotate-password` atomically replaces one.
 `OPENCODE_PASSWORD_FILE=/run/opencode-password`. `/bin/entrypoint` trims
 exactly one trailing newline, sets `OPENCODE_PASSWORD`, and fails closed on
 missing, unreadable, non-regular, empty, oversized, malformed, or conflicting
-password-file configuration without launching `/bin/opencode`.
+password-file configuration without launching `/bin/opencode`. Optional
+`OPENCODE_CORS` in the same environment is validated as comma-separated bare
+HTTP(S) origins and expanded to repeated `serve --cors <origin>` flags; unset
+or non-`serve` invocations ignore it, and malformed values fail closed before
+exec.
 
 Rotation takes effect after restarting `harness-opencode.service` so systemd
 decrypts the new credential. All server routes use HTTP Basic auth with

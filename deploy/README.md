@@ -133,8 +133,9 @@ Additional flags:
    `ctr images ls -q` and inspect the `images` check output/errors; a browser
    smoke failure is reported separately and does not imply a missing image.
 8. Creates the encrypted deploy credential file at `--credential-file` from
-   `BRAVE_API_KEY` (required) and optional `OPENCODE_API_KEY` in the deploy
-   environment: writes a private temporary plaintext env file, runs
+   `BRAVE_API_KEY` (required) and optional `OPENCODE_API_KEY` and
+   `OPENCODE_CORS` in the deploy environment: writes a private temporary
+   plaintext env file, runs
    `systemd-creds encrypt --with-key=host --name=opencode-env INPUT OUTPUT`,
    deletes the plaintext temp file, and sets the credential directory to `0700`
    and file to `0600` (root-owned when run as root). Secret values are never
@@ -147,7 +148,10 @@ Additional flags:
    encoded as 64 lowercase hex characters, an existing file is left untouched
    and never decrypted on ordinary deploys, and `--rotate-password` generates
    and atomically replaces it. The plaintext temp file is deleted on every
-   path and secret values are never logged.
+   path and secret values are never logged. `OPENCODE_CORS` is carried in
+   `opencode-env` as a comma-separated list of HTTP(S) origins; `/bin/entrypoint`
+   appends an explicit `--cors <origin>` for each valid origin before launching
+   `/bin/opencode serve`.
 9. Prints operator guidance for the staged systemd units as one
    `&&`-joined shell command with `sudo` before every `systemctl`
    (`sudo systemctl daemon-reload && sudo systemctl enable --now <unit>`
@@ -289,7 +293,7 @@ supplies `PLAYWRIGHT_WS_ENDPOINT=ws://127.0.0.1:3000/`,
 `NATIVELINK_SCHEME=grpc`. It loads two encrypted credentials:
 `LoadCredentialEncrypted=opencode-env:/etc/opencode/credentials/opencode.env.cred`
 is forwarded with `ctr run --env-file ${CREDENTIALS_DIRECTORY}/opencode-env`
-(for `BRAVE_API_KEY`/`OPENCODE_API_KEY`), and
+(for `BRAVE_API_KEY`/`OPENCODE_API_KEY`/`OPENCODE_CORS`), and
 `LoadCredentialEncrypted=opencode-password:/etc/opencode/credentials/opencode-password.cred`
 is exposed by bind-mounting only the decrypted
 `${CREDENTIALS_DIRECTORY}/opencode-password` file read-only at
@@ -304,6 +308,19 @@ unreadable, non-regular, empty, oversized, contains embedded `\r`/`\n`/NUL
 after trimming, or conflicts with an existing non-empty `OPENCODE_PASSWORD`. An
 unset or empty `OPENCODE_PASSWORD_FILE` is a no-op for development use.
 Diagnostics are fixed messages that never print file contents or the password.
+
+When `OPENCODE_CORS` is non-empty and the command is `serve`, `/bin/entrypoint`
+splits it on commas, trims spaces/tabs, and rejects empty entries, more than
+32 origins, oversized values, or origins that are not bare `http://`/`https://`
+origin strings (no path, query, fragment, whitespace, or control characters).
+Each valid origin is appended to the OpenCode command line as `--cors
+<origin>`. An unset/empty value or a non-`serve` invocation leaves the command
+unchanged; malformed configuration fails closed with exit code `1` before
+launching `/bin/opencode` and emits a fixed diagnostic without echoing the
+value. The origin list is optional; for example `OPENCODE_CORS` set to
+`https://code.cmposer.cc` lets browser clients served from that origin call
+the API while OpenCode's cross-site request guard rejects other browser
+origins.
 
 `deploy` creates `--password-credential-file` (default
 `/etc/opencode/credentials/opencode-password.cred`, credential name

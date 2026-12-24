@@ -223,11 +223,11 @@ stop/disable the old unit before enabling the Harness units.
   `/var/lib/opencode/data/opencode/auth.json` (resolved in-container as
   `/data/opencode/auth.json`) for import. Neither file is shipped in the
   repository, archive, or deploy config.
-- `OPENCODE_API_KEY` (optional) and `BRAVE_API_KEY` are read from the
-  environment of the `deploy` process (the `brave-search` check requires a
-  non-empty `BRAVE_API_KEY`; `OPENCODE_API_KEY` is included when present).
-  `deploy` writes them to a private mode-0700 temporary directory as a
-  mode-0600 plaintext env file, then runs:
+- `OPENCODE_API_KEY` (optional), `OPENCODE_CORS` (optional), and
+  `BRAVE_API_KEY` are read from the environment of the `deploy` process (the
+  `brave-search` check requires a non-empty `BRAVE_API_KEY`; optional keys are
+  included when present). `deploy` writes them to a private mode-0700
+  temporary directory as a mode-0600 plaintext env file, then runs:
   `systemd-creds encrypt --with-key=host --name=opencode-env INPUT OUTPUT`
   to produce `--credential-file` (default
   `/etc/opencode/credentials/opencode.env.cred`, mode `0600`, directory mode
@@ -236,10 +236,14 @@ stop/disable the old unit before enabling the Harness units.
 - The OpenCode unit passes the decrypted file to `ctr run --env-file
   ${CREDENTIALS_DIRECTORY}/opencode-env`. The Brave MCP server receives
   `BRAVE_API_KEY` from the container environment through
-  `{env:BRAVE_API_KEY}` in `opencode.jsonc`.
+  `{env:BRAVE_API_KEY}` in `opencode.jsonc`. When optional `OPENCODE_CORS` is
+  set, `/bin/entrypoint` validates its comma-separated bare HTTP(S) origins and
+  appends `--cors <origin>` for each to the `opencode serve` command; empty,
+  malformed, or oversized origin lists fail closed before exec, while unset or
+  non-`serve` invocations leave the command unchanged.
 - The server password is provisioned separately from `opencode-env` because
   `deploy` rewrites `opencode.env.cred` on every run from
-  `BRAVE_API_KEY`/`OPENCODE_API_KEY`. `deploy` manages
+  `BRAVE_API_KEY`/`OPENCODE_API_KEY`/`OPENCODE_CORS`. `deploy` manages
   `--password-credential-file` (default
   `/etc/opencode/credentials/opencode-password.cred`, credential name
   `opencode-password`): a missing file is created from 32 OS-CSPRNG bytes

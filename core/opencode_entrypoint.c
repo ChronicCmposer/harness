@@ -1,4 +1,5 @@
 #include "entrypoint_common.h"
+#include "opencode_cors.h"
 #include "opencode_password.h"
 
 #include <errno.h>
@@ -120,7 +121,6 @@ int main(int argc, char **argv, char **envp) {
     static const char password_failure_prefix[] = "opencode_entrypoint: ";
     static const char newline[] = "\n";
 
-    (void)argc;
     (void)envp;
 
     char password_error[256];
@@ -131,14 +131,25 @@ int main(int argc, char **argv, char **envp) {
         return 1;
     }
 
+    OpencodeCorsArgs cors_args;
+    char cors_error[256];
+    if (load_opencode_cors_args(argc, argv, &cors_args, cors_error, sizeof(cors_error)) != 0) {
+        (void)write(2, password_failure_prefix, sizeof(password_failure_prefix) - 1);
+        (void)write(2, cors_error, strlen(cors_error));
+        (void)write(2, newline, sizeof(newline) - 1);
+        return 1;
+    }
+
     write_nativelink_bazelrc();
     seed_magic_context_storage();
     export_cpu_limit();
 
-    return run_entrypoint_supervisor(
+    int status = run_entrypoint_supervisor(
         "/bin/opencode",
-        argv,
+        cors_args.argv,
         environ,
         failure
     );
+    free_opencode_cors_args(&cors_args);
+    return status;
 }
