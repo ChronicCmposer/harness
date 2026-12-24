@@ -187,7 +187,7 @@ controlled by `--log-level`/`DEPLOY_LOG_LEVEL`.
 
 `//core:opencode_image` is a scratch OCI image (linux/arm64) with no `USER`
 directive, so it runs as **root (uid 0, gid 0)**, tagged
-`harness/opencode:latest`. `/bin/opencode` (official prebuilt OpenCode v2.6.6
+`harness/opencode:latest`. `/bin/opencode` (official prebuilt OpenCode v2.6.7
 from the pinned `third_party/opencode/pin.json` release archive, stripped with
 the pinned LLVM `llvm-strip --strip-all` and verified against the pinned
 stripped sha256) and its glibc
@@ -296,7 +296,7 @@ is exposed by bind-mounting only the decrypted
 `/run/opencode-password` (`--mount type=bind,src=...,dst=/run/opencode-password,options=rbind:ro`)
 and passing `--env OPENCODE_PASSWORD_FILE=/run/opencode-password`.
 
-The official prebuilt v2.6.6 server always requires a server password. On
+The official prebuilt v2.6.7 server always requires a server password. On
 container start, `/bin/entrypoint` reads `OPENCODE_PASSWORD_FILE`, trims exactly
 one trailing newline, sets `OPENCODE_PASSWORD`, and fails closed (exit code 1
 without launching `/bin/opencode`) when the configured file is missing,
@@ -376,7 +376,7 @@ included in the same operator guidance block as the other units.
 
 `//core:playwright_image` is a separate scratch OCI image (linux/arm64),
 tagged `harness/playwright:latest` and archived as
-`playwright-container.tar`. It contains the official prebuilt OpenCode v2.6.6
+`playwright-container.tar`. It contains the official prebuilt OpenCode v2.6.7
 binary (stripped with the pinned LLVM `llvm-strip --strip-all`) in Bun mode as
 `/bin/bun`, Playwright 1.65.1 at `/opt/playwright/node_modules/playwright`
 and `playwright-core`, and Chrome for Testing `chromium-headless-shell`

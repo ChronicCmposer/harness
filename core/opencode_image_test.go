@@ -28,7 +28,7 @@
 //     and "pooling":"mean".
 //  8. Dangling repair: an intentionally dangling pre-existing model symlink is
 //     repaired by re-running the entrypoint.
-//  9. Version: /bin/opencode --version reports opencode v2.6.6.
+//  9. Version: /bin/opencode --version reports opencode v2.6.7.
 //  10. Direnv: /bin/direnv version reports 2.37.1.
 //  11. Browse: /bin/browse --version reports 0.5.1.
 //  12. CPython: /usr/bin/python3.15 reports Python 3.15.
@@ -52,7 +52,7 @@ import (
 
 var (
 	threadsRe = regexp.MustCompile(`(?m)^THREADS=2$`)
-	versionRe = regexp.MustCompile(`opencode v2\.6\.6`)
+	versionRe = regexp.MustCompile(`opencode v2\.6\.7`)
 	pythonRe  = regexp.MustCompile(`Python 3\.15`)
 )
 
@@ -274,7 +274,7 @@ func TestOpencodeImage(t *testing.T) {
 
 	versionOut, versionErr := runBwrap(t, root, "/bin/opencode", "--version")
 	if !versionRe.MatchString(versionOut) {
-		t.Fatalf("/bin/opencode --version did not report v2.6.6 (err=%v): %s", versionErr, versionOut)
+		t.Fatalf("/bin/opencode --version did not report v2.6.7 (err=%v): %s", versionErr, versionOut)
 	}
 
 	direnvOut, direnvErr := runBwrap(t, root, "/bin/direnv", "version")

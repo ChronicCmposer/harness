@@ -15,7 +15,7 @@ These texts are installed at `/THIRD_PARTY_LICENSES/` in `//core:opencode_image`
 The per-package `NOTICE` files under `third_party/` remain the provenance
 records. The plugin bundle also carries its own `THIRD_PARTY_LICENSES/`.
 
-The prebuilt `opencode` v2.6.6 binary and its embedded Bun runtime are
+The prebuilt `opencode` v2.6.7 binary and its embedded Bun runtime are
 MIT-licensed; see `third_party/opencode/LICENSE` and
 `third_party/opencode/NOTICE`. The preserved source-build work under
 `third_party/opencode/source_build/` records the Bun 1.4.4 toolchain provenance

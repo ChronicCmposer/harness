@@ -1052,14 +1052,14 @@ func TestCheckPinAcceptedRepositoryPins(t *testing.T) {
 }`,
 		"opencode": `{
   "name": "opencode",
-  "version": "2.6.6",
-  "upstream": "https://github.com/anomalyco/opencode/releases/download/v2.6.6/opencode-linux-arm64.tar.gz",
-  "sha256": "503b9673ef2d38ff0ac9253388b9eb51a239d7d11af2fc8388d9872e0a67bba2",
+  "version": "2.6.7",
+  "upstream": "https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-linux-arm64.tar.gz",
+  "sha256": "0dfa90d9c80b232d017b6d14432306e47ed491eb9e99efdf2a8c2b4e261ee184",
   "owner_repo": "anomalyco/opencode",
   "asset": "opencode-linux-arm64.tar.gz",
   "binary": "opencode",
-  "binary_sha256": "d5eb9afd279ce040003a899e31dbd872a8cd8c48af4310d259f771623f461712",
-  "stripped_binary_sha256": "a7bafd849c418b47adb4ca8dbeaade92aff6bac2de38c6343dbb45ddf1762e37",
+  "binary_sha256": "1eeba81d810fff55f6cfbbacbeb566ee8b39c542b21650137000879294643634",
+  "stripped_binary_sha256": "eb9f89d44b82f596c30508d82bb3b58f0e441ceb8fd228c75e9052d7154ce1ee",
   "strip_prefix": ""
 }`,
 		"template": `{

@@ -78,7 +78,7 @@ DeepSeek archive remains unchanged.
 
 ### OpenCode image layout and mounts
 
-- Binaries: `/bin/opencode` (official prebuilt OpenCode v2.6.6 from the pinned
+- Binaries: `/bin/opencode` (official prebuilt OpenCode v2.6.7 from the pinned
   release archive in `third_party/opencode/pin.json`; the earlier hermetic
   source build is preserved under `third_party/opencode/source_build/` with
   manual targets and is not in the active image graph), `/bin/bun` (static
@@ -254,7 +254,7 @@ stop/disable the old unit before enabling the Harness units.
   bind-mounts only `${CREDENTIALS_DIRECTORY}/opencode-password` read-only at
   `/run/opencode-password` (`--mount type=bind,src=...,dst=/run/opencode-password,options=rbind:ro`),
   and passes `--env OPENCODE_PASSWORD_FILE=/run/opencode-password`. The
-  prebuilt v2.6.6 server always requires a server password; `OPENCODE_AUTH` is
+  prebuilt v2.6.7 server always requires a server password; `OPENCODE_AUTH` is
   no longer an active Harness OpenCode setting.
 - `/bin/entrypoint` reads `OPENCODE_PASSWORD_FILE`, trims exactly one trailing
   newline, sets `OPENCODE_PASSWORD`, and fails closed (exit code `1` without
@@ -391,7 +391,7 @@ git diff --check
   image no longer launches a browser locally); the host no longer needs a
   Playwright browser runtime because Chromium and its libraries are baked into
   `harness/playwright:latest`.
-- Active OpenCode is the official prebuilt `opencode v2.6.6` linux-arm64
+- Active OpenCode is the official prebuilt `opencode v2.6.7` linux-arm64
   release archive pinned in `third_party/opencode/pin.json` (archive sha256
   `503b9673ef2d38ff0ac9253388b9eb51a239d7d11af2fc8388d9872e0a67bba2`, extracted
   binary sha256

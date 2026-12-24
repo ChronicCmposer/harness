@@ -34,7 +34,7 @@ staged tree, consumed by the image tar under the plugin root.
 
 ## Why `dist/v2/server.js`
 
-OpenCode v2.6.6 discovers a local plugin directory under
+OpenCode v2.6.7 discovers a local plugin directory under
 `~/.config/opencode/plugins/` and resolves its server entry through the
 package manifest (`packages/plugin/src/host.ts`: `exports["."]`, then `main`).
 The upstream `package.json` pointed `exports["."]` at the v1 `dist/index.js`;

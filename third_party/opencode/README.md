@@ -1,6 +1,6 @@
 # opencode
 
-This package pins and downloads the official prebuilt `opencode v2.6.6`
+This package pins and downloads the official prebuilt `opencode v2.6.7`
 linux-arm64 binary from the upstream GitHub release pinned in `pin.json`. It
 does not build OpenCode from source or vendor the archive bytes; Bazel fetches
 the release archive at build time from the pinned URL, verifies the archive and
@@ -25,16 +25,16 @@ at analysis time when built explicitly.
 
 `pin.json` is the single source of truth for the release archive:
 
-- version `2.6.6`, asset `opencode-linux-arm64.tar.gz`, owner/repo
+- version `2.6.7`, asset `opencode-linux-arm64.tar.gz`, owner/repo
   `anomalyco/opencode`;
 - upstream
-  `https://github.com/anomalyco/opencode/releases/download/v2.6.6/opencode-linux-arm64.tar.gz`;
+  `https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-linux-arm64.tar.gz`;
 - archive sha256
-  `503b9673ef2d38ff0ac9253388b9eb51a239d7d11af2fc8388d9872e0a67bba2`;
+  `0dfa90d9c80b232d017b6d14432306e47ed491eb9e99efdf2a8c2b4e261ee184`;
 - extracted binary `opencode` with binary sha256
-  `d5eb9afd279ce040003a899e31dbd872a8cd8c48af4310d259f771623f461712`;
+  `1eeba81d810fff55f6cfbbacbeb566ee8b39c542b21650137000879294643634`;
 - stripped binary sha256
-  `a7bafd849c418b47adb4ca8dbeaade92aff6bac2de38c6343dbb45ddf1762e37`
+  `eb9f89d44b82f596c30508d82bb3b58f0e441ceb8fd228c75e9052d7154ce1ee`
   (produced by the pinned `//third_party/llvm-strip:strip --strip-all`);
 - empty `strip_prefix` (the archive stores `opencode` at its root).
 
@@ -62,13 +62,13 @@ graph and `bazel build //...`.
 
 The source-build-only `OPENCODE_AUTH` / `serve --no-auth` toggle is preserved
 there as historical source-build behavior. It is not part of the prebuilt
-v2.6.6 binary and `OPENCODE_AUTH` is no longer an active Harness OpenCode
-feature. The official prebuilt v2.6.6 binary always requires or generates a
+v2.6.7 binary and `OPENCODE_AUTH` is no longer an active Harness OpenCode
+feature. The official prebuilt v2.6.7 binary always requires or generates a
 server password.
 
 ## Harness server password credential
 
-The active Harness OpenCode image uses this prebuilt v2.6.6 binary and
+The active Harness OpenCode image uses this prebuilt v2.6.7 binary and
 therefore always requires a server password. `deploy` provisions the separate
 encrypted credential `/etc/opencode/credentials/opencode-password.cred`
 (credential name `opencode-password`, option `--password-credential-file`):
@@ -105,7 +105,7 @@ in `third_party/verifier_test.go` alongside the pin.
 
 ## License and provenance
 
-opencode v2.6.6 is MIT-licensed (see `LICENSE` and `NOTICE`). The prebuilt
+opencode v2.6.7 is MIT-licensed (see `LICENSE` and `NOTICE`). The prebuilt
 binary bundles the Bun runtime and third-party npm packages; see the upstream
 repository (https://github.com/anomalyco/opencode) and the binary's embedded
 notices for the full set of third-party licenses.

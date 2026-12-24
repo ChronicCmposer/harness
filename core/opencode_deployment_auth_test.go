@@ -23,7 +23,7 @@ const (
 	deploymentShutdownTimeout = 10 * time.Second
 	deploymentRequestTimeout  = 15 * time.Second
 	deploymentAuthUser        = "opencode"
-	deploymentExpectedVersion = "2.6.6"
+	deploymentExpectedVersion = "2.6.7"
 )
 
 var deploymentListenPattern = regexp.MustCompile(`server listening on (http://[^\s]+)`)
