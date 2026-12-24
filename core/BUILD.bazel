@@ -342,6 +342,7 @@ pkg_tar(
         "@glibc_userland//:lib/aarch64-linux-gnu/libm.so.6": "lib/aarch64-linux-gnu/libm.so.6",
         "@glibc_userland//:lib/aarch64-linux-gnu/libpthread.so.0": "lib/aarch64-linux-gnu/libpthread.so.0",
         "@glibc_userland//:lib/aarch64-linux-gnu/librt.so.1": "lib/aarch64-linux-gnu/librt.so.1",
+        "@glibc_userland//:lib/aarch64-linux-gnu/libutil.so.1": "lib/aarch64-linux-gnu/libutil.so.1",
         "@glibc_userland//:lib/aarch64-linux-gnu/libresolv.so.2": "lib/aarch64-linux-gnu/libresolv.so.2",
         "@glibc_userland//:lib/aarch64-linux-gnu/libnss_dns.so.2": "lib/aarch64-linux-gnu/libnss_dns.so.2",
         "@glibc_userland//:lib/aarch64-linux-gnu/libnss_files.so.2": "lib/aarch64-linux-gnu/libnss_files.so.2",

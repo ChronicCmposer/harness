@@ -42,6 +42,7 @@ var expectedImageELFFiles = []string{
 	"lib/aarch64-linux-gnu/libpthread.so.0",
 	"lib/aarch64-linux-gnu/libresolv.so.2",
 	"lib/aarch64-linux-gnu/librt.so.1",
+	"lib/aarch64-linux-gnu/libutil.so.1",
 	"lib/aarch64-linux-gnu/libz.so.1",
 	"usr/bin/python3.15",
 	"usr/lib/aarch64-linux-gnu/libstdc++.so.6",

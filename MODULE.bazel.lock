@@ -619,7 +619,7 @@
     },
     "//third_party/glibc-userland:glibc-userland-module-extension.bzl%glibc_userland": {
       "general": {
-        "bzlTransitiveDigest": "NEe+hiTElR/6LYVKBovQgt57ww8AcMgCRG2bJ+mro0s=",
+        "bzlTransitiveDigest": "scwzn/KE/4LukoYFzRR4KUkkzHP+EksDL2wqqphs93k=",
         "usagesDigest": "XQdvMdm9OIBXf9RObnXY9Uo54fQ/KyJslPx78fb71sY=",
         "recordedInputs": [],
         "generatedRepoSpecs": {

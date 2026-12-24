@@ -6,7 +6,7 @@ ships no dynamic loader or C++ runtime. This repository downloads the pinned
 Debian bookworm arm64 packages that supply exactly that userland:
 
     libc6        -> ld-linux-aarch64.so.1, libc.so.6, libm.so.6,
-                    libpthread.so.0, libdl.so.2
+                    libpthread.so.0, libdl.so.2, libutil.so.1
     libstdc++6   -> libstdc++.so.6 (GLIBCXX_3.4.21+)
     libgcc-s1    -> libgcc_s.so.1
 
