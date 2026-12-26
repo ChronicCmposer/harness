@@ -15,3 +15,17 @@ Run in order; end with publish unless told otherwise.
 - On failure, stop and report the error/log tail.
 - Done: commit + `vX.Y.Z` tag pushed to all remotes, build OK, publish reports both deployment archives (`/root/Downloads/harness-opencode-arm64-deployment-vX.Y.Z.tar.gz` and `/root/Downloads/harness-deepseek-arm64-deployment-vX.Y.Z.tar.gz`).
 - Missing tools: `bazel run //tools/dot-opencode:stage`, reload OpenCode.
+
+## Release requirements
+
+- Default builds are unstamped (`GIT_TAG=v0.0.0`, 40-zero commit). Stamped
+  builds use `--config=release`, whose strict preflight requires a clean tree,
+  branch `main`, an annotated `vX.Y.Z` tag at HEAD, and all remotes synced at
+  the tag and `main`.
+- The canonical publish invocation is `bazel run --config=release //:publish`
+  (run by `harness_release_publish`, which builds first). Plain
+  `bazel run //:publish` publishes an unstamped artifact and must not be used.
+- Never fake a tag or bypass the preflight checks.
+- `workspace_status`, `publish`, and `bump_version` come from the pinned
+  `workspace-tools` v0.1.3 archives under `third_party/workspace-tools/`;
+  `harness_release_build` bootstraps `workspace_status` when missing.

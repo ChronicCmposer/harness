@@ -36,30 +36,4 @@ Migration inventory/decisions and the runtime/secrets contract are in
 
 ## Provenance, releases, and publish
 
-- The project-local OpenCode release plugin lives only at
-  `tools/dot-opencode/plugins/harness-release/`; it is not part of the image
-  plugins, deployment plugin index, or `/config/opencode/plugins`. The matching
-  workflow skill lives only at
-  `tools/dot-opencode/skills/harness-release-workflow/`. Committed project
-  OpenCode sources under `tools/dot-opencode/` stage into the git-ignored
-  `.opencode/` tree via `bazel run //tools/dot-opencode:stage`. Verify with
-  `bazel test //tools/dot-opencode/...`.
-- `workspace_status`, `publish`, and the shared `bump_version` implementation
-  come from the pinned shared `workspace-tools` `v0.1.3` archives under
-  `third_party/workspace-tools/`; bootstrap with
-  `bazel build --workspace_status_command=/bin/true //third_party/workspace-tools:workspace_status`
-  after checkout. `//:bump_version` is a thin Go wrapper that resolves the
-  pinned binary from runfiles and supplies `--branch main --message-prefix
-  harness`; workspace-tools uses its in-process Git bridge, with no
-  `BUMP_VERSION_GIT` or external `git` subprocess.
-- Default builds are unstamped (`GIT_TAG=v0.0.0`, 40-zero commit). Stamped
-  builds use `--config=release` (strict preflight: clean tree, branch `main`,
-  annotated `vX.Y.Z` tag at HEAD, and all remotes synced at the tag and `main`).
-- The canonical release publish invocation is
-  `bazel run --config=release //:publish`. `//:publish` wraps the pinned strict
-  `publish` binary and publishes both the OpenCode and DeepSeek harness
-  deployment archives. Plain `bazel run //:publish` uses the unstamped default
-  build configuration and can publish an unstamped artifact; it must not be
-  used as the release invocation. Publish preflight expects an annotated
-  `vX.Y.Z` tag on `main` at HEAD with `main` and the tag pushed to all
-  configured remotes; never fake a tag or bypass the checks.
+For provenance, builds, and publish, use the `harness-release-workflow` skill.
