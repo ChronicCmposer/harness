@@ -10,6 +10,7 @@ These texts are installed at `/THIRD_PARTY_LICENSES/` in `//core:opencode_image`
 | `@cortexkit/opencode-magic-context` | `0.49.125` | MIT | `MIT.txt` |
 | `Xenova/all-MiniLM-L6-v2` (q8 ONNX) | `751bff37...abad9` | Apache-2.0 (declared on the model card) | `Apache-2.0.txt` |
 | `direnv` | `2.37.1` | MIT | `MIT.txt` |
+| `gh` | `2.108.0` | MIT | `MIT.txt` |
 | `yt-dlp` | `2026.12.12` | Unlicense | `Unlicense.txt` |
 | GNU `grep` | `3.12` | GPL-3.0-or-later | `GPL-3.0-or-later.txt` |
 | `PCRE2` | `10.50` | BSD-3-Clause WITH PCRE2-exception | `PCRE2.txt` |

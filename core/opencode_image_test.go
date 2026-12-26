@@ -33,7 +33,7 @@
 //  11. Browse: /bin/browse --version reports 0.5.1.
 //  12. CPython: /usr/bin/python3.15 reports Python 3.15.
 //  13. glibc support: libz.so.1 has SONAME libz.so.1 and the en_US.UTF-8
-//      locale archive exists at /usr/lib/locale/locale-archive.
+//     locale archive exists at /usr/lib/locale/locale-archive.
 //
 // bwrap needs user namespaces and mount privileges, which the Bazel sandbox
 // can deny, so this target is tagged no-sandbox/local and gated to
@@ -68,8 +68,8 @@ func TestOpencodeImage(t *testing.T) {
 		}
 		imageArgs = append(imageArgs, arg)
 	}
-	if len(imageArgs) != 4 {
-		t.Fatalf("expected three layer tars in image order (rootfs, CPython runtime, licenses) plus the OCI image directory, got %d: %v", len(imageArgs), imageArgs)
+	if len(imageArgs) != 5 {
+		t.Fatalf("expected three layer tars in image order (rootfs, CPython runtime, licenses), the OCI image directory, and the bwrap wrapper, got %d: %v", len(imageArgs), imageArgs)
 	}
 
 	layers := make([]string, 3)
@@ -77,6 +77,7 @@ func TestOpencodeImage(t *testing.T) {
 		layers[i] = resolveTestPath(t, arg)
 	}
 	imageDir := resolveTestPath(t, imageArgs[3])
+	bwrap := resolveTestPath(t, imageArgs[4])
 
 	root := t.TempDir()
 	for _, layer := range layers {
@@ -187,19 +188,15 @@ func TestOpencodeImage(t *testing.T) {
 
 	assertImageEnv(t, imageDir)
 
-	// bwrap must exist before anything can run under it.
-	if _, err := exec.LookPath("bwrap"); err != nil {
-		t.Fatalf("opencode_image_test: required tool `bwrap` (bubblewrap) is not installed.\n" +
-			"This test composes the real image layers and runs /bin/opencode and\n" +
-			"/bin/entrypoint inside bubblewrap. Install bubblewrap (Debian/Ubuntu:\n" +
-			"`apt-get install bubblewrap`; Fedora: `dnf install bubblewrap`) to run it.\n" +
-			"The target is gated to linux/aarch64.")
+	// The Bazel-built bwrap wrapper must exist before anything can run under it.
+	if _, err := os.Stat(bwrap); err != nil {
+		t.Fatalf("opencode_image_test: Bazel bwrap wrapper is missing at %s: %v", bwrap, err)
 	}
 
-	// bwrap can be installed but still unable to create the user/mount
+	// bwrap can be present but still unable to create the user/mount
 	// namespaces this test needs. Probe it up front so the failure names the
 	// real cause instead of a confusing mount error.
-	if out, err := exec.Command("bwrap", "--dev-bind", "/", "/", "true").CombinedOutput(); err != nil {
+	if out, err := exec.Command(bwrap, "--unshare-user-try", "--dev-bind", "/", "/", "true").CombinedOutput(); err != nil {
 		t.Fatalf("opencode_image_test: bubblewrap cannot create a sandbox on this host.\n"+
 			"Enable unprivileged user namespaces (sysctl kernel.unprivileged_userns_clone=1\n"+
 			"and user.max_user_namespaces > 0) or run with CAP_SYS_ADMIN. Without this the\n"+
@@ -216,7 +213,7 @@ func TestOpencodeImage(t *testing.T) {
 		t.Fatalf("write fake cpu.max: %v", err)
 	}
 	threadsExpr := `console.log("THREADS=" + (process.env.MAGIC_CONTEXT_INTRA_OP_THREADS ?? "unset"))`
-	threadsOut, threadsErr := runBwrap(t, root,
+	threadsOut, threadsErr := runBwrap(t, bwrap, root,
 		"--tmpfs", "/sys", "--dir", "/sys/fs", "--ro-bind", fakecg, "/sys/fs/cgroup",
 		"--setenv", "BUN_BE_BUN", "1",
 		"/bin/entrypoint", "-e", threadsExpr)
@@ -257,7 +254,7 @@ func TestOpencodeImage(t *testing.T) {
 	if _, err := os.Stat(modelLink); err == nil {
 		t.Fatalf("test setup: expected the pre-created model symlink to be dangling")
 	}
-	repairOut, repairErr := runBwrap(t, root,
+	repairOut, repairErr := runBwrap(t, bwrap, root,
 		"--setenv", "BUN_BE_BUN", "1",
 		"/bin/entrypoint", "-e", `console.log("REPAIR_OK")`)
 	if repairErr != nil {
@@ -272,47 +269,62 @@ func TestOpencodeImage(t *testing.T) {
 		t.Fatalf("repaired model symlink does not point at the mounted plugin path: %q (%v)", linkTarget, err)
 	}
 
-	versionOut, versionErr := runBwrap(t, root, "/bin/opencode", "--version")
+	versionOut, versionErr := runBwrap(t, bwrap, root, "/bin/opencode", "--version")
 	if !versionRe.MatchString(versionOut) {
 		t.Fatalf("/bin/opencode --version did not report v2.6.7 (err=%v): %s", versionErr, versionOut)
 	}
 
-	direnvOut, direnvErr := runBwrap(t, root, "/bin/direnv", "version")
+	direnvOut, direnvErr := runBwrap(t, bwrap, root, "/bin/direnv", "version")
 	if got := strings.TrimSpace(direnvOut); got != "2.37.1" {
 		t.Fatalf("/bin/direnv version = %q, want 2.37.1 (err=%v)", got, direnvErr)
 	}
 
-	browseOut, browseErr := runBwrap(t, root, "/bin/browse", "--version")
+	browseOut, browseErr := runBwrap(t, bwrap, root, "/bin/browse", "--version")
 	if got := strings.TrimSpace(browseOut); got != "0.5.1" {
 		t.Fatalf("/bin/browse --version = %q, want 0.5.1 (err=%v)", got, browseErr)
 	}
 
-	pythonOut, pythonErr := runBwrap(t, root, "/usr/bin/python3.15", "--version")
+	ghOut, ghErr := runBwrap(t, bwrap, root, "/bin/gh", "--version")
+	if !strings.Contains(ghOut, "gh version 2.108.0 (2026-12-16)") {
+		t.Fatalf("/bin/gh --version did not report gh version 2.108.0 (2026-12-16) (err=%v): %s", ghErr, ghOut)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "config", "gh"), 0o755); err != nil {
+		t.Fatalf("create test /config/gh directory: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "config", "gh", "config.yml"), []byte("editor: test-editor\n"), 0o644); err != nil {
+		t.Fatalf("write test /config/gh/config.yml: %v", err)
+	}
+	ghConfigOut, ghConfigErr := runBwrap(t, bwrap, root, "/bin/gh", "config", "get", "editor")
+	if got := strings.TrimSpace(ghConfigOut); got != "test-editor" {
+		t.Fatalf("/bin/gh config get editor = %q, want test-editor (err=%v)", got, ghConfigErr)
+	}
+
+	pythonOut, pythonErr := runBwrap(t, bwrap, root, "/usr/bin/python3.15", "--version")
 	if !pythonRe.MatchString(pythonOut) {
 		t.Fatalf("/usr/bin/python3.15 --version did not report Python 3.15 (err=%v): %s", pythonErr, pythonOut)
 	}
 
 	imagePath := "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-	python3Out, python3Err := runBwrap(t, root, "/usr/bin/python3", "--version")
+	python3Out, python3Err := runBwrap(t, bwrap, root, "/usr/bin/python3", "--version")
 	if !pythonRe.MatchString(python3Out) {
 		t.Fatalf("/usr/bin/python3 did not resolve to Python 3.15 (err=%v): %s", python3Err, python3Out)
 	}
 
-	purelibOut, purelibErr := runBwrap(t, root,
+	purelibOut, purelibErr := runBwrap(t, bwrap, root,
 		"--setenv", "PYTHONDONTWRITEBYTECODE", "1",
 		"/usr/bin/python3", "-c", `import sysconfig; print(sysconfig.get_path("purelib"))`)
 	if got := strings.TrimSpace(purelibOut); got != "/usr/lib/python3.15/site-packages" {
 		t.Fatalf("/usr/bin/python3 purelib = %q, want /usr/lib/python3.15/site-packages (err=%v)", got, purelibErr)
 	}
 
-	importOut, importErr := runBwrap(t, root,
+	importOut, importErr := runBwrap(t, bwrap, root,
 		"--setenv", "PYTHONDONTWRITEBYTECODE", "1",
 		"/usr/bin/python3", "-c", `import yt_dlp; print(yt_dlp.__file__)`)
 	if got := strings.TrimSpace(importOut); got != "/usr/lib/python3.15/site-packages/yt_dlp/__init__.py" {
 		t.Fatalf("yt_dlp import path = %q, want /usr/lib/python3.15/site-packages/yt_dlp/__init__.py (err=%v)", got, importErr)
 	}
 
-	ytdlpVersionOut, ytdlpVersionErr := runBwrap(t, root,
+	ytdlpVersionOut, ytdlpVersionErr := runBwrap(t, bwrap, root,
 		"--setenv", "PATH", imagePath,
 		"--setenv", "PYTHONDONTWRITEBYTECODE", "1",
 		"/usr/bin/yt-dlp", "--version")
@@ -320,7 +332,7 @@ func TestOpencodeImage(t *testing.T) {
 		t.Fatalf("/usr/bin/yt-dlp --version = %q, want 2026.12.12 (err=%v)", got, ytdlpVersionErr)
 	}
 
-	ytdlpHelpOut, ytdlpHelpErr := runBwrap(t, root,
+	ytdlpHelpOut, ytdlpHelpErr := runBwrap(t, bwrap, root,
 		"--setenv", "PATH", imagePath,
 		"--setenv", "PYTHONDONTWRITEBYTECODE", "1",
 		"/usr/bin/yt-dlp", "--help")
@@ -332,14 +344,14 @@ func TestOpencodeImage(t *testing.T) {
 		t.Fatalf("/usr/bin/yt-dlp --help does not list bun as a JavaScript runtime: %s", ytdlpHelpOut)
 	}
 
-	bunWhichOut, bunWhichErr := runBwrap(t, root,
+	bunWhichOut, bunWhichErr := runBwrap(t, bwrap, root,
 		"--setenv", "PATH", imagePath,
 		"/usr/bin/python3", "-c", `import shutil; print(shutil.which("bun") or "NONE")`)
 	if got := strings.TrimSpace(bunWhichOut); got != "/bin/bun" {
 		t.Fatalf("bun is not discoverable on the image PATH: %q (err=%v)", got, bunWhichErr)
 	}
 
-	bunRuntimeOut, bunRuntimeErr := runBwrap(t, root,
+	bunRuntimeOut, bunRuntimeErr := runBwrap(t, bwrap, root,
 		"--setenv", "PATH", imagePath,
 		"--setenv", "PYTHONDONTWRITEBYTECODE", "1",
 		"/usr/bin/python3", "-c", `from yt_dlp.utils._jsruntime import BunJsRuntime; info = BunJsRuntime().info; print("NONE" if info is None else f"{info.name} {info.version} {info.supported}")`)
@@ -347,7 +359,7 @@ func TestOpencodeImage(t *testing.T) {
 		t.Fatalf("yt-dlp did not discover bun as a supported JavaScript runtime: %q (err=%v)", got, bunRuntimeErr)
 	}
 
-	nodeWhichOut, nodeWhichErr := runBwrap(t, root,
+	nodeWhichOut, nodeWhichErr := runBwrap(t, bwrap, root,
 		"--setenv", "PATH", imagePath,
 		"/usr/bin/python3", "-c", `import shutil; print(shutil.which("node") or "NONE")`)
 	if got := strings.TrimSpace(nodeWhichOut); got != "NONE" {

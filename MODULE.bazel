@@ -147,6 +147,14 @@ deepseek_harness = use_extension("//third_party/deepseek-harness:deepseek-harnes
 deepseek_harness.archive(name = "deepseek_harness")
 use_repo(deepseek_harness, "deepseek_harness")
 
+gh = use_extension("//third_party/gh:gh-module-extension.bzl", "gh")
+gh.archive(name = "gh")
+use_repo(gh, "gh")
+
+bubblewrap = use_extension("//third_party/bubblewrap:bubblewrap-module-extension.bzl", "bubblewrap")
+bubblewrap.archive(name = "bubblewrap")
+use_repo(bubblewrap, "bubblewrap")
+
 nativelink = use_extension("//third_party/nativelink:nativelink-module-extension.bzl", "nativelink")
 nativelink.archive(name = "nativelink")
 use_repo(nativelink, "nativelink")

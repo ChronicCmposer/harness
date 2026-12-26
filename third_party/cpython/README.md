@@ -175,8 +175,10 @@ Inspect the archive action with
 hermetic Go packer binary over declared stdlib inputs with no host zip, tar,
 python, shell, or network tool.
 
-The image and mount tests require `bwrap` and unprivileged user namespaces on a
-linux/aarch64 host.
+The image and mount tests run under the Bazel-provided `//tools/bwrap` wrapper
+backed by the test-only pinned Debian bubblewrap in `third_party/bubblewrap`.
+They require unprivileged user namespaces on a linux/aarch64 host and do not
+use a host `bwrap` on `PATH`.
 
 ## Bumping the pin
 

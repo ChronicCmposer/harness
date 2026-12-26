@@ -1,0 +1,42 @@
+{
+  "name": "bubblewrap",
+  "version": "0.8.0-2+deb12u1",
+  "upstream": "https://deb.debian.org/debian/pool/main/b/bubblewrap/bubblewrap_0.8.0-2+deb12u1_arm64.deb",
+  "sha256": "d044ba1d7961d835669035fcd1e11121f1dc960a1a2e1c6489a93ea44e083557",
+  "owner_repo": "containers/bubblewrap",
+  "asset": "bubblewrap_0.8.0-2+deb12u1_arm64.deb",
+  "binary_path": "usr/bin/bwrap",
+  "binary_sha256": "ff5add553bea12a45c18ebe6c67d3ed637052b869a1ca2fc5d74a6a2e8c5cce6",
+  "stripped_binary_sha256": "0963f11c583566a25b9f28d0eccc22fb00a0bbe69655b6d044252e95dc6abd3a",
+  "strip_prefix": "usr/bin",
+  "files": [
+    {
+      "package": "bubblewrap",
+      "version": "0.8.0-2+deb12u1",
+      "url": "https://deb.debian.org/debian/pool/main/b/bubblewrap/bubblewrap_0.8.0-2+deb12u1_arm64.deb",
+      "sha256": "d044ba1d7961d835669035fcd1e11121f1dc960a1a2e1c6489a93ea44e083557",
+      "dest": "bubblewrap.deb"
+    },
+    {
+      "package": "libcap2",
+      "version": "1:2.66-4+deb12u3+b1",
+      "url": "https://deb.debian.org/debian/pool/main/libc/libcap2/libcap2_2.66-4+deb12u3+b1_arm64.deb",
+      "sha256": "b3a21ae1cef9c2f3fa340007100fb0aa934ab6a4d8aed131660de9713db2bb6e",
+      "dest": "libcap2.deb"
+    },
+    {
+      "package": "libselinux1",
+      "version": "3.4-1+b6",
+      "url": "https://deb.debian.org/debian/pool/main/libs/libselinux/libselinux1_3.4-1+b6_arm64.deb",
+      "sha256": "29201edf23ebae40844d6c289afdb9bba52f927d55096ed1b1cd37e040135edc",
+      "dest": "libselinux1.deb"
+    },
+    {
+      "package": "libpcre2-8-0",
+      "version": "10.42-1",
+      "url": "https://deb.debian.org/debian/pool/main/p/pcre2/libpcre2-8-0_10.42-1_arm64.deb",
+      "sha256": "b2448d0a8a3db7fbeac231e7ef93811346c1fb5f96ccf6f631701d8a4eb39206",
+      "dest": "libpcre2.deb"
+    }
+  ]
+}

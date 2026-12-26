@@ -142,6 +142,7 @@ pkg_tar(
         "//third_party/ca-certificates:ca-certificates.crt": "etc/ssl/certs/ca-certificates.crt",
         "//third_party/file:file": "bin/file",
         "//third_party/file:magic.mgc": "usr/share/misc/magic.mgc",
+        "//third_party/gh:gh": "bin/gh",
         "//third_party/git:git": "bin/git",
         "//third_party/git:git-remote-http": "bin/git-remote-http",
         "//third_party/grep:egrep": "bin/egrep",
@@ -230,12 +231,14 @@ go_test(
         "$(rootpath //third_party/cpython:cpython_runtime_tar)",
         "$(rootpath //third_party/licenses:licenses_tar)",
         "$(rootpath :opencode_image)",
+        "$(rootpath //tools/bwrap)",
     ],
     data = [
         ":opencode_image",
         ":opencode_rootfs",
         "//third_party/cpython:cpython_runtime_tar",
         "//third_party/licenses:licenses_tar",
+        "//tools/bwrap",
     ],
     size = "medium",
     tags = ["local", "no-sandbox"],
@@ -324,6 +327,7 @@ go_test(
         "$(rootpath //deploy/nativelink:config.json5)",
         "$(rootpath :nativelink_worker_entrypoint)",
         "$(rootpath :browse_config.json)",
+        "$(rootpath //tools/bwrap)",
     ],
     data = [
         ":direnv.toml",
@@ -349,6 +353,7 @@ go_test(
         "//third_party/cpython:cpython_runtime_tar",
         "//third_party/licenses:licenses_tar",
         "//third_party/nativelink:nativelink",
+        "//tools/bwrap",
     ],
     size = "medium",
     tags = ["local", "no-sandbox"],
@@ -566,11 +571,13 @@ go_test(
         "$(rootpath :playwright_rootfs)",
         "$(rootpath //third_party/licenses:licenses_tar)",
         "$(rootpath :playwright_image)",
+        "$(rootpath //tools/bwrap)",
     ],
     data = [
         ":playwright_image",
         ":playwright_rootfs",
         "//third_party/licenses:licenses_tar",
+        "//tools/bwrap",
     ],
     size = "medium",
     tags = ["local", "no-sandbox"],
@@ -583,12 +590,19 @@ go_test(
 pkg_tar(
     name = "harness_rootfs",
     deps = [":rootfs_base"],
+    empty_dirs = ["data", "state", "cache", "config"],
     extension = "tar.gz",
     files = {
         "//third_party/deepseek-harness:deepseek-harness": "bin/harness",
         ":harness_entrypoint": "bin/entrypoint",
     },
     mode = "0555",
+    modes = {
+        "cache": "0755",
+        "config": "0755",
+        "data": "0755",
+        "state": "0755",
+    },
 )
 
 oci_image(
@@ -618,6 +632,12 @@ oci_image(
 oci_image(
     name = "harness_image",
     architecture = "arm64",
+    env = {
+        "XDG_CACHE_HOME": "/cache",
+        "XDG_CONFIG_HOME": "/config",
+        "XDG_DATA_HOME": "/data",
+        "XDG_STATE_HOME": "/state",
+    },
     entrypoint = ["/bin/entrypoint"],
     os = "linux",
     tars = [":harness_rootfs"],

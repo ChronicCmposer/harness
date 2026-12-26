@@ -37,10 +37,12 @@ go_test(
     args = [
         "$(rootpath :bundle)",
         "$(rootpath //third_party/opencode:opencode)",
+        "$(rootpath //tools/bwrap)",
     ],
     data = [
         ":bundle",
         "//third_party/opencode:opencode",
+        "//tools/bwrap",
     ],
     pure = "on",
     size = "small",

@@ -23,8 +23,8 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
-	"time"
 	"testing"
+	"time"
 )
 
 var (
@@ -35,6 +35,7 @@ var (
 
 func playwrightBwrapArgs(root string) []string {
 	return []string{
+		"--unshare-user-try",
 		"--bind", root, "/",
 		"--dev", "/dev",
 		"--proc", "/proc",
@@ -51,10 +52,10 @@ func playwrightBwrapArgs(root string) []string {
 	}
 }
 
-func runPlaywrightBwrap(t *testing.T, root string, extra ...string) (string, error) {
+func runPlaywrightBwrap(t *testing.T, bwrap, root string, extra ...string) (string, error) {
 	t.Helper()
 	args := append(playwrightBwrapArgs(root), extra...)
-	out, err := exec.Command("bwrap", args...).CombinedOutput()
+	out, err := exec.Command(bwrap, args...).CombinedOutput()
 	return string(out), err
 }
 
@@ -129,8 +130,8 @@ func TestPlaywrightImage(t *testing.T) {
 		}
 		imageArgs = append(imageArgs, arg)
 	}
-	if len(imageArgs) != 3 {
-		t.Fatalf("expected two layer tars (playwright rootfs, licenses) plus the OCI image directory, got %d: %v", len(imageArgs), imageArgs)
+	if len(imageArgs) != 4 {
+		t.Fatalf("expected two layer tars (playwright rootfs, licenses), the OCI image directory, and the bwrap wrapper, got %d: %v", len(imageArgs), imageArgs)
 	}
 
 	layers := make([]string, 2)
@@ -138,6 +139,7 @@ func TestPlaywrightImage(t *testing.T) {
 		layers[i] = resolveTestPath(t, arg)
 	}
 	imageDir := resolveTestPath(t, imageArgs[2])
+	bwrap := resolveTestPath(t, imageArgs[3])
 
 	root := t.TempDir()
 	for _, layer := range layers {
@@ -213,26 +215,25 @@ func TestPlaywrightImage(t *testing.T) {
 		t.Fatalf("headless shell is unexpectedly small (%d bytes); likely not the real binary", browserInfo.Size())
 	}
 
-	if _, err := exec.LookPath("bwrap"); err != nil {
-		t.Fatalf("playwright_image_test: required tool `bwrap` (bubblewrap) is not installed.\n" +
-			"Install bubblewrap to run the image smoke test.")
+	if _, err := os.Stat(bwrap); err != nil {
+		t.Fatalf("playwright_image_test: Bazel bwrap wrapper is missing at %s: %v", bwrap, err)
 	}
-	if out, err := exec.Command("bwrap", "--dev-bind", "/", "/", "true").CombinedOutput(); err != nil {
+	if out, err := exec.Command(bwrap, "--unshare-user-try", "--dev-bind", "/", "/", "true").CombinedOutput(); err != nil {
 		t.Fatalf("playwright_image_test: bubblewrap cannot create a sandbox on this host: %s (%v)", out, err)
 	}
 
-	bunOut, bunErr := runPlaywrightBwrap(t, root, "/bin/bun", "--version")
+	bunOut, bunErr := runPlaywrightBwrap(t, bwrap, root, "/bin/bun", "--version")
 	if !strings.HasPrefix(strings.TrimSpace(bunOut), "1.") {
 		t.Fatalf("/bin/bun --version did not report Bun 1.x (err=%v): %s", bunErr, bunOut)
 	}
 
-	bunRuntimeOut, bunRuntimeErr := runPlaywrightBwrap(t, root,
+	bunRuntimeOut, bunRuntimeErr := runPlaywrightBwrap(t, bwrap, root,
 		"/bin/bun", "-e", `console.log("BUN=" + process.versions.bun)`)
 	if !playwrightBunVersionRe.MatchString(bunRuntimeOut) {
 		t.Fatalf("/bin/bun did not run in Bun mode without caller-supplied BUN_BE_BUN (err=%v): %s", bunRuntimeErr, bunRuntimeOut)
 	}
 
-	nodeOut, nodeErr := runPlaywrightBwrap(t, root,
+	nodeOut, nodeErr := runPlaywrightBwrap(t, bwrap, root,
 		"/bin/bash", "-c", `command -v node || echo NONE`)
 	if got := strings.TrimSpace(nodeOut); got != "NONE" {
 		t.Fatalf("image PATH resolves node to %q (err=%v), want NONE", got, nodeErr)
@@ -247,7 +248,7 @@ func TestPlaywrightImage(t *testing.T) {
 		`console.log("BROWSER=" + browser.version());`,
 		`await browser.close();`,
 	}, "\n")
-	launchOut, launchErr := runPlaywrightBwrap(t, root, "/bin/bun", "-e", launchScript)
+	launchOut, launchErr := runPlaywrightBwrap(t, bwrap, root, "/bin/bun", "-e", launchScript)
 	if launchErr != nil {
 		t.Fatalf("headless Chromium launch failed (err=%v): %s", launchErr, launchOut)
 	}
@@ -273,7 +274,7 @@ func TestPlaywrightImage(t *testing.T) {
 		"--port", strconv.Itoa(port),
 		"--path", "/",
 	)
-	server := exec.Command("bwrap", serverArgs...)
+	server := exec.Command(bwrap, serverArgs...)
 	server.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	stdout, err := server.StdoutPipe()
 	if err != nil {

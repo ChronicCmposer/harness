@@ -6,6 +6,11 @@ Developer tooling and repository scripts.
   the libpython link guard, `bazel build //...`, then
   `bazel test //third_party/... //core/... //tools/...`. It stops at the first
   failing command and exits non-zero.
+- `//tools/bwrap` is a thin Go launcher for the test-only pinned Debian
+  bubblewrap in `third_party/bubblewrap`; it resolves the binary and shared
+  libraries from Bazel runfiles, prepends their directories to
+  `LD_LIBRARY_PATH`, and forwards all arguments unchanged. The image/runtime
+  tests depend on it instead of a host `bwrap`.
 - `bazel run //tools/lint/libpython_link:check` fails if a new link-producing
   target transitively depends on `//third_party/cpython:libpython` without being
   on the explicit allowlist; see `tools/lint/libpython_link/main.go`.

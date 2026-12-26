@@ -33,6 +33,7 @@ func TestRootfsGit(t *testing.T) {
 	// rather than a rendered listing.
 	for _, path := range []string{
 		"bin/bazelisk",
+		"bin/gh",
 		"bin/git",
 		"bin/git-remote-http",
 		"bin/jq",
@@ -61,6 +62,7 @@ func TestRootfsGit(t *testing.T) {
 		mode os.FileMode
 	}{
 		{"bin/bazelisk", 0o555},
+		{"bin/gh", 0o555},
 		{"bin/jq", 0o555},
 		{"bin/yq", 0o555},
 		{"bin/file", 0o555},

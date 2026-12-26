@@ -1,0 +1,12 @@
+{
+  "name": "gh",
+  "version": "2.108.0",
+  "upstream": "https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_arm64.tar.gz",
+  "sha256": "46bb1b078dc84ce817b6a14dc1eeb3e1d7c7e6c16f61a84b73ed8a2f4466df02",
+  "owner_repo": "cli/cli",
+  "asset": "gh_2.108.0_linux_arm64.tar.gz",
+  "binary": "gh",
+  "binary_sha256": "d7f9fa5505fb353d7d9f885a63d5a5e18aa537a85311139a3d4f4e60c1437c36",
+  "stripped_binary_sha256": "32136e40913ce7a41b13b69431a54f548de0f2865082ff093b8290567fd6e581",
+  "strip_prefix": "gh_2.108.0_linux_arm64/bin"
+}

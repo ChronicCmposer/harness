@@ -65,6 +65,7 @@ func resolveTestPath(t *testing.T, path string) string {
 // mirroring the shell test's bwrap_args array.
 func bwrapBaseArgs(root string) []string {
 	return []string{
+		"--unshare-user-try",
 		"--bind", root, "/",
 		"--dev", "/dev",
 		"--proc", "/proc",
@@ -164,17 +165,17 @@ func readJSONFile(t *testing.T, path string, value any) {
 	}
 }
 
-func runBwrap(t *testing.T, root string, extra ...string) (string, error) {
+func runBwrap(t *testing.T, bwrap, root string, extra ...string) (string, error) {
 	t.Helper()
 	args := append(bwrapBaseArgs(root), extra...)
-	out, err := exec.Command("bwrap", args...).CombinedOutput()
+	out, err := exec.Command(bwrap, args...).CombinedOutput()
 	return string(out), err
 }
 
-func runBwrapWithInput(t *testing.T, root, input string, extra ...string) (string, error) {
+func runBwrapWithInput(t *testing.T, bwrap, root, input string, extra ...string) (string, error) {
 	t.Helper()
 	args := append(bwrapBaseArgs(root), extra...)
-	cmd := exec.Command("bwrap", args...)
+	cmd := exec.Command(bwrap, args...)
 	cmd.Stdin = strings.NewReader(input)
 	out, err := cmd.CombinedOutput()
 	return string(out), err

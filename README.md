@@ -91,10 +91,13 @@ expects an annotated `vX.Y.Z` tag on `main` at HEAD with `main` and the tag
 pushed to all configured remotes; do not fake a tag or bypass the preflight.
 
 `//core:opencode_image_test`, `//core:opencode_mount_test`, and
-`//core:playwright_image_test` need `bwrap` and unprivileged user namespaces on
-a linux/aarch64 host; the mount test also stages the real config/plugins/units
-through `deploy` with shimmed `ctr`/`systemd-creds`. CI validating host state
-should pass `--nocache_test_results`.
+`//core:playwright_image_test` run under the Bazel-provided `//tools/bwrap`
+wrapper backed by the test-only pinned Debian bubblewrap in
+`third_party/bubblewrap`; they need unprivileged user namespaces on a
+linux/aarch64 host and do not use a host `bwrap` on `PATH`. The mount test also
+stages the real config/plugins/units through `deploy` with shimmed
+`ctr`/`systemd-creds`. CI validating host state should pass
+`--nocache_test_results`.
 
 The project is bzlmod-only; there is no `WORKSPACE` file. Add external
 dependencies to `MODULE.bazel` and load rule symbols explicitly in each

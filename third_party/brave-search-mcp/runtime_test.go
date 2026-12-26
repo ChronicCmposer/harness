@@ -47,14 +47,15 @@ func TestBraveSearchMCPInitializeWithoutNodeOrNetwork(t *testing.T) {
 		}
 		inputs = append(inputs, arg)
 	}
-	if len(inputs) != 2 {
-		t.Fatalf("expected bundle and pinned opencode paths, got %d: %v", len(inputs), inputs)
+	if len(inputs) != 3 {
+		t.Fatalf("expected bundle, pinned opencode, and bwrap wrapper paths, got %d: %v", len(inputs), inputs)
 	}
 	bundle := resolveRunfile(t, inputs[0])
 	opencode := resolveRunfile(t, inputs[1])
+	bwrap := resolveRunfile(t, inputs[2])
 
-	if _, err := exec.LookPath("bwrap"); err != nil {
-		t.Fatalf("required tool bwrap is not installed: %v", err)
+	if _, err := os.Stat(bwrap); err != nil {
+		t.Fatalf("Bazel bwrap wrapper is missing at %s: %v", bwrap, err)
 	}
 
 	root := t.TempDir()
@@ -73,7 +74,8 @@ func TestBraveSearchMCPInitializeWithoutNodeOrNetwork(t *testing.T) {
 	request := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"brave-runtime-test","version":"1.0"}}}` + "\n"
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "bwrap",
+	cmd := exec.CommandContext(ctx, bwrap,
+		"--unshare-user-try",
 		"--bind", root, "/",
 		"--dev", "/dev",
 		"--proc", "/proc",

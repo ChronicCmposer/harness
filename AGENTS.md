@@ -24,11 +24,12 @@ or update the allowlist with an explicit justification.
 
 `//core:opencode_image_test`, `//core:opencode_mount_test`, and
 `//core:playwright_image_test` compose the real image layers and run them under
-`bwrap`, so they need `bwrap` plus unprivileged user namespaces on a
-linux/aarch64 host. The mount test stages the real config, plugins, and systemd
-units through `deploy` with shimmed `ctr`/`systemd-creds`. When validating host
-state, run CI with `--nocache_test_results` so a cached pass cannot mask a
-broken host.
+the Bazel-provided `//tools/bwrap` wrapper, backed by the test-only pinned
+Debian bubblewrap in `third_party/bubblewrap`; they need unprivileged user
+namespaces on a linux/aarch64 host and do not use a host `bwrap` on `PATH`.
+The mount test stages the real config, plugins, and systemd units through
+`deploy` with shimmed `ctr`/`systemd-creds`. When validating host state, run CI
+with `--nocache_test_results` so a cached pass cannot mask a broken host.
 
 Migration inventory/decisions and the runtime/secrets contract are in
 `docs/opencode-config-migration.md`.

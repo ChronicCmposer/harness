@@ -70,8 +70,8 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 		}
 		testArgs = append(testArgs, arg)
 	}
-	if len(testArgs) != 23 {
-		t.Fatalf("expected 23 test inputs (3 image layers, deploy, plugin index, 5 plugin archives, 2 legacy config files, skills tar, V2 config, agent, MCP bundle, 3 systemd units, NativeLink binary, NativeLink config, NativeLink worker entrypoint, Browse config), got %d: %v", len(testArgs), testArgs)
+	if len(testArgs) != 24 {
+		t.Fatalf("expected 24 test inputs (3 image layers, deploy, plugin index, 5 plugin archives, 2 legacy config files, skills tar, V2 config, agent, MCP bundle, 3 systemd units, NativeLink binary, NativeLink config, NativeLink worker entrypoint, Browse config, bwrap wrapper), got %d: %v", len(testArgs), testArgs)
 	}
 
 	layers := make([]string, 3)
@@ -100,9 +100,10 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	nativelinkConfig := resolveTestPath(t, testArgs[20])
 	nativelinkWorkerEntrypoint := resolveTestPath(t, testArgs[21])
 	browseConfig := resolveTestPath(t, testArgs[22])
+	bwrap := resolveTestPath(t, testArgs[23])
 
-	if _, err := exec.LookPath("bwrap"); err != nil {
-		t.Fatalf("opencode_mount_test: required tool `bwrap` (bubblewrap) is not installed: %v", err)
+	if _, err := os.Stat(bwrap); err != nil {
+		t.Fatalf("opencode_mount_test: Bazel bwrap wrapper is missing at %s: %v", bwrap, err)
 	}
 
 	root := t.TempDir()
@@ -593,11 +594,11 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 		return append(args, extra...)
 	}
 	runMounted := func(extra ...string) (string, error) {
-		out, err := exec.Command("bwrap", mountedArgs(root, extra...)...).CombinedOutput()
+		out, err := exec.Command(bwrap, mountedArgs(root, extra...)...).CombinedOutput()
 		return string(out), err
 	}
 	runMountedWithInput := func(input string, extra ...string) (string, error) {
-		cmd := exec.Command("bwrap", mountedArgs(root, extra...)...)
+		cmd := exec.Command(bwrap, mountedArgs(root, extra...)...)
 		cmd.Stdin = strings.NewReader(input)
 		out, err := cmd.CombinedOutput()
 		return string(out), err
@@ -801,7 +802,7 @@ console.log("V2_SHELL=" + cfg.shell);
 	initializeRequest := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"mount-test","version":"1.0"}}}` + "\n"
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	mcpCmd := exec.CommandContext(ctx, "bwrap", mountedArgs(root,
+	mcpCmd := exec.CommandContext(ctx, bwrap, mountedArgs(root,
 		"--unshare-net",
 		"--setenv", "PATH", "/nonexistent",
 		"--setenv", "HOME", "/tmp",
