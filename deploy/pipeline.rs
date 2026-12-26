@@ -77,14 +77,19 @@ pub fn render_guidance(units: &[String]) -> Option<String> {
     }
     let mut sorted: Vec<&String> = units.iter().collect();
     sorted.sort();
-    let mut commands = vec!["sudo systemctl daemon-reload".to_string()];
-    for unit in sorted {
-        commands.push(format!("sudo systemctl enable --now {unit}"));
-    }
+    let unit_list = sorted
+        .iter()
+        .map(|unit| unit.as_str())
+        .collect::<Vec<_>>()
+        .join(" ");
     let mut block = String::new();
     block.push_str("==== operator guidance: systemd units ====\n");
-    block.push_str("deploy does not run systemctl; load and start the staged units with:\n");
-    block.push_str(&format!("  {}\n", commands.join(" && ")));
+    block.push_str(
+        "deploy does not run systemctl; load the unit files, enable, and restart the staged units with:\n",
+    );
+    block.push_str(&format!(
+        "  sudo systemctl daemon-reload && sudo systemctl enable {unit_list} && sudo systemctl restart {unit_list}\n"
+    ));
     Some(block)
 }
 
@@ -793,8 +798,8 @@ mod tests {
             many,
             concat!(
                 "==== operator guidance: systemd units ====\n",
-                "deploy does not run systemctl; load and start the staged units with:\n",
-                "  sudo systemctl daemon-reload && sudo systemctl enable --now harness-nativelink.service && sudo systemctl enable --now harness-opencode.service\n"
+                "deploy does not run systemctl; load the unit files, enable, and restart the staged units with:\n",
+                "  sudo systemctl daemon-reload && sudo systemctl enable harness-nativelink.service harness-opencode.service && sudo systemctl restart harness-nativelink.service harness-opencode.service\n"
             )
         );
         let one = render_guidance(&["harness-nativelink.service".to_string()]).unwrap();
@@ -802,8 +807,8 @@ mod tests {
             one,
             concat!(
                 "==== operator guidance: systemd units ====\n",
-                "deploy does not run systemctl; load and start the staged units with:\n",
-                "  sudo systemctl daemon-reload && sudo systemctl enable --now harness-nativelink.service\n"
+                "deploy does not run systemctl; load the unit files, enable, and restart the staged units with:\n",
+                "  sudo systemctl daemon-reload && sudo systemctl enable harness-nativelink.service && sudo systemctl restart harness-nativelink.service\n"
             )
         );
         assert!(!one.contains("harness-opencode.service"));

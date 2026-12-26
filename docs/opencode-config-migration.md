@@ -182,9 +182,13 @@ for only the units staged in that run:
 
 ```text
 ==== operator guidance: systemd units ====
-deploy does not run systemctl; load and start the staged units with:
-  sudo systemctl daemon-reload && sudo systemctl enable --now harness-nativelink.service && sudo systemctl enable --now harness-opencode.service
+deploy does not run systemctl; load the unit files, enable, and restart the staged units with:
+  sudo systemctl daemon-reload && sudo systemctl enable harness-nativelink.service harness-opencode.service && sudo systemctl restart harness-nativelink.service harness-opencode.service
 ```
+
+Restart applies the staged units, imported images, config, and credentials to
+already-running services. It activates units that are not running and briefly
+interrupts units that are, including active OpenCode sessions.
 
 The pre-existing host `opencode-serve.service` unit is not modified or
 disabled by this repository; if both are enabled, the operator decides how to
@@ -261,8 +265,8 @@ stop/disable the old unit before enabling the Harness units.
   client-side secrets. The operator can decrypt the host credential when
   needed with
   `systemd-creds decrypt --with-key=host --name=opencode-password /etc/opencode/credentials/opencode-password.cred -`.
-- `deploy` never runs `systemctl`; the operator loads/starts the staged units
-  using the printed guidance.
+- `deploy` never runs `systemctl`; the operator loads, enables, and restarts
+  the staged units using the printed guidance.
 
 ## Bash nice behavior
 

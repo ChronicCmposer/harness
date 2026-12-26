@@ -146,8 +146,13 @@ Additional flags:
    `/bin/opencode serve`.
 9. Prints operator guidance for the staged systemd units as one
    `&&`-joined shell command with `sudo` before every `systemctl`
-   (`sudo systemctl daemon-reload && sudo systemctl enable --now <unit>`
-   for each staged unit). `deploy` never invokes `systemctl`.
+   (`sudo systemctl daemon-reload`, then one grouped
+   `sudo systemctl enable <units>`, then one grouped
+   `sudo systemctl restart <units>` over the sorted staged units). `deploy`
+   never invokes `systemctl`. Restart applies the staged units, imported images,
+   config, and credentials to already-running services: it activates units that
+   are not running and briefly interrupts units that are, including active
+   OpenCode sessions.
 
 ## Merge-tool contract and conflict behaviour
 
@@ -322,10 +327,10 @@ origins.
 lowercase hex characters, and leaves an existing credential untouched on
 ordinary deploys. `--rotate-password` generates and atomically replaces it.
 Rotation takes effect only on a subsequent service start: after rotating, run
-`systemctl restart harness-opencode.service` (with `systemctl daemon-reload`
-first if the unit changed) so systemd decrypts the new credential and the
-container receives the new password. Ordinary deploys preserve the same
-password across restarts.
+the printed operator guidance, which restarts `harness-opencode.service` (with
+`systemctl daemon-reload` first if the unit changed) so systemd decrypts the
+new credential and the container receives the new password. Ordinary deploys
+preserve the same password across restarts.
 
 All server routes use HTTP Basic auth with username `opencode`: missing or
 wrong credentials receive `401` and valid `opencode:<password>` Basic
@@ -335,7 +340,8 @@ password manager, and local CLI users export `OPENCODE_PASSWORD` (or supply
 client-side secrets. If the password is forgotten, the operator can decrypt the
 host credential with
 `systemd-creds decrypt --with-key=host --name=opencode-password /etc/opencode/credentials/opencode-password.cred -`
-or rotate it with `deploy --rotate-password` and restart the unit.
+or rotate it with `deploy --rotate-password` and apply the printed restart
+guidance.
 Binding `127.0.0.1:4096` and running `ctr run --net-host` is not a security
 boundary; any host-local process can reach the server with the container's
 full agent and tool access, so restrict host access at the OS/network layer.
