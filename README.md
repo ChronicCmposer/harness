@@ -6,7 +6,7 @@ A minimal Bazel 9 C++ project using bzlmod.
 
 | Path | Purpose |
 | --- | --- |
-| `agents/` | OpenCode agent definitions (`assistant.md`, `search.md`) |
+| `agents/` | OpenCode agent definitions (`minimal.md`, `maximal.md`) |
 | `tools/dot-opencode/` | Committed source for project-local OpenCode config, plugins, and skills (staged into git-ignored `.opencode/`, not packaged into images) |
 | `core/` | Core library, OpenCode image and rootfs builds, wrappers, and tests |
 | `deploy/` | Deployment staging binary, README, credentials/systemd staging, and release packaging |

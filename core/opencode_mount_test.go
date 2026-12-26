@@ -91,8 +91,8 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	magicContextJsonc := resolveTestPath(t, testArgs[11])
 	skillsTar := resolveTestPath(t, testArgs[12])
 	opencodeJsonc := resolveTestPath(t, testArgs[13])
-	assistantMd := resolveTestPath(t, testArgs[14])
-	searchMd := resolveTestPath(t, testArgs[15])
+	minimalMd := resolveTestPath(t, testArgs[14])
+	maximalMd := resolveTestPath(t, testArgs[15])
 	philosophyMd := resolveTestPath(t, testArgs[16])
 	braveIndex := resolveTestPath(t, testArgs[17])
 	opencodeUnit := resolveTestPath(t, testArgs[18])
@@ -134,8 +134,8 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	copyTestFile(t, magicContextJsonc, filepath.Join(deploymentRoot, "config", "cortexkit", "magic-context.jsonc"))
 	copyTestFile(t, opencodeJsonc, filepath.Join(deploymentRoot, "config", "opencode", "opencode.jsonc"))
 	copyTestFile(t, browseConfig, filepath.Join(deploymentRoot, "config", "browse", "config.json"))
-	copyTestFile(t, assistantMd, filepath.Join(deploymentRoot, "config", "opencode", "agents", "assistant.md"))
-	copyTestFile(t, searchMd, filepath.Join(deploymentRoot, "config", "opencode", "agents", "search.md"))
+	copyTestFile(t, minimalMd, filepath.Join(deploymentRoot, "config", "opencode", "agents", "minimal.md"))
+	copyTestFile(t, maximalMd, filepath.Join(deploymentRoot, "config", "opencode", "agents", "maximal.md"))
 	copyTestFile(t, philosophyMd, filepath.Join(deploymentRoot, "config", "opencode", "philosophy.md"))
 	copyTestFile(t, braveIndex, filepath.Join(deploymentRoot, "config", "opencode", "mcp", "brave-search", "index.js"))
 	copyTestFile(t, opencodeUnit, filepath.Join(deploymentRoot, "systemd", "harness-opencode.service"))
@@ -269,8 +269,23 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 			t.Fatalf("staged V2 opencode.jsonc still contains V1 key %q", v1Key)
 		}
 	}
-	if opencodeConfig["default_agent"] != "assistant" {
-		t.Fatalf("staged V2 opencode.jsonc default_agent = %#v, want assistant", opencodeConfig["default_agent"])
+	if opencodeConfig["default_agent"] != "minimal" {
+		t.Fatalf("staged V2 opencode.jsonc default_agent = %#v, want minimal", opencodeConfig["default_agent"])
+	}
+	agentsConfig, ok := opencodeConfig["agents"].(map[string]any)
+	if !ok {
+		t.Fatalf("staged V2 opencode.jsonc is missing agents object: %#v", opencodeConfig["agents"])
+	}
+	for _, id := range []string{"build", "plan", "general", "explore"} {
+		agent, ok := agentsConfig[id].(map[string]any)
+		if !ok || agent["disabled"] != true {
+			t.Fatalf("staged V2 opencode.jsonc agents.%s.disabled = %#v, want true", id, agentsConfig[id])
+		}
+	}
+	for _, id := range []string{"compaction", "title", "summary"} {
+		if _, present := agentsConfig[id]; present {
+			t.Fatalf("staged V2 opencode.jsonc unexpectedly configures hidden internal agent %s: %#v", id, agentsConfig[id])
+		}
 	}
 	skillsValue, ok := opencodeConfig["skills"].([]any)
 	if !ok || len(skillsValue) != 1 || skillsValue[0] != "/config/opencode/skills" {
@@ -395,22 +410,28 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 		t.Fatalf("staged opencode.jsonc unexpectedly references npx or is empty")
 	}
 
-	assistantRaw, err := os.ReadFile(filepath.Join(hostConfig, "opencode", "agents", "assistant.md"))
-	if err != nil || !strings.Contains(string(assistantRaw), "name: assistant") {
-		t.Fatalf("deploy did not stage config/opencode/agents/assistant.md: %v %s", err, assistantRaw)
+	minimalRaw, err := os.ReadFile(filepath.Join(hostConfig, "opencode", "agents", "minimal.md"))
+	if err != nil || !strings.Contains(string(minimalRaw), "name: minimal") {
+		t.Fatalf("deploy did not stage config/opencode/agents/minimal.md: %v %s", err, minimalRaw)
 	}
 	for _, skill := range restrictedSkills {
-		if !strings.Contains(string(assistantRaw), "resource: "+skill+"\n    effect: deny") {
-			t.Fatalf("staged config/opencode/agents/assistant.md does not deny skill %s: %s", skill, assistantRaw)
+		if !strings.Contains(string(minimalRaw), "resource: "+skill+"\n    effect: deny") {
+			t.Fatalf("staged config/opencode/agents/minimal.md does not deny skill %s: %s", skill, minimalRaw)
 		}
 	}
-	searchRaw, err := os.ReadFile(filepath.Join(hostConfig, "opencode", "agents", "search.md"))
-	if err != nil || !strings.Contains(string(searchRaw), "name: search") {
-		t.Fatalf("deploy did not stage config/opencode/agents/search.md: %v %s", err, searchRaw)
+	maximalRaw, err := os.ReadFile(filepath.Join(hostConfig, "opencode", "agents", "maximal.md"))
+	if err != nil || !strings.Contains(string(maximalRaw), "name: maximal") {
+		t.Fatalf("deploy did not stage config/opencode/agents/maximal.md: %v %s", err, maximalRaw)
 	}
-	for _, skill := range restrictedSkills {
-		if !strings.Contains(string(searchRaw), "resource: "+skill+"\n    effect: allow") {
-			t.Fatalf("staged config/opencode/agents/search.md does not allow skill %s: %s", skill, searchRaw)
+	if strings.Contains(string(maximalRaw), "effect: deny") {
+		t.Fatalf("staged config/opencode/agents/maximal.md still contains a deny rule: %s", maximalRaw)
+	}
+	if !strings.Contains(string(maximalRaw), "effect: allow") {
+		t.Fatalf("staged config/opencode/agents/maximal.md does not keep allow rules: %s", maximalRaw)
+	}
+	for _, retired := range []string{"assistant.md", "search.md"} {
+		if _, err := os.Stat(filepath.Join(hostConfig, "opencode", "agents", retired)); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("deploy unexpectedly staged retired agent %s: %v", retired, err)
 		}
 	}
 	philosophyRaw, err := os.ReadFile(filepath.Join(hostConfig, "opencode", "philosophy.md"))
@@ -633,8 +654,8 @@ const expected = [
   "/config/direnv/direnv.toml",
   "/config/cortexkit/magic-context.jsonc",
   "/config/opencode/opencode.jsonc",
-  "/config/opencode/agents/assistant.md",
-  "/config/opencode/agents/search.md",
+  "/config/opencode/agents/minimal.md",
+  "/config/opencode/agents/maximal.md",
   "/config/opencode/philosophy.md",
   "/config/browse/config.json",
   "/config/opencode/mcp/brave-search/index.js",
@@ -664,6 +685,8 @@ const absent = [
   "/config/opencode/skills/stackctl-logs",
   "/config/opencode/skills/video-search/tests",
   "/config/opencode/commands",
+  "/config/opencode/agents/assistant.md",
+  "/config/opencode/agents/search.md",
 ];
 for (const path of expected) console.log("expected " + path + "=" + fs.existsSync(path));
 for (const path of absent) console.log("absent " + path + "=" + fs.existsSync(path));
@@ -677,7 +700,7 @@ for (const path of absent) console.log("absent " + path + "=" + fs.existsSync(pa
 			t.Fatalf("mounted runtime path missing: %s", line)
 		}
 		if strings.HasPrefix(line, "absent ") && strings.HasSuffix(line, "=true") {
-			t.Fatalf("legacy flat plugin path unexpectedly present: %s", line)
+			t.Fatalf("unexpected retired path present: %s", line)
 		}
 	}
 

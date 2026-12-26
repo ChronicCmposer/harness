@@ -1,5 +1,5 @@
 ---
-name: assistant
+name: minimal
 description: Permissive general-purpose assistant for local information gathering, internet research, and running commands in the working directory.
 mode: all
 model: opencode-go/deepseek-v4.1-flash

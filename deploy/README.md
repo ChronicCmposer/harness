@@ -32,8 +32,8 @@ contains:
 | `config/direnv/direnv.toml` | `0644` | Direnv config (source `core/direnv.toml`) |
 | `config/cortexkit/magic-context.jsonc` | `0644` | Magic Context config |
 | `config/opencode/opencode.jsonc` | `0644` | V2 OpenCode config (source `core/opencode.jsonc`) |
-| `config/opencode/agents/assistant.md` | `0644` | Assistant Agent definition |
-| `config/opencode/agents/search.md` | `0644` | Search Agent definition |
+| `config/opencode/agents/minimal.md` | `0644` | Minimal-access Agent definition |
+| `config/opencode/agents/maximal.md` | `0644` | Maximal-access Agent definition |
 | `config/opencode/philosophy.md` | `0644` | Mandatory code-philosophy instructions (source `core/philosophy.md`) |
 | `config/opencode/mcp/brave-search/index.js` | `0644` | Bazel-built single-file Brave MCP bundle |
 | `config/opencode/skills/...` | `0644` | Selected skill runtime files (tests/fixtures excluded) and shared `node_modules/playwright*` |
@@ -220,15 +220,17 @@ them on the host:
   `no-bash-contract`, `count-deepseek-tokens`, `magic-context`), mounted at
   `/config/opencode/plugins/`.
 - `/var/lib/opencode/config`, mounted read-write at `/config`, containing
-  `opencode/opencode.jsonc`, `opencode/agents/assistant.md`,
-  `opencode/mcp/brave-search/index.js`, `opencode/skills/...` (selected skills
+  `opencode/opencode.jsonc`, `opencode/agents/minimal.md`,
+  `opencode/agents/maximal.md`, `opencode/mcp/brave-search/index.js`,
+  `opencode/skills/...` (selected skills
   plus shared `node_modules/playwright` and `playwright-core`),
   `browse/config.json`, `direnv/direnv.toml`, `cortexkit/magic-context.jsonc`,
   and the empty
   `opencode/plugins/` destination created by deploy for the plugin bind mount.
 
 `opencode.jsonc` is native V2 shape: `$schema`, default model
-`opencode-go/deepseek-v4.1-flash`, default agent `assistant`, `providers.opencode-go` limits, ordered
+`opencode-go/deepseek-v4.1-flash`, default agent `minimal`, disabled built-in
+agents `build`, `plan`, `general`, and `explore`, `providers.opencode-go` limits, ordered
 `permissions` (broad allow; deny `question` and `read` of `*.env`/`*.env.*`),
 `experimental.subagent_depth: 2`, `skills: ["/config/opencode/skills"]`,
 `mcp.servers.brave-search` (local command `/bin/bun
