@@ -526,9 +526,9 @@ func checkVendoredPin(path string, object map[string]interface{}) []string {
 			}
 			id, _ := patch["id"].(string)
 			switch id {
-			case "P1", "P2", "P3":
+			case "P1", "P2", "P3", "P4":
 			default:
-				violations = append(violations, fmt.Sprintf("%s: patches[%d].id %q must be P1, P2, or P3", path, index, id))
+				violations = append(violations, fmt.Sprintf("%s: patches[%d].id %q must be P1, P2, P3, or P4", path, index, id))
 			}
 			if target, ok := patch["target"].(string); !ok || target == "" {
 				violations = append(violations, fmt.Sprintf("%s: patches[%d].target must be a non-empty string", path, index))
@@ -548,7 +548,7 @@ func checkVendoredPin(path string, object map[string]interface{}) []string {
 			}
 			seen[id] = true
 		}
-		for _, required := range []string{"P1", "P2", "P3"} {
+		for _, required := range []string{"P1", "P2", "P3", "P4"} {
 			if !seen[required] {
 				violations = append(violations, fmt.Sprintf("%s: patches must include %s", path, required))
 			}

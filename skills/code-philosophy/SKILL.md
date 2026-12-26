@@ -1,6 +1,6 @@
 ---
 name: code-philosophy
-description: Core software design decision rules — priority ladder, rigor tiers, tie-breakers, prohibitions, stop triggers, and a pre-completion gate. Load before writing or modifying any code, or when writing a plan or review that specifies a design.
+description: Core software design rules.
 ---
 
 # Code Philosophy (Core)

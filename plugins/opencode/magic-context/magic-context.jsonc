@@ -6,5 +6,15 @@
     "local_runtime": "native",
     "local_dtype": "q8",
     "max_input_tokens": 512
+  },
+  "prompt_surface": {
+    "default": "light",
+    "tool_descriptions": {
+      "ctx_expand": "Recover archived content. tag=N returns one item by §N§ tag (not message ordinal). message=N or start/end use message ordinals from session-history or ctx_search; returns [N] U:/A: lines, ~15K-token cap. verbose previews parts; message returns one full message. Live tail is not expandable.",
+      "ctx_memory": "Durable project facts, already injected in <project-memory>. Write one standalone fact per memory. Actions: write, update, archive, merge, get. Pending intentions with evidence belong in ctx_note.",
+      "ctx_note": "Save pending intentions with findings (not active work or world-state). First line is title (<80 chars). Actions: write, read, update, dismiss; dismiss when work lands or is abandoned. Durable facts belong in ctx_memory.",
+      "ctx_reduce": "Mark items no longer needed (recoverable via ctx_expand(tag=N)). Stamp consumed reads, searches, and outputs; keep user messages, own text, unresolved errors, unextracted evidence, and exact wording. drop: \"3-5\", \"1,2,9\", \"1-5,8,12-15\".",
+      "ctx_search": "Search archive: memories, compacted conversation, git commits, primers, notes. Use a natural-language query with exact terms; bare keywords find less. Memory IDs resolve directly. Restrict with sources and from/to dates."
+    }
   }
 }

@@ -1,6 +1,6 @@
 ---
 name: data-schema-philosophy
-description: Data model and schema-migration rules — constraints, indexing, transactional integrity, and safe expand/migrate/contract changes. Use when designing or changing database schemas, migrations, or persisted data models.
+description: Data schema migration rules.
 ---
 
 # Data Schema Philosophy

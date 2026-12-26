@@ -18,7 +18,7 @@ the module extension prunes them during staging. `pin.json` pins:
   `@jitl/quickjs-*`, and their transitive deps);
 - the `shipping` contract: lane `dist/v2`, server entry `dist/v2/server.js`,
   the paths/suffixes to prune, and the `package.json` entry adjustments;
-- the P1/P2/P3 patches, their exact v2 targets, anchors, and replacements.
+- the P1/P2/P3/P4 patches, their exact v2 targets, anchors, and replacements.
 
 The module extension downloads and extracts the pinned tarball, deletes every
 top-level `dist/` child except `v2`, removes `src/`, `index.js`, `tui.js`, and
@@ -48,6 +48,7 @@ required.
 | P1 | `requireFromHere("onnxruntime-node")` → `try/catch`, fall back to `null` | Keeps the module importable when the native addon is absent, so the WASM fallback can run. Applied to the v2 node/node-wasm transformers files. |
 | P2 | `import sharp from "sharp"` → guarded `await import("sharp")` in `try/catch`; image loader `else` branch throws lazily instead of at module evaluation | `sharp` is a native image dependency not shipped here; text-only embeddings must not fail at import. Applied to the v2 node transformers chunk. |
 | P3 | default `session_options.intraOpNumThreads` from `MAGIC_CONTEXT_INTRA_OP_THREADS` when unset, guarded by `typeof process !== "undefined" && process.env` | Caps ORT's thread pool to the container's cgroup CPU quota. Applied to every v2 transformers file carrying the anchor. |
+| P4 | compact the v2 `ctx_*` parameter descriptions, let `prompt_surface.tool_descriptions` override the smart-note-restricted `ctx_note` description, and register dreamer-only memory tools only when the dreamer is runnable | Cuts prompt tokens from duplicate tool-schema text and removes `ctx_memory_curate`/`ctx_memory_list` from catalogs where the dreamer cannot run. Applied to the v2 context chunk. |
 
 Every patch asserts exactly one occurrence per target; a missing or duplicated
 anchor fails the repository rule loudly, as does a patch target outside the

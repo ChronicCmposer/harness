@@ -70,8 +70,8 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 		}
 		testArgs = append(testArgs, arg)
 	}
-	if len(testArgs) != 24 {
-		t.Fatalf("expected 24 test inputs (3 image layers, deploy, plugin index, 5 plugin archives, 2 legacy config files, skills tar, V2 config, agent, MCP bundle, 3 systemd units, NativeLink binary, NativeLink config, NativeLink worker entrypoint, Browse config, bwrap wrapper), got %d: %v", len(testArgs), testArgs)
+	if len(testArgs) != 26 {
+		t.Fatalf("expected 26 test inputs (3 image layers, deploy, plugin index, 5 plugin archives, 2 legacy config files, skills tar, V2 config, 2 agents, philosophy instructions, MCP bundle, 3 systemd units, NativeLink binary, NativeLink config, NativeLink worker entrypoint, Browse config, bwrap wrapper), got %d: %v", len(testArgs), testArgs)
 	}
 
 	layers := make([]string, 3)
@@ -92,15 +92,17 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	skillsTar := resolveTestPath(t, testArgs[12])
 	opencodeJsonc := resolveTestPath(t, testArgs[13])
 	assistantMd := resolveTestPath(t, testArgs[14])
-	braveIndex := resolveTestPath(t, testArgs[15])
-	playwrightUnit := resolveTestPath(t, testArgs[16])
-	opencodeUnit := resolveTestPath(t, testArgs[17])
-	nativelinkUnit := resolveTestPath(t, testArgs[18])
-	nativelinkBin := resolveTestPath(t, testArgs[19])
-	nativelinkConfig := resolveTestPath(t, testArgs[20])
-	nativelinkWorkerEntrypoint := resolveTestPath(t, testArgs[21])
-	browseConfig := resolveTestPath(t, testArgs[22])
-	bwrap := resolveTestPath(t, testArgs[23])
+	searchMd := resolveTestPath(t, testArgs[15])
+	philosophyMd := resolveTestPath(t, testArgs[16])
+	braveIndex := resolveTestPath(t, testArgs[17])
+	playwrightUnit := resolveTestPath(t, testArgs[18])
+	opencodeUnit := resolveTestPath(t, testArgs[19])
+	nativelinkUnit := resolveTestPath(t, testArgs[20])
+	nativelinkBin := resolveTestPath(t, testArgs[21])
+	nativelinkConfig := resolveTestPath(t, testArgs[22])
+	nativelinkWorkerEntrypoint := resolveTestPath(t, testArgs[23])
+	browseConfig := resolveTestPath(t, testArgs[24])
+	bwrap := resolveTestPath(t, testArgs[25])
 
 	if _, err := os.Stat(bwrap); err != nil {
 		t.Fatalf("opencode_mount_test: Bazel bwrap wrapper is missing at %s: %v", bwrap, err)
@@ -134,6 +136,8 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	copyTestFile(t, opencodeJsonc, filepath.Join(deploymentRoot, "config", "opencode", "opencode.jsonc"))
 	copyTestFile(t, browseConfig, filepath.Join(deploymentRoot, "config", "browse", "config.json"))
 	copyTestFile(t, assistantMd, filepath.Join(deploymentRoot, "config", "opencode", "agents", "assistant.md"))
+	copyTestFile(t, searchMd, filepath.Join(deploymentRoot, "config", "opencode", "agents", "search.md"))
+	copyTestFile(t, philosophyMd, filepath.Join(deploymentRoot, "config", "opencode", "philosophy.md"))
 	copyTestFile(t, braveIndex, filepath.Join(deploymentRoot, "config", "opencode", "mcp", "brave-search", "index.js"))
 	copyTestFile(t, playwrightUnit, filepath.Join(deploymentRoot, "systemd", "harness-playwright.service"))
 	copyTestFile(t, opencodeUnit, filepath.Join(deploymentRoot, "systemd", "harness-opencode.service"))
@@ -278,6 +282,10 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	if !ok || len(skillsValue) != 1 || skillsValue[0] != "/config/opencode/skills" {
 		t.Fatalf("staged V2 opencode.jsonc skills = %#v, want [/config/opencode/skills]", opencodeConfig["skills"])
 	}
+	instructionsValue, ok := opencodeConfig["instructions"].([]any)
+	if !ok || len(instructionsValue) != 1 || instructionsValue[0] != "/config/opencode/philosophy.md" {
+		t.Fatalf("staged V2 opencode.jsonc instructions = %#v, want [/config/opencode/philosophy.md]", opencodeConfig["instructions"])
+	}
 	permissions, ok := opencodeConfig["permissions"].([]any)
 	if !ok {
 		t.Fatalf("staged V2 opencode.jsonc is missing the permissions array: %#v", opencodeConfig["permissions"])
@@ -303,6 +311,15 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 		if !hasPermission(want.action, want.resource, want.effect) {
 			t.Fatalf("staged V2 opencode.jsonc permissions missing %s %s -> %s: %#v",
 				want.action, want.resource, want.effect, permissions)
+		}
+	}
+	if !hasPermission("skill", "plan-protocol", "deny") {
+		t.Fatalf("staged V2 opencode.jsonc permissions missing skill plan-protocol -> deny: %#v", permissions)
+	}
+	restrictedSkills := []string{"dnn-latest", "engineering-blog-trends", "video-search", "save-youtube-playlist"}
+	for _, skill := range restrictedSkills {
+		if hasPermission("skill", skill, "deny") {
+			t.Fatalf("staged V2 opencode.jsonc permissions unexpectedly deny skill %s globally: %#v", skill, permissions)
 		}
 	}
 	providers, ok := opencodeConfig["providers"].(map[string]any)
@@ -385,6 +402,24 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	assistantRaw, err := os.ReadFile(filepath.Join(hostConfig, "opencode", "agents", "assistant.md"))
 	if err != nil || !strings.Contains(string(assistantRaw), "name: assistant") {
 		t.Fatalf("deploy did not stage config/opencode/agents/assistant.md: %v %s", err, assistantRaw)
+	}
+	for _, skill := range restrictedSkills {
+		if !strings.Contains(string(assistantRaw), "resource: "+skill+"\n    effect: deny") {
+			t.Fatalf("staged config/opencode/agents/assistant.md does not deny skill %s: %s", skill, assistantRaw)
+		}
+	}
+	searchRaw, err := os.ReadFile(filepath.Join(hostConfig, "opencode", "agents", "search.md"))
+	if err != nil || !strings.Contains(string(searchRaw), "name: search") {
+		t.Fatalf("deploy did not stage config/opencode/agents/search.md: %v %s", err, searchRaw)
+	}
+	for _, skill := range restrictedSkills {
+		if !strings.Contains(string(searchRaw), "resource: "+skill+"\n    effect: allow") {
+			t.Fatalf("staged config/opencode/agents/search.md does not allow skill %s: %s", skill, searchRaw)
+		}
+	}
+	philosophyRaw, err := os.ReadFile(filepath.Join(hostConfig, "opencode", "philosophy.md"))
+	if err != nil || !strings.Contains(string(philosophyRaw), "`code-philosophy`") {
+		t.Fatalf("deploy did not stage config/opencode/philosophy.md: %v %s", err, philosophyRaw)
 	}
 	braveBundle, err := os.ReadFile(filepath.Join(hostConfig, "opencode", "mcp", "brave-search", "index.js"))
 	if err != nil || len(braveBundle) == 0 || !strings.Contains(string(braveBundle), "brave-search-mcp-server") {
@@ -619,6 +654,8 @@ const expected = [
   "/config/cortexkit/magic-context.jsonc",
   "/config/opencode/opencode.jsonc",
   "/config/opencode/agents/assistant.md",
+  "/config/opencode/agents/search.md",
+  "/config/opencode/philosophy.md",
   "/config/browse/config.json",
   "/config/opencode/mcp/brave-search/index.js",
   "/config/opencode/skills/node_modules/playwright/package.json",

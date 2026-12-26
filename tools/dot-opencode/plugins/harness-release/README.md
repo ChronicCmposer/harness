@@ -22,13 +22,18 @@ state and full logs live under
 `$XDG_STATE_HOME/opencode/harness-release/<project-hash>/<call-key>/`
 (falling back to `$HOME/.local/state`), with 7-day opportunistic pruning.
 
+The committed plugin source lives in this directory. The runtime plugin tree
+under `.opencode/plugins/harness-release/` is generated and git-ignored;
+stage it with `bazel run //tools/dot-opencode:stage`.
+
 Verification tooling lives in this directory as well:
 
 ```sh
-bazel test //.opencode/plugins/harness-release:plugin_test
+bazel test //tools/dot-opencode/plugins/harness-release:bun_test \
+           //tools/dot-opencode/plugins/harness-release:bundle_test
 ```
 
-`plugin_test` runs the TypeScript tests under the pinned Bun runtime and checks
-the bundle graph with OpenCode host packages kept external. Test files are not
-loaded as plugins: OpenCode discovers the directory as one plugin whose entry is
-`index.ts`.
+`bun_test` runs the TypeScript tests under the pinned Bun runtime; `bundle_test`
+checks the Bazel-produced `:index` bundle with OpenCode host packages kept
+external. Test files are not loaded as plugins: OpenCode discovers the directory
+as one plugin whose entry is `index.js`.

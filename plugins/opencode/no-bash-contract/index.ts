@@ -1,25 +1,38 @@
-// Strip the verbose behavior contract that opencode renders for the effective
-// shell tool before it reaches the model. Tool transforms update only the
-// effective shell tool's description (`shell`, falling back to `bash` when
-// that is the shell tool exposed), leaving all other tools unchanged.
-//
-// An empty string fully eliminates the contract. Set a terse line instead if
-// the model has trouble selecting the tool or using `workdir`:
-//   const BASH_DESCRIPTION = "Executes a shell command."
-const BASH_DESCRIPTION = ""
+const TOOL_DESCRIPTIONS: Record<string, { description: string; properties?: Record<string, string> }> = {
+  shell: { description: "" },
+  bash: { description: "" },
+  subagent: {
+    description: "Spawn a background agent in a child session. Returns immediately with a sessionID; results arrive when idle. Continue by passing sessionID. Do not poll.",
+    properties: {
+      agent: "Subagent type.",
+      description: "Short task label.",
+      prompt: "Task for the subagent.",
+      model: "Omit unless explicitly requested; providerID/modelID, optionally #variant.",
+      sessionID: "Existing subagent session to follow up.",
+    },
+  },
+  execute: {
+    description: "Run plain JavaScript in a confined runtime; each call is fresh. Use fetch for HTTP; no imports, filesystem, or timers. Call catalog/search tools via tools with exact names and await what matters.",
+  },
+}
 
 export default {
   id: "no-bash-contract",
   async setup(ctx) {
     await ctx.tool.transform((editor) => {
-      const tools = editor.list()
-      const shellTool =
-        tools.find((tool) => tool.id === "shell") ??
-        tools.find((tool) => tool.id === "bash")
-      if (!shellTool) return
-      editor.update(shellTool.id, (tool) => {
-        tool.description = BASH_DESCRIPTION
-      })
+      for (const tool of editor.list()) {
+        const replacement = TOOL_DESCRIPTIONS[tool.id]
+        if (!replacement) continue
+        editor.update(tool.id, (current) => {
+          current.description = replacement.description
+          const properties = current.input?.properties
+          if (!properties || !replacement.properties) return
+          for (const [name, description] of Object.entries(replacement.properties)) {
+            const property = properties[name]
+            if (property) property.description = description
+          }
+        })
+      }
     })
   },
 }

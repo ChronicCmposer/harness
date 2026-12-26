@@ -1452,6 +1452,12 @@ func vendoredPinObject() map[string]interface{} {
 				"find":    "old-p3",
 				"replace": "new-p3",
 			},
+			map[string]interface{}{
+				"id":      "P4",
+				"target":  "dist/v2/node.js",
+				"find":    "old-p4",
+				"replace": "new-p4",
+			},
 		},
 	}
 }
@@ -1482,7 +1488,7 @@ func TestCheckVendoredPin(t *testing.T) {
 		{
 			name:   "unknown patch id",
 			mutate: func(p map[string]interface{}) { p["patches"].([]interface{})[0].(map[string]interface{})["id"] = "P9" },
-			want:   `must be P1, P2, or P3`,
+			want:   `must be P1, P2, P3, or P4`,
 		},
 		{
 			name: "no dist/v2 coverage",

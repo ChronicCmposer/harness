@@ -37,9 +37,13 @@ Migration inventory/decisions and the runtime/secrets contract are in
 ## Provenance, releases, and publish
 
 - The project-local OpenCode release plugin lives only at
-  `.opencode/plugins/harness-release/`; it is not part of the image plugins,
-  deployment plugin index, or `/config/opencode/plugins`. Verify it with
-  `bazel test //.opencode/plugins/harness-release:plugin_test`.
+  `tools/dot-opencode/plugins/harness-release/`; it is not part of the image
+  plugins, deployment plugin index, or `/config/opencode/plugins`. The matching
+  workflow skill lives only at
+  `tools/dot-opencode/skills/harness-release-workflow/`. Committed project
+  OpenCode sources under `tools/dot-opencode/` stage into the git-ignored
+  `.opencode/` tree via `bazel run //tools/dot-opencode:stage`. Verify with
+  `bazel test //tools/dot-opencode/...`.
 - `workspace_status`, `publish`, and the shared `bump_version` implementation
   come from the pinned shared `workspace-tools` `v0.1.3` archives under
   `third_party/workspace-tools/`; bootstrap with

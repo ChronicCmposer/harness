@@ -1,0 +1,72 @@
+load("@rules_go//go:def.bzl", "go_test")
+load("//tools/dot-opencode:bundle.bzl", "opencode_bundle")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files(glob(["*.ts"]))
+
+opencode_bundle(
+    name = "index",
+    entry = "index.ts",
+    bun = "//third_party/bun:bun_bin",
+    externals = [
+        "@opencode/plugin",
+        "@opencode/plugin/*",
+        "effect",
+        "effect/*",
+    ],
+    out = "index.js",
+    srcs = glob(
+        ["*.ts"],
+        exclude = ["*.test.ts"],
+    ),
+)
+
+filegroup(
+    name = "sources",
+    srcs = glob(["*.ts"]),
+)
+
+go_test(
+    name = "bun_test",
+    srcs = [
+        "bun_test.go",
+        "helpers_test.go",
+    ],
+    args = [
+        "$(rootpath //third_party/git:git)",
+        "$(rootpath //third_party/bun:bun_bin)",
+        "$(rootpath :config.test.ts)",
+        "$(rootpath :state.test.ts)",
+        "$(rootpath :runner.test.ts)",
+        "$(rootpath :commit.test.ts)",
+        "$(rootpath :outcome.test.ts)",
+    ],
+    data = [
+        ":commit.test.ts",
+        ":config.test.ts",
+        ":outcome.test.ts",
+        ":runner.test.ts",
+        ":sources",
+        ":state.test.ts",
+        "//third_party/bun:bun_bin",
+        "//third_party/git:git",
+    ],
+    pure = "on",
+)
+
+go_test(
+    name = "bundle_test",
+    srcs = [
+        "bundle_test.go",
+        "helpers_test.go",
+    ],
+    args = [
+        "$(rootpath :index)",
+    ],
+    data = [
+        ":index",
+        ":sources",
+    ],
+    pure = "on",
+)

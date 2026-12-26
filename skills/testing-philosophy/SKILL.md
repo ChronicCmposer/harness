@@ -1,6 +1,6 @@
 ---
 name: testing-philosophy
-description: Test design rules — test behavior not implementation, deterministic focused tests, boundary coverage, and regression tests. Use when writing, changing, or reviewing tests.
+description: Test design and behavior rules.
 ---
 
 # Testing Philosophy

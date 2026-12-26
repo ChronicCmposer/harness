@@ -33,6 +33,8 @@ contains:
 | `config/cortexkit/magic-context.jsonc` | `0644` | Magic Context config |
 | `config/opencode/opencode.jsonc` | `0644` | V2 OpenCode config (source `core/opencode.jsonc`) |
 | `config/opencode/agents/assistant.md` | `0644` | Assistant Agent definition |
+| `config/opencode/agents/search.md` | `0644` | Search Agent definition |
+| `config/opencode/philosophy.md` | `0644` | Mandatory code-philosophy instructions (source `core/philosophy.md`) |
 | `config/opencode/mcp/brave-search/index.js` | `0644` | Bazel-built single-file Brave MCP bundle |
 | `config/opencode/skills/...` | `0644` | Selected skill runtime files (tests/fixtures excluded) and shared `node_modules/playwright*` |
 | `systemd/harness-nativelink.service` | `0644` | NativeLink host service unit |

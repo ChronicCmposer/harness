@@ -34,6 +34,16 @@
       "action": "read",
       "resource": "*.env.*",
       "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "plan-protocol",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "report",
+      "effect": "deny"
     }
   ],
   "experimental": {
@@ -41,6 +51,9 @@
   },
   "skills": [
     "/config/opencode/skills"
+  ],
+  "instructions": [
+    "/config/opencode/philosophy.md"
   ],
   "mcp": {
     "servers": {

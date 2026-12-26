@@ -34,6 +34,8 @@ pkg_tar(
         "//plugins/opencode/magic-context:magic-context.jsonc": "config/cortexkit/magic-context.jsonc",
         "//core:opencode.jsonc": "config/opencode/opencode.jsonc",
         "//agents:assistant": "config/opencode/agents/assistant.md",
+        "//agents:search": "config/opencode/agents/search.md",
+        "//core:philosophy.md": "config/opencode/philosophy.md",
         "//third_party/brave-search-mcp:bundle": "config/opencode/mcp/brave-search/index.js",
         "//systemd:harness-nativelink.service": "systemd/harness-nativelink.service",
         "//systemd:harness-opencode.service": "systemd/harness-opencode.service",

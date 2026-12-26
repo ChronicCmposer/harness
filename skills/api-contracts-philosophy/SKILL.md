@@ -1,6 +1,6 @@
 ---
 name: api-contracts-philosophy
-description: API and contract design rules — explicit contracts, versioning, backward compatibility, idempotency, stable errors, and narrow interfaces. Use when designing or changing HTTP/RPC APIs, CLI interfaces, events, or any shared contract.
+description: API contract design rules.
 ---
 
 # API Contracts Philosophy

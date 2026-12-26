@@ -1,6 +1,6 @@
 ---
 name: concurrency-philosophy
-description: Concurrency and robustness rules — ownership of shared state, explicit synchronization, timeouts, cancellation, idempotent retries, and bounded queues. Use when writing or reviewing async code, threads, workers, locks, or retry logic.
+description: Concurrency and robustness rules.
 ---
 
 # Concurrency Philosophy

@@ -1,6 +1,6 @@
 ---
 name: frontend-philosophy
-description: Frontend design rules — component boundaries, state ownership, accessibility, responsiveness, plus intentional visual direction (typography, color, motion, composition, depth). Use when building or modifying UI, components, styles, or client-side state.
+description: Frontend UI design rules.
 ---
 
 # Frontend Philosophy

@@ -14,7 +14,7 @@ The extension ships the **OpenCode-2 lane only**:
 3. rewrites `package.json` so `main`/`exports["."]` point at
    `dist/v2/server.js`, removes the `./tui` export, and reduces `oc-plugin` to
    `["server"]`;
-4. applies the data-driven P1/P2/P3 patches from `pin.json` to the v2
+4. applies the data-driven P1/P2/P3/P4 patches from `pin.json` to the v2
    transformer files;
 5. extracts the complete pinned runtime dependency closure into
    `node_modules/` (URL + sha256 per package);
@@ -29,7 +29,7 @@ _PIN = Label("//third_party/opencode-magic-context:pin.json")
 _HEX_DIGITS = "0123456789abcdef"
 _TGZ_DIR = "_pkgs"
 
-_PATCH_IDS = ["P1", "P2", "P3"]
+_PATCH_IDS = ["P1", "P2", "P3", "P4"]
 _RUNTIME_MODES = ["full", "members"]
 
 _LEGACY_FIELDS = ["artifact_kind", "bun_toolchain", "entry_points", "externals"]

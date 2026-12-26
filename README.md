@@ -6,8 +6,8 @@ A minimal Bazel 9 C++ project using bzlmod.
 
 | Path | Purpose |
 | --- | --- |
-| `agents/` | OpenCode Assistant Agent definition (`assistant.md`) |
-| `.opencode/plugins/harness-release/` | Project-local OpenCode release plugin (not packaged into images) |
+| `agents/` | OpenCode agent definitions (`assistant.md`, `search.md`) |
+| `tools/dot-opencode/` | Committed source for project-local OpenCode config, plugins, and skills (staged into git-ignored `.opencode/`, not packaged into images) |
 | `core/` | Core library, OpenCode/Playwright image and rootfs builds, wrappers, and tests |
 | `deploy/` | Deployment staging binary, README, credentials/systemd staging, and release packaging |
 | `plugins/` | Plugin sources, per-plugin archives, and `plugins_index` |
@@ -56,14 +56,24 @@ bazel test //third_party/brave-search-mcp:runtime_test //third_party:third_party
 ## Workspace tools and releases
 
 The project-local OpenCode release plugin lives at
-`.opencode/plugins/harness-release/` (not in `plugins/opencode/`, the image
-plugin archives, the deployment index, or `/config/opencode/plugins`). It
+`tools/dot-opencode/plugins/harness-release/` (not in `plugins/opencode/`, the
+image plugin archives, the deployment index, or `/config/opencode/plugins`). It
 exposes `harness_commit`, `harness_bump_patch`, `harness_release_build`, and
 `harness_release_publish`; see
-`.opencode/plugins/harness-release/README.md`. Verify it with:
+`tools/dot-opencode/plugins/harness-release/README.md`. The matching workflow
+skill lives at `tools/dot-opencode/skills/harness-release-workflow/` and
+documents the required tool sequence, prerequisites, and failure handling for
+future agents. The committed OpenCode config, plugin, and skill sources are
+staged into the git-ignored `.opencode/` tree as relative symlinks with:
 
 ```sh
-bazel test //.opencode/plugins/harness-release:plugin_test
+bazel run //tools/dot-opencode:stage
+```
+
+Verify the staging tool and plugin with:
+
+```sh
+bazel test //tools/dot-opencode/...
 ```
 
 `third_party/workspace-tools/` pins the shared `workspace-tools` `v0.1.3`

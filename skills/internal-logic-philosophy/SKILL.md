@@ -1,6 +1,6 @@
 ---
 name: internal-logic-philosophy
-description: Internal logic and data-flow rules — guard clauses, parse-don't-validate, purity, fail-loud errors, and intentional naming. Use when writing or modifying backend logic, functions, state transitions, or data flow.
+description: Internal logic and data rules.
 ---
 
 # Internal Logic Philosophy

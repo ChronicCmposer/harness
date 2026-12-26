@@ -1,8 +1,16 @@
 package(default_visibility = ["//visibility:public"])
 
-exports_files(["assistant.md"])
+exports_files([
+    "assistant.md",
+    "search.md",
+])
 
 filegroup(
     name = "assistant",
     srcs = ["assistant.md"],
+)
+
+filegroup(
+    name = "search",
+    srcs = ["search.md"],
 )

@@ -128,7 +128,7 @@ pkg_tar(
     srcs = [":git_hook_samples", ":git_template_data"],
 )
 
-exports_files([".bazelrc", "browse_config.json", "direnv.toml", "opencode.jsonc"])
+exports_files([".bazelrc", "browse_config.json", "direnv.toml", "opencode.jsonc", "philosophy.md"])
 
 pkg_tar(
     name = "rootfs_base",
@@ -319,6 +319,8 @@ go_test(
         "$(rootpath //skills:skills_runtime_tar)",
         "$(rootpath :opencode.jsonc)",
         "$(rootpath //agents:assistant)",
+        "$(rootpath //agents:search)",
+        "$(rootpath :philosophy.md)",
         "$(rootpath //third_party/brave-search-mcp:bundle)",
         "$(rootpath //systemd:harness-playwright.service)",
         "$(rootpath //systemd:harness-opencode.service)",
@@ -334,6 +336,8 @@ go_test(
         ":opencode.jsonc",
         ":opencode_rootfs",
         "//agents:assistant",
+        "//agents:search",
+        ":philosophy.md",
         "//deploy:deploy",
         "//plugins:plugins_index",
         "//plugins/opencode/count-deepseek-tokens:count_deepseek_tokens_plugin_archive",
