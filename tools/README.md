@@ -6,6 +6,10 @@ Developer tooling and repository scripts.
   the libpython link guard, `bazel build //...`, then
   `bazel test //third_party/... //core/... //tools/...`. It stops at the first
   failing command and exits non-zero.
+- `bazel run //:bump_version -- [major|minor|patch]` bumps the latest release
+  tag via the thin Go wrapper in `tools/bump_version`, which resolves the
+  pinned workspace-tools binary and supplies `--branch main --message-prefix
+  harness`.
 - `//tools/bwrap` is a thin Go launcher for the test-only pinned Debian
   bubblewrap in `third_party/bubblewrap`; it resolves the binary and shared
   libraries from Bazel runfiles, prepends their directories to

@@ -48,6 +48,15 @@ filegroup(
     }),
 )
 
+filegroup(
+    name = "bump_version_bin",
+    srcs = select({
+        ":linux_aarch64": ["@workspace-tools-arm64//:bump_version"],
+        ":linux_x86_64": ["@workspace-tools-amd64//:bump_version"],
+        "//conditions:default": [":unsupported_platform"],
+    }),
+)
+
 materialize_executable(
     name = "workspace_status",
     src = ":workspace_status_bin",
@@ -56,4 +65,9 @@ materialize_executable(
 materialize_executable(
     name = "publish",
     src = ":publish_bin",
+)
+
+materialize_executable(
+    name = "bump_version",
+    src = ":bump_version_bin",
 )

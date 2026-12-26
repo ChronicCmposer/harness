@@ -36,11 +36,18 @@ Migration inventory/decisions and the runtime/secrets contract are in
 
 ## Provenance, releases, and publish
 
-- `workspace_status` and `publish` come from the pinned shared
-  `workspace-tools` `v0.1.1` archives under `third_party/workspace-tools/`;
-  bootstrap with
+- The project-local OpenCode release plugin lives only at
+  `.opencode/plugins/harness-release/`; it is not part of the image plugins,
+  deployment plugin index, or `/config/opencode/plugins`. Verify it with
+  `bazel test //.opencode/plugins/harness-release:plugin_test`.
+- `workspace_status`, `publish`, and the shared `bump_version` implementation
+  come from the pinned shared `workspace-tools` `v0.1.3` archives under
+  `third_party/workspace-tools/`; bootstrap with
   `bazel build --workspace_status_command=/bin/true //third_party/workspace-tools:workspace_status`
-  after checkout.
+  after checkout. `//:bump_version` is a thin Go wrapper that resolves the
+  pinned binary from runfiles and supplies `--branch main --message-prefix
+  harness`; workspace-tools uses its in-process Git bridge, with no
+  `BUMP_VERSION_GIT` or external `git` subprocess.
 - Default builds are unstamped (`GIT_TAG=v0.0.0`, 40-zero commit). Stamped
   builds use `--config=release` (strict preflight: clean tree, branch `main`,
   annotated `vX.Y.Z` tag at HEAD, and all remotes synced at the tag and `main`).

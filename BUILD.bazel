@@ -72,3 +72,9 @@ publish(
         "//:harness_deepseek_arm64_deployment",
     ],
 )
+
+alias(
+    name = "bump_version",
+    actual = "//tools/bump_version:bump_version",
+    visibility = ["//visibility:public"],
+)

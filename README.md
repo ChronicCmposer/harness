@@ -7,6 +7,7 @@ A minimal Bazel 9 C++ project using bzlmod.
 | Path | Purpose |
 | --- | --- |
 | `agents/` | OpenCode Assistant Agent definition (`assistant.md`) |
+| `.opencode/plugins/harness-release/` | Project-local OpenCode release plugin (not packaged into images) |
 | `core/` | Core library, OpenCode/Playwright image and rootfs builds, wrappers, and tests |
 | `deploy/` | Deployment staging binary, README, credentials/systemd staging, and release packaging |
 | `plugins/` | Plugin sources, per-plugin archives, and `plugins_index` |
@@ -54,10 +55,21 @@ bazel test //third_party/brave-search-mcp:runtime_test //third_party:third_party
 
 ## Workspace tools and releases
 
-`third_party/workspace-tools/` pins the shared `workspace-tools` `v0.1.1`
+The project-local OpenCode release plugin lives at
+`.opencode/plugins/harness-release/` (not in `plugins/opencode/`, the image
+plugin archives, the deployment index, or `/config/opencode/plugins`). It
+exposes `harness_commit`, `harness_bump_patch`, `harness_release_build`, and
+`harness_release_publish`; see
+`.opencode/plugins/harness-release/README.md`. Verify it with:
+
+```sh
+bazel test //.opencode/plugins/harness-release:plugin_test
+```
+
+`third_party/workspace-tools/` pins the shared `workspace-tools` `v0.1.3`
 release archives (`pin_amd64.json`, `pin_arm64.json`, SHA-256 verified) and
-materializes the matching host-architecture `workspace_status` and `publish`
-binaries at `bazel-bin/third_party/workspace-tools/`.
+materializes the matching host-architecture `workspace_status`, `publish`, and
+`bump_version` binaries at `bazel-bin/third_party/workspace-tools/`.
 
 Bootstrap the workspace status tool once after checkout (it is a generated
 Bazel output, not checked in):
@@ -65,6 +77,23 @@ Bazel output, not checked in):
 ```sh
 bazel build --workspace_status_command=/bin/true //third_party/workspace-tools:workspace_status
 ```
+
+Bump the latest release tag through the thin Harness wrapper, which resolves
+the pinned binary from Bazel runfiles and supplies `--branch main
+--message-prefix harness` before forwarding caller flags:
+
+```sh
+bazel run //:bump_version -- patch
+bazel run //:bump_version -- minor
+bazel run //:bump_version -- major
+```
+
+`bump_version` uses the in-process workspace-tools Git bridge (no `git`
+subprocess and no `BUMP_VERSION_GIT` override). Its strict preflight requires
+a clean tree, branch `main` at HEAD, every configured remote's `main` at local
+HEAD, and the highest `vMAJOR.MINOR.PATCH` tag reachable from HEAD; it creates
+an annotated `<message-prefix> vX.Y.Z` tag and pushes it without force to every
+configured remote.
 
 Default builds emit placeholder provenance (`GIT_TAG=v0.0.0` and a 40-zero
 commit) in `BUILD-INFO.txt`. Strict release stamping requires a clean tree on

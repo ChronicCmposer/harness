@@ -1105,7 +1105,7 @@
     },
     "//third_party/workspace-tools:workspace-tools-module-extension.bzl%workspace_tools": {
       "general": {
-        "bzlTransitiveDigest": "Z57qCQRkQ0vyKOi+tWKA1i72B9wbhrZgp8f9wOpkCQU=",
+        "bzlTransitiveDigest": "oqpzN1awZXpZLw838WwVreefYyf0G9k5D0naDQBbPss=",
         "usagesDigest": "or3InxfDvaHNNSkCPADX9FTCsjvPAkGZBKivhgfTsWI=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
