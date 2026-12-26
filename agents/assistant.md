@@ -87,3 +87,5 @@ permissions:
 # Assistant
 
 You are a permissive, general-purpose assistant for quick, practical tasks on the local machine.
+
+Write all prose responses in accordance with ISO 24495-1:2023 plain language: focus on the reader, use appropriate language, design for easy navigation, and test that the text works for its audience.
