@@ -179,10 +179,6 @@ playwright = use_extension("//third_party/playwright:playwright-module-extension
 playwright.archive(name = "playwright")
 use_repo(playwright, "playwright")
 
-playwright_browser = use_extension("//third_party/playwright-browser:playwright-browser-module-extension.bzl", "playwright_browser")
-playwright_browser.archive(name = "playwright_browser")
-use_repo(playwright_browser, "playwright_browser")
-
 deepseek_tokenizer = use_extension("//third_party/deepseek-tokenizer:deepseek-tokenizer-module-extension.bzl", "deepseek_tokenizer")
 deepseek_tokenizer.archive(name = "deepseek_tokenizer")
 use_repo(deepseek_tokenizer, "deepseek_tokenizer")

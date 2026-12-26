@@ -303,8 +303,8 @@ func grepResolveTestPath(t *testing.T, path string) string {
 
 func TestRootfsGrep(t *testing.T) {
 	args := grepTestArgs(os.Args[1:])
-	if len(args) != 2 {
-		t.Fatalf("expected rootfs_base and playwright_rootfs tars, got %d: %v", len(args), args)
+	if len(args) != 1 {
+		t.Fatalf("expected rootfs_base tar, got %d: %v", len(args), args)
 	}
 	for _, arg := range args {
 		tarPath := grepResolveTestPath(t, arg)

@@ -1,14 +1,13 @@
 [Unit]
 Description=Harness OpenCode server (containerd)
-After=network-online.target containerd.service harness-playwright.service harness-nativelink.service
-Wants=network-online.target harness-playwright.service harness-nativelink.service
+After=network-online.target containerd.service harness-nativelink.service
+Wants=network-online.target harness-nativelink.service
 Requires=containerd.service
 
 [Service]
 Type=simple
 Environment=OPENCODE_IMAGE=harness/opencode:latest
 Environment=OPENCODE_PORT=4096
-Environment=PLAYWRIGHT_WS_ENDPOINT=ws://127.0.0.1:3000/
 Environment=OPENCODE_DISABLE_AUTOUPDATE=1
 Environment=OPENCODE_EXPERIMENTAL_CODE_MODE=1
 Environment=NATIVELINK_HOST=127.0.0.1
@@ -28,7 +27,6 @@ ExecStartPre=/bin/mkdir -p /var/lib/opencode/config/opencode/plugins /var/lib/op
 ExecStart=/usr/bin/ctr run --rm --net-host \
   --env-file ${CREDENTIALS_DIRECTORY}/opencode-env \
   --env OPENCODE_PASSWORD_FILE=/run/opencode-password \
-  --env PLAYWRIGHT_WS_ENDPOINT=${PLAYWRIGHT_WS_ENDPOINT} \
   --env OPENCODE_DISABLE_AUTOUPDATE=${OPENCODE_DISABLE_AUTOUPDATE} \
   --env OPENCODE_EXPERIMENTAL_CODE_MODE=${OPENCODE_EXPERIMENTAL_CODE_MODE} \
   --env NATIVELINK_HOST=${NATIVELINK_HOST} \

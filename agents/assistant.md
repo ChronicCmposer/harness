@@ -28,9 +28,6 @@ permissions:
   - action: brave-search_*
     resource: "*"
     effect: allow
-  - action: question
-    resource: "*"
-    effect: deny
   - action: read
     resource: "*.env"
     effect: deny

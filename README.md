@@ -8,13 +8,13 @@ A minimal Bazel 9 C++ project using bzlmod.
 | --- | --- |
 | `agents/` | OpenCode agent definitions (`assistant.md`, `search.md`) |
 | `tools/dot-opencode/` | Committed source for project-local OpenCode config, plugins, and skills (staged into git-ignored `.opencode/`, not packaged into images) |
-| `core/` | Core library, OpenCode/Playwright image and rootfs builds, wrappers, and tests |
+| `core/` | Core library, OpenCode image and rootfs builds, wrappers, and tests |
 | `deploy/` | Deployment staging binary, README, credentials/systemd staging, and release packaging |
 | `plugins/` | Plugin sources, per-plugin archives, and `plugins_index` |
 | `rules/` | Repo-local Bazel rules (`deploy_binary`, `plugin_index`, `publish`, `build_info`) |
 | `skills/` | Selected OpenCode skills and their runtime packaging |
-| `systemd/` | `harness-nativelink.service`, `harness-opencode.service`, and `harness-playwright.service` units |
-| `third_party/` | Vendored source code and third-party integration points (including pinned `brave-search-mcp`, `playwright`, `playwright-browser`, and `yt-dlp`) |
+| `systemd/` | `harness-nativelink.service` and `harness-opencode.service` units |
+| `third_party/` | Vendored source code and third-party integration points (including pinned `brave-search-mcp`, `playwright`, and `yt-dlp`) |
 | `tools/` | Developer scripts, plugin index, build info, and verification tooling |
 | `docs/` | Migration inventory (`opencode-config-migration.md`) and defect logs |
 
@@ -49,7 +49,7 @@ Targeted runtime checks:
 
 ```sh
 bazel test //deploy:deploy_test --nocache_test_results
-bazel test //core:opencode_mount_test //core:opencode_image_test //core:playwright_image_test --nocache_test_results
+bazel test //core:opencode_mount_test //core:opencode_image_test --nocache_test_results
 bazel test //third_party/brave-search-mcp:runtime_test //third_party:third_party_verification --nocache_test_results
 ```
 
@@ -129,8 +129,8 @@ artifact and must not be used as the release invocation. Publish preflight
 expects an annotated `vX.Y.Z` tag on `main` at HEAD with `main` and the tag
 pushed to all configured remotes; do not fake a tag or bypass the preflight.
 
-`//core:opencode_image_test`, `//core:opencode_mount_test`, and
-`//core:playwright_image_test` run under the Bazel-provided `//tools/bwrap`
+`//core:opencode_image_test` and `//core:opencode_mount_test` run under the
+Bazel-provided `//tools/bwrap`
 wrapper backed by the test-only pinned Debian bubblewrap in
 `third_party/bubblewrap`; they need unprivileged user namespaces on a
 linux/aarch64 host and do not use a host `bwrap` on `PATH`. The mount test also

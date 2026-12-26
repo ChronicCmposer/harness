@@ -2,12 +2,11 @@
 
 AST-scans scripts/*.py and tests/*.py for the stdlib allowlist, bare/silent
 exception handlers, and network imports in tests; verifies fixture checksums
-against tests/fixtures/MANIFEST.md; checks the exact Playwright pin; and prints
-a warn-only line-budget report. Exit 1 on any violation.
+against tests/fixtures/MANIFEST.md; verifies the legacy browser helper files are
+absent; and prints a warn-only line-budget report. Exit 1 on any violation.
 """
 import ast
 import hashlib
-import json
 import os
 import sys
 
@@ -24,7 +23,7 @@ ALLOWLIST = {
     "dataclasses", "email.utils", "threading", "common", "dataapi", "dataapi_auth",
 }
 BUDGETS = {
-    "scripts/common.py": 300, "scripts/browse.mjs": 200,
+    "scripts/common.py": 300,
     "scripts/snippets/yt_results.js": 80, "scripts/yt_find.py": 300,
     "scripts/yt_verify.py": 350, "scripts/yt_rank.py": 300,
     "scripts/channels_merge.py": 100,
@@ -145,15 +144,10 @@ def _fixture_problems():
     return problems
 
 
-def _package_problems():
-    path = os.path.join(SCRIPTS, "package.json")
-    if not os.path.isfile(path):
-        return ["scripts/package.json: missing"]
-    with open(path, encoding="utf-8") as handle:
-        data = json.load(handle)
-    pin = data.get("dependencies", {}).get("playwright")
-    return [] if pin == "1.65.1" else [
-        f"scripts/package.json: playwright must be pinned exactly to 1.65.1 (got {pin!r})"]
+def _legacy_browser_files_absent():
+    forbidden = ("scripts/browse.mjs", "scripts/package.json", "scripts/package-lock.json")
+    return [f"{rel}: legacy browser helper file must be removed" for rel in forbidden
+            if os.path.exists(os.path.join(ROOT, rel))]
 
 
 def _budget_report():
@@ -174,7 +168,7 @@ def main():
     for path in _python_files(TESTS):
         problems.extend(_scan_source(path, is_test=True))
     problems.extend(_fixture_problems())
-    problems.extend(_package_problems())
+    problems.extend(_legacy_browser_files_absent())
     _budget_report()
     for problem in problems:
         print(problem)

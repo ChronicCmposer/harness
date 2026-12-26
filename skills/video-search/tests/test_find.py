@@ -277,15 +277,14 @@ class TestDedupe(FindTestBase):
 
 
 class TestHitsLineTypes(FindTestBase):
-    def test_every_hits_line_type_including_raw_browse_steps(self):
+    def test_every_supported_hits_line_type(self):
         result = run_find(["--job", str(JOB), "--page-hits", str(ALL_LINES),
                            "--channels", str(CHANNELS)])
         self.assertEqual(result.returncode, 0, result.stderr)
         records = self.assert_valid_candidates(result)
         ids = {r["id"] for r in records}
         self.assertIn("8JA8i0Cks6Y", ids)
-        for dropped in ("ANOTHERVID1", "SHORTVID001", "EMBEDVID001",
-                        "PLAINURL001", "SHORTURL001"):
+        for dropped in ("ANOTHERVID1", "PLAINURL001", "SHORTURL001"):
             self.assertNotIn(dropped, ids)
         by_source = summaries(result)
         self.assertEqual(by_source["page"]["status"], "degraded")
@@ -466,14 +465,14 @@ class TestSourceSummaryQueries(FindTestBase):
                            "--web-hits", str(WEB), "--channels", str(CHANNELS)])
         self.assertEqual(result.returncode, 0, result.stderr)
         by_source = summaries(result)
-        self.assertEqual(by_source["page"]["queries"], 2)
+        self.assertEqual(by_source["page"]["queries"], 1)
         self.assertEqual(by_source["web"]["queries"], 1)
 
     def test_all_lines_queries_counts_every_consumed_hit(self):
         result = run_find(["--job", str(JOB), "--page-hits", str(ALL_LINES),
                            "--channels", str(CHANNELS)])
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(summaries(result)["page"]["queries"], 6)
+        self.assertEqual(summaries(result)["page"]["queries"], 4)
 
     def test_not_provided_queries_stay_zero(self):
         result = run_find(["--job", str(JOB), "--channels", str(CHANNELS)])

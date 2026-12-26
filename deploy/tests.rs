@@ -16,8 +16,6 @@ pub mod logging;
 pub mod merge;
 #[path = "pipeline.rs"]
 pub mod pipeline;
-#[path = "playwright_check.rs"]
-pub mod playwright_check;
 #[path = "process.rs"]
 pub mod process;
 #[path = "sha256.rs"]

@@ -175,13 +175,13 @@ mod tests {
                i=$((i + 1))\n\
              done\n\
              sleep 30 &\n\
-             printf 'PLAYWRIGHT_SMOKE_OK\\n'\n\
+             printf 'PROCESS_OK\\n'\n\
              exit 0\n",
         );
         let start = Instant::now();
         let output = run_bounded(&shim, &["run".to_string()], Duration::from_secs(5)).unwrap();
         assert!(output.success(), "stderr: {}", output.stderr);
-        assert!(output.stdout.contains("PLAYWRIGHT_SMOKE_OK"));
+        assert!(output.stdout.contains("PROCESS_OK"));
         assert!(output.stdout.len() > 100_000);
         assert!(output.stderr.len() > 100_000);
         assert!(start.elapsed() < Duration::from_secs(5));

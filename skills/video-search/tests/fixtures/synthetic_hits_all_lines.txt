@@ -3,7 +3,6 @@
 # failed: agent reported bot check
 {"url":"https://www.youtube.com/watch?v=8JA8i0Cks6Y","title":"T","channel":"C","views_text":"No views","published_text":"2 days ago","captured_at":"2026-11-17T00:00:00Z","snippet":"s"}
 {"videoId":"ANOTHERVID1"}
-{"steps":[{"step":"eval","ok":true,"value":[{"videoId":"SHORTVID001"},{"url":"https://youtu.be/EMBEDVID001"},{"not":"a hit"}]}]}
 https://youtu.be/PLAINURL001
 https://www.youtube.com/shorts/SHORTURL001
 not a video url

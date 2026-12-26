@@ -39,9 +39,7 @@ contains:
 | `config/opencode/skills/...` | `0644` | Selected skill runtime files (tests/fixtures excluded) and shared `node_modules/playwright*` |
 | `systemd/harness-nativelink.service` | `0644` | NativeLink host service unit |
 | `systemd/harness-opencode.service` | `0644` | OpenCode container systemd unit |
-| `systemd/harness-playwright.service` | `0644` | Playwright browser server systemd unit |
 | `opencode-container.tar` | `0644` | The OpenCode OCI image tarball (`harness/opencode:latest`) |
-| `playwright-container.tar` | `0644` | The Playwright OCI image tarball (`harness/playwright:latest`) |
 | `BUILD-INFO.txt` | `0644` | Build provenance metadata |
 
 ### DeepSeek harness deployment archive
@@ -116,24 +114,16 @@ Additional flags:
 5. Resolves any text conflicts interactively (see below), then applies the
    staged files/symlinks, preserving file modes. Text conflicts in the systemd
    subtree follow the same merge contract.
-6. Imports the deployment container image archives (the registered `images`
-   check, which runs before `playwright`): validates that
-   `opencode-container.tar` and `playwright-container.tar` are regular files
-   in the deployment root, sequentially runs `ctr images import <archive>` for
-   each, then resolves the stored normalized reference from `ctr images ls -q`
-   and creates/verifies the literal short alias (`harness/opencode:latest`,
-   `harness/playwright:latest`) with `ctr images tag --local
+6. Runs the registered `images` check: validates that `opencode-container.tar`
+   is a regular file in the deployment root, runs
+   `ctr images import <archive>`, then resolves the stored normalized reference
+   from `ctr images ls -q` and creates/verifies the literal short alias
+   (`harness/opencode:latest`) with `ctr images tag --local
    --skip-reference-check --force`, retrying the portable `ctr images tag
    --force` form when those flags are unsupported.
 7. Runs the remaining registered deploy checks after staging: `brave-search`
-   (`BRAVE_API_KEY` set and non-empty), `containerd` (>= 2.1.9 and working
-   `ctr`), and `playwright` (post-import verification: `ctr images ls -q`
-   contains `harness/opencode:latest` and `harness/playwright:latest`, then a
-   bounded headless Chromium smoke test in the Playwright image prints
-   `PLAYWRIGHT_SMOKE_OK`). Any failed check fails the run. Missing tags after
-   import are reported distinctly with instructions to verify with
-   `ctr images ls -q` and inspect the `images` check output/errors; a browser
-   smoke failure is reported separately and does not imply a missing image.
+   (`BRAVE_API_KEY` set and non-empty) and `containerd` (>= 2.1.9 and working
+   `ctr`). Any failed check fails the run.
 8. Creates the encrypted deploy credential file at `--credential-file` from
    `BRAVE_API_KEY` (required) and optional `OPENCODE_API_KEY` and
    `OPENCODE_CORS` in the deploy environment: writes a private temporary
@@ -289,8 +279,8 @@ extension's **Connect an agent on another computer** flow; the relay token and
 pairing state persist under the existing `/data/browse` and `/state/browse`
 host mounts. Browse's extension connection is not encrypted by Browse; use a
 trusted network and firewall TCP `19988` only as needed. It also
-supplies `PLAYWRIGHT_WS_ENDPOINT=ws://127.0.0.1:3000/`,
-`OPENCODE_DISABLE_AUTOUPDATE=1`, `OPENCODE_EXPERIMENTAL_CODE_MODE=1`, and
+supplies `OPENCODE_DISABLE_AUTOUPDATE=1`,
+`OPENCODE_EXPERIMENTAL_CODE_MODE=1`, and
 `NATIVELINK_HOST=127.0.0.1`, `NATIVELINK_PORT=50051`,
 `NATIVELINK_SCHEME=grpc`. It loads two encrypted credentials:
 `LoadCredentialEncrypted=opencode-env:/etc/opencode/credentials/opencode.env.cred`
@@ -391,38 +381,21 @@ entrypoint writes those as `--remote_cache` and `--remote_executor` in
 `/usr/local/bin`), preserving the archive modes. The staged systemd unit is
 included in the same operator guidance block as the other units.
 
-## Playwright server image contract
+## Retiring an existing Playwright host install
 
-`//core:playwright_image` is a separate scratch OCI image (linux/arm64),
-tagged `harness/playwright:latest` and archived as
-`playwright-container.tar`. It contains the official prebuilt OpenCode v2.6.7
-binary (stripped with the pinned LLVM `llvm-strip --strip-all`) in Bun mode as
-`/bin/bun`, Playwright 1.65.1 at `/opt/playwright/node_modules/playwright`
-and `playwright-core`, and Chrome for Testing `chromium-headless-shell`
-revision 1255 (`159.0.8154.6`) at
-`/opt/playwright/browsers/chromium_headless_shell-1255` with
-`PLAYWRIGHT_BROWSERS_PATH=/opt/playwright/browsers`. It also bakes in the
-glibc userland, Debian bookworm arm64 shared-library closure, DejaVu core
-fonts, and CA certificates; there is no Node binary, host browser cache, or
-runtime download.
+The Playwright OCI image, `playwright-container.tar`, and
+`systemd/harness-playwright.service` are no longer built, archived, or staged,
+and `deploy` no longer performs a Playwright smoke check. Existing host state
+is left untouched. On a host previously deployed with them, remove them
+manually if no longer needed:
 
-Image entrypoint:
-`/bin/bun /opt/playwright/node_modules/playwright/cli.js run-server --host 127.0.0.1 --path /`.
-`systemd/harness-playwright.service` supplies the port (`PLAYWRIGHT_PORT=3000`,
-`PLAYWRIGHT_HOST=127.0.0.1`) and runs the image via
-`ctr run --rm --net-host` with the run-server command explicitly named.
-`systemd/harness-opencode.service` points the OpenCode container at it with
-`PLAYWRIGHT_WS_ENDPOINT=ws://127.0.0.1:3000/`; browser skill scripts read only
-that variable and use `chromium.connect(endpoint)` when it is set.
+```sh
+sudo systemctl disable --now harness-playwright.service
+sudo rm -f /etc/systemd/system/harness-playwright.service
+sudo systemctl daemon-reload
+sudo ctr images rm harness/playwright:latest
+```
 
-Deploy imports both `opencode-container.tar` and `playwright-container.tar`
-(in the `images` check) before the Playwright check runs, then creates and
-verifies the literal short tag aliases because containerd normalizes Docker
-imports to `docker.io/...`. The `playwright` check then verifies post-import
-that both `harness/opencode:latest` and `harness/playwright:latest` are
-present in `ctr images ls -q`, runs a bounded one-shot headless Chromium smoke
-test inside the Playwright image, and requires `PLAYWRIGHT_SMOKE_OK`. Missing
-tags after import are reported distinctly with instructions to verify with
-`ctr images ls -q` and inspect the `images` check output/errors; a browser
-smoke failure or timeout is reported separately and does not imply a missing
-image.
+The shared Playwright Node client package remains in the staged skills tree
+for `dnn-latest` and `engineering-blog-trends`; those skills require an
+externally supplied `PLAYWRIGHT_WS_ENDPOINT` or a local Chromium install.

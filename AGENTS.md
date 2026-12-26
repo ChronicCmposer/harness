@@ -22,9 +22,9 @@ archive and adds a slow link action. The allowed link targets are enumerated in
 tests into an existing test binary (for example `core/tools/python_eval:python_eval_suite_test`)
 or update the allowlist with an explicit justification.
 
-`//core:opencode_image_test`, `//core:opencode_mount_test`, and
-`//core:playwright_image_test` compose the real image layers and run them under
-the Bazel-provided `//tools/bwrap` wrapper, backed by the test-only pinned
+`//core:opencode_image_test` and `//core:opencode_mount_test` compose the real
+image layers and run them under the Bazel-provided `//tools/bwrap` wrapper,
+backed by the test-only pinned
 Debian bubblewrap in `third_party/bubblewrap`; they need unprivileged user
 namespaces on a linux/aarch64 host and do not use a host `bwrap` on `PATH`.
 The mount test stages the real config, plugins, and systemd units through

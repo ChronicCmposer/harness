@@ -52,10 +52,10 @@ mkdir -p "$RUN"
 ```
 
 `<topic-slug>` is lowercase, non-alphanumerics collapsed to `-`, trimmed, max 48
-chars (`common.slugify`). The run directory holds `job.json`, `steps-<n>.json`,
-`browse-state.json`, `page-hits.txt`, `web-hits.txt`, `candidates.jsonl`,
-`sources.json`, `prefiltered.jsonl`, `verified.jsonl`, `report.json`, `report.md`,
-`channel-suggestions.txt`, and `<phase>.stderr.log`.
+chars (`common.slugify`). The run directory holds `job.json`, `page-hits.txt`,
+`web-hits.txt`, `candidates.jsonl`, `sources.json`, `prefiltered.jsonl`,
+`verified.jsonl`, `report.json`, `report.md`, `channel-suggestions.txt`, and
+`<phase>.stderr.log`.
 
 ### 2.1 Write `job.json` (convert relative dates to absolute dates yourself)
 
@@ -87,21 +87,17 @@ Rules (`common.parse_job`; failures exit 2 before any network work):
   iterative run, record the round count and per-round query plan in `$RUN/plan.json`
   as described in §3.2; never add `rounds` to `job.json`.
 
-### 2.2 Page step — mandatory attempt (see §4 for the full template)
+### 2.2 Page step — mandatory attempt (see §4 for the full procedure)
 
-For each query, write a `steps-<n>.json`, run `browse.mjs`, and append its single
-stdout line to `page-hits.txt`:
-
-```bash
-bun scripts/browse.mjs --steps "@$RUN/steps-1.json" \
-  --state "$RUN/browse-state.json" --timeout 90 \
-  >> "$RUN/page-hits.txt" 2>> "$RUN/page-step.stderr.log"
-```
-
-`browse.mjs` prints exactly one compact JSON line (`{"ok": …, "steps": …}`). Feed
-that file to `yt_find.py --page-hits` later; raw browse lines are parsed directly.
-If a query still yields 0 hits after one adapted retry, append `# failed: <reason>`
-to `page-hits.txt`.
+Load the `browse` skill first if it is not already active. For each query, open one
+browse tab sequentially, extract the results with `tools.browse.eval`, append each
+returned hit object as one compact JSON object per line to `page-hits.txt`, and
+close the tab. Do not write step files or cookie state; the connected browser
+retains consent between queries. Feed `page-hits.txt` to `yt_find.py --page-hits`
+later. If a query still yields 0 hits after one adapted retry, append
+`# failed: <reason>` to `page-hits.txt`. If `tools.browse.status` reports no
+connected browser, abort the page-step stage with a connection-required error and
+nonzero status; do not append a failure line.
 
 ### 2.3 Web step — mandatory attempt
 
@@ -452,8 +448,9 @@ python3 scripts/rounds.py validate-plan "$RUN/plan.json"
 #### 3.2.2 Per-round loop
 
 For round `n` (1…N), set `RD="$RUN/round-0$n"` and follow §2.2–§2.6 with `$RD` and this
-run's dates; `<q>` in `steps-<q>.json` is the 1-based query index. Share consent via
-`--state "$RUN/browse-state.json"`; rank round reports with `--top <max(target, 10)>`.
+run's dates; page-step queries run sequentially with one browse tab per query, and
+the connected browser retains consent between queries. Rank round reports with
+`--top <max(target, 10)>`.
 
 1. **Plan queries.** Round 1 is the normal §3 lane set; later rounds keep lanes that
    produced gate-passers, drop/rewrite dead or mismatched ones, and add synonyms or
@@ -605,83 +602,88 @@ Rounds multiply `search.list` calls: budget `Σ(Q_r × pages_r)` plus one retry 
 
 ## 4. The page step (mandatory attempt)
 
-Driven by you at run time via `scripts/browse.mjs` — a fresh headless Chromium per
-call, a closed step vocabulary, cookies persisted in `--state`. One results page per
-query. Run it with `bun` in the container; Playwright resolves from the shared
-`/config/opencode/skills/node_modules` package. When `PLAYWRIGHT_WS_ENDPOINT` is set
-the script connects with `chromium.connect(endpoint)` instead of launching a local
-browser; when it is unset it launches a local headless Chromium.
+Load the `browse` skill before this step if it is not already active; it owns the
+`tools.browse.*` contract. The page step uses the user's connected real browser,
+one sequentially processed tab per query, with no custom `allowedOrigins` and no
+persisted step or cookie files. Check `tools.browse.status` first: if no browse
+browser is connected, abort the page-step stage with a clear connection-required
+error and nonzero status; do not write a `# failed:` line for this case.
 
 ### 4.1 Pick the `sp` date filter
 
 - window length **≤ 7 days** → `sp=EgIIAw%3D%3D` ("This week");
 - otherwise → `sp=EgIIBA%3D%3D` ("This month").
 
-`sp` is YouTube's opaque filter parameter. The script does not enforce the window;
-`yt_verify.py` and `yt_rank.py` do, on exact dates.
+`sp` is YouTube's opaque filter parameter. The page step does not enforce the
+window; `yt_verify.py` and `yt_rank.py` do, on exact dates.
 
-### 4.2 Complete `steps.json` template
+### 4.2 One query, one tab
 
-URL-encode the query in `search_query`. `steps-1.json` for query 1 (increment the
-number per query):
+Process each query in order:
 
-```json
-[
-  {"goto": "https://www.youtube.com/results?search_query=migrating%20legacy%20code%20with%20llms&sp=EgIIAw%3D%3D"},
-  {"click": {"text": "Accept all"}, "optional": true},
-  {"click": {"text": "Reject all"}, "optional": true},
-  {"wait": {"ms": 2000}},
-  {"scroll": {"times": 5, "pause_ms": 1500}},
-  {"eval": "(() => { const n = new Date().toISOString(); const a = ytExtract(window.ytInitialData || {}, n); const seen = new Set(a.map(h => h.videoId)); return a.concat(ytExtractDom(document, n).filter(h => !seen.has(h.videoId))); })()", "inject": ["snippets/yt_results.js"]}
-]
-```
+1. Open the results URL with `tools.browse.navigate`, passing `group: "video-search"`,
+   `waitUntil: "domcontentloaded"`, and a 90 s timeout. Use the URL-encoded query in
+   `search_query`; keep the returned tab id. Do not set `allowedOrigins`, because a
+   consent or account redirect would be refused.
 
-Notes on each step:
+   ```text
+   https://www.youtube.com/results?search_query=<urlencoded-query>&sp=<sp-filter>
+   ```
 
-- `goto` waits for `domcontentloaded`; the consent wall appears in many regions, so
-  try "Accept all", then "Reject all", both `optional: true` (no match is fine).
-- `wait` 2000 ms lets the results render; `scroll` 5 × 1500 ms loads continuations
-  that are **not** in `ytInitialData`.
-- `eval` injects `snippets/yt_results.js` (path relative to `scripts/`) and runs the
-  canonical expression: `ytExtract` walks `ytInitialData`, `ytExtractDom` adds
-  anchors loaded by scrolling, and duplicates collapse by `videoId`. Each hit carries
-  `captured_at`.
+2. Handle consent automatically: take a `tools.browse.snapshot`, click the visible
+   "Accept all" or "Reject all" control when present, and snapshot again if the page
+   changed. Refs expire on navigation or DOM changes, so never reuse a stale ref.
 
-Run it and append the single JSON line to the hits file:
+3. Wait for results to render (`tools.browse.wait_for` with `load: "settle"`, timeout
+   90 s), then call `tools.browse.scroll` with `to: "bottom"` five times, pausing
+   about 1500 ms between calls so continuations load. Scrolled results are **not** in
+   `ytInitialData` alone.
 
-```bash
-bun scripts/browse.mjs --steps "@$RUN/steps-1.json" \
-  --state "$RUN/browse-state.json" --timeout 90 \
-  >> "$RUN/page-hits.txt" 2>> "$RUN/page-step.stderr.log"
-```
+4. Extract with `tools.browse.eval` in `world: "main"` (90 s timeout). Prepend the
+   contents of `scripts/snippets/yt_results.js` to the expression, then run the
+   canonical expression:
 
-`--state` carries only consent cookies between calls; every call is a fresh browser.
+   ```js
+   (() => {
+     const n = new Date().toISOString();
+     const a = ytExtract(window.ytInitialData || {}, n);
+     const seen = new Set(a.map((h) => h.videoId));
+     return a.concat(ytExtractDom(document, n).filter((h) => !seen.has(h.videoId)));
+   })()
+   ```
 
-### 4.3 If a query yields 0 hits (dump → adapt → retry once)
+   `ytExtract` walks `ytInitialData`, `ytExtractDom` adds anchors loaded by
+   scrolling, and duplicates collapse by `videoId`. Each hit carries `captured_at`.
+   The tool returns the array as `{ "value": [...] }`.
 
-Append two dump steps to a new steps file for that query and run it without
-touching `page-hits.txt`:
+5. Append each returned hit object to `page-hits.txt` as its own compact JSON line
+   (not the enclosing array and not a steps wrapper), then close the tab with
+   `tools.browse.tabs` (`action: "close"`, `tab: <id>`). Close the tab on failure
+   paths too.
 
-```json
-{"dump": {"what": "text", "max_chars": 4000}}
-{"dump": {"what": "initial_data", "max_chars": 20000}}
-```
+### 4.3 If a query yields 0 hits (inspect → adapt → retry once)
+
+Do not write a dump file; inspect through `tools.browse.eval` on the same tab:
+
+- page text: `document.body?.innerText ?? ""`, truncated to 4000 characters;
+- raw initial data: `JSON.stringify(window.ytInitialData ?? null)`, truncated to
+  20000 characters.
 
 The first shows what the user sees; the second shows the raw `ytInitialData`.
 
 - **Bot check**: text contains "confirm you're not a bot" / "Sign in to confirm" →
-  stop this query, append `# failed: bot check on results page` and retry later
-  (slow down, fewer parallel calls).
-- **Consent wall**: text still shows the consent dialog → adjust the `click` text to
-  the exact button label you observe, retry once.
-- **Page structure changed**: search the dumped `initial_data` for objects carrying
-  a string `videoId`, and the DOM for `a[href*="/watch?v="]`. Write an adapted
-  `eval` expression that reads those fields into the same hit shape
+  close the tab, append `# failed: bot check on results page` to `page-hits.txt`, and
+  continue with the next query (slow down, fewer parallel calls).
+- **Consent wall**: text still shows the consent dialog → snapshot, click the exact
+  button label you observe, and retry once.
+- **Page structure changed**: search the initial data for objects carrying a string
+  `videoId`, and the DOM for `a[href*="/watch?v="]`. Adapt the `tools.browse.eval`
+  expression to read those fields into the same hit shape
   (`{videoId, url, title?, channel?, views_text?, published_text?, captured_at}`),
   then retry once.
-- **Still 0 hits**: append `# failed: <reason>` to `page-hits.txt` and continue with
-  the other sources. A `# failed:` line makes that source `degraded` if other hits
-  exist, `failed` if none do.
+- **Still 0 hits**: close the tab, append `# failed: <reason>` to `page-hits.txt`,
+  and continue with the other sources. A `# failed:` line makes that source
+  `degraded` if other hits exist, `failed` if none do.
 
 `ytInitialData` and the DOM are both first-class: older layouts use `videoRenderer`,
 newer ones `lockupViewModel`; scrolling-loaded results exist only in the DOM.
@@ -899,5 +901,5 @@ page extractions into `snippets/yt_results.js`, and a separate download consumer
 
 Scripts communicate through JSON/JSONL files. The only permitted Python cross-imports
 are `common.py` plus the sibling `dataapi` and `dataapi_auth` modules; `dataapi_auth`
-may import `dataapi._scrub`. Node code is reached only by the agent, never imported by
-Python.
+may import `dataapi._scrub`. Browser JavaScript is evaluated only by the agent, never
+imported by Python.

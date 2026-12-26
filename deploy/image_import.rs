@@ -1,15 +1,11 @@
-use crate::playwright_check::{OPENCODE_IMAGE, PLAYWRIGHT_IMAGE};
 use crate::process::{describe_streams, run_bounded, status_suffix};
 use deploy_api::{log_info, register_check, DeployContext, Logger};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub const OPENCODE_ARCHIVE: &str = "opencode-container.tar";
-pub const PLAYWRIGHT_ARCHIVE: &str = "playwright-container.tar";
-pub const IMPORT_IMAGES: [(&str, &str); 2] = [
-    (OPENCODE_ARCHIVE, OPENCODE_IMAGE),
-    (PLAYWRIGHT_ARCHIVE, PLAYWRIGHT_IMAGE),
-];
+pub const OPENCODE_IMAGE: &str = "harness/opencode:latest";
+pub const IMPORT_IMAGES: [(&str, &str); 1] = [(OPENCODE_ARCHIVE, OPENCODE_IMAGE)];
 pub const DEFAULT_IMPORT_TIMEOUT: Duration = Duration::from_secs(600);
 const TAG_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -229,7 +225,6 @@ mod tests {
 
     fn write_archives(root: &Path) {
         std::fs::write(root.join(OPENCODE_ARCHIVE), b"opencode").unwrap();
-        std::fs::write(root.join(PLAYWRIGHT_ARCHIVE), b"playwright").unwrap();
     }
 
     fn importer(shim: &Path) -> ImageImporter {
@@ -239,7 +234,7 @@ mod tests {
     }
 
     #[test]
-    fn imports_both_archives_and_creates_short_tag_aliases() {
+    fn imports_deployment_archive_and_creates_short_tag_aliases() {
         let dir = temp_dir("success");
         let root = dir.join("deployment");
         std::fs::create_dir_all(&root).unwrap();
@@ -255,7 +250,7 @@ mod tests {
                    exit 0\n\
                  fi\n\
                  if [ \"$1\" = images ] && [ \"$2\" = ls ]; then\n\
-                   printf 'docker.io/harness/opencode:latest\\ndocker.io/harness/playwright:latest\\n'\n\
+                   printf 'docker.io/harness/opencode:latest\\n'\n\
                    [ -f '{state}' ] && cat '{state}'\n\
                    exit 0\n\
                  fi\n\
@@ -283,11 +278,6 @@ mod tests {
                     root.join(OPENCODE_ARCHIVE).display()
                 ),
                 "images tag --local --skip-reference-check --force docker.io/harness/opencode:latest harness/opencode:latest".to_string(),
-                format!(
-                    "images import {}",
-                    root.join(PLAYWRIGHT_ARCHIVE).display()
-                ),
-                "images tag --local --skip-reference-check --force docker.io/harness/playwright:latest harness/playwright:latest".to_string(),
             ]
         );
         assert!(root.join(OPENCODE_ARCHIVE).is_absolute());
@@ -299,7 +289,6 @@ mod tests {
         let dir = temp_dir("missing");
         let root = dir.join("deployment");
         std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join(OPENCODE_ARCHIVE), b"opencode").unwrap();
         let marker = dir.join("ctr-ran");
         let shim = write_shim(
             &dir,
@@ -313,7 +302,7 @@ mod tests {
 
         let error = importer(&shim).run(&root).unwrap_err();
 
-        let missing = root.join(PLAYWRIGHT_ARCHIVE);
+        let missing = root.join(OPENCODE_ARCHIVE);
         assert!(error.contains("missing container image archive"), "{error}");
         assert!(error.contains(&missing.display().to_string()), "{error}");
         assert!(!marker.exists(), "ctr ran despite a missing archive");
@@ -325,7 +314,6 @@ mod tests {
         let dir = temp_dir("nonfile");
         let root = dir.join("deployment");
         std::fs::create_dir_all(root.join(OPENCODE_ARCHIVE)).unwrap();
-        std::fs::write(root.join(PLAYWRIGHT_ARCHIVE), b"playwright").unwrap();
         let marker = dir.join("ctr-ran");
         let shim = write_shim(
             &dir,
@@ -423,7 +411,7 @@ mod tests {
                    exit 0\n\
                  fi\n\
                  if [ \"$1\" = images ] && [ \"$2\" = ls ]; then\n\
-                   printf 'docker.io/harness/opencode:latest\\ndocker.io/harness/playwright:latest\\n'\n\
+                   printf 'docker.io/harness/opencode:latest\\n'\n\
                    [ -f '{state}' ] && cat '{state}'\n\
                    exit 0\n\
                  fi\n\
@@ -493,7 +481,7 @@ mod tests {
             "#!/bin/sh\n\
              if [ \"$1\" = images ] && [ \"$2\" = import ]; then exit 0; fi\n\
              if [ \"$1\" = images ] && [ \"$2\" = ls ]; then\n\
-               printf 'docker.io/harness/opencode:latest\\ndocker.io/harness/playwright:latest\\n'\n\
+               printf 'docker.io/harness/opencode:latest\\n'\n\
                exit 0\n\
              fi\n\
              if [ \"$1\" = images ] && [ \"$2\" = tag ]; then exit 0; fi\n\
@@ -522,7 +510,7 @@ mod tests {
             "#!/bin/sh\n\
              if [ \"$1\" = images ] && [ \"$2\" = import ]; then exit 0; fi\n\
              if [ \"$1\" = images ] && [ \"$2\" = ls ]; then\n\
-               printf 'docker.io/harness/opencode:latest\\ndocker.io/harness/playwright:latest\\n'\n\
+               printf 'docker.io/harness/opencode:latest\\n'\n\
                exit 0\n\
              fi\n\
              if [ \"$1\" = images ] && [ \"$2\" = tag ]; then\n\

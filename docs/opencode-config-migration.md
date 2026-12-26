@@ -60,19 +60,16 @@ this repository.
 | Image | Tag | Deployment archive entry | Source target |
 | --- | --- | --- | --- |
 | OpenCode | `harness/opencode:latest` | `opencode-container.tar` | `//core:opencode_image_tar_file` |
-| Playwright | `harness/playwright:latest` | `playwright-container.tar` | `//core:playwright_image_tar_file` |
 
-Both images are linux/arm64 scratch rootfs images with no `USER` directive, so
-containers run as root (uid 0, gid 0). The separate Playwright image removes
-the host browser runtime requirement from the OpenCode image and keeps the
-Chromium headless shell and its library/font closure out of OpenCode.
+The image is a linux/arm64 scratch rootfs image with no `USER` directive, so
+the container runs as root (uid 0, gid 0).
 
 The OpenCode deployment archive
 (`//:harness_opencode_arm64_deployment`) also carries `deploy`,
 `plugins/index.json`, the five plugin archives, `config/direnv/direnv.toml`,
 `config/cortexkit/magic-context.jsonc`, the V2 config/agent/MCP bundle, the
 skills runtime tree and shared Playwright client package, `bin/nativelink`,
-`bin/nativelink-worker-entrypoint`, `nativelink/config.json5`, all three
+`bin/nativelink-worker-entrypoint`, `nativelink/config.json5`, both
 systemd units, and `BUILD-INFO.txt`. The
 DeepSeek archive remains unchanged.
 
@@ -129,30 +126,12 @@ DeepSeek archive remains unchanged.
   `/root/.bazelrc.remote` when `NATIVELINK_HOST` and `NATIVELINK_PORT` are set
   (`NATIVELINK_SCHEME` defaults to `grpc`).
 
-### Playwright image runtime
-
-- Entrypoint: `/bin/bun /opt/playwright/node_modules/playwright/cli.js run-server --host 127.0.0.1 --path /`;
-  the Playwright systemd unit names the full command explicitly and supplies
-  `--host ${PLAYWRIGHT_HOST} --port ${PLAYWRIGHT_PORT} --path /`.
-- Playwright 1.65.1 client package at `/opt/playwright/node_modules/playwright`
-  and `playwright-core`; pinned Chrome for Testing `chromium-headless-shell`
-  revision 1255 (`159.0.8154.6`) at
-  `/opt/playwright/browsers/chromium_headless_shell-1255` with
-  `PLAYWRIGHT_BROWSERS_PATH=/opt/playwright/browsers`.
-- Self-contained glibc userland, Debian bookworm arm64 shared-library closure,
-  DejaVu core fonts, and CA certificates; no Node binary, host browser cache,
-  or runtime download.
-
 ### Browser endpoint and environment contract
 
-- `systemd/harness-playwright.service` is the single source for the browser
-  bind address/port: `PLAYWRIGHT_HOST=127.0.0.1`, `PLAYWRIGHT_PORT=3000`, and
-  the `run-server --host ${PLAYWRIGHT_HOST} --port ${PLAYWRIGHT_PORT}`
-  arguments.
-- `systemd/harness-opencode.service` supplies
-  `PLAYWRIGHT_WS_ENDPOINT=ws://127.0.0.1:3000/` to the OpenCode container.
-- Browser skill scripts (`video-search/scripts/browse.mjs`,
-  `dnn-latest/scripts/collect.mjs`,
+- Harness no longer ships or configures a Playwright browser server or
+  `PLAYWRIGHT_WS_ENDPOINT`; deployments that use the remaining browser skills
+  must provide an external endpoint or local Chromium.
+- Browser skill scripts (`dnn-latest/scripts/collect.mjs`,
   `engineering-blog-trends/scripts/collect.mjs`) read only
   `PLAYWRIGHT_WS_ENDPOINT` and call `chromium.connect(endpoint)` when it is
   set; no skill script hardcodes a host or port. When unset they retain the
@@ -165,7 +144,7 @@ DeepSeek archive remains unchanged.
   `OPENCODE_PASSWORD_FILE=/run/opencode-password`, `NATIVELINK_HOST=127.0.0.1`,
   `NATIVELINK_PORT=50051`, and `NATIVELINK_SCHEME=grpc`; it starts after and
   wants `harness-nativelink.service`. The unit no longer sets or forwards
-  `OPENCODE_AUTH`. `ctr run` uses `--net-host` for both container units.
+  `OPENCODE_AUTH`. `ctr run` uses `--net-host`.
 
 ### NativeLink host service
 
@@ -187,11 +166,10 @@ data and work directories live under `/var/lib/nativelink`.
 ### systemd units and operator takeover
 
 Staged by `deploy` into `--systemd-dir` (default `/etc/systemd/system`):
-`harness-nativelink.service`, `harness-opencode.service`, and
-`harness-playwright.service`. The container units use `ctr`
-container names fixed to `harness-opencode` / `harness-playwright` with
-pre-start cleanup and `Restart=always`. `harness-opencode.service` depends on
-`harness-playwright.service` and loads the encrypted `opencode-env` credential
+`harness-nativelink.service` and `harness-opencode.service`. The OpenCode
+container unit uses the `ctr` container name fixed to `harness-opencode` with
+pre-start cleanup and `Restart=always`. `harness-opencode.service` loads the
+encrypted `opencode-env` credential
 via
 `LoadCredentialEncrypted=opencode-env:/etc/opencode/credentials/opencode.env.cred`
 and the encrypted stable password via
@@ -205,7 +183,7 @@ for only the units staged in that run:
 ```text
 ==== operator guidance: systemd units ====
 deploy does not run systemctl; load and start the staged units with:
-  sudo systemctl daemon-reload && sudo systemctl enable --now harness-nativelink.service && sudo systemctl enable --now harness-opencode.service && sudo systemctl enable --now harness-playwright.service
+  sudo systemctl daemon-reload && sudo systemctl enable --now harness-nativelink.service && sudo systemctl enable --now harness-opencode.service
 ```
 
 The pre-existing host `opencode-serve.service` unit is not modified or
@@ -366,15 +344,14 @@ stop/disable the old unit before enabling the Harness units.
 | --- | --- | --- |
 | `brave-search` | `BRAVE_API_KEY` is set and non-empty in the deploy environment | Reports `BRAVE_API_KEY is not set` |
 | `containerd` | `containerd --version` >= `2.1.9` and `ctr --version` produces output | Reports detected/required version or missing binary |
-| `images` | `opencode-container.tar` and `playwright-container.tar` are regular files in the deployment root; sequential `ctr images import <archive>` (600s per-archive timeout); then resolve the stored normalized reference from `ctr images ls -q` and create/verify the literal short alias with `ctr images tag --local --skip-reference-check --force` (portable `ctr images tag --force` fallback) | Reports missing/non-file archive, archive path, command, exit status, and captured stdout/stderr (or spawn/timeout reason); reports missing stored ref, tag failure, or missing literal short alias after verification |
-| `playwright` | Post-import verification: `ctr images ls -q` contains `harness/opencode:latest` and `harness/playwright:latest`; then a bounded `ctr run --rm --net-host harness/playwright:latest <unique-name> /bin/bun -e <chromium smoke>` succeeds and prints `PLAYWRIGHT_SMOKE_OK` | Missing tags after import fail distinctly with instructions to verify with `ctr images ls -q` and inspect the `images` check output/errors; a failed/timed-out browser smoke test reports the smoke failure separately and does not imply a missing image. Image-list timeout 30s; smoke timeout 120s |
+| `images` | `opencode-container.tar` is a regular file in the deployment root; `ctr images import <archive>` (600s timeout); then resolve the stored normalized reference from `ctr images ls -q` and create/verify the literal short alias with `ctr images tag --local --skip-reference-check --force` (portable `ctr images tag --force` fallback) | Reports missing/non-file archive, archive path, command, exit status, and captured stdout/stderr (or spawn/timeout reason); reports missing stored ref, tag failure, or missing literal short alias after verification |
 
 ## Verification commands
 
 ```sh
 bazel build //:harness_opencode_arm64_deployment //:harness_deepseek_arm64_deployment //deploy:deploy
 bazel test //deploy:deploy_test --nocache_test_results
-bazel test //core:opencode_mount_test //core:opencode_image_test //core:opencode_deployment_auth_test //core:playwright_image_test --nocache_test_results
+bazel test //core:opencode_mount_test //core:opencode_image_test //core:opencode_deployment_auth_test --nocache_test_results
 bazel test //third_party/brave-search-mcp:runtime_test //third_party:third_party_verification --nocache_test_results
 bazel test //tools/lint/starlark:no_comments //tools/lint:no_sh --nocache_test_results
 tar -tzf bazel-bin/harness-opencode-arm64-deployment.tar.gz
@@ -391,10 +368,11 @@ git diff --check
   kept in the repository.
 - The global shell script's ionice/chrt layers and interactive fish behavior
   are not replicated; the container wrapper only applies nice and execs Bash.
-- A separate Playwright server image is required at runtime (the OpenCode
-  image no longer launches a browser locally); the host no longer needs a
-  Playwright browser runtime because Chromium and its libraries are baked into
-  `harness/playwright:latest`.
+- The separate `harness/playwright:latest` Playwright server image and
+  `harness-playwright.service` deployment are retired; the OpenCode image does
+  not launch a browser locally. `dnn-latest` and `engineering-blog-trends`
+  require an externally supplied `PLAYWRIGHT_WS_ENDPOINT` or local Chromium,
+  and previously deployed hosts must remove the old unit and image manually.
 - Active OpenCode is the official prebuilt `opencode v2.6.7` linux-arm64
   release archive pinned in `third_party/opencode/pin.json` (archive sha256
   `503b9673ef2d38ff0ac9253388b9eb51a239d7d11af2fc8388d9872e0a67bba2`, extracted
@@ -410,10 +388,8 @@ git diff --check
   build embeds scratch-root module paths, so that binary is not bit-identical
   across scratch roots (matching upstream behavior).
 - Deploy preflight needs a real containerd/`ctr` on the host for the image
-  checks and smoke test; unit tests use fake shims and never require real
-  containerd. Deploy imports `opencode-container.tar` and
-  `playwright-container.tar` itself in the `images` check before the
-  `playwright` check runs.
+  check; unit tests use fake shims and never require real containerd. Deploy
+  imports `opencode-container.tar` itself in the `images` check.
 - Real host preflight/startup, host `opencode.db`/auth seeding, and the final
   release commit/tag/push/publish belong to the operator/final phase; this
   document and the repository do not run them.

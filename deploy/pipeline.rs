@@ -747,7 +747,7 @@ mod tests {
         let source = root.join("systemd");
         std::fs::create_dir_all(&source).unwrap();
         std::fs::write(
-            source.join("harness-playwright.service"),
+            source.join("harness-nativelink.service"),
             b"[Service]\nExecStart=/bin/true\n",
         )
         .unwrap();
@@ -758,7 +758,7 @@ mod tests {
         .unwrap();
         std::fs::write(source.join("README.txt"), b"not a unit\n").unwrap();
         std::fs::set_permissions(
-            source.join("harness-playwright.service"),
+            source.join("harness-nativelink.service"),
             std::fs::Permissions::from_mode(0o644),
         )
         .unwrap();
@@ -769,19 +769,19 @@ mod tests {
         assert_eq!(
             summary.staged_units,
             vec![
-                "harness-opencode.service".to_string(),
-                "harness-playwright.service".to_string()
+                "harness-nativelink.service".to_string(),
+                "harness-opencode.service".to_string()
             ]
         );
         assert_eq!(
-            std::fs::read(cli.systemd_dir.join("harness-playwright.service")).unwrap(),
+            std::fs::read(cli.systemd_dir.join("harness-nativelink.service")).unwrap(),
             b"[Service]\nExecStart=/bin/true\n"
         );
         assert_eq!(
             std::fs::read(cli.systemd_dir.join("README.txt")).unwrap(),
             b"not a unit\n"
         );
-        let mode = std::fs::metadata(cli.systemd_dir.join("harness-playwright.service"))
+        let mode = std::fs::metadata(cli.systemd_dir.join("harness-nativelink.service"))
             .unwrap()
             .permissions()
             .mode()
@@ -794,16 +794,16 @@ mod tests {
             concat!(
                 "==== operator guidance: systemd units ====\n",
                 "deploy does not run systemctl; load and start the staged units with:\n",
-                "  sudo systemctl daemon-reload && sudo systemctl enable --now harness-opencode.service && sudo systemctl enable --now harness-playwright.service\n"
+                "  sudo systemctl daemon-reload && sudo systemctl enable --now harness-nativelink.service && sudo systemctl enable --now harness-opencode.service\n"
             )
         );
-        let one = render_guidance(&["harness-playwright.service".to_string()]).unwrap();
+        let one = render_guidance(&["harness-nativelink.service".to_string()]).unwrap();
         assert_eq!(
             one,
             concat!(
                 "==== operator guidance: systemd units ====\n",
                 "deploy does not run systemctl; load and start the staged units with:\n",
-                "  sudo systemctl daemon-reload && sudo systemctl enable --now harness-playwright.service\n"
+                "  sudo systemctl daemon-reload && sudo systemctl enable --now harness-nativelink.service\n"
             )
         );
         assert!(!one.contains("harness-opencode.service"));

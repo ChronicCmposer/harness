@@ -30,7 +30,8 @@ commands are intentionally not copied.
   `config/opencode/skills/...`, including the shared Playwright client package
   at `config/opencode/skills/node_modules/playwright` and
   `config/opencode/skills/node_modules/playwright-core` from
-  `//third_party/playwright:node_modules`.
+  `//third_party/playwright:node_modules` for `dnn-latest` and
+  `engineering-blog-trends`.
 - The deployment archive merges `//skills:skills_runtime_tar`; the OpenCode
   config points `skills` at `/config/opencode/skills`.
 
@@ -40,7 +41,7 @@ commands are intentionally not copied.
 | --- | --- |
 | Host skill paths | Replaced legacy host-specific absolute skill paths with `/config/opencode/skills/...`. |
 | Playwright resolution | Browser scripts use bare `import("playwright")` and resolve the shared package upward from `skills/node_modules`; no per-skill install or npm/bun install runs at runtime. |
-| Remote browser | `video-search/scripts/browse.mjs`, `dnn-latest/scripts/collect.mjs`, and `engineering-blog-trends/scripts/collect.mjs` read only `PLAYWRIGHT_WS_ENDPOINT`; when set they call `chromium.connect(endpoint)`. When unset they keep the local `chromium.launch({ headless: true })` path for development/tests. |
+| Remote browser | `dnn-latest/scripts/collect.mjs` and `engineering-blog-trends/scripts/collect.mjs` read only `PLAYWRIGHT_WS_ENDPOINT`; when set they call `chromium.connect(endpoint)`. When unset they keep the local `chromium.launch({ headless: true })` path for development/tests. `video-search` uses the `browse` skill instead. |
 | Python | Shebangs and docs use unversioned `python3`; `video-search` `require_python()` accepts Python 3.10+ (the image provides 3.15). `save-youtube-playlist` is standard-library Python 3. |
 | JavaScript runtime | User-facing commands use `bun` (available at `/bin/bun` in the image); `video-search` manual fallback uses `--js-runtimes bun:/bin/bun`. |
 | YouTube OAuth config | Default `SAVE_YT_CONFIG` is `/data/save-youtube-playlist` in `save-youtube-playlist`, `video-search` OAuth helpers, and docs. No credentials are committed. |

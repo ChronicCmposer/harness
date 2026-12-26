@@ -953,21 +953,6 @@
         }
       }
     },
-    "//third_party/playwright-browser:playwright-browser-module-extension.bzl%playwright_browser": {
-      "general": {
-        "bzlTransitiveDigest": "XCD7yixPXSwaDIUYHXmSoNaF1aMqdFPbLutSlPwAJh0=",
-        "usagesDigest": "WMtdiJ77t7AXwKMh8NFCHkENa0TVXbeZ94fkDN3RFqI=",
-        "recordedInputs": [],
-        "generatedRepoSpecs": {
-          "playwright_browser": {
-            "repoRuleId": "@@//third_party/playwright-browser:playwright-browser-module-extension.bzl%_playwright_browser_archive",
-            "attributes": {
-              "pin": "@@//third_party/playwright-browser:pin.json"
-            }
-          }
-        }
-      }
-    },
     "//third_party/regex:regex-module-extension.bzl%regex": {
       "general": {
         "bzlTransitiveDigest": "jupfgd2SNl1PBNVu3T5Wb1Tp9d2WYtVLaBJgbtdeq5A=",

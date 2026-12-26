@@ -39,9 +39,7 @@ pkg_tar(
         "//third_party/brave-search-mcp:bundle": "config/opencode/mcp/brave-search/index.js",
         "//systemd:harness-nativelink.service": "systemd/harness-nativelink.service",
         "//systemd:harness-opencode.service": "systemd/harness-opencode.service",
-        "//systemd:harness-playwright.service": "systemd/harness-playwright.service",
         "//core:opencode_image_tar_file": "opencode-container.tar",
-        "//core:playwright_image_tar_file": "playwright-container.tar",
     },
     mode = "0644",
     modes = {

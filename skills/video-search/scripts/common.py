@@ -313,13 +313,7 @@ def parse_hits_lines(lines):
         except json.JSONDecodeError:
             warnings.append(f"ignoring invalid JSON line: {line[:80]}")
             continue
-        if isinstance(obj, dict) and "steps" in obj:
-            for step in obj.get("steps") or []:
-                value = step.get("value") if isinstance(step, dict) else None
-                for item in value if isinstance(value, list) else []:
-                    if isinstance(item, dict) and ("videoId" in item or "url" in item):
-                        _hit_from_object(item, hits, warnings)
-        elif isinstance(obj, dict):
+        if isinstance(obj, dict):
             _hit_from_object(obj, hits, warnings)
         else:
             warnings.append(f"ignoring non-object JSON line: {line[:80]}")

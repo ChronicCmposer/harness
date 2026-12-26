@@ -9,8 +9,8 @@ anything:
 1. **yt-dlp relevance-ordered search** — `ytsearchN:<query>`; `yt_find.py` falls
    back automatically from the unsupported date-prefix form, and `yt_verify.py`'s
    prefilter drops out-of-window items (relevance-ordered results are expected).
-2. **The YouTube results page** — driven by the agent through a Playwright step
-   runner with the page's `sp` date filter; finds videos yt-dlp misses.
+2. **The YouTube results page** — driven by the agent through the `browse` skill's
+   connected browser with the page's `sp` date filter; finds videos yt-dlp misses.
 3. **Channel RSS** — complete for channels you already follow (`channels.txt`).
 4. **Web search** — only videos that gained external links, but a useful cross-check.
 5. **YouTube Data API v3 (default when configured)** — `search.list` adds date-ordered
@@ -48,11 +48,8 @@ video-search/
 │   ├── yt_rank.py                # phase 3: filters, relevance gate, score, JSON/MD report
 │   ├── channels_merge.py         # locked, atomic merge of reviewed channel suggestions
 │   ├── rounds.py                 # multi-round plan validation + final union inputs (§3.2)
-│   ├── browse.mjs                # generic Playwright step runner (fresh browser per call)
-│   ├── snippets/
-│   │   └── yt_results.js         # ytExtract(initialData, nowIso) + ytExtractDom(document, nowIso)
-│   ├── package.json              # playwright pinned exactly 1.65.1
-│   └── package-lock.json
+│   └── snippets/
+│       └── yt_results.js         # ytExtract(initialData, nowIso) + ytExtractDom(document, nowIso)
 └── tests/
     ├── fixtures/                 # real captures + synthetic_* edge cases + MANIFEST.md
     ├── stub_ytdlp.py             # fixture-replaying fake yt-dlp
@@ -68,10 +65,10 @@ video-search/
 ```
 
 Python scripts communicate only through JSON/JSONL files. `common.py` plus the
-`dataapi*` modules are the only permitted local Python cross-imports; Node code is
-reached only by the agent, never by Python. That keeps the Python side stdlib-only
-and deterministic and leaves all browser fragility with the component that can adapt
-at run time: the agent.
+`dataapi*` modules are the only permitted local Python cross-imports; browser
+JavaScript is evaluated only by the agent, never by Python. That keeps the Python
+side stdlib-only and deterministic and leaves all browser fragility with the
+component that can adapt at run time: the agent.
 
 ### Pipeline
 
@@ -102,12 +99,10 @@ Verified in the container deployment:
 - **Bun** at `/bin/bun` in the container. `common.resolve_js_runtime()` order is
   `$YT_DLP_JS_RUNTIME` → `deno` → `node` → `bun`; without a runtime, extraction is
   degraded and records are flagged.
-- **Playwright `1.65.1`** (exactly) from the shared client package deployed under
-  `/config/opencode/skills/node_modules` (built from `third_party/playwright`).
-  Scripts resolve it upward from `skills/node_modules`; there is no per-skill
-  `node_modules` and no `npm ci`. When `PLAYWRIGHT_WS_ENDPOINT` is set, browser
-  scripts connect with `chromium.connect(endpoint)`; otherwise they launch a local
-  Chromium (used by local development/tests).
+- **browse browser connection** — the page step uses the `browse` skill and the
+  user's connected real browser. If no browse browser is connected, abort the
+  page-step stage with a connection-required error; it does not launch its own
+  headless Chromium.
 - **Cache** — `${XDG_CACHE_HOME:-/cache}/video-search` (the image sets
   `XDG_CACHE_HOME=/cache`, so `/cache/video-search`). Run directories and the
   SQLite cache live there.
@@ -118,8 +113,7 @@ Verified in the container deployment:
   Data API sources are `skipped` and the other sources (or yt-dlp verification)
   continue.
 
-No Python packages are installed or needed — standard library only. The shared
-Playwright package is supplied by Bazel packaging, not installed at runtime.
+No Python packages are installed or needed — standard library only.
 
 ## Quick start
 
@@ -281,8 +275,9 @@ python3 tests/check_rules.py
   tests instant. `VIDEO_SEARCH_BACKOFF_SCALE` (default 1.0) widens the retry and
   halving windows; `VIDEO_SEARCH_REQUEST_INTERVAL` (seconds, default 0 = off)
   spaces consecutive verification fetches.
-- `check_rules.py` enforces the import allowlist, forbids bare/silent `except`, pins
-  `playwright` to `1.65.1`, and verifies fixture sha256 against `MANIFEST.md`.
+- `check_rules.py` enforces the import allowlist, forbids bare/silent `except`,
+  verifies the legacy browser helper files are absent, and checks fixture sha256 against
+  `MANIFEST.md`.
 - The opt-in live smoke test reaches the network only when explicitly enabled:
 
   ```bash
@@ -309,8 +304,9 @@ These are known, intentional gaps, in rough priority order:
    deciding whether relevance-ordered search pages are worth a second bucket call.
 5. **Second-source verification.** Cross-check `upload_date` / `view_count` against a
    second source to catch metadata drift.
-6. **Promote proven page extractions.** When an agent-adapted `eval` expression works
-   repeatedly, fold it into `snippets/yt_results.js` and capture a new fixture.
+6. **Promote proven page extractions.** When an agent-adapted `tools.browse.eval`
+   expression works repeatedly, fold it into `snippets/yt_results.js` and capture a
+   new fixture.
 7. **Download extension.** A separate consumer of `report.json`; downloading is out
    of scope for this skill.
 
@@ -320,12 +316,11 @@ These are known, intentional gaps, in rough priority order:
 |---|---|---|
 | `requires Python 3.10+; found …` (exit 3) | Too-old interpreter | Use `python3` (container provides 3.15) |
 | `yt-dlp not found` (exit 3) | Not at `~/.local/bin`, not on `PATH` | Set `YT_DLP=/path/to/yt-dlp` or use `/usr/bin/yt-dlp` |
-| `playwright not installed: shared skills/node_modules is missing` (exit 3) | Shared client package not mounted/deployed | Deploy `config/opencode/skills/node_modules` from `third_party/playwright` |
-| `browserType.launch: Executable doesn't exist` | Local Chromium missing while `PLAYWRIGHT_WS_ENDPOINT` is unset | Set `PLAYWRIGHT_WS_ENDPOINT` to the browser WebSocket endpoint, or install Chromium for local dev |
+| `browse browser not connected` | No browser paired with the browse relay | Connect a browser through the `browse` skill; the page step aborts instead of launching Chromium |
 | `No supported JavaScript runtime could be found` | No deno/node/bun resolved | Enable Bun (`/bin/bun`) or set `YT_DLP_JS_RUNTIME=bun:/bin/bun`; records stay `degraded` until fixed |
 | Records all `degraded: true` | No JS runtime at verification time | Same as above; do not trust missing format data |
 | `{"event":"throttle", …}` in `verify.stderr.log` | YouTube 429 / bot check | Expected: concurrency halves and retries with backoff; lower `--jobs` and re-run later if it persists |
-| A query's page step yields 0 hits | Consent wall, bot check, or layout change | Dump `text` and `initial_data`, adapt the `click`/`eval`, retry **once**, then append `# failed: <reason>` |
+| A query's page step yields 0 hits | Consent wall, bot check, or layout change | Inspect text and `ytInitialData` with `tools.browse.eval`, adapt the click/eval, retry **once**, then append `# failed: <reason>` |
 | Source `status: "not_provided"` | Page/web hits flag omitted | Those steps are mandatory to attempt — pass `--page-hits` / `--web-hits` |
 | Source `status: "skipped"` (RSS) | No channel tag matched the job terms | Add job-vocabulary tags/channels to `channels.txt`, or accept lower coverage |
 | `filtered_irrelevant` looks too aggressive | Relevance gate too strict for niche jargon | Re-rank (no re-fetch) with `--min-term-hits 1`; add the missing vocabulary as queries |

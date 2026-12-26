@@ -70,8 +70,8 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 		}
 		testArgs = append(testArgs, arg)
 	}
-	if len(testArgs) != 26 {
-		t.Fatalf("expected 26 test inputs (3 image layers, deploy, plugin index, 5 plugin archives, 2 legacy config files, skills tar, V2 config, 2 agents, philosophy instructions, MCP bundle, 3 systemd units, NativeLink binary, NativeLink config, NativeLink worker entrypoint, Browse config, bwrap wrapper), got %d: %v", len(testArgs), testArgs)
+	if len(testArgs) != 25 {
+		t.Fatalf("expected 25 test inputs (3 image layers, deploy, plugin index, 5 plugin archives, 2 legacy config files, skills tar, V2 config, 2 agents, philosophy instructions, MCP bundle, 2 systemd units, NativeLink binary, NativeLink config, NativeLink worker entrypoint, Browse config, bwrap wrapper), got %d: %v", len(testArgs), testArgs)
 	}
 
 	layers := make([]string, 3)
@@ -95,14 +95,13 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	searchMd := resolveTestPath(t, testArgs[15])
 	philosophyMd := resolveTestPath(t, testArgs[16])
 	braveIndex := resolveTestPath(t, testArgs[17])
-	playwrightUnit := resolveTestPath(t, testArgs[18])
-	opencodeUnit := resolveTestPath(t, testArgs[19])
-	nativelinkUnit := resolveTestPath(t, testArgs[20])
-	nativelinkBin := resolveTestPath(t, testArgs[21])
-	nativelinkConfig := resolveTestPath(t, testArgs[22])
-	nativelinkWorkerEntrypoint := resolveTestPath(t, testArgs[23])
-	browseConfig := resolveTestPath(t, testArgs[24])
-	bwrap := resolveTestPath(t, testArgs[25])
+	opencodeUnit := resolveTestPath(t, testArgs[18])
+	nativelinkUnit := resolveTestPath(t, testArgs[19])
+	nativelinkBin := resolveTestPath(t, testArgs[20])
+	nativelinkConfig := resolveTestPath(t, testArgs[21])
+	nativelinkWorkerEntrypoint := resolveTestPath(t, testArgs[22])
+	browseConfig := resolveTestPath(t, testArgs[23])
+	bwrap := resolveTestPath(t, testArgs[24])
 
 	if _, err := os.Stat(bwrap); err != nil {
 		t.Fatalf("opencode_mount_test: Bazel bwrap wrapper is missing at %s: %v", bwrap, err)
@@ -139,7 +138,6 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	copyTestFile(t, searchMd, filepath.Join(deploymentRoot, "config", "opencode", "agents", "search.md"))
 	copyTestFile(t, philosophyMd, filepath.Join(deploymentRoot, "config", "opencode", "philosophy.md"))
 	copyTestFile(t, braveIndex, filepath.Join(deploymentRoot, "config", "opencode", "mcp", "brave-search", "index.js"))
-	copyTestFile(t, playwrightUnit, filepath.Join(deploymentRoot, "systemd", "harness-playwright.service"))
 	copyTestFile(t, opencodeUnit, filepath.Join(deploymentRoot, "systemd", "harness-opencode.service"))
 	copyTestFile(t, nativelinkUnit, filepath.Join(deploymentRoot, "systemd", "harness-nativelink.service"))
 	copyTestFile(t, nativelinkBin, filepath.Join(deploymentRoot, "bin", "nativelink"))
@@ -151,7 +149,7 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 		t.Fatalf("chmod nativelink worker entrypoint deployment input: %v", err)
 	}
 	copyTestFile(t, nativelinkConfig, filepath.Join(deploymentRoot, "nativelink", "config.json5"))
-	for _, archive := range []string{"opencode-container.tar", "playwright-container.tar"} {
+	for _, archive := range []string{"opencode-container.tar"} {
 		if err := os.WriteFile(filepath.Join(deploymentRoot, archive), []byte("placeholder-image-archive"), 0o644); err != nil {
 			t.Fatalf("write deployment image archive %s: %v", archive, err)
 		}
@@ -163,11 +161,7 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	writeExecutable(t, filepath.Join(shimDir, "ctr"),
 		"#!/bin/sh\n"+
 			"if [ \"$1\" = images ]; then\n"+
-			"  printf 'harness/opencode:latest\\nharness/playwright:latest\\n'\n"+
-			"  exit 0\n"+
-			"fi\n"+
-			"if [ \"$1\" = run ]; then\n"+
-			"  printf 'PLAYWRIGHT_SMOKE_OK\\n'\n"+
+			"  printf 'harness/opencode:latest\\n'\n"+
 			"  exit 0\n"+
 			"fi\n"+
 			"echo 'ctr github.com/containerd/containerd/v2 v2.1.9 0000000000000000000000000000000000000000'\n")
@@ -457,21 +451,6 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 		}
 	}
 
-	stagedPlaywrightUnit, err := os.ReadFile(filepath.Join(hostSystemd, "harness-playwright.service"))
-	if err != nil {
-		t.Fatalf("deploy did not stage harness-playwright.service: %v", err)
-	}
-	for _, want := range []string{
-		"PLAYWRIGHT_IMAGE=harness/playwright:latest",
-		"PLAYWRIGHT_HOST=127.0.0.1",
-		"PLAYWRIGHT_PORT=3000",
-		"run-server",
-		"--host ${PLAYWRIGHT_HOST} --port ${PLAYWRIGHT_PORT}",
-	} {
-		if !strings.Contains(string(stagedPlaywrightUnit), want) {
-			t.Fatalf("staged harness-playwright.service missing %q:\n%s", want, stagedPlaywrightUnit)
-		}
-	}
 	stagedOpencodeUnit, err := os.ReadFile(filepath.Join(hostSystemd, "harness-opencode.service"))
 	if err != nil {
 		t.Fatalf("deploy did not stage harness-opencode.service: %v", err)
@@ -481,7 +460,6 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 		"harness/opencode:latest",
 		"Environment=OPENCODE_PORT=4096",
 		"/bin/entrypoint serve --hostname 127.0.0.1 --port ${OPENCODE_PORT}",
-		"PLAYWRIGHT_WS_ENDPOINT=ws://127.0.0.1:3000/",
 		"src=/var/lib/opencode/config,dst=/config,options=rbind",
 		"src=/var/lib/opencode/plugins,dst=/config/opencode/plugins",
 		"src=/var/lib/opencode/dev,dst=/root/dev",
@@ -748,11 +726,10 @@ console.log("V2_SHELL=" + cfg.shell);
 	}
 
 	// Browser scripts must consume PLAYWRIGHT_WS_ENDPOINT rather than hardcoding
-	// a host or port; the systemd unit remains the single endpoint source.
+	// a host or port.
 	for _, scriptPath := range []string{
 		"opencode/skills/dnn-latest/scripts/collect.mjs",
 		"opencode/skills/engineering-blog-trends/scripts/collect.mjs",
-		"opencode/skills/video-search/scripts/browse.mjs",
 	} {
 		script, err := os.ReadFile(filepath.Join(hostConfig, scriptPath))
 		if err != nil {

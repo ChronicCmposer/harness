@@ -15,10 +15,9 @@ Provenance and checksums for every file under `tests/fixtures/` (design §8.1).
 | initial_data/videoRenderer.json | real | `curl -fsSL -A '<browser UA>' 'https://www.youtube.com/results?search_query=migrating%20legacy%20code%20with%20llms&sp=EgIIAw%3D%3D'`, then an inline brace-balanced extraction of `ytInitialData` serialized as JSON on 2026-11-17. Contains the `videoRenderer` layout. | ad2bf7e99880d7690fef734b33c6bc6ed9203aacf3b2e55c2c2f311cfe021e06 |
 | rss/UC9rJrMVgcXTfa8xuMnbhAEA.xml | real | `curl -fsSL "https://www.youtube.com/feeds/videos.xml?channel_id=UC9rJrMVgcXTfa8xuMnbhAEA"` on 2026-11-17 (channel id taken from `full/8JA8i0Cks6Y.json`). | 9adea84ece59f1ea66b388dfee706c95c35aeeccd193b7af76103a1d738ddc7b |
 | synthetic_bot_check.stderr | synthetic | hand-written yt-dlp bot-check stderr containing the throttle pattern. | 000367bf6c94758a1947f5c299f6925b14b5b623d42cfcfa59a760f78422cedd |
-| synthetic_browse_failed.jsonl | synthetic | hand-written `browse.mjs` output line with `ok:false` (playwright missing). | 5e658afdcc99c85995635b7964e5b0274cec33fe87090c1fb56041ceea396d70 |
 | synthetic_channels.txt | synthetic | hand-written valid `channels.txt` line (zero warnings). | fbf6c55341616e49a68516f8fcfe5dc05f17398723ed48c5aae234fa9a3358ff |
-| synthetic_hits_all_lines.txt | synthetic | hand-written hits file exercising every §4.1.1 line type (comment, blank, `# failed:`, JSON hit, `videoId` hit, raw browse `steps` object, URL, Short URL, unparseable URL). | b34158220f32fa7c1e894c32d99b0da630bac03f8a430d59fb2a5d0a8a1f49ce |
-| synthetic_hits_page.txt | synthetic | hand-written page-hits file (JSON hit plus a raw `steps` object). | 64efc01fe752b7e7bcee5a09125ac4854fe1a8096b86978177cd60826f171203 |
+| synthetic_hits_all_lines.txt | synthetic | hand-written hits file exercising every §4.1.1 line type (comment, blank, `# failed:`, JSON hit, `videoId` hit, URL, Short URL, unparseable URL). | 2c2b29cb530606b2e088d3b8231b4894efb9857b2a9884fcd842d9e9eeb990fa |
+| synthetic_hits_page.txt | synthetic | hand-written page-hits file (JSON hit). | 322221d62ed47dc6a0b2ddb86ef4492de48f4a3b498e0873d8d2f908e84cf6a7 |
 | synthetic_hits_web.txt | synthetic | hand-written web-hits file (URL hit plus `# failed:` reason to force `degraded`). | edbf56ddf554d77f6cb1fe1d5327a9608c2a35fecd1801f97bd2e6dc4ecb5f0b |
 | synthetic_job.json | synthetic | hand-written valid job (design §4.1 example topic/queries/window). | b291c008ef64289b23c85ff1e0500cc15bc2b96fcc37a3e2e1d4934a458d8230 |
 | synthetic_js_runtime_warning.stderr | synthetic | hand-written `No supported JavaScript runtime` warning. | 035081a98ffd130e8ab8a99cd304c79ba919daa99c178c9828b17ac99a8d60b7 |
@@ -44,5 +43,5 @@ Provenance and checksums for every file under `tests/fixtures/` (design §8.1).
 ## Notes
 
 - An **upcoming** premiere/stream fixture was **not found** in the live capture (the flat results carried no `is_upcoming` entries and no targeted search yielded one); `full/SYNTHETIC01.json` plus `classify_kind` unit tests cover the `upcoming` branch instead. This is recorded honestly rather than fabricated.
-- `page/browse_ok.jsonl` is not present: `scripts/browse.mjs` is owned by wave 2 and did not exist during the one-shot capture. The capture script captures it automatically if it is re-run after wave 2 installs `playwright`.
+- `page/browse_ok.jsonl` is not present: the page step no longer uses a standalone capture script.
 - `ytsearchdate` is unsupported by yt-dlp 2026.10.21; flat fixtures were captured with `ytsearch40` (relevance order) but retain the same flat-entry shape the stub and parser consume.

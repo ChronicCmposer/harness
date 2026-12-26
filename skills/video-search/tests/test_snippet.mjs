@@ -1,9 +1,7 @@
 // Offline tests for scripts/snippets/yt_results.js (design §5.6, §8.4).
 // The snippet is a classic script, so it is loaded into this context with vm.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -12,7 +10,6 @@ import vm from "node:vm";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SKILL_ROOT = join(HERE, "..");
 const SNIPPET = join(SKILL_ROOT, "scripts", "snippets", "yt_results.js");
-const BROWSE = join(SKILL_ROOT, "scripts", "browse.mjs");
 const VIDEO_RENDERER_FIXTURE = join(
   SKILL_ROOT,
   "tests",
@@ -118,164 +115,4 @@ test("lockupViewModel layout yields ids from synthetic inline data", () => {
 test("empty or absent initial data yields no hits", () => {
   assert.deepEqual(ytExtract({}, NOW), []);
   assert.deepEqual(ytExtract(null, NOW), []);
-});
-
-// ---------------------------------------------------------------------------
-// browse.mjs orchestration tests (D7, D9).
-// browse.mjs imports the bare specifier "playwright", so each test copies it
-// into a scratch directory beside a stub node_modules/playwright that models
-// only the browser surface the driver touches. The stub never encodes the
-// asserted outcome; it models close/cookies throwing and a native TimeoutError.
-// ---------------------------------------------------------------------------
-
-// The scratch snippet is the real snippet plus a sentinel global, so the test
-// can prove the injection loop actually evaluated the snippet source in the page.
-const INJECTED_SNIPPET = `${readFileSync(SNIPPET, "utf8")}\nglobalThis.__browseSentinel = "snippet-loaded";\n`;
-
-const STUB_PLAYWRIGHT = `
-import vm from "node:vm";
-const mode = process.env.STUB_MODE;
-function nativeTimeout(where) {
-  const error = new Error(where + ": Timeout 50ms exceeded.");
-  error.name = "TimeoutError";
-  return error;
-}
-class Page {
-  constructor() { this.current = "about:blank"; this.sandbox = vm.createContext({}); }
-  async goto(url) { this.current = url; return url; }
-  url() { return this.current; }
-  setDefaultTimeout() {}
-  async evaluate(fn) { return typeof fn === "string" ? vm.runInContext(fn, this.sandbox) : 0; }
-  async waitForSelector() { if (mode === "wait-timeout") throw nativeTimeout("page.waitForSelector"); return null; }
-  async waitForTimeout() {}
-  locator() { return { count: async () => 0, first() { return this; }, click: async () => {} }; }
-  getByText() { return this.locator(); }
-  async addScriptTag() { throw new Error("Failed to set the 'text' property on 'HTMLScriptElement': This document requires 'TrustedScript' assignment."); }
-  async content() { return "<html></html>"; }
-}
-class Context {
-  async addCookies() {}
-  async cookies() { return [{ name: "consent", value: "1" }]; }
-  async newPage() { return new Page(); }
-}
-class Browser {
-  async newContext() { return new Context(); }
-  async close() { if (mode === "close-reject") throw new Error("close failed: target closed"); }
-}
-export const chromium = {
-  async launch() {
-    if (mode === "ws") throw new Error("launch called despite PLAYWRIGHT_WS_ENDPOINT");
-    return new Browser();
-  },
-  async connect(endpoint) {
-    if (mode !== "ws") throw new Error("unexpected connect");
-    if (endpoint !== "ws://browser.test:9222") throw new Error("bad endpoint: " + endpoint);
-    return new Browser();
-  },
-};
-`;
-
-function runBrowse(steps, { mode = "ok", extraArgs = [], extraEnv = {} } = {}) {
-  const scratch = mkdtempSync(join(tmpdir(), "browse-harness-"));
-  try {
-    const stubDir = join(scratch, "node_modules", "playwright");
-    mkdirSync(stubDir, { recursive: true });
-    writeFileSync(
-      join(stubDir, "package.json"),
-      JSON.stringify({
-        name: "playwright",
-        version: "1.65.1",
-        type: "module",
-        exports: { ".": "./index.mjs" },
-      }),
-    );
-    writeFileSync(join(stubDir, "index.mjs"), STUB_PLAYWRIGHT);
-    writeFileSync(join(scratch, "browse.mjs"), readFileSync(BROWSE, "utf8"));
-    mkdirSync(join(scratch, "snippets"), { recursive: true });
-    writeFileSync(join(scratch, "snippets", "yt_results.js"), INJECTED_SNIPPET);
-    const result = spawnSync(
-      process.execPath,
-      [join(scratch, "browse.mjs"), "--steps", JSON.stringify(steps), ...extraArgs],
-      { env: { ...process.env, STUB_MODE: mode, ...extraEnv }, encoding: "utf8" },
-    );
-    return { ...result, lines: result.stdout.trim().split("\n").filter(Boolean) };
-  } finally {
-    rmSync(scratch, { recursive: true, force: true });
-  }
-}
-
-test("browse harness control: happy path exits 0 with ok true", () => {
-  const run = runBrowse([{ goto: "about:blank" }, { eval: "1+1" }]);
-  assert.equal(run.status, 0);
-  assert.equal(run.lines.length, 1);
-  const output = JSON.parse(run.lines[0]);
-  assert.equal(output.ok, true);
-  assert.equal(output.steps[1].value, 2);
-});
-
-test("browse.mjs injects the snippet without addScriptTag under Trusted Types", () => {
-  const run = runBrowse([
-    { goto: "about:blank" },
-    { eval: "globalThis.__browseSentinel", inject: ["snippets/yt_results.js"] },
-  ]);
-  assert.equal(run.status, 0);
-  assert.equal(run.lines.length, 1);
-  const output = JSON.parse(run.lines[0]);
-  assert.equal(output.ok, true, output.error);
-  assert.equal(output.steps[1].value, "snippet-loaded");
-});
-
-test("browse.mjs survives a teardown rejection with steps preserved", () => {
-  const run = runBrowse([{ goto: "about:blank" }, { eval: "1+1" }], {
-    mode: "close-reject",
-  });
-  assert.equal(run.status, 0);
-  assert.equal(run.lines.length, 1);
-  const output = JSON.parse(run.lines[0]);
-  assert.equal(output.ok, false);
-  assert.equal(output.steps.length, 2);
-  assert.equal(output.steps[1].value, 2);
-  assert.match(output.error, /close/);
-});
-
-test("browse.mjs preserves computed steps when saving state fails", () => {
-  const missingState = join(
-    tmpdir(),
-    `browse-state-${process.pid}-${Date.now()}`,
-    "state.json",
-  );
-  const run = runBrowse([{ goto: "about:blank" }, { eval: "1+1" }], {
-    extraArgs: ["--state", missingState],
-  });
-  assert.equal(run.status, 0);
-  assert.equal(run.lines.length, 1);
-  const output = JSON.parse(run.lines[0]);
-  assert.equal(output.ok, false);
-  assert.deepEqual(output.steps.map((step) => step.ok), [true, true]);
-  assert.equal(output.steps[1].value, 2);
-  assert.match(output.error, /save/);
-  assert.equal(existsSync(missingState), false);
-});
-
-test("browse.mjs maps a Playwright-native timeout to status timeout", () => {
-  const run = runBrowse([{ wait: { selector: "#never" } }, { eval: "1+1" }], {
-    mode: "wait-timeout",
-  });
-  assert.equal(run.status, 0);
-  assert.equal(run.lines.length, 1);
-  const output = JSON.parse(run.lines[0]);
-  assert.equal(output.steps[0].error, "timeout");
-  assert.equal(output.steps[1].error, "timeout");
-});
-
-test("browse.mjs connects to PLAYWRIGHT_WS_ENDPOINT instead of launching", () => {
-  const run = runBrowse([{ goto: "about:blank" }, { eval: "1+1" }], {
-    mode: "ws",
-    extraEnv: { PLAYWRIGHT_WS_ENDPOINT: "ws://browser.test:9222" },
-  });
-  assert.equal(run.status, 0, run.stderr);
-  assert.equal(run.lines.length, 1);
-  const output = JSON.parse(run.lines[0]);
-  assert.equal(output.ok, true, output.error);
-  assert.equal(output.steps[1].value, 2);
 });
