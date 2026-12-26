@@ -304,7 +304,6 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	}
 	for _, want := range []struct{ action, resource, effect string }{
 		{"*", "*", "allow"},
-		{"question", "*", "deny"},
 		{"read", "*.env", "deny"},
 		{"read", "*.env.*", "deny"},
 	} {
@@ -312,6 +311,9 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 			t.Fatalf("staged V2 opencode.jsonc permissions missing %s %s -> %s: %#v",
 				want.action, want.resource, want.effect, permissions)
 		}
+	}
+	if hasPermission("question", "*", "deny") {
+		t.Fatalf("staged V2 opencode.jsonc permissions must not deny question: %#v", permissions)
 	}
 	if !hasPermission("skill", "plan-protocol", "deny") {
 		t.Fatalf("staged V2 opencode.jsonc permissions missing skill plan-protocol -> deny: %#v", permissions)
