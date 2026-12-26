@@ -1,0 +1,10 @@
+{
+  "name": "pcre2",
+  "version": "10.50",
+  "upstream": "https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.50/pcre2-10.50.tar.gz",
+  "sha256": "6b82c13aec938cc8187e31d067277160ebd2262524c3ecd2dbf392511d623e4d",
+  "owner_repo": "PCRE2Project/pcre2",
+  "asset": "pcre2-10.50.tar.gz",
+  "source_only": true,
+  "strip_prefix": "pcre2-10.50"
+}

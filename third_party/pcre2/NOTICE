@@ -1,0 +1,8 @@
+PCRE2 (Perl-Compatible Regular Expressions) 10.50
+
+Source: https://github.com/PCRE2Project/pcre2
+License: BSD-3-Clause (see LICENSE)
+
+The repository builds only the 8-bit static library (libpcre2-8.a) with
+Unicode support and the SLJIT JIT enabled, using the PCRE2 configure outputs
+committed under overlay/.

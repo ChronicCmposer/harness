@@ -2412,57 +2412,6 @@
        "$ find / -name passwd\n" \
        "/etc/passwd\n" \
 
-#define grep_trivial_usage \
-       "[-HhnlLoqvsrRiwFE" \
-	IF_EXTRA_COMPAT("z") \
-       "] [-m N] " \
-	IF_FEATURE_GREP_CONTEXT("[-A|B|C N] ") \
-       "{ PATTERN | -e PATTERN... | -f FILE... } [FILE]..." \
-
-#define grep_full_usage "\n\n" \
-       "Search for PATTERN in FILEs (or stdin)\n" \
-     "\n	-H	Add 'filename:' prefix" \
-     "\n	-h	Do not add 'filename:' prefix" \
-     "\n	-n	Add 'line_no:' prefix" \
-     "\n	-l	Show only names of files that match" \
-     "\n	-L	Show only names of files that don't match" \
-     "\n	-c	Show only count of matching lines" \
-     "\n	-o	Show only the matching part of line" \
-     "\n	-q	Quiet. Return 0 if PATTERN is found, 1 otherwise" \
-     "\n	-v	Select non-matching lines" \
-     "\n	-s	Suppress open and read errors" \
-     "\n	-r	Recurse" \
-     "\n	-R	Recurse and dereference symlinks" \
-     "\n	-i	Ignore case" \
-     "\n	-w	Match whole words only" \
-     "\n	-x	Match whole lines only" \
-     "\n	-F	PATTERN is a literal (not regexp)" \
-     "\n	-E	PATTERN is an extended regexp" \
-	IF_EXTRA_COMPAT( \
-     "\n	-z	NUL terminated input" \
-	) \
-     "\n	-m N	Match up to N times per file" \
-	IF_FEATURE_GREP_CONTEXT( \
-     "\n	-A N	Print N lines of trailing context" \
-     "\n	-B N	Print N lines of leading context" \
-     "\n	-C N	Same as '-A N -B N'" \
-	) \
-     "\n	-e PTRN	Pattern to match" \
-     "\n	-f FILE	Read pattern from file" \
-
-#define grep_example_usage \
-       "$ grep root /etc/passwd\n" \
-       "root:x:0:0:root:/root:/bin/bash\n" \
-       "$ grep ^[rR]oo. /etc/passwd\n" \
-       "root:x:0:0:root:/root:/bin/bash\n" \
-
-#define egrep_trivial_usage NOUSAGE_STR \
-
-#define egrep_full_usage "" \
-
-#define fgrep_trivial_usage NOUSAGE_STR \
-
-#define fgrep_full_usage "" \
 
 #define xargs_trivial_usage \
        "[OPTIONS] [PROG ARGS]" \

@@ -3124,38 +3124,6 @@
 # define IF_FEATURE_FIND_LINKS(...) __VA_ARGS__
 #endif
 #define IF_NOT_FEATURE_FIND_LINKS(...)
-#define CONFIG_GREP 1
-#define ENABLE_GREP 1
-#ifdef MAKE_SUID
-# define IF_GREP(...) __VA_ARGS__ "CONFIG_GREP"
-#else
-# define IF_GREP(...) __VA_ARGS__
-#endif
-#define IF_NOT_GREP(...)
-#define CONFIG_EGREP 1
-#define ENABLE_EGREP 1
-#ifdef MAKE_SUID
-# define IF_EGREP(...) __VA_ARGS__ "CONFIG_EGREP"
-#else
-# define IF_EGREP(...) __VA_ARGS__
-#endif
-#define IF_NOT_EGREP(...)
-#define CONFIG_FGREP 1
-#define ENABLE_FGREP 1
-#ifdef MAKE_SUID
-# define IF_FGREP(...) __VA_ARGS__ "CONFIG_FGREP"
-#else
-# define IF_FGREP(...) __VA_ARGS__
-#endif
-#define IF_NOT_FGREP(...)
-#define CONFIG_FEATURE_GREP_CONTEXT 1
-#define ENABLE_FEATURE_GREP_CONTEXT 1
-#ifdef MAKE_SUID
-# define IF_FEATURE_GREP_CONTEXT(...) __VA_ARGS__ "CONFIG_FEATURE_GREP_CONTEXT"
-#else
-# define IF_FEATURE_GREP_CONTEXT(...) __VA_ARGS__
-#endif
-#define IF_NOT_FEATURE_GREP_CONTEXT(...)
 #define CONFIG_XARGS 1
 #define ENABLE_XARGS 1
 #ifdef MAKE_SUID

@@ -1,0 +1,38 @@
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "grep-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+exports_files(
+    glob(["README.md"]),
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "overlay",
+    srcs = glob(["overlay/**"]),
+    visibility = ["//third_party:__pkg__"],
+)
+
+alias(
+    name = "grep",
+    actual = "@grep//:grep",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "egrep",
+    actual = "@grep//:egrep",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "fgrep",
+    actual = "@grep//:fgrep",
+    visibility = ["//visibility:public"],
+)

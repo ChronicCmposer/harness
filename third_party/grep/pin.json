@@ -1,0 +1,10 @@
+{
+  "name": "grep",
+  "version": "3.12",
+  "upstream": "https://ftp.gnu.org/gnu/grep/grep-3.12.tar.xz",
+  "sha256": "2649b27c0e90e632eadcd757be06c6e9a4f48d941de51e7c0f83ff76408a07b9",
+  "owner_repo": "GNU/grep",
+  "asset": "grep-3.12.tar.xz",
+  "source_only": true,
+  "strip_prefix": "grep-3.12"
+}

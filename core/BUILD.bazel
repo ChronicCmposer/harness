@@ -144,6 +144,9 @@ pkg_tar(
         "//third_party/file:magic.mgc": "usr/share/misc/magic.mgc",
         "//third_party/git:git": "bin/git",
         "//third_party/git:git-remote-http": "bin/git-remote-http",
+        "//third_party/grep:egrep": "bin/egrep",
+        "//third_party/grep:fgrep": "bin/fgrep",
+        "//third_party/grep:grep": "bin/grep",
         "//third_party/jq:jq": "bin/jq",
         "//third_party/openssh-client:scp": "bin/scp",
         "//third_party/openssh-client:sftp": "bin/sftp",
@@ -189,6 +192,25 @@ go_test(
     pure = "on",
     args = ["$(rootpath :rootfs_base)"],
     data = [":rootfs_base"],
+    size = "small",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
+)
+
+go_test(
+    name = "rootfs_grep_test",
+    srcs = ["rootfs_grep_test.go"],
+    pure = "on",
+    args = [
+        "$(rootpath :rootfs_base)",
+        "$(rootpath :playwright_rootfs)",
+    ],
+    data = [
+        ":playwright_rootfs",
+        ":rootfs_base",
+    ],
     size = "small",
     target_compatible_with = [
         "@platforms//os:linux",
@@ -466,6 +488,9 @@ pkg_tar(
         "//third_party/bash:bash": "bin/bash",
         "//third_party/busybox:busybox": "bin/busybox",
         "//third_party/ca-certificates:ca-certificates.crt": "etc/ssl/certs/ca-certificates.crt",
+        "//third_party/grep:egrep": "bin/egrep",
+        "//third_party/grep:fgrep": "bin/fgrep",
+        "//third_party/grep:grep": "bin/grep",
         "//third_party/opencode:opencode": "bin/opencode",
         "//third_party/playwright-browser:INSTALLATION_COMPLETE": "opt/playwright/browsers/chromium_headless_shell-1255/INSTALLATION_COMPLETE",
         ":bun_wrapper": "bin/bun",

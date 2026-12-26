@@ -334,7 +334,6 @@ cc_binary(
         "editors/sed.c",
         "editors/vi.c",
         "findutils/find.c",
-        "findutils/grep.c",
         "findutils/xargs.c",
         "init/bootchartd.c",
         "init/halt.c",
@@ -833,8 +832,8 @@ def _decode_applets(raw):
     applets = json.decode(raw)
     if type(applets) != "list":
         fail("third_party/busybox: applets_json must decode to a list")
-    if len(applets) != 404:
-        fail("third_party/busybox: applets_json must contain 404 applets, got %d" % len(applets))
+    if len(applets) != 401:
+        fail("third_party/busybox: applets_json must contain 401 applets, got %d" % len(applets))
     return applets
 
 def _busybox_archive_impl(ctx):

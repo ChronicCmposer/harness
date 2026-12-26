@@ -25,6 +25,11 @@ regenerate them, extract the pinned tarball in a scratch directory and run:
 2. Edit `.config` to remove the `sh` applet: turn off `CONFIG_SH_IS_ASH`,
    `CONFIG_SH_IS_HUSH`, `CONFIG_ASH`, and `CONFIG_HUSH`, then select
    `CONFIG_SH_IS_NONE=y`. Also set `CONFIG_STATIC=y` for a static link.
+   Remove the BusyBox grep family as well: turn off `CONFIG_GREP`,
+   `CONFIG_EGREP`, `CONFIG_FGREP`, and `CONFIG_FEATURE_GREP_CONTEXT` (and
+   drop `findutils/grep.c` from the compiled sources and the grep usage macros
+   from `usage.h`). The image ships GNU grep instead, so these applets must
+   not exist in `busybox --list`.
 3. `make oldconfig` to resolve the dependency graph.
 4. `make V=1` to build and to capture the exact translation-unit set.
 
@@ -49,7 +54,7 @@ three paths if an old copy is ever present, so generated output always wins.
 ## Applet data: `applets.bzl`
 
 `third_party/busybox/applets.bzl` is the single source of truth for the applet
-set: 404 enabled applets, sorted bytewise, with `sh` excluded. Each entry has
+set: 401 enabled applets, sorted bytewise, with `sh` excluded. Each entry has
 `name`, `kind` (`APPLET`, `APPLET_ODDNAME`, `APPLET_NOEXEC`, `APPLET_NOFORK`,
 `APPLET_SCRIPTED`), `main`, `help`, `loc`, and `suid`. The same data drives:
 
@@ -64,6 +69,11 @@ The Starlark render functions validate sortedness, uniqueness, reserved names,
 allowed enum values, and C-identifier fields before emitting anything. For the
 pinned configuration `render_applet_tables_h(APPLETS, features_from_autoconf(...))`
 matches the old committed `applet_tables.h` byte-for-byte.
+
+The applet set excludes `sh` (provided by bash) and `grep`, `egrep`, and
+`fgrep` (provided by GNU grep 3.12; see `third_party/grep/`). `busybox --list`
+therefore has 401 entries, and invoking `busybox grep` fails with
+`grep: applet not found`.
 
 The extension walks `//third_party/busybox:overlay` and installs each remaining
 file into the external repo at its overlay-relative path. The generated

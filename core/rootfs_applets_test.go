@@ -1,6 +1,6 @@
 // Verifies that the rootfs BusyBox applet table and the /bin/<applet> symlinks
 // come from the same canonical APPLETS data: busybox --list must equal the
-// tar's bin/<applet> -> /bin/busybox symlink set, with 404 applets and no sh
+// tar's bin/<applet> -> /bin/busybox symlink set, with 401 applets and no sh
 // applet.
 //
 // This is the Go port of the former rootfs_applets_test.sh. It extracts
@@ -21,7 +21,7 @@ import (
 	"testing"
 )
 
-const wantAppletCount = 404
+const wantAppletCount = 401
 
 func TestRootfsApplets(t *testing.T) {
 	args := testArgs(os.Args[1:])

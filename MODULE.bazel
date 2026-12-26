@@ -231,6 +231,14 @@ file = use_extension("//third_party/file:file-module-extension.bzl", "file")
 file.archive(name = "file")
 use_repo(file, "file")
 
+pcre2 = use_extension("//third_party/pcre2:pcre2-module-extension.bzl", "pcre2")
+pcre2.archive(name = "pcre2")
+use_repo(pcre2, "pcre2")
+
+grep = use_extension("//third_party/grep:grep-module-extension.bzl", "grep")
+grep.archive(name = "grep")
+use_repo(grep, "grep")
+
 ca_certificates = use_extension("//third_party/ca-certificates:ca-certificates-module-extension.bzl", "ca_certificates")
 ca_certificates.certdata(name = "ca_certificates")
 use_repo(ca_certificates, "ca_certificates")

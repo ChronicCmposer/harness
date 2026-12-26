@@ -11,6 +11,8 @@ These texts are installed at `/THIRD_PARTY_LICENSES/` in `//core:opencode_image`
 | `Xenova/all-MiniLM-L6-v2` (q8 ONNX) | `751bff37...abad9` | Apache-2.0 (declared on the model card) | `Apache-2.0.txt` |
 | `direnv` | `2.37.1` | MIT | `MIT.txt` |
 | `yt-dlp` | `2026.12.12` | Unlicense | `Unlicense.txt` |
+| GNU `grep` | `3.12` | GPL-3.0-or-later | `GPL-3.0-or-later.txt` |
+| `PCRE2` | `10.50` | BSD-3-Clause WITH PCRE2-exception | `PCRE2.txt` |
 
 The per-package `NOTICE` files under `third_party/` remain the provenance
 records. The plugin bundle also carries its own `THIRD_PARTY_LICENSES/`.
@@ -36,3 +38,5 @@ component should be reviewed by legal before distribution.
 
 The canonical texts were retrieved from the SPDX license-list-data repository
 (`https://github.com/spdx/license-list-data`). They are verbatim license texts.
+`PCRE2.txt` is the verbatim upstream `LICENCE.md` from the pinned PCRE2 10.50
+source release.

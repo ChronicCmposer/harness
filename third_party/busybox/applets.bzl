@@ -1,8 +1,9 @@
 """Canonical BusyBox applet table for the pinned 1.38.0 build.
 
 This file is the single source of truth for the image's BusyBox applet set.
-`APPLETS` is the enabled applet list (404 entries, sorted bytewise by name,
-with `sh` deliberately excluded because the image supplies /bin/sh from bash).
+`APPLETS` is the enabled applet list (401 entries, sorted bytewise by name,
+with `sh`, `grep`, `egrep`, and `fgrep` deliberately excluded because the
+image supplies /bin/sh from bash and grep from GNU grep 3.12).
 The `overlay/include/applets.h`, `overlay/include/applet_tables.h`, and
 `overlay/include/NUM_APPLETS.h` headers are not committed; they are generated
 from this data by
@@ -89,7 +90,6 @@ APPLETS = [
     {"name": "dumpleases", "kind": "APPLET_NOEXEC", "main": "dumpleases", "help": "dumpleases", "loc": "BB_DIR_USR_BIN", "suid": "BB_SUID_DROP"},
     {"name": "echo", "kind": "APPLET_NOFORK", "main": "echo", "help": "echo", "loc": "BB_DIR_BIN", "suid": "BB_SUID_DROP"},
     {"name": "ed", "kind": "APPLET", "main": "ed", "help": "ed", "loc": "BB_DIR_BIN", "suid": "BB_SUID_DROP"},
-    {"name": "egrep", "kind": "APPLET_ODDNAME", "main": "grep", "help": "egrep", "loc": "BB_DIR_BIN", "suid": "BB_SUID_DROP"},
     {"name": "eject", "kind": "APPLET", "main": "eject", "help": "eject", "loc": "BB_DIR_USR_BIN", "suid": "BB_SUID_DROP"},
     {"name": "env", "kind": "APPLET_NOEXEC", "main": "env", "help": "env", "loc": "BB_DIR_USR_BIN", "suid": "BB_SUID_DROP"},
     {"name": "envdir", "kind": "APPLET_NOEXEC", "main": "chpst", "help": "envdir", "loc": "BB_DIR_USR_BIN", "suid": "BB_SUID_DROP"},
@@ -108,7 +108,6 @@ APPLETS = [
     {"name": "fdformat", "kind": "APPLET", "main": "fdformat", "help": "fdformat", "loc": "BB_DIR_USR_SBIN", "suid": "BB_SUID_DROP"},
     {"name": "fdisk", "kind": "APPLET", "main": "fdisk", "help": "fdisk", "loc": "BB_DIR_SBIN", "suid": "BB_SUID_DROP"},
     {"name": "fgconsole", "kind": "APPLET_NOEXEC", "main": "fgconsole", "help": "fgconsole", "loc": "BB_DIR_USR_BIN", "suid": "BB_SUID_DROP"},
-    {"name": "fgrep", "kind": "APPLET_ODDNAME", "main": "grep", "help": "fgrep", "loc": "BB_DIR_BIN", "suid": "BB_SUID_DROP"},
     {"name": "find", "kind": "APPLET_NOEXEC", "main": "find", "help": "find", "loc": "BB_DIR_USR_BIN", "suid": "BB_SUID_DROP"},
     {"name": "findfs", "kind": "APPLET", "main": "findfs", "help": "findfs", "loc": "BB_DIR_SBIN", "suid": "BB_SUID_MAYBE"},
     {"name": "flock", "kind": "APPLET", "main": "flock", "help": "flock", "loc": "BB_DIR_USR_BIN", "suid": "BB_SUID_DROP"},
@@ -127,7 +126,6 @@ APPLETS = [
     {"name": "getfattr", "kind": "APPLET_NOEXEC", "main": "getfattr", "help": "getfattr", "loc": "BB_DIR_USR_BIN", "suid": "BB_SUID_DROP"},
     {"name": "getopt", "kind": "APPLET_NOEXEC", "main": "getopt", "help": "getopt", "loc": "BB_DIR_BIN", "suid": "BB_SUID_DROP"},
     {"name": "getty", "kind": "APPLET", "main": "getty", "help": "getty", "loc": "BB_DIR_SBIN", "suid": "BB_SUID_DROP"},
-    {"name": "grep", "kind": "APPLET", "main": "grep", "help": "grep", "loc": "BB_DIR_BIN", "suid": "BB_SUID_DROP"},
     {"name": "groups", "kind": "APPLET_NOEXEC", "main": "id", "help": "groups", "loc": "BB_DIR_USR_BIN", "suid": "BB_SUID_DROP"},
     {"name": "gunzip", "kind": "APPLET", "main": "gunzip", "help": "gunzip", "loc": "BB_DIR_BIN", "suid": "BB_SUID_DROP"},
     {"name": "gzip", "kind": "APPLET", "main": "gzip", "help": "gzip", "loc": "BB_DIR_BIN", "suid": "BB_SUID_DROP"},

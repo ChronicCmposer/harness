@@ -1,0 +1,9 @@
+GNU grep 3.12
+
+Source: https://ftp.gnu.org/gnu/grep/grep-3.12.tar.xz
+License: GPL-3.0-or-later (see LICENSE), with the gnulib components under
+their respective LGPL/GPL notices in the upstream sources.
+
+Built statically with PCRE2 10.50 (8-bit library, JIT enabled), NLS disabled.
+The upstream egrep/fgrep scripts are generated from src/egrep.sh and shipped
+as-is; they warn about obsolescence and exec grep -E / grep -F.

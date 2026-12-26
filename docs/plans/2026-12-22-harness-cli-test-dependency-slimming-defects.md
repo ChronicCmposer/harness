@@ -8,6 +8,8 @@ Appended loop stages use defect IDs `D-08-NN` through `D-12-NN` in `.ralph/20261
 
 No defects found. Checked `python_eval_config` extraction, unchanged defaults/validation messages, `python_eval` re-exports, empty `somepath` to `cpython_native`/libpython, focused test results, comment-free sources, and ownership/modes; full entry in `.ralph/20261222T031542Z-harness-cli/defects.md`.
 
+- **D-08-01** — Severity: Minor — Category: Process/Usability — Phase 8 — Date: 2026-12-25 — File/line: `core/tools/python_eval/BUILD.bazel`, `core/tools/python_eval/src/lib.rs` (filesystem metadata) — Root cause: the Phase 8-touched Starlark/Rust files were owner `0:0` mode `0644` in the resumed review, violating the required `999:992`/`0660` file policy. — Fix: applied `chown 999:992` and `chmod 0660`; verified `src/config.rs` and `tests/config_test.rs` match and directories remain `999:992`/`0770`; `git diff --check` and `git status --short` clean. — Status: Closed/Fixed.
+
 ## Docs Phase 2 / Loop Phase 9 — 2026-12-22
 
 No defects found. Checked `harness_cli_core`/`harness_cli_session`/umbrella boundaries, build-info and facade re-exports, light-test retargeting, empty light-test paths to libpython/full `python_eval`, retained heavy paths, all 10 harness tests, comment-free sources, and ownership/modes; full entry in `.ralph/20261222T031542Z-harness-cli/defects.md`.

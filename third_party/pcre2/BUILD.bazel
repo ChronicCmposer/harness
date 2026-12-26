@@ -1,0 +1,26 @@
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "pcre2-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+exports_files(
+    glob(["README.md"]),
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "overlay",
+    srcs = glob(["overlay/**"]),
+    visibility = ["//third_party:__pkg__"],
+)
+
+alias(
+    name = "pcre2",
+    actual = "@pcre2//:pcre2",
+    visibility = ["//visibility:public"],
+)

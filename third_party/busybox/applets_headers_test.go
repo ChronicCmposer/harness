@@ -1,6 +1,6 @@
 // Verifies that the repository rule's generated applet headers match the
 // canonical APPLETS data: applet_tables.h and NUM_APPLETS.h are byte-identical
-// to the pinned 1.38.0 goldens, and applets.h contains exactly the same 404
+// to the pinned 1.38.0 goldens, and applets.h contains exactly the same 401
 // applet names (no stale IF_* gating or hand-edited copies).
 //
 // This is the Go port of the former applets_headers_test.sh. Byte comparisons
@@ -19,7 +19,7 @@ import (
 	"testing"
 )
 
-const wantNumApplets = 404
+const wantNumApplets = 401
 
 var (
 	appletEntryRe = regexp.MustCompile(`(?m)^APPLET(_ODDNAME|_NOEXEC|_NOFORK|_SCRIPTED)?\(`)
@@ -42,8 +42,8 @@ func TestAppletsHeaders(t *testing.T) {
 	requireIdenticalFiles(t, numH, goldenNum)
 
 	numData := readFile(t, numH)
-	if !hasLine(string(numData), "#define NUM_APPLETS 404") {
-		t.Fatalf("NUM_APPLETS.h must define NUM_APPLETS 404")
+	if !hasLine(string(numData), "#define NUM_APPLETS 401") {
+		t.Fatalf("NUM_APPLETS.h must define NUM_APPLETS 401")
 	}
 
 	appletsData := readFile(t, appletsH)
