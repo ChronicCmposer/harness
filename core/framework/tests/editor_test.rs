@@ -11,7 +11,7 @@ use framework_session::keys::{
 };
 use framework_session::render::PromptMode;
 use framework_session::theme::{Color, StyleRole, Theme};
-use harness_cli_core::editor::{
+use framework_session::editor::{
     Editor, EditorAction, EditorCore, EditorMode, Row, Terminal, Tty, finish_sequence, layout,
     redraw_sequence, write_protocol_enter, write_protocol_leave,
 };

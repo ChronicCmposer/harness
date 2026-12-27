@@ -5,8 +5,9 @@
 `/chat/completions` endpoint. It registers exactly two tools (`python_eval` and
 `build_info`), loads an XDG JSON config with interactive bootstrap, renders
 StreamServer-style themed sections and stats with the shared
-`//core/framework:framework_session` theme, renderer, stats, input, and key
-decoding modules, and provides a raw-mode multiline Vim-style editor on a TTY.
+`//core/framework:framework_session` theme, renderer, stats, input, key
+decoding, and raw-mode editor modules, and provides a raw-mode multiline
+Vim-style editor on a TTY.
 
 ## Config file
 
@@ -297,7 +298,7 @@ head+tail elision.
 ## Target layout and dependency boundaries
 
 - `//core/harness_cli:harness_cli_core` contains the non-session modules
-  (`cli`, `config`, `editor`, `signal`) and build provenance.
+  (`cli`, `config`, `signal`) and build provenance.
   It depends on `//core/framework:framework_core`,
   `//core/framework:framework_session`, `//core/tools/python_eval:config`,
   `libc`, `serde`, and `serde_json`; it does not link `python_eval`/libpython
@@ -307,22 +308,23 @@ head+tail elision.
   `//core/framework:framework_session`, full
   `//core/tools/python_eval:python_eval`, `libc`, and `serde_json`.
 - `//core/harness_cli:harness_cli_lib` is the umbrella crate that re-exports the
-  core modules, `framework_session`'s `input`, `keys`, `render`, `stats`, and
-  `theme`, `session`,
+  core modules, `framework_session`'s `editor`, `input`, `keys`, `render`,
+  `stats`, and `theme`, `session`,
   and the session-wired `run`/`run_main` facade;
   `//core/harness_cli:harness_cli` is the binary.
 
 Test targets are classified by their dependency closure:
 
-- **Light**: `cli_test`, `config_test`, `editor_test`, and
-  `vim_test` depend only on `:harness_cli_core` plus the direct lightweight
-  crates their imports use (`framework_core`, `framework_session`,
-  `serde_json`, `libc`). None has a path to full `framework`, `curl_native`,
-  OpenSSL, `python_eval`, `cpython_native`, or `libpython`. The moved theme,
-  renderer, stats, input, and key-decoder tests are framework targets
-  (`//core/framework:theme_test`, `//core/framework:render_test`,
-  `//core/framework:stats_test`, `//core/framework:input_test`, and
-  `//core/framework:keys_test`) with the same lightweight closure.
+- **Light**: `cli_test` and `config_test` depend only on `:harness_cli_core`
+  plus the direct lightweight crates their imports use (`framework_core`,
+  `framework_session`, `serde_json`, `libc`). None has a path to full
+  `framework`, `curl_native`, OpenSSL, `python_eval`, `cpython_native`, or
+  `libpython`. The moved theme, renderer, stats, input, key-decoder, editor,
+  and Vim tests are framework targets (`//core/framework:theme_test`,
+  `//core/framework:render_test`, `//core/framework:stats_test`,
+  `//core/framework:input_test`, `//core/framework:keys_test`,
+  `//core/framework:editor_test`, and `//core/framework:vim_test`) with the
+  same lightweight closure.
 - **Session-heavy**: `session_test` runs in-process session coverage,
   including the editor/e2e scenarios, and links the umbrella crate, full
   framework, and real `python_eval`.
@@ -339,7 +341,7 @@ bazel query 'deps(//core/harness_cli:harness_cli_core, 1)'
 bazel query 'somepath(//core/harness_cli:cli_test, //core/framework:framework)'
 bazel query 'somepath(//core/harness_cli:cli_test, //core/framework:curl_native)'
 bazel query 'somepath(//core/harness_cli:cli_test, //third_party/cpython:libpython)'
-for t in cli_test config_test editor_test vim_test; do
+for t in cli_test config_test; do
   bazel query "somepath(//core/harness_cli:$t, //core/framework:framework)"
   bazel query "somepath(//core/harness_cli:$t, //core/framework:curl_native)"
   bazel query "somepath(//core/harness_cli:$t, //third_party/cpython:libpython)"

@@ -23,7 +23,7 @@ use framework_session::stats::{
 };
 use framework_session::theme::{self, ColorProbe, Theme};
 use harness_cli_core::config::{self, Config};
-use harness_cli_core::editor::{Editor, Tty};
+use framework_session::editor::{Editor, Tty};
 use harness_cli_core::signal::{Shutdown, ShutdownMonitor, ShutdownState};
 use harness_cli_core::{COMMIT, VERSION};
 

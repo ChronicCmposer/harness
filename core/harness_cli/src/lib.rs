@@ -1,5 +1,5 @@
-pub use framework_session::{input, keys, render, stats, theme};
-pub use harness_cli_core::{COMMIT, VERSION, config, editor, signal};
+pub use framework_session::{editor, input, keys, render, stats, theme};
+pub use harness_cli_core::{COMMIT, VERSION, config, signal};
 pub use harness_cli_session::session;
 
 pub mod cli {

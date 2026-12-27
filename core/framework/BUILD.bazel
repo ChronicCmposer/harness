@@ -72,6 +72,7 @@ rust_library(
 rust_library(
     name = "framework_session",
     srcs = [
+        "src/editor.rs",
         "src/input.rs",
         "src/keys.rs",
         "src/render.rs",
@@ -204,6 +205,30 @@ rust_test(
     srcs = ["tests/theme_test.rs"],
     crate_name = "theme_test",
     crate_root = "tests/theme_test.rs",
+    edition = "2024",
+    deps = [
+        ":framework_core",
+        ":framework_session",
+    ],
+)
+
+rust_test(
+    name = "editor_test",
+    srcs = ["tests/editor_test.rs"],
+    crate_name = "editor_test",
+    crate_root = "tests/editor_test.rs",
+    edition = "2024",
+    deps = [
+        ":framework_core",
+        ":framework_session",
+    ],
+)
+
+rust_test(
+    name = "vim_test",
+    srcs = ["tests/vim_test.rs"],
+    crate_name = "vim_test",
+    crate_root = "tests/vim_test.rs",
     edition = "2024",
     deps = [
         ":framework_core",

@@ -183,7 +183,7 @@ impl ShutdownMonitor {
                 }
                 if shutdown.force_exit_requested() {
                     if watch_signals {
-                        crate::editor::restore_terminal_state();
+                        framework_session::editor::restore_terminal_state();
                         std::process::exit(130);
                     }
                     break;

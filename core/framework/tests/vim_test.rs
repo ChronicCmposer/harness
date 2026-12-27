@@ -8,7 +8,7 @@ use framework_session::input::ReadOutcome;
 use framework_session::keys::KeyEvent;
 use framework_session::render::PromptMode;
 use framework_session::theme::{Color, StyleRole, Theme};
-use harness_cli_core::editor::{
+use framework_session::editor::{
     Editor, EditorAction, EditorCore, EditorMode, SelectionSpan, Terminal, VisualKind,
     layout_with_prompt,
 };
@@ -165,7 +165,7 @@ fn ctrl_l_preserves_text_cursor_mode_pending_and_undo_state_across_modes() {
     assert_eq!(search.display_cursor(), 1);
     assert_eq!(
         search.mode(),
-        EditorMode::Search(harness_cli_core::editor::SearchDirection::Forward)
+        EditorMode::Search(framework_session::editor::SearchDirection::Forward)
     );
     assert_eq!(press(&mut search, KeyEvent::CtrlL), EditorAction::Clear);
     assert_eq!(search.text(), "abc");
@@ -173,7 +173,7 @@ fn ctrl_l_preserves_text_cursor_mode_pending_and_undo_state_across_modes() {
     assert_eq!(search.display_cursor(), 1);
     assert_eq!(
         search.mode(),
-        EditorMode::Search(harness_cli_core::editor::SearchDirection::Forward)
+        EditorMode::Search(framework_session::editor::SearchDirection::Forward)
     );
     assert_eq!(press(&mut search, KeyEvent::Enter), EditorAction::Continue);
     assert_eq!(search.cursor(), 1);
@@ -829,7 +829,7 @@ fn search_supports_forward_backward_wrap_repeat_and_cancel() {
     let mut core = active("alpha beta alpha gamma alpha");
     normal(&mut core, "0");
     normal(&mut core, "/");
-    assert_eq!(core.mode(), EditorMode::Search(harness_cli_core::editor::SearchDirection::Forward));
+    assert_eq!(core.mode(), EditorMode::Search(framework_session::editor::SearchDirection::Forward));
     assert_eq!(core.display_prompt_override(), Some("/"));
     assert_eq!(core.display_text(), "");
     type_text(&mut core, "alpha");

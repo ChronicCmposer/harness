@@ -17,7 +17,6 @@ rust_library(
         "src/cli.rs",
         "src/config.rs",
         "src/core_lib.rs",
-        "src/editor.rs",
         "src/signal.rs",
     ],
     compile_data = [":build_info_rs"],
@@ -104,32 +103,6 @@ rust_test(
     deps = [
         ":harness_cli_core",
         "//third_party/serde_json:serde_json",
-    ],
-)
-
-rust_test(
-    name = "editor_test",
-    srcs = ["tests/editor_test.rs"],
-    crate_name = "editor_test",
-    crate_root = "tests/editor_test.rs",
-    edition = "2024",
-    deps = [
-        ":harness_cli_core",
-        "//core/framework:framework_core",
-        "//core/framework:framework_session",
-    ],
-)
-
-rust_test(
-    name = "vim_test",
-    srcs = ["tests/vim_test.rs"],
-    crate_name = "vim_test",
-    crate_root = "tests/vim_test.rs",
-    edition = "2024",
-    deps = [
-        ":harness_cli_core",
-        "//core/framework:framework_core",
-        "//core/framework:framework_session",
     ],
 )
 
