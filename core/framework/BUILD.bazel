@@ -1,9 +1,19 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@rules_rs//rs:rust_library.bzl", "rust_library")
+load("@rules_rs//rs:rust_static_library.bzl", "rust_static_library")
 load("@rules_rs//rs:rust_test.bzl", "rust_test")
+load("//rules:build_info.bzl", "build_info")
 load("//tools/asset_pack:pack.bzl", "compressed_asset")
 
 package(default_visibility = ["//visibility:public"])
+
+exports_files(["include/libharness.h"])
+
+build_info(
+    name = "libharness_build_info_rs",
+    out = "libharness_build_info.rs",
+    mode = "rust",
+)
 
 cc_library(
     name = "curl_native",
@@ -103,6 +113,51 @@ rust_library(
         ":framework_core",
         "//third_party/flate2:flate2",
         "//third_party/regex:regex",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_library(
+    name = "framework_c_api",
+    srcs = ["src/c_api.rs"],
+    compile_data = [":libharness_build_info_rs"],
+    crate_name = "framework_c_api",
+    crate_root = "src/c_api.rs",
+    edition = "2024",
+    rustc_env = {
+        "LIBHARNESS_BUILD_INFO_RS": "$(execpath :libharness_build_info_rs)",
+    },
+    deps = [
+        ":framework",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_static_library(
+    name = "libharness",
+    srcs = ["src/c_api.rs"],
+    compile_data = [":libharness_build_info_rs"],
+    crate_name = "harness",
+    crate_root = "src/c_api.rs",
+    data = ["include/libharness.h"],
+    edition = "2024",
+    rustc_env = {
+        "LIBHARNESS_BUILD_INFO_RS": "$(execpath :libharness_build_info_rs)",
+    },
+    deps = [
+        ":framework",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "c_api_test",
+    srcs = ["tests/c_api_test.rs"],
+    crate_name = "c_api_test",
+    crate_root = "tests/c_api_test.rs",
+    edition = "2024",
+    deps = [
+        ":framework_c_api",
         "//third_party/serde_json:serde_json",
     ],
 )

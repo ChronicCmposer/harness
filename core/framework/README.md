@@ -99,6 +99,28 @@ the plugin is constructed and injected into tools; there is no dynamic loading o
 auto-registration. `//core/framework/tests/example_plugin:example_plugin` is a `testonly` example of
 this pattern.
 
+## C ABI static library
+
+`//core/framework:libharness` builds the static archive `libharness.a` from `src/c_api.rs` for C
+callers; `core/framework/include/libharness.h` is the matching exported header. The C ABI exposes
+`libharness_agent_new`, `libharness_agent_run_turn`, `libharness_agent_free`, and
+`libharness_string_free` with opaque agent handles and `extern "C"` callbacks for the tool executor,
+observer, and optional policy.
+
+- Creation options carry config JSON, tool definition JSON, the callbacks, and opaque `user_data`.
+  `config_json` uses the shared `CommonConfig` schema. `tools_json` is a JSON array of OpenAI-style
+  `{"type": "function", "function": {...}}` definitions with unique names; a non-empty array
+  requires a tool executor. `null` config, tools, or out pointers return structured error JSON when
+  an error out pointer is supplied.
+- A `null` policy allows every call, a `null` observer drops events, and `null` tool output or an
+  error flag becomes a tool error result. Callback panics are contained: executor panics become tool
+  error results, policy panics deny the call, and observer panics are ignored.
+- Every returned string, including report and error JSON, is owned by the library and must be
+  released with `libharness_string_free`; null is accepted by the free functions. Agent handles are
+  released with `libharness_agent_free`. Callback-returned tool strings are copied before the
+  callback returns. Error JSON never includes the configured `apiToken`.
+- Build info is generated through `//rules:build_info.bzl` and embedded at compile time.
+
 ## Configuration and budgets
 
 - `EndpointConfig::new(base_url, api_token)` leaves `extra_headers` empty and sets

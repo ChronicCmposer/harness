@@ -1,0 +1,853 @@
+use std::ffi::{CStr, CString};
+use std::io::{Read, Write};
+use std::net::{Shutdown as SocketShutdown, TcpListener, TcpStream};
+use std::os::raw::{c_char, c_int, c_void};
+use std::ptr;
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::Duration;
+
+use framework_c_api::{
+    LIBHARNESS_EVENT_CONTEXT_PRUNED, LIBHARNESS_EVENT_TEXT, LIBHARNESS_EVENT_TOOL_CALL_FINISHED,
+    LIBHARNESS_EVENT_TOOL_CALL_STARTED, LIBHARNESS_EVENT_TURN_FINISHED,
+    LIBHARNESS_STATUS_CONFIG, LIBHARNESS_STATUS_INVALID_ARGUMENT, LIBHARNESS_STATUS_OK,
+    LIBHARNESS_STATUS_RUNTIME, LibharnessAgent, LibharnessAgentOptions, libharness_agent_free,
+    libharness_agent_new, libharness_agent_run_turn, libharness_string_free,
+};
+use serde_json::{Value, json};
+
+#[derive(Debug, Clone)]
+struct CapturedRequest {
+    head: String,
+    body: Vec<u8>,
+}
+
+impl CapturedRequest {
+    fn json(&self) -> Value {
+        serde_json::from_slice(&self.body).expect("request body JSON")
+    }
+}
+
+struct ResponseSpec {
+    status: &'static str,
+    content_type: Option<&'static str>,
+    body: Vec<u8>,
+    chunk_size: usize,
+}
+
+impl ResponseSpec {
+    fn sse(events: Vec<Value>) -> Self {
+        let mut body = String::new();
+        for event in events {
+            body.push_str(&format!("data: {event}\n\n"));
+        }
+        body.push_str("data: [DONE]\n\n");
+        Self {
+            status: "200 OK",
+            content_type: Some("text/event-stream"),
+            body: body.into_bytes(),
+            chunk_size: 19,
+        }
+    }
+
+    fn status(status: &'static str, body: Value) -> Self {
+        Self {
+            status,
+            content_type: Some("application/json"),
+            body: body.to_string().into_bytes(),
+            chunk_size: 19,
+        }
+    }
+
+    fn write(&self, stream: &mut TcpStream) {
+        let mut head = format!(
+            "HTTP/1.1 {}\r\nConnection: close\r\nContent-Length: {}\r\n",
+            self.status,
+            self.body.len()
+        );
+        if let Some(content_type) = self.content_type {
+            head.push_str(&format!("Content-Type: {content_type}\r\n"));
+        }
+        head.push_str("\r\n");
+        if stream.write_all(head.as_bytes()).is_err() {
+            return;
+        }
+        for chunk in self.body.chunks(self.chunk_size.max(1)) {
+            if stream.write_all(chunk).is_err() {
+                return;
+            }
+            let _ = stream.flush();
+        }
+    }
+}
+
+fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    haystack
+        .windows(needle.len())
+        .position(|window| window == needle)
+}
+
+fn content_length(head: &str) -> usize {
+    for line in head.lines() {
+        let Some((name, value)) = line.split_once(':') else {
+            continue;
+        };
+        if name.trim().eq_ignore_ascii_case("content-length") {
+            return value.trim().parse().unwrap_or(0);
+        }
+    }
+    0
+}
+
+fn read_request(stream: &mut TcpStream) -> CapturedRequest {
+    let mut buffer = Vec::new();
+    let mut temp = [0u8; 1024];
+    loop {
+        if let Some(position) = find_bytes(&buffer, b"\r\n\r\n") {
+            let head = String::from_utf8_lossy(&buffer[..position]).to_string();
+            let expected = content_length(&head);
+            let mut body = buffer[position + 4..].to_vec();
+            while body.len() < expected {
+                match stream.read(&mut temp) {
+                    Ok(0) | Err(_) => break,
+                    Ok(read) => body.extend_from_slice(&temp[..read]),
+                }
+            }
+            body.truncate(expected);
+            return CapturedRequest { head, body };
+        }
+        match stream.read(&mut temp) {
+            Ok(0) | Err(_) => {
+                return CapturedRequest {
+                    head: String::from_utf8_lossy(&buffer).to_string(),
+                    body: Vec::new(),
+                };
+            }
+            Ok(read) => buffer.extend_from_slice(&temp[..read]),
+        }
+    }
+}
+
+fn spawn_server(replies: Vec<ResponseSpec>) -> (String, Arc<Mutex<Vec<CapturedRequest>>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+    let address = listener.local_addr().expect("local addr");
+    let captured = Arc::new(Mutex::new(Vec::new()));
+    let captured_thread = Arc::clone(&captured);
+    thread::spawn(move || {
+        for reply in replies {
+            let Ok((mut stream, _)) = listener.accept() else {
+                return;
+            };
+            let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+            let request = read_request(&mut stream);
+            captured_thread.lock().expect("captured lock").push(request);
+            reply.write(&mut stream);
+            let _ = stream.shutdown(SocketShutdown::Write);
+        }
+    });
+    (format!("http://{address}"), captured)
+}
+
+fn text_events(content: &str, finish_reason: &str) -> Vec<Value> {
+    vec![
+        json!({"choices": [{"index": 0, "delta": {"content": content}}]}),
+        json!({"choices": [{"index": 0, "delta": {}, "finish_reason": finish_reason}]}),
+    ]
+}
+
+fn usage_event(prompt_tokens: u64, completion_tokens: u64) -> Value {
+    json!({
+        "choices": [],
+        "usage": {
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion_tokens,
+            "total_tokens": prompt_tokens + completion_tokens
+        }
+    })
+}
+
+fn tool_call_events(calls: &[(&str, &str, &str)]) -> Vec<Value> {
+    let deltas: Vec<Value> = calls
+        .iter()
+        .enumerate()
+        .map(|(index, (id, name, arguments))| {
+            json!({
+                "index": index,
+                "id": id,
+                "type": "function",
+                "function": {
+                    "name": name,
+                    "arguments": arguments
+                }
+            })
+        })
+        .collect();
+    vec![
+        json!({"choices": [{"index": 0, "delta": {"tool_calls": deltas}}]}),
+        json!({"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]}),
+    ]
+}
+
+fn config_json(base_url: &str, api_token: &str) -> String {
+    json!({
+        "apiToken": api_token,
+        "baseUrl": format!("{base_url}/v1"),
+        "model": "deepseek-v4.1-flash",
+        "systemPrompt": "You are a test assistant.",
+        "contextWindowTokens": 100000,
+        "reservedOutputTokens": 1000,
+        "safetyMarginTokens": 64,
+        "maxToolOutputBytes": 16384,
+        "maxToolRounds": 4
+    })
+    .to_string()
+}
+
+fn echo_tools_json() -> String {
+    json!([
+        {
+            "type": "function",
+            "function": {
+                "name": "echo",
+                "description": "echoes text",
+                "parameters": {
+                    "type": "object",
+                    "properties": {"text": {"type": "string"}},
+                    "required": ["text"]
+                }
+            }
+        }
+    ])
+    .to_string()
+}
+
+fn c_string(text: &str) -> CString {
+    CString::new(text).expect("CString")
+}
+
+fn take_string(pointer: *mut c_char) -> String {
+    assert!(!pointer.is_null(), "expected allocated string");
+    let text = unsafe { CStr::from_ptr(pointer) }
+        .to_str()
+        .expect("string UTF-8")
+        .to_owned();
+    unsafe { libharness_string_free(pointer) };
+    text
+}
+
+fn take_json(pointer: *mut c_char) -> Value {
+    serde_json::from_str(&take_string(pointer)).expect("JSON document")
+}
+
+struct TestState {
+    events: Mutex<Vec<(c_int, Value)>>,
+    tool_calls: Mutex<Vec<(String, Value)>>,
+    policy_calls: Mutex<Vec<Value>>,
+    last_tool_output: Mutex<Option<CString>>,
+    last_deny_reason: Mutex<Option<CString>>,
+}
+
+impl TestState {
+    fn new() -> Self {
+        Self {
+            events: Mutex::new(Vec::new()),
+            tool_calls: Mutex::new(Vec::new()),
+            policy_calls: Mutex::new(Vec::new()),
+            last_tool_output: Mutex::new(None),
+            last_deny_reason: Mutex::new(None),
+        }
+    }
+
+    fn events_of_type(&self, event_type: c_int) -> Vec<Value> {
+        self.events
+            .lock()
+            .expect("events lock")
+            .iter()
+            .filter(|(kind, _)| *kind == event_type)
+            .map(|(_, payload)| payload.clone())
+            .collect()
+    }
+}
+
+unsafe extern "C" fn test_tool_executor(
+    user_data: *mut c_void,
+    tool_name: *const c_char,
+    arguments_json: *const c_char,
+    out_is_error: *mut c_int,
+) -> *const c_char {
+    let state = unsafe { &*(user_data as *const TestState) };
+    let name = unsafe { CStr::from_ptr(tool_name) }
+        .to_str()
+        .expect("tool name")
+        .to_owned();
+    let arguments_text = unsafe { CStr::from_ptr(arguments_json) }
+        .to_str()
+        .expect("arguments")
+        .to_owned();
+    let arguments: Value = serde_json::from_str(&arguments_text).expect("arguments JSON");
+    state
+        .tool_calls
+        .lock()
+        .expect("tool calls lock")
+        .push((name.clone(), arguments.clone()));
+    let (content, is_error) = if name == "echo" {
+        match arguments.get("text").and_then(Value::as_str) {
+            Some(text) => (format!("echo:{text}"), false),
+            None => ("echo: text must be a string".to_owned(), true),
+        }
+    } else {
+        (format!("{name}: unknown test tool"), true)
+    };
+    if !out_is_error.is_null() {
+        unsafe { *out_is_error = if is_error { 1 } else { 0 } };
+    }
+    let value = CString::new(content).expect("tool output CString");
+    let pointer = value.as_ptr();
+    *state.last_tool_output.lock().expect("tool output lock") = Some(value);
+    pointer
+}
+
+unsafe extern "C" fn test_observer(
+    user_data: *mut c_void,
+    event_type: c_int,
+    payload_json: *const c_char,
+) {
+    let state = unsafe { &*(user_data as *const TestState) };
+    let payload_text = unsafe { CStr::from_ptr(payload_json) }
+        .to_str()
+        .expect("observer payload");
+    let payload: Value = serde_json::from_str(payload_text).expect("observer payload JSON");
+    state
+        .events
+        .lock()
+        .expect("events lock")
+        .push((event_type, payload));
+}
+
+unsafe extern "C" fn deny_policy(
+    user_data: *mut c_void,
+    tool_call_json: *const c_char,
+    out_deny_reason: *mut *const c_char,
+) -> c_int {
+    let state = unsafe { &*(user_data as *const TestState) };
+    let call_text = unsafe { CStr::from_ptr(tool_call_json) }
+        .to_str()
+        .expect("policy call");
+    let call: Value = serde_json::from_str(call_text).expect("policy call JSON");
+    state
+        .policy_calls
+        .lock()
+        .expect("policy lock")
+        .push(call);
+    let reason = CString::new("blocked by policy").expect("deny reason");
+    let pointer = reason.as_ptr();
+    *state.last_deny_reason.lock().expect("deny lock") = Some(reason);
+    if !out_deny_reason.is_null() {
+        unsafe { *out_deny_reason = pointer };
+    }
+    1
+}
+
+fn options_with(
+    config_json: *const c_char,
+    tools_json: *const c_char,
+) -> LibharnessAgentOptions {
+    LibharnessAgentOptions {
+        config_json,
+        tools_json,
+        tool_executor: None,
+        observer: None,
+        policy: None,
+        user_data: ptr::null_mut(),
+    }
+}
+
+fn expect_new_error(options: *const LibharnessAgentOptions, expected_status: c_int) -> Value {
+    let mut agent: *mut LibharnessAgent = ptr::null_mut();
+    let mut error: *mut c_char = ptr::null_mut();
+    let status = unsafe { libharness_agent_new(options, &mut agent, &mut error) };
+    assert_eq!(status, expected_status);
+    assert!(agent.is_null());
+    assert!(!error.is_null());
+    let document = take_json(error);
+    assert_eq!(document["error"]["status"], expected_status);
+    assert!(document["error"]["code"].is_string());
+    assert!(document["error"]["message"].is_string());
+    document
+}
+
+fn run_turn_json(
+    agent: *mut LibharnessAgent,
+    input: &str,
+) -> (c_int, Option<Value>, Option<Value>) {
+    let input_c = c_string(input);
+    let mut report: *mut c_char = ptr::null_mut();
+    let mut error: *mut c_char = ptr::null_mut();
+    let status =
+        unsafe { libharness_agent_run_turn(agent, input_c.as_ptr(), &mut report, &mut error) };
+    let report_document = if report.is_null() {
+        None
+    } else {
+        Some(take_json(report))
+    };
+    let error_document = if error.is_null() {
+        None
+    } else {
+        Some(take_json(error))
+    };
+    (status, report_document, error_document)
+}
+
+#[test]
+fn create_run_free_lifecycle_with_text_turn_and_null_callbacks() {
+    let mut events = text_events("hello world", "stop");
+    events.push(usage_event(12, 3));
+    let (base_url, captured) = spawn_server(vec![ResponseSpec::sse(events)]);
+    let config_text = config_json(&base_url, "secret-token");
+    let tools_text = "[]".to_owned();
+    let config_c = c_string(&config_text);
+    let tools_c = c_string(&tools_text);
+    let options = options_with(config_c.as_ptr(), tools_c.as_ptr());
+    let mut agent: *mut LibharnessAgent = ptr::null_mut();
+    let mut error: *mut c_char = ptr::null_mut();
+    let status = unsafe { libharness_agent_new(&options, &mut agent, &mut error) };
+    assert_eq!(status, LIBHARNESS_STATUS_OK);
+    assert!(!agent.is_null());
+    assert!(error.is_null());
+
+    let (status, report, error) = run_turn_json(agent, "hi");
+    assert_eq!(status, LIBHARNESS_STATUS_OK);
+    assert!(error.is_none());
+    let report = report.expect("report JSON");
+    assert_eq!(report["content"], "hello world");
+    assert_eq!(report["finish_reason"], "stop");
+    assert_eq!(report["model_requests"], 1);
+    assert_eq!(report["tool_rounds"], 0);
+    assert_eq!(report["tool_calls_handled"], 0);
+    assert_eq!(report["usage"]["prompt_tokens"], 12);
+    assert_eq!(report["usage"]["completion_tokens"], 3);
+    assert_eq!(report["usage"]["total_tokens"], 15);
+    assert_eq!(report["pruning"]["omitted_turns"], 0);
+    assert_eq!(report["pruning"]["omitted_tokens"], 0);
+
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].head.starts_with("POST /v1/chat/completions HTTP/1.1"));
+    assert!(requests[0].head.contains("Authorization: Bearer secret-token"));
+    assert_eq!(requests[0].json()["messages"][1]["content"], "hi");
+    drop(requests);
+
+    unsafe { libharness_agent_free(agent) };
+    unsafe { libharness_agent_free(ptr::null_mut()) };
+    unsafe { libharness_string_free(ptr::null_mut()) };
+}
+
+#[test]
+fn tool_roundtrip_callback_and_observer_text_tool_context_events() {
+    let mut first_events = vec![json!({
+        "choices": [{"index": 0, "delta": {"content": "calling"}}]
+    })];
+    first_events.extend(tool_call_events(&[("call_1", "echo", "{\"text\":\"Ada\"}")]));
+    first_events.push(usage_event(10, 2));
+    let mut second_events = text_events("done", "stop");
+    second_events.push(usage_event(20, 4));
+    let (base_url, captured) =
+        spawn_server(vec![ResponseSpec::sse(first_events), ResponseSpec::sse(second_events)]);
+    let state = Box::new(TestState::new());
+    let user_data = (&*state as *const TestState).cast_mut().cast::<c_void>();
+    let config_text = config_json(&base_url, "secret-token");
+    let tools_text = echo_tools_json();
+    let config_c = c_string(&config_text);
+    let tools_c = c_string(&tools_text);
+    let mut options = options_with(config_c.as_ptr(), tools_c.as_ptr());
+    options.tool_executor = Some(test_tool_executor);
+    options.observer = Some(test_observer);
+    options.user_data = user_data;
+    let mut agent: *mut LibharnessAgent = ptr::null_mut();
+    let mut error: *mut c_char = ptr::null_mut();
+    let status = unsafe { libharness_agent_new(&options, &mut agent, &mut error) };
+    assert_eq!(status, LIBHARNESS_STATUS_OK);
+    assert!(!agent.is_null());
+    assert!(error.is_null());
+
+    let (status, report, error) = run_turn_json(agent, "greet Ada");
+    assert_eq!(status, LIBHARNESS_STATUS_OK);
+    assert!(error.is_none());
+    let report = report.expect("report JSON");
+    assert_eq!(report["content"], "done");
+    assert_eq!(report["model_requests"], 2);
+    assert_eq!(report["tool_rounds"], 1);
+    assert_eq!(report["tool_calls_handled"], 1);
+
+    let tool_calls = state.tool_calls.lock().expect("tool calls lock");
+    assert_eq!(tool_calls.len(), 1);
+    assert_eq!(tool_calls[0].0, "echo");
+    assert_eq!(tool_calls[0].1, json!({"text": "Ada"}));
+    drop(tool_calls);
+
+    let event_sequence: Vec<c_int> = state
+        .events
+        .lock()
+        .expect("events lock")
+        .iter()
+        .map(|(kind, _)| *kind)
+        .collect();
+    assert_eq!(
+        event_sequence,
+        vec![
+            LIBHARNESS_EVENT_CONTEXT_PRUNED,
+            LIBHARNESS_EVENT_TEXT,
+            LIBHARNESS_EVENT_TURN_FINISHED,
+            LIBHARNESS_EVENT_TOOL_CALL_STARTED,
+            LIBHARNESS_EVENT_TOOL_CALL_FINISHED,
+            LIBHARNESS_EVENT_CONTEXT_PRUNED,
+            LIBHARNESS_EVENT_TEXT,
+            LIBHARNESS_EVENT_TURN_FINISHED,
+        ]
+    );
+    let text_events = state.events_of_type(LIBHARNESS_EVENT_TEXT);
+    assert_eq!(text_events[0]["delta"], "calling");
+    assert_eq!(text_events[1]["delta"], "done");
+    let started = &state.events_of_type(LIBHARNESS_EVENT_TOOL_CALL_STARTED)[0];
+    assert_eq!(started["index"], 0);
+    assert_eq!(started["id"], "call_1");
+    assert_eq!(started["name"], "echo");
+    assert_eq!(started["arguments"], "{\"text\":\"Ada\"}");
+    let finished = &state.events_of_type(LIBHARNESS_EVENT_TOOL_CALL_FINISHED)[0];
+    assert_eq!(finished["id"], "call_1");
+    assert_eq!(finished["content"], "echo:Ada");
+    assert_eq!(finished["is_error"], false);
+    let pruned = state.events_of_type(LIBHARNESS_EVENT_CONTEXT_PRUNED);
+    assert_eq!(pruned[0]["omitted_turns"], 0);
+    assert_eq!(pruned[0]["omitted_tokens"], 0);
+    assert_eq!(pruned[1]["omitted_turns"], 0);
+    assert_eq!(pruned[1]["omitted_tokens"], 0);
+    let turns = state.events_of_type(LIBHARNESS_EVENT_TURN_FINISHED);
+    assert_eq!(turns[0]["finish_reason"], "tool_calls");
+    assert_eq!(turns[1]["finish_reason"], "stop");
+
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 2);
+    let second_messages = requests[1].json()["messages"]
+        .as_array()
+        .expect("messages")
+        .clone();
+    let roles: Vec<&str> = second_messages
+        .iter()
+        .map(|message| message["role"].as_str().expect("role"))
+        .collect();
+    assert_eq!(roles, vec!["system", "user", "assistant", "tool"]);
+    assert_eq!(second_messages[3]["tool_call_id"], "call_1");
+    assert_eq!(second_messages[3]["content"], "echo:Ada");
+    drop(requests);
+
+    unsafe { libharness_agent_free(agent) };
+}
+
+#[test]
+fn tool_argument_errors_continue_turn_and_report_error_results() {
+    let calls = [
+        ("call_wrong", "echo", "{\"text\":5}"),
+        ("call_empty", "echo", "{}"),
+    ];
+    let first_events = tool_call_events(&calls);
+    let second_events = text_events("recovered", "stop");
+    let (base_url, captured) =
+        spawn_server(vec![ResponseSpec::sse(first_events), ResponseSpec::sse(second_events)]);
+    let state = Box::new(TestState::new());
+    let user_data = (&*state as *const TestState).cast_mut().cast::<c_void>();
+    let config_text = config_json(&base_url, "secret-token");
+    let tools_text = echo_tools_json();
+    let config_c = c_string(&config_text);
+    let tools_c = c_string(&tools_text);
+    let mut options = options_with(config_c.as_ptr(), tools_c.as_ptr());
+    options.tool_executor = Some(test_tool_executor);
+    options.observer = Some(test_observer);
+    options.user_data = user_data;
+    let mut agent: *mut LibharnessAgent = ptr::null_mut();
+    let mut error: *mut c_char = ptr::null_mut();
+    let status = unsafe { libharness_agent_new(&options, &mut agent, &mut error) };
+    assert_eq!(status, LIBHARNESS_STATUS_OK);
+    assert!(!agent.is_null());
+    assert!(error.is_null());
+
+    let (status, report, error) = run_turn_json(agent, "run both");
+    assert_eq!(status, LIBHARNESS_STATUS_OK, "error: {error:?}");
+    assert!(error.is_none());
+    let report = report.expect("report JSON");
+    assert_eq!(report["content"], "recovered");
+    assert_eq!(report["tool_rounds"], 1);
+    assert_eq!(report["tool_calls_handled"], 2);
+
+    let tool_calls = state.tool_calls.lock().expect("tool calls lock");
+    assert_eq!(tool_calls.len(), 2);
+    assert_eq!(tool_calls[0].0, "echo");
+    assert_eq!(tool_calls[0].1, json!({"text": 5}));
+    assert_eq!(tool_calls[1].0, "echo");
+    assert_eq!(tool_calls[1].1, json!({}));
+    drop(tool_calls);
+
+    let finished = state.events_of_type(LIBHARNESS_EVENT_TOOL_CALL_FINISHED);
+    assert_eq!(finished.len(), 2);
+    for event in &finished {
+        assert_eq!(event["is_error"], true);
+        assert!(
+            event["content"]
+                .as_str()
+                .expect("content")
+                .contains("text must be a string")
+        );
+    }
+
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 2);
+    let second_messages = requests[1].json()["messages"]
+        .as_array()
+        .expect("messages")
+        .clone();
+    let tool_messages: Vec<&Value> = second_messages
+        .iter()
+        .filter(|message| message["role"] == "tool")
+        .collect();
+    assert_eq!(tool_messages.len(), 2);
+    for message in &tool_messages {
+        assert!(
+            message["content"]
+                .as_str()
+                .expect("content")
+                .contains("text must be a string")
+        );
+    }
+    drop(requests);
+
+    unsafe { libharness_agent_free(agent) };
+}
+
+#[test]
+fn deny_policy_callback_blocks_tool_execution() {
+    let first_events = tool_call_events(&[("call_1", "echo", "{\"text\":\"Ada\"}")]);
+    let second_events = text_events("denied handled", "stop");
+    let (base_url, captured) =
+        spawn_server(vec![ResponseSpec::sse(first_events), ResponseSpec::sse(second_events)]);
+    let state = Box::new(TestState::new());
+    let user_data = (&*state as *const TestState).cast_mut().cast::<c_void>();
+    let config_text = config_json(&base_url, "secret-token");
+    let tools_text = echo_tools_json();
+    let config_c = c_string(&config_text);
+    let tools_c = c_string(&tools_text);
+    let mut options = options_with(config_c.as_ptr(), tools_c.as_ptr());
+    options.tool_executor = Some(test_tool_executor);
+    options.observer = Some(test_observer);
+    options.policy = Some(deny_policy);
+    options.user_data = user_data;
+    let mut agent: *mut LibharnessAgent = ptr::null_mut();
+    let mut error: *mut c_char = ptr::null_mut();
+    let status = unsafe { libharness_agent_new(&options, &mut agent, &mut error) };
+    assert_eq!(status, LIBHARNESS_STATUS_OK);
+    assert!(!agent.is_null());
+    assert!(error.is_null());
+
+    let (status, report, error) = run_turn_json(agent, "try echo");
+    assert_eq!(status, LIBHARNESS_STATUS_OK);
+    assert!(error.is_none());
+    let report = report.expect("report JSON");
+    assert_eq!(report["content"], "denied handled");
+    assert_eq!(report["tool_calls_handled"], 1);
+
+    assert!(state.tool_calls.lock().expect("tool calls lock").is_empty());
+    let policy_calls = state.policy_calls.lock().expect("policy lock");
+    assert_eq!(policy_calls.len(), 1);
+    assert_eq!(policy_calls[0]["index"], 0);
+    assert_eq!(policy_calls[0]["id"], "call_1");
+    assert_eq!(policy_calls[0]["name"], "echo");
+    assert_eq!(policy_calls[0]["arguments"], "{\"text\":\"Ada\"}");
+    drop(policy_calls);
+
+    let started = state.events_of_type(LIBHARNESS_EVENT_TOOL_CALL_STARTED);
+    assert_eq!(started.len(), 1);
+    let finished = state.events_of_type(LIBHARNESS_EVENT_TOOL_CALL_FINISHED);
+    assert_eq!(finished.len(), 1);
+    assert_eq!(finished[0]["content"], "tool call denied: blocked by policy");
+    assert_eq!(finished[0]["is_error"], true);
+
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 2);
+    let second_messages = requests[1].json()["messages"]
+        .as_array()
+        .expect("messages")
+        .clone();
+    let tool_message = second_messages
+        .iter()
+        .find(|message| message["role"] == "tool")
+        .expect("tool message");
+    assert_eq!(tool_message["content"], "tool call denied: blocked by policy");
+    drop(requests);
+
+    unsafe { libharness_agent_free(agent) };
+}
+
+#[test]
+fn malformed_config_tools_and_null_arguments_return_structured_errors() {
+    let valid_config_text = config_json("http://127.0.0.1:1", "secret-token");
+    let valid_config = c_string(&valid_config_text);
+    let empty_tools = c_string("[]");
+    let echo_tools = c_string(&echo_tools_json());
+
+    expect_new_error(ptr::null(), LIBHARNESS_STATUS_INVALID_ARGUMENT);
+
+    let null_config_options = options_with(ptr::null(), empty_tools.as_ptr());
+    expect_new_error(&null_config_options, LIBHARNESS_STATUS_INVALID_ARGUMENT);
+
+    let null_tools_options = options_with(valid_config.as_ptr(), ptr::null());
+    expect_new_error(&null_tools_options, LIBHARNESS_STATUS_INVALID_ARGUMENT);
+
+    let cases = [
+        ("{", "[]", LIBHARNESS_STATUS_CONFIG),
+        (
+            "{\"baseUrl\":\"http://127.0.0.1:1/v1\",\"unknownField\":1}",
+            "[]",
+            LIBHARNESS_STATUS_CONFIG,
+        ),
+        ("{\"baseUrl\":\"not-a-url\"}", "[]", LIBHARNESS_STATUS_CONFIG),
+        (&valid_config_text, "{bad", LIBHARNESS_STATUS_INVALID_ARGUMENT),
+        (&valid_config_text, "{}", LIBHARNESS_STATUS_INVALID_ARGUMENT),
+        (
+            &valid_config_text,
+            "[{\"type\":\"function\"}]",
+            LIBHARNESS_STATUS_INVALID_ARGUMENT,
+        ),
+        (
+            &valid_config_text,
+            "[{\"type\":\"function\",\"function\":{\"name\":\"\"}}]",
+            LIBHARNESS_STATUS_INVALID_ARGUMENT,
+        ),
+        (
+            &valid_config_text,
+            "[{\"type\":\"function\",\"function\":{\"name\":\"a\",\"parameters\":[]}}]",
+            LIBHARNESS_STATUS_INVALID_ARGUMENT,
+        ),
+        (
+            &valid_config_text,
+            "[{\"type\":\"function\",\"function\":{\"name\":\"a\"}},{\"type\":\"function\",\"function\":{\"name\":\"a\"}}]",
+            LIBHARNESS_STATUS_INVALID_ARGUMENT,
+        ),
+        (
+            &valid_config_text,
+            "[{\"type\":\"function\",\"function\":{\"name\":\"a\\u0000b\"}}]",
+            LIBHARNESS_STATUS_INVALID_ARGUMENT,
+        ),
+    ];
+    for (config_value, tools_value, expected_status) in cases {
+        let config_c = c_string(config_value);
+        let tools_c = c_string(tools_value);
+        let options = options_with(config_c.as_ptr(), tools_c.as_ptr());
+        expect_new_error(&options, expected_status);
+    }
+
+    let mut options = options_with(valid_config.as_ptr(), echo_tools.as_ptr());
+    options.tool_executor = None;
+    expect_new_error(&options, LIBHARNESS_STATUS_INVALID_ARGUMENT);
+
+    let mut agent: *mut LibharnessAgent = ptr::null_mut();
+    let mut error: *mut c_char = ptr::null_mut();
+    let status = unsafe { libharness_agent_new(&options_with(valid_config.as_ptr(), empty_tools.as_ptr()), ptr::null_mut(), &mut error) };
+    assert_eq!(status, LIBHARNESS_STATUS_INVALID_ARGUMENT);
+    assert!(!error.is_null());
+    assert_eq!(
+        take_json(error)["error"]["code"],
+        Value::String("invalid_argument".to_owned())
+    );
+
+    let valid_options = options_with(valid_config.as_ptr(), empty_tools.as_ptr());
+    let status = unsafe { libharness_agent_new(&valid_options, &mut agent, &mut error) };
+    assert_eq!(status, LIBHARNESS_STATUS_OK);
+    assert!(!agent.is_null());
+
+    let input = c_string("hi");
+    let mut report: *mut c_char = ptr::null_mut();
+    let mut error: *mut c_char = ptr::null_mut();
+    let status =
+        unsafe { libharness_agent_run_turn(ptr::null_mut(), input.as_ptr(), &mut report, &mut error) };
+    assert_eq!(status, LIBHARNESS_STATUS_INVALID_ARGUMENT);
+    assert!(report.is_null());
+    assert!(!error.is_null());
+    take_json(error);
+
+    let mut report: *mut c_char = ptr::null_mut();
+    let mut error: *mut c_char = ptr::null_mut();
+    let status = unsafe {
+        libharness_agent_run_turn(agent, ptr::null(), &mut report, &mut error)
+    };
+    assert_eq!(status, LIBHARNESS_STATUS_INVALID_ARGUMENT);
+    assert!(report.is_null());
+    assert!(!error.is_null());
+    take_json(error);
+
+    let status =
+        unsafe { libharness_agent_run_turn(agent, input.as_ptr(), ptr::null_mut(), &mut error) };
+    assert_eq!(status, LIBHARNESS_STATUS_INVALID_ARGUMENT);
+    assert!(!error.is_null());
+    take_json(error);
+
+    unsafe { libharness_agent_free(agent) };
+}
+
+#[test]
+fn secret_values_are_redacted_from_error_json() {
+    let secret = "super-secret-token";
+    let config_text = json!({
+        "baseUrl": "not-a-url",
+        "apiToken": secret
+    })
+    .to_string();
+    let tools_text = "[]";
+    let config_c = c_string(&config_text);
+    let tools_c = c_string(tools_text);
+    let options = options_with(config_c.as_ptr(), tools_c.as_ptr());
+    let config_error = expect_new_error(&options, LIBHARNESS_STATUS_CONFIG);
+    let rendered = config_error.to_string();
+    assert!(!rendered.contains(secret));
+    assert!(config_error["error"]["message"].is_string());
+
+    let tools_config_text = config_json("http://127.0.0.1:1", secret);
+    let tools_config = c_string(&tools_config_text);
+    let bad_tools_text = format!(
+        "[{{\"type\":\"function\",\"{secret}\":1,\"function\":{{\"name\":\"a\"}}}}]"
+    );
+    let bad_tools = c_string(&bad_tools_text);
+    let bad_tools_options = options_with(tools_config.as_ptr(), bad_tools.as_ptr());
+    let tools_error = expect_new_error(&bad_tools_options, LIBHARNESS_STATUS_INVALID_ARGUMENT);
+    assert!(!tools_error.to_string().contains(secret));
+
+    let (base_url, captured) = spawn_server(vec![ResponseSpec::status(
+        "401 Unauthorized",
+        json!({"error": format!("bad token {secret}")}),
+    )]);
+    let valid_config_text = config_json(&base_url, secret);
+    let valid_config = c_string(&valid_config_text);
+    let empty_tools = c_string(tools_text);
+    let valid_options = options_with(valid_config.as_ptr(), empty_tools.as_ptr());
+    let mut agent: *mut LibharnessAgent = ptr::null_mut();
+    let mut error: *mut c_char = ptr::null_mut();
+    let status = unsafe { libharness_agent_new(&valid_options, &mut agent, &mut error) };
+    assert_eq!(status, LIBHARNESS_STATUS_OK);
+    assert!(error.is_null());
+
+    let (status, report, error) = run_turn_json(agent, "hi");
+    assert_eq!(status, LIBHARNESS_STATUS_RUNTIME);
+    assert!(report.is_none());
+    let error = error.expect("error JSON");
+    let rendered = error.to_string();
+    assert!(!rendered.contains(secret));
+    assert_eq!(error["error"]["status"], LIBHARNESS_STATUS_RUNTIME);
+    assert_eq!(error["error"]["code"], "runtime");
+    assert!(
+        error["error"]["message"]
+            .as_str()
+            .expect("message")
+            .contains("401")
+    );
+    assert_eq!(captured.lock().expect("captured lock").len(), 1);
+
+    unsafe { libharness_agent_free(agent) };
+}
