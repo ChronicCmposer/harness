@@ -133,20 +133,20 @@ artifact and must not be used as the release invocation. Publish preflight
 expects an annotated `vX.Y.Z` tag on `main` at HEAD with `main` and the tag
 pushed to all configured remotes; do not fake a tag or bypass the preflight.
 
-The current `libharness` release is `v0.3.30` (shared session UI):
+The current `libharness` release is `v0.3.32` (shared build_info tool):
 
-- Tag commit: `785cd28656408f4ba590107bbc2d720e41c25641`
-- Release: `https://github.com/ChronicCmposer/harness/releases/tag/v0.3.30`
+- Tag commit: `406137bbe2a8944de47aa29e9aacb688d24f0a10`
+- Release: `https://github.com/ChronicCmposer/harness/releases/tag/v0.3.32`
 - Asset URL:
-  `https://github.com/ChronicCmposer/harness/releases/download/v0.3.30/libharness-linux-aarch64-musl-v0.3.30.tar.gz`
-  (16,989,748 bytes)
+  `https://github.com/ChronicCmposer/harness/releases/download/v0.3.32/libharness-linux-aarch64-musl-v0.3.32.tar.gz`
+  (17,015,699 bytes)
 - Archive SHA-256:
-  `683982b12f002efb016a117f0108f2879b277f7b610ecdf3ade6a9a3e945756f`
+  `d3dbc5591e9072780050609079dc4d99a0863dd6fbf54819794a0a1e46432aaf`
 - `lib/libharness.a` SHA-256:
-  `4bc4448a449b372d8da497ef4a3b3ba855aaaa4a96cb14abcee7a7832d8fdab0`
+  `3350c0bb640db45c9b4a06a6a57c811406715c9ed62775d2d1c8ab5188c8bbe3`
 - `include/libharness.h` SHA-256:
-  `6d2687a914e9a648724635d204de9d2bd5458fff4fa311b5581cef15409ece82`
-- Published: 2026-12-27T08:13:34Z
+  `c9a64ec829382fb8da9b2ac50a622fcd50876b1bb899ec27b7f0a18ff6b8de36`
+- Published: 2026-12-27T20:13:05Z
 
 `//core:opencode_image_test` and `//core:opencode_mount_test` run under the
 Bazel-provided `//tools/bwrap`
