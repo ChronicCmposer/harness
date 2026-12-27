@@ -1,0 +1,29 @@
+load("@rules_go//go:def.bzl", "go_test")
+
+package(default_visibility = ["//visibility:public"])
+
+go_test(
+    name = "archive_test",
+    size = "small",
+    srcs = ["archive_test.go"],
+    args = [
+        "$(rootpath //:libharness_linux_aarch64_musl)",
+        "$(rootpath //:libharness_build_info)",
+        "$(rootpath //core/framework:libharness)",
+        "$(rootpath //core/framework:include/libharness.h)",
+        "$(rootpath //core/framework/libharness:README.md)",
+    ],
+    data = [
+        "//:libharness_build_info",
+        "//:libharness_linux_aarch64_musl",
+        "//core/framework:include/libharness.h",
+        "//core/framework:libharness",
+        "//core/framework/libharness:README.md",
+    ],
+    pure = "on",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+        "//platforms:musl_libc",
+    ],
+)

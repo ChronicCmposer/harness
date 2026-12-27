@@ -29,3 +29,7 @@ Verification note (not a code defect): the full phase command `bazel test //core
 ## Phase H3 — Config/bootstrap, build-info, and initial-context C exports — 2026-12-27
 
 No defects found. Checked contract/ABI stability, structured error secrecy/token redaction, no file writes on invalid or non-TTY missing-config paths, initial-context message ordering/pruning/accounting and creation-time overflow errors, build-info unstamped defaults and stamp propagation, exported staticlib symbols, comment-free sources, ownership/modes (`999:992`, files `0660`), `git diff --check`, framework tests, lints, and libpython link guard.
+
+## Phase H4 — `libharness` release archive and publish wiring — 2026-12-27
+
+No defects found. Checked archive exact layout/required files/content/modes and hermetic `pkg_tar` action with no host tools, stamped build-info propagation (`v1.2.3`/commit status then unstamped restore), `//:publish` target manifest and release tooling target list, archive/plugin/docs synchronization, comment-free sources, ownership/modes (`999:992`, files `0660`, directories `0770`), `git diff --check`, focused archive/plugin/framework tests, lints, and libpython link guard.

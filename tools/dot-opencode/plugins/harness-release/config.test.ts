@@ -43,6 +43,14 @@ test("planBump invokes the bump_version wrapper with the requested level", () =>
   assert.deepEqual(planBump()[0].args, ["run", "//:bump_version", "--", "patch"]);
 });
 
+test("RELEASE_TARGETS includes both deployment archives and the libharness archive", () => {
+  assert.deepEqual(RELEASE_TARGETS, [
+    "//:harness_opencode_arm64_deployment",
+    "//:harness_deepseek_arm64_deployment",
+    "//:libharness_linux_aarch64_musl",
+  ]);
+});
+
 test("planReleaseBuild bootstraps workspace_status only when missing", () => {
   const root = fixtureRoot();
   assert.equal(needsWorkspaceStatusBootstrap(root), true);

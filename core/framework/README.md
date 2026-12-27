@@ -102,7 +102,9 @@ this pattern.
 ## C ABI static library
 
 `//core/framework:libharness` builds the static archive `libharness.a` from `src/c_api.rs` for C
-callers; `core/framework/include/libharness.h` is the matching exported header. The C ABI exposes
+callers; `core/framework/include/libharness.h` is the matching exported header. The distributable
+release archive, static link flags, and asset naming are documented in
+`core/framework/libharness/README.md`. The C ABI exposes
 `libharness_agent_new`, `libharness_agent_run_turn`, `libharness_config_load`,
 `libharness_build_info`, `libharness_agent_free`, and `libharness_string_free` with opaque agent
 handles and `extern "C"` callbacks for the tool executor, observer, and optional policy.

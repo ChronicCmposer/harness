@@ -22,6 +22,7 @@ func TestPluginBundleExternals(t *testing.T) {
 		[]byte("harness_bump_patch"),
 		[]byte("harness_release_build"),
 		[]byte("harness_release_publish"),
+		[]byte("//:libharness_linux_aarch64_musl"),
 	} {
 		if !bytes.Contains(bundled, needle) {
 			t.Fatalf("bundle missing %q", needle)

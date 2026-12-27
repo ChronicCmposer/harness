@@ -12,6 +12,7 @@ export interface PlanStep {
 export const RELEASE_TARGETS = [
   "//:harness_opencode_arm64_deployment",
   "//:harness_deepseek_arm64_deployment",
+  "//:libharness_linux_aarch64_musl",
 ];
 
 export const RELEASE_CONFIG = "release";
