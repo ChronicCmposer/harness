@@ -611,6 +611,7 @@ fn tool_roundtrip_callback_and_observer_text_tool_context_events() {
 fn tool_argument_errors_continue_turn_and_report_error_results() {
     let calls = [
         ("call_wrong", "echo", "{\"text\":5}"),
+        ("call_bad", "echo", "{not json"),
         ("call_empty", "echo", "{}"),
     ];
     let first_events = tool_call_events(&calls);
@@ -640,7 +641,7 @@ fn tool_argument_errors_continue_turn_and_report_error_results() {
     let report = report.expect("report JSON");
     assert_eq!(report["content"], "recovered");
     assert_eq!(report["tool_rounds"], 1);
-    assert_eq!(report["tool_calls_handled"], 2);
+    assert_eq!(report["tool_calls_handled"], 3);
 
     let tool_calls = state.tool_calls.lock().expect("tool calls lock");
     assert_eq!(tool_calls.len(), 2);
@@ -651,16 +652,28 @@ fn tool_argument_errors_continue_turn_and_report_error_results() {
     drop(tool_calls);
 
     let finished = state.events_of_type(LIBHARNESS_EVENT_TOOL_CALL_FINISHED);
-    assert_eq!(finished.len(), 2);
-    for event in &finished {
-        assert_eq!(event["is_error"], true);
-        assert!(
-            event["content"]
-                .as_str()
-                .expect("content")
-                .contains("text must be a string")
-        );
-    }
+    assert_eq!(finished.len(), 3);
+    let finished_contents: Vec<&str> = finished
+        .iter()
+        .map(|event| {
+            assert_eq!(event["is_error"], true);
+            event["content"].as_str().expect("content")
+        })
+        .collect();
+    assert_eq!(
+        finished_contents
+            .iter()
+            .filter(|content| content.contains("text must be a string"))
+            .count(),
+        2
+    );
+    assert_eq!(
+        finished_contents
+            .iter()
+            .filter(|content| content.contains("invalid JSON arguments"))
+            .count(),
+        1
+    );
 
     let requests = captured.lock().expect("captured lock");
     assert_eq!(requests.len(), 2);
@@ -672,15 +685,33 @@ fn tool_argument_errors_continue_turn_and_report_error_results() {
         .iter()
         .filter(|message| message["role"] == "tool")
         .collect();
-    assert_eq!(tool_messages.len(), 2);
-    for message in &tool_messages {
-        assert!(
-            message["content"]
-                .as_str()
-                .expect("content")
-                .contains("text must be a string")
-        );
-    }
+    assert_eq!(tool_messages.len(), 3);
+    let tool_contents: Vec<&str> = tool_messages
+        .iter()
+        .map(|message| message["content"].as_str().expect("content"))
+        .collect();
+    assert_eq!(
+        tool_contents
+            .iter()
+            .filter(|content| content.contains("text must be a string"))
+            .count(),
+        2
+    );
+    assert_eq!(
+        tool_contents
+            .iter()
+            .filter(|content| content.contains("invalid JSON arguments"))
+            .count(),
+        1
+    );
+    let assistant_call = second_messages
+        .iter()
+        .find(|message| message["role"] == "assistant" && message.get("tool_calls").is_some())
+        .expect("assistant tool calls");
+    assert_eq!(
+        assistant_call["tool_calls"][1]["function"]["arguments"],
+        "{}"
+    );
     drop(requests);
 
     unsafe { libharness_agent_free(agent) };

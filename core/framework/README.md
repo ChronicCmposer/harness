@@ -252,6 +252,9 @@ History rules:
 - Unknown tools and malformed arguments become `ToolResult::error` values rather than aborting the
   turn. Denied calls become `tool call denied: <reason>` error results. Tool result errors are fed
   back to the model as `role: tool` messages in model order.
+- `ConversationHistory::append_assistant` normalizes model tool-call arguments that are whitespace or
+  invalid/non-object JSON to `{}` so later prompt projections stay renderable for both providers;
+  valid object JSON and empty arguments are preserved unchanged.
 
 ## Tokenizers, templates, and model inference
 

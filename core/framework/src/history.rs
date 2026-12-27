@@ -196,7 +196,7 @@ impl ConversationHistory {
             }
         }
         turn.steps.push(TurnStep {
-            assistant: message.clone(),
+            assistant: normalize_assistant_arguments(message),
             tool_results: Vec::new(),
         });
         Ok(())
@@ -251,6 +251,28 @@ impl ConversationHistory {
             },
         );
         Ok(capped)
+    }
+}
+
+fn normalize_assistant_arguments(message: &AssistantMessage) -> AssistantMessage {
+    let mut normalized = message.clone();
+    for call in &mut normalized.tool_calls {
+        call.function.arguments = normalize_tool_arguments(&call.function.arguments);
+    }
+    normalized
+}
+
+fn normalize_tool_arguments(raw: &str) -> String {
+    if raw.is_empty() {
+        return String::new();
+    }
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return "{}".to_owned();
+    }
+    match serde_json::from_str::<serde_json::Value>(trimmed) {
+        Ok(serde_json::Value::Object(_)) => raw.to_owned(),
+        _ => "{}".to_owned(),
     }
 }
 

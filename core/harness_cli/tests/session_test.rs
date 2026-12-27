@@ -675,7 +675,7 @@ fn multiple_tool_rounds_handle_sequential_tools() {
 }
 
 #[test]
-fn tool_argument_and_python_errors_render_and_continue_repl() {
+fn tool_argument_and_python_errors_render_and_continue_turn() {
     let _guard = session_guard();
     let raising = json!({"version": "3.15.2", "code": "raise ValueError('boom')"}).to_string();
     let malformed = tool_call_events(&[("call_bad", "python_eval", "{not-json")]);
@@ -687,11 +687,11 @@ fn tool_argument_and_python_errors_render_and_continue_repl() {
     ]);
     let config = config_for(&base, "");
 
-    let (code, out, err) = run_harness(config, "bad args\nraise error\n", Shutdown::new());
+    let (code, out, err) = run_harness(config, "bad args\n", Shutdown::new());
 
     assert_eq!(code, 0);
-    assert!(err.contains("context error"));
-    assert!(err.contains("arguments are not valid JSON"));
+    assert!(!err.contains("context error"));
+    assert!(!err.contains("arguments are not valid JSON"));
     assert!(out.contains("invalid JSON arguments"));
     assert!(out.contains("\"ok\":false"));
     assert!(out.contains("recovered after tool errors"));
@@ -705,7 +705,17 @@ fn tool_argument_and_python_errors_render_and_continue_repl() {
     let requests = captured.lock().expect("captured lock");
     assert_eq!(requests.len(), 3);
     assert_eq!(requests[0].json()["messages"][0]["content"], "bad args");
-    assert_eq!(requests[1].json()["messages"][0]["content"], "raise error");
+    let second = requests[1].json();
+    assert_eq!(
+        second["messages"][1]["tool_calls"][0]["function"]["arguments"],
+        "{}"
+    );
+    assert!(
+        second["messages"][2]["content"]
+            .as_str()
+            .expect("tool content")
+            .contains("invalid JSON arguments")
+    );
     let third = requests[2].json();
     let roles: Vec<&str> = third["messages"]
         .as_array()
@@ -713,7 +723,7 @@ fn tool_argument_and_python_errors_render_and_continue_repl() {
         .iter()
         .map(|message| message["role"].as_str().expect("role"))
         .collect();
-    assert_eq!(roles, vec!["user", "assistant", "tool"]);
+    assert_eq!(roles, vec!["user", "assistant", "tool", "assistant", "tool"]);
 }
 
 #[test]

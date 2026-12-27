@@ -960,3 +960,54 @@ fn validate_initial_context_enforces_prompt_budget() {
         })
     );
 }
+
+#[test]
+fn malformed_model_tool_arguments_are_normalized_for_both_prompt_renderers() {
+    let mut history = ConversationHistory::new();
+    history.append_user("run tools").expect("append user");
+    history
+        .append_assistant(&assistant_calling(
+            "Calling.",
+            vec![
+                ToolCall::function("valid", "read_file", "{\"path\":\"a\"}"),
+                ToolCall::function("invalid", "read_file", "{not json"),
+                ToolCall::function("array", "read_file", "[1,2]"),
+                ToolCall::function("whitespace", "read_file", "   "),
+                ToolCall::function("empty", "read_file", ""),
+            ],
+        ))
+        .expect("append assistant");
+    for id in ["valid", "invalid", "array", "whitespace", "empty"] {
+        history
+            .append_tool_result(id, "tool error")
+            .expect("append tool result");
+    }
+    history
+        .append_assistant(&assistant("Done."))
+        .expect("append final assistant");
+
+    let stored = &history.turns()[0].steps()[0].assistant().tool_calls;
+    let arguments: Vec<&str> = stored
+        .iter()
+        .map(|call| call.function.arguments.as_str())
+        .collect();
+    assert_eq!(
+        arguments,
+        vec!["{\"path\":\"a\"}", "{}", "{}", "{}", ""]
+    );
+
+    let tools = Vec::new();
+    let template = TemplateOptions::default();
+    for counter in [
+        Arc::new(deepseek_exact_prompt_counter().expect("deepseek counter"))
+            as Arc<dyn PromptTokenCounter>,
+        Arc::new(minicpm_exact_prompt_counter().expect("minicpm counter"))
+            as Arc<dyn PromptTokenCounter>,
+    ] {
+        let projection = manager_with_available(100_000, counter)
+            .project(&history, Some("system"), &tools, &template)
+            .expect("project history with malformed model arguments");
+        assert_eq!(projection.input.messages, history.messages());
+        assert_eq!(projection.pruning, ContextPruning::default());
+    }
+}
