@@ -29,6 +29,13 @@ Vim-style editor on a TTY.
   the filesystem untouched and exit `1`.
 - If `XDG_CONFIG_HOME` and `HOME` are both unset, config-path resolution fails
   with exit `1`.
+- The common schema, defaults, validation helpers, XDG/HOME path resolution,
+  bootstrap prompts, and atomic `0600` write come from the shared
+  `framework_core::config_file` module. `harness_cli` keeps its `harness`
+  application directory, its full 16-field schema with the `python*` and color
+  extensions, and its existing piped-stdin bootstrap behavior; the shared
+  TTY-only bootstrap entry point rejects a missing config when stdin is not a
+  terminal without writing.
 - After config load or bootstrap succeeds, the CLI resolves the loaded file's
   canonical absolute path (relative `--config` paths are resolved against the
   working directory; `.`/`..` components and symlinks are resolved). The
@@ -38,7 +45,9 @@ Vim-style editor on a TTY.
 ### Schema and defaults
 
 The file is a JSON object with camelCase keys. `baseUrl` is the only required
-field; unknown fields and invalid types are rejected.
+field; unknown fields and invalid types are rejected. The first nine fields are
+the shared `config_file` common schema; the remaining fields are the
+`harness_cli` host extension allowlist.
 
 | Field | Type | Default | Constraints |
 | --- | --- | --- | --- |

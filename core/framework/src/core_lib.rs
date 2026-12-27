@@ -1,5 +1,6 @@
 pub mod cancel;
 pub mod config;
+pub mod config_file;
 pub mod error;
 pub mod types;
 pub mod wire;
@@ -8,6 +9,11 @@ pub use cancel::CancellationToken;
 pub use config::{
     AgentConfig, DEFAULT_CONNECT_TIMEOUT_MS, DEFAULT_READ_TIMEOUT_MS, EndpointConfig, ModelOptions,
     TemplateOptions, ToolChoice,
+};
+pub use config_file::{
+    COMMON_CONFIG_FIELDS, CONFIG_FILE_NAME, CommonConfig, ConfigError, ConfigFile,
+    DEFAULT_CONTEXT_WINDOW_TOKENS, DEFAULT_MAX_TOOL_OUTPUT_BYTES, DEFAULT_MAX_TOOL_ROUNDS,
+    DEFAULT_MODEL, DEFAULT_RESERVED_OUTPUT_TOKENS, DEFAULT_SAFETY_MARGIN_TOKENS,
 };
 pub use error::{
     AgentError, HttpStatusClass, TransportKind, redact_excerpt, redact_secret, redact_secrets,

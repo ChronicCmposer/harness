@@ -1,9 +1,10 @@
 # core/framework
 
 `//core/framework:framework` is a synchronous Rust library for thin agentic harnesses. It owns the
-OpenAI-compatible streaming chat turn loop, exact context-window accounting, and compile-time tool
-plugins; hosts keep their own UI, themes, stats, preflight, config-file parsing, signal handling, and
-command-line binaries.
+OpenAI-compatible streaming chat turn loop, exact context-window accounting, compile-time tool
+plugins, and the shared JSON config-file schema, validation, path resolution, atomic `0600` write,
+and TTY bootstrap; hosts keep their own UI, themes, stats, preflight, host-specific config
+extensions, signal handling, and command-line binaries.
 
 The turn loop and all callbacks are blocking. One `Agent` owns one conversation and runs on one host
 thread; an agent is neither `Send` nor safe to call concurrently. There is no async runtime.
@@ -14,6 +15,7 @@ thread; an agent is neither `Send` nor safe to call concurrently. There is no as
 | --- | --- |
 | `types` | `ChatMessage`, `AssistantMessage`, `ToolCall`, `ToolDefinition`, `ToolResult`, `UsageMetadata`, `TurnMetadata`, `TurnOutcome`, `ContextPruning` |
 | `config` | `EndpointConfig`, `ModelOptions`, `TemplateOptions`, `AgentConfig`, `ToolChoice` |
+| `config_file` | Shared JSON config schema (`CommonConfig`, defaults, field helpers), validation, XDG/HOME and override path resolution, atomic `0600` write, TTY bootstrap, stdin line reading, token redaction |
 | `budget` | `ContextBudget`, `DEFAULT_SAFETY_MARGIN_TOKENS`, `DEFAULT_MAX_TOOL_OUTPUT_BYTES` |
 | `error` | `AgentError`, `TransportKind`, `HttpStatusClass`, redaction helpers |
 | `cancel` | Cloneable `CancellationToken` |
@@ -114,6 +116,26 @@ this pattern.
   `add_generation_prompt` (default `true`). Exact accounting requires `add_generation_prompt = true`.
   `AgentConfig::new(endpoint, model)` defaults template options and empty `system_prompt`; use
   `with_system_prompt`. When both model and template set `reasoning_effort`, they must match.
+- `config_file` owns the shared JSON config file surface: common fields `apiToken`, `baseUrl`,
+  `model`, `systemPrompt`, `contextWindowTokens`, `reservedOutputTokens`, `safetyMarginTokens`,
+  `maxToolOutputBytes`, and `maxToolRounds` with camelCase keys, strict unknown-field rejection
+  through a host extension allowlist (`parse_config_object`), shared field parsers, and common
+  endpoint/model/limit/budget validation helpers. Defaults match the harness schema (`minicpm5-2b`,
+  `131072`, `8192`, `64`, `16384`, `16`). `CommonConfig::Debug` redacts `apiToken`; validation errors
+  never include token values.
+- Path resolution is parameterized by application directory name: `config_path_from(app_dir, xdg,
+  home)` uses `$XDG_CONFIG_HOME/<app>/config.json`, then `$HOME/.config/<app>/config.json`;
+  `config_path_with_override_from`/`config_path_with_override` select an explicit `--config`-style
+  override first and otherwise fall back to env-based XDG/HOME resolution. `resolve_config_path`
+  canonicalizes an existing path.
+- `write_atomic(path, bytes)` and `write_config_atomic(path, &config)` create parents, write a
+  `0600` temp file, `sync_all`, and rename atomically, removing the temp file on failure. Bootstrap
+  prompts `apiToken (optional): ` then `baseUrl: `, validates before writing, and leaves the
+  filesystem untouched on validation, read, or prompt failures. `load_or_bootstrap_tty_with` refuses
+  a missing config when `is_tty = false` without prompting or writing;
+  `load_or_bootstrap_from_env` resolves the app path and uses real stdin TTY detection. The generic
+  `load_or_bootstrap_with` keeps caller-injected prompt/read-line behavior for hosts that provide
+  their own input handling (for example `harness_cli`'s piped-stdin bootstrap).
 - `ContextBudget::new(context_window_tokens, reserved_output_tokens)` defaults
   `safety_margin_tokens = 64` and `max_tool_output_bytes = 16_384`; use
   `with_safety_margin_tokens` and `with_max_tool_output_bytes`. Validation requires nonzero window,
