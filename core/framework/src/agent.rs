@@ -31,6 +31,31 @@ pub fn default_max_parallel_tools() -> usize {
         .unwrap_or(1)
 }
 
+pub fn validate_initial_context(
+    config: &AgentConfig,
+    budget: &ContextBudget,
+    registry: &ToolRegistry,
+    initial_context: &str,
+) -> Result<(), AgentError> {
+    config.validate()?;
+    budget.validate().map_err(AgentError::from)?;
+    let prompt_counter = resolve_prompt_counter(config, None)?;
+    let context_manager =
+        ContextManager::new(budget.clone(), prompt_counter).map_err(AgentError::from)?;
+    let tool_definitions = collect_tool_definitions(registry);
+    let system_prompt = (!config.system_prompt.is_empty())
+        .then_some(config.system_prompt.as_str());
+    let initial_context = (!initial_context.is_empty()).then_some(initial_context);
+    context_manager
+        .validate_initial_context(
+            system_prompt,
+            initial_context,
+            &tool_definitions,
+            &config.template,
+        )
+        .map_err(|error| AgentError::config(error.to_string()))
+}
+
 struct ScheduledCall {
     pending: PendingToolCall,
     decision: ToolDecision,

@@ -1,5 +1,7 @@
 use std::collections::HashSet;
+use std::env;
 use std::ffi::{CStr, CString};
+use std::io::{self, Write};
 use std::os::raw::{c_char, c_int, c_void};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
@@ -9,10 +11,18 @@ use framework::config_file::{
     CommonConfig, config_path_with_override, load_from_path, load_or_bootstrap_common_from_env,
 };
 use framework::{
-    Agent, AgentConfig, AgentError, ContextBudget, ContextPruning, EndpointConfig, ModelOptions,
-    Observer, PendingToolCall, Tool, ToolDecision, ToolPolicy, ToolRegistry, ToolResult,
-    TurnMetadata, TurnReport, UsageMetadata, empty_parameters, redact_secret,
+    Agent, AgentConfig, AgentError, CancellationToken, ContextBudget, ContextPruning,
+    EndpointConfig, ModelOptions, Observer, PendingToolCall, Tool, ToolDecision, ToolPolicy,
+    ToolRegistry, ToolResult, TurnMetadata, TurnReport, UsageMetadata, empty_parameters,
+    redact_secret, validate_initial_context,
 };
+use framework_session::input::{LineInput, ReadOutcome};
+use framework_session::redaction::Redactor;
+use framework_session::session::{
+    ObserverTee, SessionOptions, SessionRequest, run_session, run_session_process_io,
+};
+use framework_session::signal::{Shutdown, SignalHandlerRestore};
+use framework_session::theme::{self, ColorProbe, Theme};
 use serde_json::{Value, json};
 
 pub const LIBHARNESS_STATUS_OK: c_int = 0;
@@ -28,6 +38,14 @@ pub const LIBHARNESS_EVENT_TOOL_CALL_FINISHED: c_int = 3;
 pub const LIBHARNESS_EVENT_TURN_FINISHED: c_int = 4;
 pub const LIBHARNESS_EVENT_CONTEXT_PRUNED: c_int = 5;
 
+pub const LIBHARNESS_READ_LINE: c_int = 0;
+pub const LIBHARNESS_READ_EOF: c_int = 1;
+pub const LIBHARNESS_READ_SHUTDOWN: c_int = 2;
+pub const LIBHARNESS_READ_ERROR: c_int = 3;
+
+pub const LIBHARNESS_STREAM_STDOUT: c_int = 0;
+pub const LIBHARNESS_STREAM_STDERR: c_int = 1;
+
 const INTERNAL_ERROR_JSON: &str =
     "{\"error\":{\"code\":\"panic\",\"message\":\"internal error\",\"status\":4}}";
 
@@ -36,7 +54,7 @@ pub mod build_info {
 }
 
 pub type ToolExecutorCallback = Option<
-    unsafe extern "C" fn(
+    unsafe extern "C-unwind" fn(
         user_data: *mut c_void,
         tool_name: *const c_char,
         arguments_json: *const c_char,
@@ -45,7 +63,7 @@ pub type ToolExecutorCallback = Option<
 >;
 
 pub type ObserverCallback = Option<
-    unsafe extern "C" fn(
+    unsafe extern "C-unwind" fn(
         user_data: *mut c_void,
         event_type: c_int,
         payload_json: *const c_char,
@@ -53,12 +71,37 @@ pub type ObserverCallback = Option<
 >;
 
 pub type PolicyCallback = Option<
-    unsafe extern "C" fn(
+    unsafe extern "C-unwind" fn(
         user_data: *mut c_void,
         tool_call_json: *const c_char,
         out_deny_reason: *mut *const c_char,
     ) -> c_int,
 >;
+
+pub type LineReadCallback = Option<
+    unsafe extern "C-unwind" fn(user_data: *mut c_void, out_text: *mut *const c_char) -> c_int,
+>;
+
+pub type OutputWriteCallback = Option<
+    unsafe extern "C-unwind" fn(
+        user_data: *mut c_void,
+        stream: c_int,
+        bytes: *const c_char,
+        length: usize,
+    ) -> c_int,
+>;
+
+pub type IsTtyCallback = Option<unsafe extern "C-unwind" fn(user_data: *mut c_void) -> c_int>;
+
+pub type ClearScreenCallback = Option<unsafe extern "C-unwind" fn(user_data: *mut c_void) -> c_int>;
+
+#[repr(C)]
+pub struct LibharnessSessionIo {
+    pub read_line: LineReadCallback,
+    pub write_output: OutputWriteCallback,
+    pub is_tty: IsTtyCallback,
+    pub clear_screen: ClearScreenCallback,
+}
 
 #[repr(C)]
 pub struct LibharnessAgentOptions {
@@ -69,6 +112,21 @@ pub struct LibharnessAgentOptions {
     pub policy: PolicyCallback,
     pub user_data: *mut c_void,
     pub initial_context: *const c_char,
+}
+
+#[repr(C)]
+pub struct LibharnessSessionOptions {
+    pub config_json: *const c_char,
+    pub tools_json: *const c_char,
+    pub tool_executor: ToolExecutorCallback,
+    pub observer_tee: ObserverCallback,
+    pub policy: PolicyCallback,
+    pub user_data: *mut c_void,
+    pub initial_context: *const c_char,
+    pub program_label: *const c_char,
+    pub one_shot_prompt: *const c_char,
+    pub redaction_secrets_json: *const c_char,
+    pub io: *const LibharnessSessionIo,
 }
 
 pub struct LibharnessAgent {
@@ -289,6 +347,33 @@ pub unsafe extern "C" fn libharness_agent_run_turn(
         Err(_) => {
             if !out_report_json.is_null() {
                 unsafe { *out_report_json = ptr::null_mut() };
+            }
+            write_error_json(out_error_json, LIBHARNESS_STATUS_PANIC, "internal panic");
+            LIBHARNESS_STATUS_PANIC
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn libharness_session_run(
+    options: *const LibharnessSessionOptions,
+    out_exit_code: *mut c_int,
+    out_error_json: *mut *mut c_char,
+) -> c_int {
+    if !out_exit_code.is_null() {
+        unsafe { *out_exit_code = 0 };
+    }
+    if !out_error_json.is_null() {
+        unsafe { *out_error_json = ptr::null_mut() };
+    }
+    let outcome = catch_unwind(AssertUnwindSafe(|| {
+        run_session_ffi(options, out_exit_code, out_error_json)
+    }));
+    match outcome {
+        Ok(status) => status,
+        Err(_) => {
+            if !out_exit_code.is_null() {
+                unsafe { *out_exit_code = 0 };
             }
             write_error_json(out_error_json, LIBHARNESS_STATUS_PANIC, "internal panic");
             LIBHARNESS_STATUS_PANIC
@@ -830,4 +915,482 @@ fn report_json(report: &TurnReport) -> Value {
             "omitted_tokens": report.pruning.omitted_tokens,
         },
     })
+}
+
+struct CallbackObserverTee {
+    callback: unsafe extern "C-unwind" fn(user_data: *mut c_void, event_type: c_int, payload_json: *const c_char),
+    user_data: *mut c_void,
+}
+
+impl CallbackObserverTee {
+    fn new(
+        callback: unsafe extern "C-unwind" fn(
+            user_data: *mut c_void,
+            event_type: c_int,
+            payload_json: *const c_char,
+        ),
+        user_data: *mut c_void,
+    ) -> Self {
+        Self {
+            callback,
+            user_data,
+        }
+    }
+}
+
+impl ObserverTee for CallbackObserverTee {
+    fn on_event(&mut self, event_type: i32, payload: &Value) {
+        let Ok(payload_c) = CString::new(payload.to_string()) else {
+            return;
+        };
+        let _ = catch_unwind(AssertUnwindSafe(|| unsafe {
+            (self.callback)(self.user_data, event_type as c_int, payload_c.as_ptr());
+        }));
+    }
+}
+
+#[derive(Clone, Copy)]
+struct SessionIoConfig {
+    read_line: LineReadCallback,
+    write_output: OutputWriteCallback,
+    is_tty: IsTtyCallback,
+    clear_screen: ClearScreenCallback,
+}
+
+struct PreparedSessionRun {
+    request: SessionRequest,
+    io: Option<SessionIoConfig>,
+    user_data: *mut c_void,
+    redactor: Redactor,
+}
+
+struct CallbackInput {
+    read_line: LineReadCallback,
+    clear_screen: ClearScreenCallback,
+    user_data: *mut c_void,
+    shutdown: Shutdown,
+}
+
+impl LineInput for CallbackInput {
+    fn read_line(&mut self, _cancellation: &CancellationToken, _secret: bool) -> ReadOutcome {
+        if self.shutdown.is_shutting_down() {
+            return ReadOutcome::Shutdown;
+        }
+        let Some(callback) = self.read_line else {
+            return ReadOutcome::Error("line input callback is not configured".to_owned());
+        };
+        let mut text: *const c_char = ptr::null();
+        let outcome = catch_unwind(AssertUnwindSafe(|| unsafe {
+            callback(self.user_data, &mut text)
+        }));
+        let code = match outcome {
+            Ok(code) => code,
+            Err(_) => return ReadOutcome::Error("line input callback panicked".to_owned()),
+        };
+        match code {
+            LIBHARNESS_READ_LINE => {
+                if text.is_null() {
+                    return ReadOutcome::Error(
+                        "line input callback returned null text".to_owned(),
+                    );
+                }
+                match unsafe { CStr::from_ptr(text) }.to_str() {
+                    Ok(line) => ReadOutcome::Line(line.to_owned()),
+                    Err(_) => ReadOutcome::Error(
+                        "line input callback returned non-UTF-8 text".to_owned(),
+                    ),
+                }
+            }
+            LIBHARNESS_READ_EOF => ReadOutcome::Eof,
+            LIBHARNESS_READ_SHUTDOWN => {
+                self.shutdown.request_graceful();
+                ReadOutcome::Shutdown
+            }
+            LIBHARNESS_READ_ERROR => {
+                if text.is_null() {
+                    return ReadOutcome::Error("line input callback failed".to_owned());
+                }
+                match unsafe { CStr::from_ptr(text) }.to_str() {
+                    Ok(message) if !message.is_empty() => ReadOutcome::Error(message.to_owned()),
+                    Ok(_) => ReadOutcome::Error("line input callback failed".to_owned()),
+                    Err(_) => ReadOutcome::Error(
+                        "line input callback returned non-UTF-8 error".to_owned(),
+                    ),
+                }
+            }
+            other => ReadOutcome::Error(format!(
+                "line input callback returned unknown status {other}"
+            )),
+        }
+    }
+
+    fn clear_screen(&mut self) -> io::Result<()> {
+        let Some(callback) = self.clear_screen else {
+            return Ok(());
+        };
+        let outcome = catch_unwind(AssertUnwindSafe(|| unsafe {
+            callback(self.user_data)
+        }));
+        match outcome {
+            Ok(0) => Ok(()),
+            Ok(_) => Err(io::Error::other("clear screen callback failed")),
+            Err(_) => Err(io::Error::other("clear screen callback panicked")),
+        }
+    }
+}
+
+struct CallbackWriter {
+    callback: OutputWriteCallback,
+    stream: c_int,
+    user_data: *mut c_void,
+}
+
+impl CallbackWriter {
+    fn new(callback: OutputWriteCallback, stream: c_int, user_data: *mut c_void) -> Self {
+        Self {
+            callback,
+            stream,
+            user_data,
+        }
+    }
+}
+
+impl Write for CallbackWriter {
+    fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
+        if buffer.is_empty() {
+            return Ok(0);
+        }
+        let Some(callback) = self.callback else {
+            return Err(io::Error::other("output write callback is not configured"));
+        };
+        let user_data = self.user_data;
+        let stream = self.stream;
+        let outcome = catch_unwind(AssertUnwindSafe(|| unsafe {
+            callback(
+                user_data,
+                stream,
+                buffer.as_ptr().cast::<c_char>(),
+                buffer.len(),
+            )
+        }));
+        match outcome {
+            Ok(0) => Ok(buffer.len()),
+            Ok(_) => Err(io::Error::other("output write callback failed")),
+            Err(_) => Err(io::Error::other("output write callback panicked")),
+        }
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+fn redact_error((status, message): (c_int, String), redactor: &Redactor) -> (c_int, String) {
+    (status, redactor.redact(&message))
+}
+
+fn optional_present_utf8(
+    pointer: *const c_char,
+    field: &str,
+) -> Result<Option<String>, (c_int, String)> {
+    if pointer.is_null() {
+        return Ok(None);
+    }
+    required_utf8(pointer, field).map(Some)
+}
+
+fn parse_redaction_secrets(text: &str) -> Result<Vec<String>, (c_int, String)> {
+    let value: Value = serde_json::from_str(text).map_err(|error| {
+        (
+            LIBHARNESS_STATUS_INVALID_ARGUMENT,
+            format!("invalid redaction_secrets_json: {error}"),
+        )
+    })?;
+    let entries = value.as_array().ok_or_else(|| {
+        (
+            LIBHARNESS_STATUS_INVALID_ARGUMENT,
+            "invalid redaction_secrets_json: top-level value must be an array".to_owned(),
+        )
+    })?;
+    let mut secrets = Vec::with_capacity(entries.len());
+    for (index, entry) in entries.iter().enumerate() {
+        match entry {
+            Value::String(secret) => secrets.push(secret.clone()),
+            _ => {
+                return Err((
+                    LIBHARNESS_STATUS_INVALID_ARGUMENT,
+                    format!(
+                        "invalid redaction_secrets_json: entry {index} must be a string"
+                    ),
+                ));
+            }
+        }
+    }
+    Ok(secrets)
+}
+
+fn query_is_tty(callback: IsTtyCallback, user_data: *mut c_void) -> bool {
+    let Some(callback) = callback else {
+        return false;
+    };
+    match catch_unwind(AssertUnwindSafe(|| unsafe { callback(user_data) })) {
+        Ok(value) => value != 0,
+        Err(_) => false,
+    }
+}
+
+fn validate_session_request(
+    request: &SessionRequest,
+    options: &SessionOptions,
+) -> Result<(), (c_int, String)> {
+    if options.stdout_is_tty {
+        theme::check_terminal_colors(options.term.as_deref(), &options.color_probe).map_err(
+            |message| (LIBHARNESS_STATUS_CONFIG, message),
+        )?;
+    }
+    Theme::from_config(&request.config, options.stdout_is_tty)
+        .map_err(|message| (LIBHARNESS_STATUS_CONFIG, message))?;
+    let endpoint = EndpointConfig::new(
+        request.config.base_url.clone(),
+        request.config.api_token.clone(),
+    );
+    let model = ModelOptions::new(request.config.model.clone());
+    let agent_config = AgentConfig::new(endpoint, model)
+        .with_system_prompt(request.config.system_prompt.clone())
+        .with_initial_context(request.initial_context.clone());
+    let budget = ContextBudget::new(
+        request.config.context_window_tokens,
+        request.config.reserved_output_tokens,
+    )
+    .with_safety_margin_tokens(request.config.safety_margin_tokens)
+    .with_max_tool_output_bytes(request.config.max_tool_output_bytes);
+    validate_initial_context(
+        &agent_config,
+        &budget,
+        &request.registry,
+        &request.initial_context,
+    )
+    .map_err(|error| (agent_error_status(&error), error.to_string()))
+}
+
+fn prepare_session_run(
+    options: &LibharnessSessionOptions,
+) -> Result<PreparedSessionRun, (c_int, String)> {
+    let config_text = required_utf8(options.config_json, "options.config_json")?;
+    let early_config_redactor = Redactor::new([config_secret(&config_text)]);
+    let secrets = optional_present_utf8(
+        options.redaction_secrets_json,
+        "options.redaction_secrets_json",
+    )
+    .map_err(|error| redact_error(error, &early_config_redactor))?
+    .map(|text| {
+        parse_redaction_secrets(&text)
+            .map_err(|error| redact_error(error, &early_config_redactor))
+    })
+    .transpose()?
+    .unwrap_or_default();
+    let early_redactor = Redactor::for_session(&config_secret(&config_text), &secrets);
+    let config = CommonConfig::parse_json(&config_text)
+        .map_err(|error| (LIBHARNESS_STATUS_CONFIG, error.to_string()))
+        .map_err(|error| redact_error(error, &early_redactor))?;
+    let config = config
+        .validate()
+        .map_err(|error| (LIBHARNESS_STATUS_CONFIG, error.to_string()))
+        .map_err(|error| redact_error(error, &early_redactor))?;
+    let redactor = Redactor::for_session(&config.api_token, &secrets);
+    let initial_context = optional_utf8(options.initial_context, "options.initial_context")
+        .map_err(|error| redact_error(error, &redactor))?
+        .unwrap_or_default();
+    let program_label = required_utf8(options.program_label, "options.program_label")
+        .map_err(|error| redact_error(error, &redactor))?;
+    if program_label.trim().is_empty() {
+        return Err((
+            LIBHARNESS_STATUS_INVALID_ARGUMENT,
+            redactor.redact("options.program_label must not be empty"),
+        ));
+    }
+    let one_shot_prompt = optional_present_utf8(options.one_shot_prompt, "options.one_shot_prompt")
+        .map_err(|error| redact_error(error, &redactor))?;
+    if let Some(prompt) = &one_shot_prompt {
+        if prompt.trim().is_empty() {
+            return Err((
+                LIBHARNESS_STATUS_INVALID_ARGUMENT,
+                redactor.redact("options.one_shot_prompt must not be empty"),
+            ));
+        }
+    }
+    let tools_text = required_utf8(options.tools_json, "options.tools_json")
+        .map_err(|error| redact_error(error, &redactor))?;
+    let tools = parse_tools(&tools_text).map_err(|error| redact_error(error, &redactor))?;
+    if !tools.is_empty() && options.tool_executor.is_none() {
+        return Err((
+            LIBHARNESS_STATUS_INVALID_ARGUMENT,
+            redactor.redact("invalid tools: tool_executor is required when tools are defined"),
+        ));
+    }
+    let mut registry = ToolRegistry::new();
+    for tool in tools {
+        registry
+            .register(CallbackTool {
+                name: tool.name,
+                description: tool.description,
+                parameters: tool.parameters,
+                executor: options.tool_executor,
+                user_data: options.user_data,
+            })
+            .map_err(|error| {
+                (
+                    LIBHARNESS_STATUS_CONFIG,
+                    redactor.redact(&format!("invalid tools: {error}")),
+                )
+            })?;
+    }
+    let io = if options.io.is_null() {
+        None
+    } else {
+        let io_ref = unsafe { &*options.io };
+        if io_ref.write_output.is_none() {
+            return Err((
+                LIBHARNESS_STATUS_INVALID_ARGUMENT,
+                redactor.redact("options.io.write_output must not be null"),
+            ));
+        }
+        if one_shot_prompt.is_none() && io_ref.read_line.is_none() {
+            return Err((
+                LIBHARNESS_STATUS_INVALID_ARGUMENT,
+                redactor.redact("options.io.read_line must not be null in REPL mode"),
+            ));
+        }
+        Some(SessionIoConfig {
+            read_line: io_ref.read_line,
+            write_output: io_ref.write_output,
+            is_tty: io_ref.is_tty,
+            clear_screen: io_ref.clear_screen,
+        })
+    };
+    let observer_tee = options
+        .observer_tee
+        .map(|callback| CallbackObserverTee::new(callback, options.user_data));
+    let mut request = SessionRequest::new(
+        config,
+        registry,
+        CallbackPolicy::new(options.policy, options.user_data),
+        initial_context,
+        program_label,
+    );
+    if let Some(prompt) = one_shot_prompt {
+        request = request.with_one_shot_prompt(prompt);
+    }
+    request = request.with_redaction_secrets(secrets);
+    if let Some(tee) = observer_tee {
+        request = request.with_observer_tee(tee);
+    }
+    Ok(PreparedSessionRun {
+        request,
+        io,
+        user_data: options.user_data,
+        redactor,
+    })
+}
+
+fn execute_session(prepared: PreparedSessionRun) -> Result<u8, (c_int, String)> {
+    let PreparedSessionRun {
+        request,
+        io,
+        user_data,
+        redactor,
+    } = prepared;
+    match io {
+        Some(io) => {
+            let stdout_is_tty = query_is_tty(io.is_tty, user_data);
+            let shutdown = Shutdown::new();
+            let options = SessionOptions {
+                stdout_is_tty,
+                term: None,
+                color_probe: ColorProbe::Fixed(Some(256)),
+                shutdown: shutdown.clone(),
+                live_signals: false,
+            };
+            validate_session_request(&request, &options)
+                .map_err(|error| redact_error(error, &redactor))?;
+            let mut input = CallbackInput {
+                read_line: io.read_line,
+                clear_screen: io.clear_screen,
+                user_data,
+                shutdown,
+            };
+            let out = CallbackWriter::new(io.write_output, LIBHARNESS_STREAM_STDOUT, user_data);
+            let mut err =
+                CallbackWriter::new(io.write_output, LIBHARNESS_STREAM_STDERR, user_data);
+            Ok(run_session(request, &mut input, out, &mut err, options))
+        }
+        None => {
+            let stdout_is_tty = theme::stdout_is_tty();
+            let term = env::var("TERM").ok();
+            let validation_options = SessionOptions {
+                stdout_is_tty,
+                term: term.clone(),
+                color_probe: ColorProbe::Auto,
+                shutdown: Shutdown::new(),
+                live_signals: true,
+            };
+            validate_session_request(&request, &validation_options)
+                .map_err(|error| redact_error(error, &redactor))?;
+            let _handlers = SignalHandlerRestore::install().map_err(|error| {
+                (
+                    LIBHARNESS_STATUS_RUNTIME,
+                    redactor.redact(&format!("install signal handlers: {error}")),
+                )
+            })?;
+            let options = SessionOptions {
+                stdout_is_tty,
+                term,
+                color_probe: ColorProbe::Auto,
+                shutdown: Shutdown::new(),
+                live_signals: true,
+            };
+            Ok(run_session_process_io(request, options))
+        }
+    }
+}
+
+fn run_session_ffi(
+    options: *const LibharnessSessionOptions,
+    out_exit_code: *mut c_int,
+    out_error_json: *mut *mut c_char,
+) -> c_int {
+    if out_exit_code.is_null() {
+        write_error_json(
+            out_error_json,
+            LIBHARNESS_STATUS_INVALID_ARGUMENT,
+            "out_exit_code must not be null",
+        );
+        return LIBHARNESS_STATUS_INVALID_ARGUMENT;
+    }
+    if options.is_null() {
+        write_error_json(
+            out_error_json,
+            LIBHARNESS_STATUS_INVALID_ARGUMENT,
+            "options must not be null",
+        );
+        return LIBHARNESS_STATUS_INVALID_ARGUMENT;
+    }
+    let options_ref = unsafe { &*options };
+    let prepared = match prepare_session_run(options_ref) {
+        Ok(prepared) => prepared,
+        Err((status, message)) => {
+            write_error_json(out_error_json, status, &message);
+            return status;
+        }
+    };
+    match execute_session(prepared) {
+        Ok(exit_code) => {
+            unsafe { *out_exit_code = i32::from(exit_code) };
+            LIBHARNESS_STATUS_OK
+        }
+        Err((status, message)) => {
+            write_error_json(out_error_json, status, &message);
+            status
+        }
+    }
 }

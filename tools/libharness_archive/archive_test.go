@@ -150,6 +150,7 @@ func TestLibharnessReleaseArchiveLayout(t *testing.T) {
 		"libharness_string_free",
 		"libharness_config_load",
 		"libharness_build_info",
+		"libharness_session_run",
 	} {
 		if !bytes.Contains(library, []byte(symbol)) {
 			t.Fatalf("lib/libharness.a missing symbol %s", symbol)
@@ -173,6 +174,7 @@ func TestLibharnessReleaseArchiveLayout(t *testing.T) {
 	readme := string(entries["README.md"].data)
 	for _, needle := range []string{
 		"libharness_agent_new",
+		"libharness_session_run",
 		"libharness_config_load",
 		"libharness_build_info",
 		"libharness-linux-aarch64-musl-vX.Y.Z.tar.gz",

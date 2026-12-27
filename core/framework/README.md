@@ -29,7 +29,7 @@ thread; an agent is neither `Send` nor safe to call concurrently. There is no as
 | `prompt` | `PromptInput`, `PromptRenderer`, `PromptTokenCounter`, `ExactPromptCounter`, DeepSeek/MiniCPM renderers and option types |
 | `wire` / `sse` | OpenAI request construction, `SseParser`, `StreamAssembler` |
 | `transport` | libcurl/OpenSSL FFI `HttpClient`, `HttpRequest`, `HttpResponse`, `HttpClient::stream_chat` |
-| `agent` | `Agent`, `AgentBuilder`, `TurnReport`, `DEFAULT_MAX_TOOL_ROUNDS`, `default_max_parallel_tools` |
+| `agent` | `Agent`, `AgentBuilder`, `TurnReport`, `DEFAULT_MAX_TOOL_ROUNDS`, `default_max_parallel_tools`, `validate_initial_context` |
 
 Common items are re-exported at the crate root (`framework::...`). All modules except `parallel` are
 public.
@@ -47,7 +47,7 @@ shared native Rust session runtime and terminal presentation modules:
 | `input` | `ReadOutcome`, `LineInput`, `MemoryInput`, `StdinInput` with TTY/secret reading, non-TTY polling, shutdown handling, and `decode_line` |
 | `keys` | `KeyEvent`, `KeyDecoder`, escape/paste timeouts, bracketed-paste and Kitty protocol constants, bounded CSI/paste limits, and `normalize_newlines` |
 | `editor` | Raw-mode multiline Vim-style `Editor`/`EditorCore` (Insert, Normal, Visual, Search), history, registers, undo/redo, prompt/layout rendering, terminal protocol enter/leave, screen clearing, `Tty`, `Terminal`, and terminal-state restore |
-| `signal` | `Shutdown` graceful-then-forced state machine, two-stage `SIGINT`/`SIGTERM` handler installation and global signal tracking, `ShutdownState`, `ShutdownMonitor` cancellation-token propagation and stop/join, terminal restoration and exit `130` on forced shutdown, and program-label shutdown notices |
+| `signal` | `Shutdown` graceful-then-forced state machine, two-stage `SIGINT`/`SIGTERM` handler installation and global signal tracking, `ShutdownState`, `ShutdownMonitor` cancellation-token propagation and stop/join, terminal restoration and exit `130` on forced shutdown, program-label shutdown notices, and restorable `SignalHandlerRestore` installation for process-owning hosts |
 | `redaction` | `REDACTED` (`[REDACTED]`), `Redactor`, and `StreamRedactor`: automatic `apiToken` plus host-secret redaction, longest-first overlapping-secret matching, recursive JSON value redaction, and bounded streaming holdback for split deltas |
 | `session` | `SessionRequest` (shared `CommonConfig`, `ToolRegistry`, policy, initial context, program label, optional one-shot prompt, `redaction_secrets`, optional `observer_tee`), `ObserverTee` and C ABI-compatible `EVENT_*` event types, `SessionOptions`, `AllowAllPolicy`, `run_session`, `run_session_process_io`, and `select_input`; creates the agent internally and owns the observer, renderer, stats, REPL/one-shot loops, prompt and editor selection, shutdown notices, and exit codes |
 
@@ -162,7 +162,9 @@ distributable release archive, static link flags, and asset naming are documente
 `core/framework/libharness/README.md`. The C ABI exposes
 `libharness_agent_new`, `libharness_agent_run_turn`, `libharness_config_load`,
 `libharness_build_info`, `libharness_agent_free`, and `libharness_string_free` with opaque agent
-handles and `extern "C"` callbacks for the tool executor, observer, and optional policy.
+handles and `extern "C"` callbacks for the tool executor, observer, and optional policy. It also
+exposes `libharness_session_run` and the `libharness_session_options` / `libharness_session_io`
+contracts for running the shared session runtime over caller-injected I/O.
 
 - Creation options carry config JSON, tool definition JSON, the callbacks, opaque `user_data`, and
   an optional `initial_context` string. `config_json` uses the shared `CommonConfig` schema.
@@ -195,6 +197,59 @@ handles and `extern "C"` callbacks for the tool executor, observer, and optional
   library and must be released with `libharness_string_free`; null is accepted by the free functions.
   Agent handles are released with `libharness_agent_free`. Callback-returned tool strings are copied
   before the callback returns. Error JSON never includes the configured `apiToken`.
+
+### Session runner (`libharness_session_run`)
+
+`libharness_session_run(options, out_exit_code, out_error_json)` runs the shared
+`framework_session` runtime using the same strict common-config JSON parsing, colors, tool
+registry, policy, and redaction as the Rust session API. `options` and `out_exit_code` must be
+non-null and `out_exit_code` starts at `0`. A completed session returns `LIBHARNESS_STATUS_OK`
+with the session exit code in `*out_exit_code` (`0` for normal completion or graceful shutdown,
+`1` for write/input errors, `130` for forced shutdown) and no error JSON. Setup and validation
+failures return a non-OK status with structured non-secret error JSON and leave the exit code at
+`0`; failures are classified as `LIBHARNESS_STATUS_INVALID_ARGUMENT`, `LIBHARNESS_STATUS_CONFIG`,
+or `LIBHARNESS_STATUS_RUNTIME`. Panics across the extern boundary are contained as
+`LIBHARNESS_STATUS_PANIC`.
+
+`libharness_session_options` carries:
+
+- `config_json`: required strict shared config JSON including color fields and budget limits.
+- `tools_json`: required JSON array of OpenAI-style tool definitions with unique names; a non-empty
+  array requires `tool_executor`.
+- `tool_executor`, `policy`, `observer_tee`: C callbacks matching the agent ABI. `null` policy
+  allows every call, `null` observer tee drops events, and callback panics are contained (executor
+  panics become tool errors, policy panics deny, observer panics are ignored).
+- `user_data`: opaque pointer passed unchanged to all callbacks.
+- `initial_context`: optional user-role context text (`null` or empty means none) validated
+  against the configured prompt budget.
+- `program_label`: required non-empty label used in shutdown notices and stderr prefixes;
+  whitespace-only labels are rejected.
+- `one_shot_prompt`: optional prompt string. `null` selects the line REPL; a present value must
+  be non-empty and non-whitespace.
+- `redaction_secrets_json`: optional JSON array of secret strings. Redaction covers `apiToken`,
+  host secrets, rendered output, tool lines, stats, notices/errors, and observer tee payloads.
+- `io`: optional `libharness_session_io`. When null, the runner uses process stdout/stderr/stdin,
+  TTY raw-mode editing, terminal color checks, and process signal handlers. When non-null, the
+  struct must provide `write_output` and, in REPL mode, `read_line`; optional `is_tty` and
+  `clear_screen` callbacks default to non-TTY and no-op. Callback text/bytes remain borrowed until
+  the next callback or session end. A non-zero write callback result reports an output error.
+
+`libharness_session_io` callback contract:
+
+- `read_line(user_data, out_text) -> status`: returns `LIBHARNESS_READ_LINE` with NUL-terminated
+  UTF-8 line text in `*out_text`, `LIBHARNESS_READ_EOF`, `LIBHARNESS_READ_SHUTDOWN`, or
+  `LIBHARNESS_READ_ERROR` with an optional UTF-8 error message. Null `out_text` or invalid UTF-8
+  is reported as an input error. `shutdown` is coerced to a graceful shutdown outcome.
+- `write_output(user_data, stream, bytes, length) -> status`: `stream` is
+  `LIBHARNESS_STREAM_STDOUT` or `LIBHARNESS_STREAM_STDERR`; non-zero fails the capture with a
+  write error.
+- `is_tty(user_data) -> int`: non-zero enables TTY presentation; `clear_screen(user_data) -> int`
+  is used for `/clear`-style screen clears. A null callback is non-TTY / no-op.
+
+ATOMICITY: setup (config/tools/program label/prompt/secrets/theme/initial-context checks) happens
+before the runtime starts; setup errors write no session output. When `io` is null, the runner
+installs restorable process signal handlers around the session and restores the prior handlers
+and tracked signal state when the call returns.
 
 ## Configuration and budgets
 

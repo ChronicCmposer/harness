@@ -40,6 +40,9 @@ header). The header declares:
   and `libharness_agent_free(agent)`.
 - Turns: `libharness_agent_run_turn(agent, user_content, out_report_json,
   out_error_json)`.
+- Shared session runner: `libharness_session_run(options, out_exit_code,
+  out_error_json)` with `libharness_session_options` and the injected
+  `libharness_session_io` contract.
 - Configuration: `libharness_config_load(app_dir, config_path, bootstrap,
   out_config_json, out_error_json)`.
 - Provenance: `libharness_build_info()`.
@@ -94,6 +97,52 @@ budget. Callbacks are synchronous and run on the thread calling
 
 Panics in the tool executor or policy callback are contained: executor panics
 become tool error results and policy panics deny the call.
+
+## Session runner contract
+
+`libharness_session_run(options, out_exit_code, out_error_json)` runs the shared
+session runtime (theme, renderer, stats, editor/REPL, one-shot mode,
+redaction, observer tee, and graceful/forced shutdown). It uses the same
+strict `CommonConfig` JSON schema as `libharness_agent_new`, including the
+four color fields and budget limits.
+
+- `options` and `out_exit_code` must be non-null; `out_exit_code` is set to
+  `0` before setup. A completed session returns `LIBHARNESS_STATUS_OK` with
+  the session exit code (`0` normal/graceful shutdown, `1` write/input error,
+  `130` forced shutdown) and no error JSON. Setup errors return a non-OK status
+  (`INVALID_ARGUMENT`, `CONFIG`, `RUNTIME`, or `PANIC`) with structured
+  non-secret error JSON and leave the exit code at `0`.
+- `config_json` and `tools_json` are required. `tools_json` is a JSON array of
+  OpenAI-style definitions with unique names; a non-empty array requires
+  `tool_executor`. `tool_executor`, `policy`, and `observer_tee` use the same
+  callback contracts as `libharness_agent_options`. `user_data` is passed
+  unchanged.
+- `initial_context` is optional (`null` or empty means none) and is validated
+  against the prompt budget. `program_label` is required and must not be
+  empty or whitespace-only. `one_shot_prompt` selects one-shot mode when
+  non-null and must not be empty or whitespace-only; `null` selects the REPL.
+- `redaction_secrets_json` is an optional JSON array of secret strings. The
+  runner redacts `apiToken`, supplied secrets, rendered output, tool lines,
+  stats, notices/errors, and observer tee JSON payloads with `[REDACTED]`.
+- `io` is optional. `null` uses the process stdio with the raw-mode TTY
+  editor, terminal color checks, and process signal handlers. A non-null
+  `libharness_session_io` must provide `write_output` and (in REPL mode)
+  `read_line`; `is_tty` and `clear_screen` are optional and default to
+  non-TTY and no-op. `read_line` returns `LIBHARNESS_READ_LINE` with borrowed
+  NUL-terminated UTF-8 text, `LIBHARNESS_READ_EOF`, `LIBHARNESS_READ_SHUTDOWN`,
+  or `LIBHARNESS_READ_ERROR` with optional text; `write_output` receives
+  `LIBHARNESS_STREAM_STDOUT` or `LIBHARNESS_STREAM_STDERR` and non-zero fails
+  with a write error. Callback text/bytes remain valid until the next callback
+  or session end. Callback panics are contained as input/tool/policy/observer
+  errors.
+
+Session setup (config, tools, program label, prompt, secrets, theme check,
+and initial-context validation) completes before the runtime starts, so setup
+errors produce no session output. With null `io`, process signal handlers are
+installed around the session and the prior handlers/state are restored before
+returning. Rust callbacks use unwind-capable `extern "C-unwind"` function
+pointer types so panics are caught before crossing the ABI; C function
+pointers are ABI-compatible and never unwind.
 
 ## Configuration and bootstrap
 

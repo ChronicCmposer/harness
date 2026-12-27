@@ -31,17 +31,64 @@ extern "C" fn handle_signal(_signal: libc::c_int) {
     }
 }
 
-fn install_signal(signal: libc::c_int) -> io::Result<()> {
+fn signal_action() -> libc::sigaction {
     unsafe {
         let mut action: libc::sigaction = std::mem::zeroed();
         action.sa_sigaction = handle_signal as *const () as libc::sighandler_t;
         libc::sigemptyset(&mut action.sa_mask);
         action.sa_flags = 0;
-        if libc::sigaction(signal, &action, std::ptr::null_mut()) != 0 {
-            return Err(io::Error::last_os_error());
-        }
+        action
+    }
+}
+
+fn install_signal(signal: libc::c_int) -> io::Result<()> {
+    let action = signal_action();
+    if unsafe { libc::sigaction(signal, &action, std::ptr::null_mut()) } != 0 {
+        return Err(io::Error::last_os_error());
     }
     Ok(())
+}
+
+fn restore_signal_handlers(saved: &[(libc::c_int, libc::sigaction)]) {
+    for (signal, action) in saved.iter().rev() {
+        unsafe {
+            libc::sigaction(*signal, action, std::ptr::null_mut());
+        }
+    }
+}
+
+pub struct SignalHandlerRestore {
+    saved: Vec<(libc::c_int, libc::sigaction)>,
+    previous_state: u8,
+}
+
+impl SignalHandlerRestore {
+    pub fn install() -> io::Result<Self> {
+        let previous_state = GLOBAL_SIGNAL_STATE.swap(RUNNING, Ordering::SeqCst);
+        let action = signal_action();
+        let mut saved = Vec::with_capacity(2);
+        for signal in [libc::SIGINT, libc::SIGTERM] {
+            let mut previous: libc::sigaction = unsafe { std::mem::zeroed() };
+            if unsafe { libc::sigaction(signal, &action, &mut previous) } != 0 {
+                let error = io::Error::last_os_error();
+                restore_signal_handlers(&saved);
+                GLOBAL_SIGNAL_STATE.store(previous_state, Ordering::SeqCst);
+                return Err(error);
+            }
+            saved.push((signal, previous));
+        }
+        Ok(Self {
+            saved,
+            previous_state,
+        })
+    }
+}
+
+impl Drop for SignalHandlerRestore {
+    fn drop(&mut self) {
+        restore_signal_handlers(&self.saved);
+        GLOBAL_SIGNAL_STATE.store(self.previous_state, Ordering::SeqCst);
+    }
 }
 
 pub fn install_signal_handlers() -> io::Result<()> {

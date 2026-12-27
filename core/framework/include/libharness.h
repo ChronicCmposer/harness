@@ -25,6 +25,14 @@ typedef int libharness_status;
 #define LIBHARNESS_EVENT_TURN_FINISHED 4
 #define LIBHARNESS_EVENT_CONTEXT_PRUNED 5
 
+#define LIBHARNESS_READ_LINE 0
+#define LIBHARNESS_READ_EOF 1
+#define LIBHARNESS_READ_SHUTDOWN 2
+#define LIBHARNESS_READ_ERROR 3
+
+#define LIBHARNESS_STREAM_STDOUT 0
+#define LIBHARNESS_STREAM_STDERR 1
+
 typedef const char *(*libharness_tool_executor)(
     void *user_data,
     const char *tool_name,
@@ -41,6 +49,27 @@ typedef int (*libharness_policy_callback)(
     const char *tool_call_json,
     const char **out_deny_reason);
 
+typedef int (*libharness_line_read_callback)(
+    void *user_data,
+    const char **out_text);
+
+typedef int (*libharness_output_write_callback)(
+    void *user_data,
+    int stream,
+    const char *bytes,
+    size_t length);
+
+typedef int (*libharness_is_tty_callback)(void *user_data);
+
+typedef int (*libharness_clear_screen_callback)(void *user_data);
+
+typedef struct libharness_session_io {
+    libharness_line_read_callback read_line;
+    libharness_output_write_callback write_output;
+    libharness_is_tty_callback is_tty;
+    libharness_clear_screen_callback clear_screen;
+} libharness_session_io;
+
 typedef struct libharness_agent_options {
     const char *config_json;
     const char *tools_json;
@@ -51,6 +80,20 @@ typedef struct libharness_agent_options {
     const char *initial_context;
 } libharness_agent_options;
 
+typedef struct libharness_session_options {
+    const char *config_json;
+    const char *tools_json;
+    libharness_tool_executor tool_executor;
+    libharness_observer_callback observer_tee;
+    libharness_policy_callback policy;
+    void *user_data;
+    const char *initial_context;
+    const char *program_label;
+    const char *one_shot_prompt;
+    const char *redaction_secrets_json;
+    const libharness_session_io *io;
+} libharness_session_options;
+
 libharness_status libharness_agent_new(
     const libharness_agent_options *options,
     libharness_agent **out_agent,
@@ -60,6 +103,11 @@ libharness_status libharness_agent_run_turn(
     libharness_agent *agent,
     const char *user_content,
     char **out_report_json,
+    char **out_error_json);
+
+libharness_status libharness_session_run(
+    const libharness_session_options *options,
+    int *out_exit_code,
     char **out_error_json);
 
 libharness_status libharness_config_load(

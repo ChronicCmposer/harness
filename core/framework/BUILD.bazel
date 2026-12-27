@@ -155,6 +155,7 @@ rust_library(
     },
     deps = [
         ":framework",
+        ":framework_session",
         "//third_party/serde_json:serde_json",
     ],
 )
@@ -172,6 +173,7 @@ rust_static_library(
     },
     deps = [
         ":framework",
+        ":framework_session",
         "//third_party/serde_json:serde_json",
     ],
 )
