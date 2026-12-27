@@ -4,8 +4,9 @@
 OpenAI-compatible streaming chat turn loop, exact context-window accounting, compile-time tool
 plugins, and the shared JSON config-file schema, validation, path resolution, atomic `0600` write,
 and TTY bootstrap. `//core/framework:framework_session` is the shared session presentation library
-(theme, renderer, stats, line input, key decoding, and the raw-mode editor) built over the shared common config; hosts keep their own preflight,
-host-specific config extensions, signal handling, and command-line binaries.
+(theme, renderer, stats, line input, key decoding, the raw-mode editor, and
+shutdown/signal handling) built over the shared common config; hosts keep their
+own preflight, host-specific config extensions, and command-line binaries.
 
 The turn loop and all callbacks are blocking. One `Agent` owns one conversation and runs on one host
 thread; an agent is neither `Send` nor safe to call concurrently. There is no async runtime.
@@ -45,13 +46,14 @@ library exposing the shared terminal session presentation modules:
 | `input` | `ReadOutcome`, `LineInput`, `MemoryInput`, `StdinInput` with TTY/secret reading, non-TTY polling, shutdown handling, and `decode_line` |
 | `keys` | `KeyEvent`, `KeyDecoder`, escape/paste timeouts, bracketed-paste and Kitty protocol constants, bounded CSI/paste limits, and `normalize_newlines` |
 | `editor` | Raw-mode multiline Vim-style `Editor`/`EditorCore` (Insert, Normal, Visual, Search), history, registers, undo/redo, prompt/layout rendering, terminal protocol enter/leave, screen clearing, `Tty`, `Terminal`, and terminal-state restore |
+| `signal` | `Shutdown` graceful-then-forced state machine, two-stage `SIGINT`/`SIGTERM` handler installation and global signal tracking, `ShutdownState`, `ShutdownMonitor` cancellation-token propagation and stop/join, terminal restoration and exit `130` on forced shutdown, and program-label shutdown notices |
 
 It depends only on `//core/framework:framework_core` (shared `CommonConfig` and stats metadata
 types), `libc`, and `serde_json`; it does not depend on `harness_cli`, full `framework`, or
 libpython. Focused tests are `//core/framework:theme_test`, `//core/framework:render_test`,
 `//core/framework:stats_test`, `//core/framework:input_test`,
-`//core/framework:keys_test`, `//core/framework:editor_test`, and
-`//core/framework:vim_test`.
+`//core/framework:keys_test`, `//core/framework:editor_test`,
+`//core/framework:vim_test`, and `//core/framework:signal_test`.
 
 ## Quick start
 

@@ -6,8 +6,8 @@
 `build_info`), loads an XDG JSON config with interactive bootstrap, renders
 StreamServer-style themed sections and stats with the shared
 `//core/framework:framework_session` theme, renderer, stats, input, key
-decoding, and raw-mode editor modules, and provides a raw-mode multiline
-Vim-style editor on a TTY.
+decoding, raw-mode editor, and shutdown/signal modules, and provides a
+raw-mode multiline Vim-style editor on a TTY.
 
 ## Config file
 
@@ -115,7 +115,7 @@ usage: harness-cli [--help | --version | --config <path>]
 - Theme construction, `#RRGGBB` color parsing, xterm-256 quantization, ANSI/plain
   section rendering, tool-call/result lines, and stats formatting come from the
   shared `//core/framework:framework_session` crate (`theme`, `render`, `stats`,
-  `input`, `keys`).
+  `input`, `keys`, `editor`, `signal`).
   `Theme::from_config` reads the shared `CommonConfig` color values; this host
   builds `ColorSettings` from its validated config through
   `Config::color_settings` and calls `Theme::from_settings`.
@@ -259,8 +259,9 @@ usage: harness-cli [--help | --version | --config <path>]
   process exits `0`. Any other key, a submission, or a completed turn resets the
   armed state. EOF, `Ctrl+D` on an empty buffer, and the `/exit`/`/quit`
   commands exit gracefully with summary.
-- `SIGINT`/`SIGTERM` keep their two-stage signal shutdown: the first signal
-  during a live session or turn emits one stderr line
+- `SIGINT`/`SIGTERM` use the shared `framework_session` signal shutdown: the
+  first signal during a live session or turn emits one stderr line built from
+  the `harness-cli` program label
   `harness-cli: shutting down gracefully (press Ctrl+C again to force exit)`,
   cancels the active turn's cancellation token, stops the REPL, prints the
   session summary to stdout, and exits `0`. A second signal during an active
@@ -298,10 +299,10 @@ head+tail elision.
 ## Target layout and dependency boundaries
 
 - `//core/harness_cli:harness_cli_core` contains the non-session modules
-  (`cli`, `config`, `signal`) and build provenance.
+  (`cli`, `config`) and build provenance.
   It depends on `//core/framework:framework_core`,
   `//core/framework:framework_session`, `//core/tools/python_eval:config`,
-  `libc`, `serde`, and `serde_json`; it does not link `python_eval`/libpython
+  `serde`, and `serde_json`; it does not link `python_eval`/libpython
   or the full framework transport/tokenizer.
 - `//core/harness_cli:harness_cli_session` contains the session runtime and
   depends on `:harness_cli_core`, `//core/framework:framework`,
@@ -309,7 +310,7 @@ head+tail elision.
   `//core/tools/python_eval:python_eval`, `libc`, and `serde_json`.
 - `//core/harness_cli:harness_cli_lib` is the umbrella crate that re-exports the
   core modules, `framework_session`'s `editor`, `input`, `keys`, `render`,
-  `stats`, and `theme`, `session`,
+  `signal`, `stats`, and `theme`, `session`,
   and the session-wired `run`/`run_main` facade;
   `//core/harness_cli:harness_cli` is the binary.
 
@@ -320,11 +321,11 @@ Test targets are classified by their dependency closure:
   `framework_session`, `serde_json`, `libc`). None has a path to full
   `framework`, `curl_native`, OpenSSL, `python_eval`, `cpython_native`, or
   `libpython`. The moved theme, renderer, stats, input, key-decoder, editor,
-  and Vim tests are framework targets (`//core/framework:theme_test`,
+  Vim, and signal tests are framework targets (`//core/framework:theme_test`,
   `//core/framework:render_test`, `//core/framework:stats_test`,
   `//core/framework:input_test`, `//core/framework:keys_test`,
-  `//core/framework:editor_test`, and `//core/framework:vim_test`) with the
-  same lightweight closure.
+  `//core/framework:editor_test`, `//core/framework:vim_test`, and
+  `//core/framework:signal_test`) with the same lightweight closure.
 - **Session-heavy**: `session_test` runs in-process session coverage,
   including the editor/e2e scenarios, and links the umbrella crate, full
   framework, and real `python_eval`.

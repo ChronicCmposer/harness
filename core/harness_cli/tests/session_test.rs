@@ -11,18 +11,14 @@ use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use framework::{
-    CancellationToken, ChatMessage, PromptInput, PromptTokenCounter, ToolDefinition,
-    exact_prompt_counter_for_model,
+    ChatMessage, PromptInput, PromptTokenCounter, ToolDefinition, exact_prompt_counter_for_model,
 };
+use framework_session::signal::{Shutdown, ShutdownState};
 use framework_session::theme::{StyleRole, Theme};
 use harness_cli::config::Config;
 use harness_cli::editor::{Editor, Terminal};
 use harness_cli::input::MemoryInput;
-use harness_cli::session::{Session, SessionOptions, run_session};
-use harness_cli::signal::{
-    FORCE, GRACEFUL, RUNNING, Shutdown, ShutdownMonitor, ShutdownState, global_signal_state,
-    install_signal_handlers,
-};
+use harness_cli::session::{PROGRAM_LABEL, Session, SessionOptions, run_session};
 use harness_cli::{COMMIT, VERSION};
 use serde_json::{Value, json};
 
@@ -324,7 +320,7 @@ fn run_harness(config: Config, input_text: &str, shutdown: Shutdown) -> (u8, Str
         buffer: Arc::clone(&buffer),
     };
     let mut err = Vec::new();
-    let options = SessionOptions::new(shutdown);
+    let options = SessionOptions::new(shutdown, PROGRAM_LABEL);
     let code = run_session(config, &mut input, writer, &mut err, options);
     let out = buffer
         .lock()
@@ -351,16 +347,6 @@ fn count_prompt_tokens(
 ) -> usize {
     let input = PromptInput::new(messages).with_tools(tools.to_vec());
     counter.count_prompt_tokens(&input).expect("prompt tokens")
-}
-
-fn wait_until(condition: impl Fn() -> bool) -> bool {
-    for _ in 0..400 {
-        if condition() {
-            return true;
-        }
-        thread::sleep(Duration::from_millis(5));
-    }
-    condition()
 }
 
 enum InputStep {
@@ -885,6 +871,43 @@ fn graceful_shutdown_exits_zero_with_summary() {
 }
 
 #[test]
+fn shutdown_notice_uses_session_program_label() {
+    let _guard = session_guard();
+    let shutdown = Shutdown::new();
+    let reply = ResponseSpec::sse(text_events("late", "stop")).triggering(shutdown.clone());
+    let (base, captured) = spawn_server(vec![reply]);
+    let config = config_for(&base, "");
+    let mut input = MemoryInput::new("ignored\n");
+    let buffer = Arc::new(Mutex::new(Vec::new()));
+    let writer = SharedWriter {
+        buffer: Arc::clone(&buffer),
+    };
+    let mut err = Vec::new();
+
+    let code = run_session(
+        config,
+        &mut input,
+        writer,
+        &mut err,
+        SessionOptions::new(shutdown, "hue-harness"),
+    );
+
+    assert_eq!(code, 0);
+    assert_eq!(
+        String::from_utf8(err).expect("utf8 stderr"),
+        "hue-harness: shutting down gracefully (press Ctrl+C again to force exit)\n"
+    );
+    let out = buffer
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .clone();
+    let out = String::from_utf8(out).expect("utf8 stdout");
+    assert!(out.contains("[stats] summary"));
+    assert!(!out.contains("late"));
+    assert_eq!(captured.lock().expect("captured lock").len(), 1);
+}
+
+#[test]
 fn force_shutdown_exits_130_without_summary() {
     let _guard = session_guard();
     let config = config_for("http://127.0.0.1:1", "");
@@ -917,72 +940,6 @@ fn in_flight_turn_cancels_and_exits_zero_with_summary() {
 }
 
 #[test]
-fn shutdown_state_is_two_stage() {
-    let _guard = session_guard();
-    let shutdown = Shutdown::new();
-    assert_eq!(shutdown.raw_state(), RUNNING);
-    assert_eq!(shutdown.state(), ShutdownState::Running);
-    assert!(!shutdown.is_shutting_down());
-
-    assert_eq!(shutdown.trigger(), ShutdownState::ShuttingDown);
-    assert_eq!(shutdown.raw_state(), GRACEFUL);
-    assert!(shutdown.is_shutting_down());
-    assert!(!shutdown.request_graceful());
-
-    assert_eq!(shutdown.trigger(), ShutdownState::ForceExit);
-    assert_eq!(shutdown.raw_state(), FORCE);
-    assert!(shutdown.force_exit_requested());
-    assert_eq!(shutdown.trigger(), ShutdownState::ForceExit);
-
-    let other = Shutdown::new();
-    assert!(other.request_graceful());
-    assert_eq!(other.state(), ShutdownState::ShuttingDown);
-    other.request_force();
-    assert_eq!(other.raw_state(), FORCE);
-}
-
-#[test]
-fn shutdown_monitor_cancels_token_and_joins() {
-    let _guard = session_guard();
-    let shutdown = Shutdown::new();
-    let token = CancellationToken::new();
-    let mut monitor = ShutdownMonitor::start(shutdown.clone(), token.clone(), false);
-    assert!(!token.is_cancelled());
-    assert_eq!(shutdown.trigger(), ShutdownState::ShuttingDown);
-    assert!(wait_until(|| token.is_cancelled()));
-    monitor.stop();
-    assert!(token.is_cancelled());
-
-    let forced = Shutdown::new();
-    let forced_token = CancellationToken::new();
-    let mut forced_monitor =
-        ShutdownMonitor::start(forced.clone(), forced_token.clone(), false);
-    assert_eq!(forced.trigger(), ShutdownState::ShuttingDown);
-    assert_eq!(forced.trigger(), ShutdownState::ForceExit);
-    assert!(wait_until(|| {
-        forced_token.is_cancelled() && forced.force_exit_requested()
-    }));
-    forced_monitor.stop();
-}
-
-#[test]
-fn signal_handlers_expose_two_stage_global_state() {
-    let _guard = session_guard();
-    install_signal_handlers().expect("install handlers");
-    assert_eq!(global_signal_state(), RUNNING);
-    assert_eq!(unsafe { libc::raise(libc::SIGINT) }, 0);
-    assert_eq!(global_signal_state(), GRACEFUL);
-    assert_eq!(unsafe { libc::raise(libc::SIGTERM) }, 0);
-    assert_eq!(global_signal_state(), FORCE);
-    install_signal_handlers().expect("reset handlers");
-    assert_eq!(global_signal_state(), RUNNING);
-    unsafe {
-        libc::signal(libc::SIGINT, libc::SIG_DFL);
-        libc::signal(libc::SIGTERM, libc::SIG_DFL);
-    }
-}
-
-#[test]
 fn config_file_themed_editor_streams_tools_visual_search_and_history() {
     let _guard = session_guard();
     let (base, captured) = spawn_server(vec![
@@ -1006,7 +963,7 @@ fn config_file_themed_editor_streams_tools_visual_search_and_history() {
         b"alpha beta gamma\x1b[27u/beta\rved\r".to_vec(),
         b"\x1b[A\r".to_vec(),
     ];
-    let mut options = SessionOptions::new(Shutdown::new());
+    let mut options = SessionOptions::new(Shutdown::new(), PROGRAM_LABEL);
     options.stdout_is_tty = true;
     options.term = Some("xterm-256color".to_owned());
 
@@ -1101,7 +1058,7 @@ fn config_file_override_with_tight_budget_prunes_context() {
         &mut input,
         writer,
         &mut err,
-        SessionOptions::new(Shutdown::new()),
+        SessionOptions::new(Shutdown::new(), PROGRAM_LABEL),
     );
     let out = String::from_utf8(
         buffer
@@ -1142,7 +1099,7 @@ fn ctrl_c_in_editor_prints_summary_and_exits_zero_and_force_exits_130() {
     let (code, out, err, terminal_state) = run_editor_session(
         loaded.clone(),
         vec![b"draft\x03\x03".to_vec()],
-        SessionOptions::new(Shutdown::new()),
+        SessionOptions::new(Shutdown::new(), PROGRAM_LABEL),
     );
     assert_eq!(code, 0);
     assert_eq!(err, format!("{INTERRUPT_NOTICE}\n"));
@@ -1169,7 +1126,7 @@ fn ctrl_c_in_editor_prints_summary_and_exits_zero_and_force_exits_130() {
         &mut input,
         writer,
         &mut err,
-        SessionOptions::new(shutdown),
+        SessionOptions::new(shutdown, PROGRAM_LABEL),
     );
     let out = buffer
         .lock()
@@ -1188,7 +1145,7 @@ fn prompt_ctrl_c_first_press_keeps_session_alive_and_resets_on_key_and_turn() {
         text_reply("second reply", 6, 2),
     ]);
     let config = config_for(&base, "");
-    let mut options = SessionOptions::new(Shutdown::new());
+    let mut options = SessionOptions::new(Shutdown::new(), PROGRAM_LABEL);
     options.stdout_is_tty = true;
     options.term = Some("xterm-256color".to_owned());
 
@@ -1222,7 +1179,7 @@ fn prompt_ctrl_c_resets_armed_state_after_completed_turn() {
     let _guard = session_guard();
     let (base, captured) = spawn_server(vec![text_reply("first reply", 5, 2)]);
     let config = config_for(&base, "");
-    let mut options = SessionOptions::new(Shutdown::new());
+    let mut options = SessionOptions::new(Shutdown::new(), PROGRAM_LABEL);
     options.stdout_is_tty = true;
     options.term = Some("xterm-256color".to_owned());
 
@@ -1248,7 +1205,7 @@ fn prompt_ctrl_c_resets_armed_state_after_completed_turn() {
 fn ctrl_d_on_empty_editor_buffer_exits_gracefully_with_summary() {
     let _guard = session_guard();
     let config = config_for("http://127.0.0.1:1", "");
-    let mut options = SessionOptions::new(Shutdown::new());
+    let mut options = SessionOptions::new(Shutdown::new(), PROGRAM_LABEL);
     options.stdout_is_tty = true;
     options.term = Some("xterm-256color".to_owned());
 
@@ -1374,7 +1331,7 @@ fn editor_slash_clear_clears_screen_and_continues_without_turn_side_effects() {
     let _guard = session_guard();
     let (base, captured) = spawn_server(vec![text_reply("after tty clear", 5, 2)]);
     let config = config_for(&base, "");
-    let mut options = SessionOptions::new(Shutdown::new());
+    let mut options = SessionOptions::new(Shutdown::new(), PROGRAM_LABEL);
     options.stdout_is_tty = true;
     options.term = Some("xterm-256color".to_owned());
 
@@ -1403,7 +1360,7 @@ fn editor_slash_clear_clears_screen_and_continues_without_turn_side_effects() {
 fn editor_slash_exit_prints_summary_and_exits_zero() {
     let _guard = session_guard();
     let config = config_for("http://127.0.0.1:1", "");
-    let mut options = SessionOptions::new(Shutdown::new());
+    let mut options = SessionOptions::new(Shutdown::new(), PROGRAM_LABEL);
     options.stdout_is_tty = true;
     options.term = Some("xterm-256color".to_owned());
 
@@ -1426,7 +1383,7 @@ fn graceful_shutdown_notice_preserves_tty_framing_and_terminal_state() {
     let reply = ResponseSpec::sse(text_events("late", "stop")).triggering(shutdown.clone());
     let (base, captured) = spawn_server(vec![reply]);
     let config = config_for(&base, "");
-    let mut options = SessionOptions::new(shutdown);
+    let mut options = SessionOptions::new(shutdown, PROGRAM_LABEL);
     options.stdout_is_tty = true;
     options.term = Some("xterm-256color".to_owned());
 
@@ -1455,7 +1412,7 @@ fn force_shutdown_during_live_turn_exits_130_without_summary_or_notice() {
     let reply = ResponseSpec::sse(text_events("late", "stop")).forcing(shutdown.clone());
     let (base, captured) = spawn_server(vec![reply]);
     let config = config_for(&base, "");
-    let mut options = SessionOptions::new(shutdown);
+    let mut options = SessionOptions::new(shutdown, PROGRAM_LABEL);
     options.stdout_is_tty = true;
     options.term = Some("xterm-256color".to_owned());
 

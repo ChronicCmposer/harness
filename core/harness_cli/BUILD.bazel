@@ -17,7 +17,6 @@ rust_library(
         "src/cli.rs",
         "src/config.rs",
         "src/core_lib.rs",
-        "src/signal.rs",
     ],
     compile_data = [":build_info_rs"],
     crate_name = "harness_cli_core",
@@ -30,7 +29,6 @@ rust_library(
         "//core/framework:framework_core",
         "//core/framework:framework_session",
         "//core/tools/python_eval:config",
-        "//third_party/libc:libc",
         "//third_party/serde:serde",
         "//third_party/serde_json:serde_json",
     ],
@@ -116,7 +114,6 @@ rust_test(
         ":harness_cli_lib",
         "//core/framework:framework",
         "//core/framework:framework_session",
-        "//third_party/libc:libc",
         "//third_party/serde_json:serde_json",
     ],
 )

@@ -1,6 +1,5 @@
 pub mod cli;
 pub mod config;
-pub mod signal;
 
 mod build_info {
     include!(env!("BUILD_INFO_RS"));

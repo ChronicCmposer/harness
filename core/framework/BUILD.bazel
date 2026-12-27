@@ -77,6 +77,7 @@ rust_library(
         "src/keys.rs",
         "src/render.rs",
         "src/session_lib.rs",
+        "src/signal.rs",
         "src/stats.rs",
         "src/theme.rs",
     ],
@@ -256,6 +257,19 @@ rust_test(
     crate_root = "tests/keys_test.rs",
     edition = "2024",
     deps = [":framework_session"],
+)
+
+rust_test(
+    name = "signal_test",
+    srcs = ["tests/signal_test.rs"],
+    crate_name = "signal_test",
+    crate_root = "tests/signal_test.rs",
+    edition = "2024",
+    deps = [
+        ":framework_core",
+        ":framework_session",
+        "//third_party/libc:libc",
+    ],
 )
 
 rust_test(

@@ -24,8 +24,12 @@ use framework_session::stats::{
 use framework_session::theme::{self, ColorProbe, Theme};
 use harness_cli_core::config::{self, Config};
 use framework_session::editor::{Editor, Tty};
-use harness_cli_core::signal::{Shutdown, ShutdownMonitor, ShutdownState};
+use framework_session::signal::{
+    Shutdown, ShutdownMonitor, ShutdownState, shutdown_notice,
+};
 use harness_cli_core::{COMMIT, VERSION};
+
+pub const PROGRAM_LABEL: &str = "harness-cli";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionError {
@@ -327,16 +331,18 @@ pub struct SessionOptions {
     pub color_probe: ColorProbe,
     pub shutdown: Shutdown,
     pub live_signals: bool,
+    pub program_label: String,
 }
 
 impl SessionOptions {
-    pub fn new(shutdown: Shutdown) -> Self {
+    pub fn new(shutdown: Shutdown, program_label: impl Into<String>) -> Self {
         Self {
             stdout_is_tty: false,
             term: None,
             color_probe: ColorProbe::Fixed(None),
             shutdown,
             live_signals: false,
+            program_label: program_label.into(),
         }
     }
 }
@@ -347,15 +353,17 @@ fn write_failure<E: Write>(err: &mut E, message: &str) -> u8 {
     1
 }
 
-const SHUTDOWN_NOTICE: &str =
-    "harness-cli: shutting down gracefully (press Ctrl+C again to force exit)";
-
-fn write_shutdown_notice<E: Write>(err: &mut E, emitted: &mut bool, shutdown: &Shutdown) {
+fn write_shutdown_notice<E: Write>(
+    err: &mut E,
+    emitted: &mut bool,
+    shutdown: &Shutdown,
+    program_label: &str,
+) {
     if *emitted || shutdown.state() != ShutdownState::ShuttingDown {
         return;
     }
     *emitted = true;
-    let _ = writeln!(err, "{SHUTDOWN_NOTICE}");
+    let _ = writeln!(err, "{}", shutdown_notice(program_label));
     let _ = err.flush();
 }
 
@@ -424,7 +432,12 @@ fn run_session_with_theme<R: LineInput + ?Sized, W: Write + 'static, E: Write>(
     let mut exit_code = 0u8;
     loop {
         if options.shutdown.is_shutting_down() {
-            write_shutdown_notice(err, &mut shutdown_notice_emitted, &options.shutdown);
+            write_shutdown_notice(
+                err,
+                &mut shutdown_notice_emitted,
+                &options.shutdown,
+                &options.program_label,
+            );
             break;
         }
         if !input.renders_prompt() {
@@ -475,6 +488,7 @@ fn run_session_with_theme<R: LineInput + ?Sized, W: Write + 'static, E: Write>(
                                 err,
                                 &mut shutdown_notice_emitted,
                                 &options.shutdown,
+                                &options.program_label,
                             );
                             break;
                         }
@@ -495,7 +509,12 @@ fn run_session_with_theme<R: LineInput + ?Sized, W: Write + 'static, E: Write>(
             }
             ReadOutcome::Shutdown => {
                 if options.shutdown.is_shutting_down() {
-                    write_shutdown_notice(err, &mut shutdown_notice_emitted, &options.shutdown);
+                    write_shutdown_notice(
+                        err,
+                        &mut shutdown_notice_emitted,
+                        &options.shutdown,
+                        &options.program_label,
+                    );
                 }
                 let _ = session.end_section();
                 break;
@@ -503,7 +522,12 @@ fn run_session_with_theme<R: LineInput + ?Sized, W: Write + 'static, E: Write>(
             ReadOutcome::Error(message) => {
                 let _ = session.end_section();
                 if options.shutdown.is_shutting_down() {
-                    write_shutdown_notice(err, &mut shutdown_notice_emitted, &options.shutdown);
+                    write_shutdown_notice(
+                        err,
+                        &mut shutdown_notice_emitted,
+                        &options.shutdown,
+                        &options.program_label,
+                    );
                     break;
                 }
                 let _ = writeln!(err, "harness-cli: {message}");
@@ -513,7 +537,12 @@ fn run_session_with_theme<R: LineInput + ?Sized, W: Write + 'static, E: Write>(
             }
         }
     }
-    write_shutdown_notice(err, &mut shutdown_notice_emitted, &options.shutdown);
+    write_shutdown_notice(
+        err,
+        &mut shutdown_notice_emitted,
+        &options.shutdown,
+        &options.program_label,
+    );
     if options.shutdown.force_exit_requested() {
         let _ = session.end_section();
         return 130;
@@ -593,6 +622,7 @@ pub fn run_cli(config_path: Option<&Path>) -> u8 {
         color_probe: ColorProbe::Auto,
         shutdown,
         live_signals: true,
+        program_label: PROGRAM_LABEL.to_owned(),
     };
     let out = io::stdout();
     run_session_with_theme(

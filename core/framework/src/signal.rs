@@ -54,6 +54,10 @@ pub fn global_signal_state() -> u8 {
     GLOBAL_SIGNAL_STATE.load(Ordering::SeqCst)
 }
 
+pub fn shutdown_notice(program_label: &str) -> String {
+    format!("{program_label}: shutting down gracefully (press Ctrl+C again to force exit)")
+}
+
 #[derive(Debug, Clone)]
 pub struct Shutdown {
     state: Arc<AtomicU8>,
@@ -144,6 +148,10 @@ impl Shutdown {
     }
 }
 
+fn process_exit(code: u8) {
+    std::process::exit(i32::from(code));
+}
+
 pub struct ShutdownMonitor {
     stop: Arc<AtomicBool>,
     handle: Option<JoinHandle<()>>,
@@ -155,6 +163,29 @@ impl ShutdownMonitor {
         cancellation: CancellationToken,
         watch_signals: bool,
     ) -> Self {
+        Self::start_with(
+            shutdown,
+            cancellation,
+            watch_signals,
+            global_signal_state,
+            crate::editor::restore_terminal_state,
+            process_exit,
+        )
+    }
+
+    pub fn start_with<S, R, X>(
+        shutdown: Shutdown,
+        cancellation: CancellationToken,
+        watch_signals: bool,
+        signal_state: S,
+        restore_terminal: R,
+        exit: X,
+    ) -> Self
+    where
+        S: Fn() -> u8 + Send + 'static,
+        R: Fn() + Send + 'static,
+        X: Fn(u8) + Send + 'static,
+    {
         let stop = Arc::new(AtomicBool::new(false));
         let stop_thread = Arc::clone(&stop);
         let handle = thread::spawn(move || {
@@ -164,7 +195,7 @@ impl ShutdownMonitor {
                     break;
                 }
                 if watch_signals {
-                    let current = global_signal_state();
+                    let current = signal_state();
                     if current != last_signal {
                         last_signal = current;
                         if current >= FORCE {
@@ -183,8 +214,8 @@ impl ShutdownMonitor {
                 }
                 if shutdown.force_exit_requested() {
                     if watch_signals {
-                        framework_session::editor::restore_terminal_state();
-                        std::process::exit(130);
+                        restore_terminal();
+                        exit(130);
                     }
                     break;
                 }
