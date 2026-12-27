@@ -4,12 +4,15 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"debug/elf"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -137,6 +140,9 @@ func TestLibharnessReleaseArchiveLayout(t *testing.T) {
 	if !bytes.HasPrefix(library, []byte("!<arch>\n")) {
 		t.Fatalf("lib/libharness.a is not an ar archive")
 	}
+	if err := requireNoDebugSections(library); err != nil {
+		t.Fatal(err)
+	}
 	for _, symbol := range []string{
 		"libharness_agent_new",
 		"libharness_agent_run_turn",
@@ -177,4 +183,64 @@ func TestLibharnessReleaseArchiveLayout(t *testing.T) {
 			t.Fatalf("README.md missing %q", needle)
 		}
 	}
+}
+
+func requireNoDebugSections(archive []byte) error {
+	const headerSize = 60
+	var longNames []byte
+	members := 0
+	for pos := 8; pos+headerSize <= len(archive); {
+		header := archive[pos : pos+headerSize]
+		rawName := strings.TrimSpace(string(header[:16]))
+		sizeText := strings.TrimSpace(string(header[48:58]))
+		size, err := strconv.Atoi(sizeText)
+		if err != nil {
+			return fmt.Errorf("parse archive member size %q: %w", sizeText, err)
+		}
+		start := pos + headerSize
+		end := start + size
+		if end > len(archive) {
+			return fmt.Errorf("truncated archive member %q", rawName)
+		}
+		body := archive[start:end]
+		skip := false
+		switch {
+		case rawName == "//":
+			longNames = body
+			skip = true
+		case rawName == "/" || strings.HasPrefix(rawName, "/SYM64/"):
+			skip = true
+		case rawName == "__.SYMDEF" || rawName == "__.SYMDEF SORTED":
+			skip = true
+		case strings.HasPrefix(rawName, "/") && len(rawName) > 1:
+			offset, err := strconv.Atoi(rawName[1:])
+			if err != nil || offset < 0 || offset >= len(longNames) {
+				return fmt.Errorf("invalid archive long name %q", rawName)
+			}
+			remainder := longNames[offset:]
+			terminator := bytes.IndexByte(remainder, '\n')
+			if terminator < 0 {
+				return fmt.Errorf("unterminated archive long name %q", rawName)
+			}
+			name := strings.TrimSuffix(string(remainder[:terminator]), "/")
+			skip = name == "__.SYMDEF" || name == "__.SYMDEF SORTED"
+		}
+		if !skip {
+			members++
+			file, err := elf.NewFile(bytes.NewReader(body))
+			if err != nil {
+				return fmt.Errorf("parse archive member %q: %w", rawName, err)
+			}
+			for _, section := range file.Sections {
+				if strings.HasPrefix(section.Name, ".debug") {
+					return fmt.Errorf("archive member %q retains debug section %s", rawName, section.Name)
+				}
+			}
+		}
+		pos = end + size%2
+	}
+	if members == 0 {
+		return errors.New("archive has no members")
+	}
+	return nil
 }

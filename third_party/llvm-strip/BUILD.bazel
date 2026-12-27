@@ -5,3 +5,9 @@ alias(
     name = "strip",
     actual = "@llvm-toolchain-minimal-linux-arm64//:bin/llvm-strip",
 )
+
+filegroup(
+    name = "strip_file",
+    srcs = ["@llvm-toolchain-minimal-linux-arm64//:bin/llvm-strip"],
+    visibility = ["//visibility:public"],
+)

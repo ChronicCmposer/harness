@@ -9,7 +9,7 @@ go_test(
     args = [
         "$(rootpath //:libharness_linux_aarch64_musl)",
         "$(rootpath //:libharness_build_info)",
-        "$(rootpath //core/framework:libharness)",
+        "$(rootpath //core/framework:libharness_stripped)",
         "$(rootpath //core/framework:include/libharness.h)",
         "$(rootpath //core/framework/libharness:README.md)",
     ],
@@ -17,7 +17,7 @@ go_test(
         "//:libharness_build_info",
         "//:libharness_linux_aarch64_musl",
         "//core/framework:include/libharness.h",
-        "//core/framework:libharness",
+        "//core/framework:libharness_stripped",
         "//core/framework/libharness:README.md",
     ],
     pure = "on",

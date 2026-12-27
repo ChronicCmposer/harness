@@ -102,8 +102,12 @@ this pattern.
 ## C ABI static library
 
 `//core/framework:libharness` builds the static archive `libharness.a` from `src/c_api.rs` for C
-callers; `core/framework/include/libharness.h` is the matching exported header. The distributable
-release archive, static link flags, and asset naming are documented in
+callers; `core/framework/include/libharness.h` is the matching exported header.
+`//core/framework:libharness_stripped` applies the pinned
+`//third_party/llvm-strip:strip --strip-unneeded` action, removing debug sections and unneeded
+symbols while preserving linkable global symbols; the release archive packages that stripped
+archive, while `//core/framework:libharness` remains unstripped for local debugging. The
+distributable release archive, static link flags, and asset naming are documented in
 `core/framework/libharness/README.md`. The C ABI exposes
 `libharness_agent_new`, `libharness_agent_run_turn`, `libharness_config_load`,
 `libharness_build_info`, `libharness_agent_free`, and `libharness_string_free` with opaque agent

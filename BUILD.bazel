@@ -75,7 +75,7 @@ pkg_tar(
     name = "libharness_linux_aarch64_musl",
     extension = "tar.gz",
     files = {
-        "//core/framework:libharness": "lib/libharness.a",
+        "//core/framework:libharness_stripped": "lib/libharness.a",
         "//core/framework:include/libharness.h": "include/libharness.h",
         "//core/framework/libharness:README.md": "README.md",
         ":libharness_build_info": "BUILD-INFO.txt",

@@ -4,6 +4,7 @@ load("@rules_rs//rs:rust_static_library.bzl", "rust_static_library")
 load("@rules_rs//rs:rust_test.bzl", "rust_test")
 load("//rules:build_info.bzl", "build_info")
 load("//tools/asset_pack:pack.bzl", "compressed_asset")
+load("//rules:strip_archive.bzl", "strip_archive")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -353,4 +354,10 @@ rust_test(
         ":framework",
         "//third_party/serde_json:serde_json",
     ],
+)
+
+strip_archive(
+    name = "libharness_stripped",
+    src = ":libharness",
+    out = "libharness_stripped.a",
 )

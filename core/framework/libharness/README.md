@@ -11,6 +11,12 @@ LLVM toolchain and contains:
 | `BUILD-INFO.txt` | Stamped build provenance (`GIT_TAG` and `GIT_COMMIT`) |
 | `README.md` | This document |
 
+`lib/libharness.a` is the stripped release archive: `//core/framework:libharness`
+is passed through the pinned `//third_party/llvm-strip:strip --strip-unneeded`,
+which removes debug sections and unneeded symbols while preserving the global
+symbols and archive indexes required by downstream static linking.
+`//core/framework:libharness` remains available unstripped for local debugging.
+
 The Bazel output basename is `libharness-linux-aarch64-musl.tar.gz`. The
 publish tool inserts the validated release tag before `.tar.gz`, producing the
 release asset name `libharness-linux-aarch64-musl-vX.Y.Z.tar.gz` in
