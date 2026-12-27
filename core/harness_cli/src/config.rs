@@ -8,27 +8,20 @@ use python_eval_config::PythonEvalConfig;
 use serde::ser::{Serialize, SerializeStruct, Serializer};
 
 pub use framework_core::config_file::{
-    ConfigError, DEFAULT_CONTEXT_WINDOW_TOKENS, DEFAULT_MAX_TOOL_OUTPUT_BYTES,
-    DEFAULT_MAX_TOOL_ROUNDS, DEFAULT_MODEL, DEFAULT_RESERVED_OUTPUT_TOKENS,
-    DEFAULT_SAFETY_MARGIN_TOKENS, read_line_from_stdin, stdin_is_tty,
+    ConfigError, DEFAULT_AGENT_RESPONSE_COLOR, DEFAULT_CONTEXT_WINDOW_TOKENS,
+    DEFAULT_MAX_TOOL_OUTPUT_BYTES, DEFAULT_MAX_TOOL_ROUNDS, DEFAULT_MODEL,
+    DEFAULT_RESERVED_OUTPUT_TOKENS, DEFAULT_SAFETY_MARGIN_TOKENS, DEFAULT_TEXT_COLOR,
+    DEFAULT_THINKING_TEXT_COLOR, DEFAULT_TOOL_CALL_COLOR, read_line_from_stdin, stdin_is_tty,
 };
 
 pub const DEFAULT_PYTHON_TIMEOUT_SECONDS: u64 = 5;
 pub const DEFAULT_PYTHON_OUTPUT_CAP_BYTES: usize = 16_384;
 pub const DEFAULT_PYTHON_STDOUT_TRUNCATION_BYTES: usize = 256;
-pub const DEFAULT_TEXT_COLOR: &str = "#ffffff";
-pub const DEFAULT_THINKING_TEXT_COLOR: &str = "#b0b0b0";
-pub const DEFAULT_TOOL_CALL_COLOR: &str = "#ffffff";
-pub const DEFAULT_AGENT_RESPONSE_COLOR: &str = "#ffffff";
 
 const HARNESS_EXTENSION_FIELDS: &[&str] = &[
     "pythonTimeoutSeconds",
     "pythonOutputCapBytes",
     "pythonStdoutTruncationBytes",
-    "textColor",
-    "thinkingTextColor",
-    "toolCallColor",
-    "agentResponseColor",
 ];
 
 #[derive(Clone, PartialEq, Eq)]
@@ -123,10 +116,10 @@ impl Config {
             python_timeout_seconds: DEFAULT_PYTHON_TIMEOUT_SECONDS,
             python_output_cap_bytes: DEFAULT_PYTHON_OUTPUT_CAP_BYTES,
             python_stdout_truncation_bytes: DEFAULT_PYTHON_STDOUT_TRUNCATION_BYTES,
-            text_color: DEFAULT_TEXT_COLOR.to_owned(),
-            thinking_text_color: DEFAULT_THINKING_TEXT_COLOR.to_owned(),
-            tool_call_color: DEFAULT_TOOL_CALL_COLOR.to_owned(),
-            agent_response_color: DEFAULT_AGENT_RESPONSE_COLOR.to_owned(),
+            text_color: common.text_color,
+            thinking_text_color: common.thinking_text_color,
+            tool_call_color: common.tool_call_color,
+            agent_response_color: common.agent_response_color,
         }
     }
 
@@ -201,22 +194,10 @@ fn parse_config_json(input: &str) -> Result<Config, ConfigError> {
             "pythonStdoutTruncationBytes",
             DEFAULT_PYTHON_STDOUT_TRUNCATION_BYTES,
         )?,
-        text_color: config_file::optional_string(&object, "textColor", DEFAULT_TEXT_COLOR)?,
-        thinking_text_color: config_file::optional_string(
-            &object,
-            "thinkingTextColor",
-            DEFAULT_THINKING_TEXT_COLOR,
-        )?,
-        tool_call_color: config_file::optional_string(
-            &object,
-            "toolCallColor",
-            DEFAULT_TOOL_CALL_COLOR,
-        )?,
-        agent_response_color: config_file::optional_string(
-            &object,
-            "agentResponseColor",
-            DEFAULT_AGENT_RESPONSE_COLOR,
-        )?,
+        text_color: common.text_color,
+        thinking_text_color: common.thinking_text_color,
+        tool_call_color: common.tool_call_color,
+        agent_response_color: common.agent_response_color,
     };
     validate_config(config)
 }
@@ -224,10 +205,10 @@ fn parse_config_json(input: &str) -> Result<Config, ConfigError> {
 fn validate_config(config: Config) -> Result<Config, ConfigError> {
     config_file::validate_endpoint(&config.base_url, &config.api_token)?;
     config_file::validate_model(&config.model)?;
-    validate_color(&config.text_color, "textColor")?;
-    validate_color(&config.thinking_text_color, "thinkingTextColor")?;
-    validate_color(&config.tool_call_color, "toolCallColor")?;
-    validate_color(&config.agent_response_color, "agentResponseColor")?;
+    config_file::validate_color(&config.text_color, "textColor")?;
+    config_file::validate_color(&config.thinking_text_color, "thinkingTextColor")?;
+    config_file::validate_color(&config.tool_call_color, "toolCallColor")?;
+    config_file::validate_color(&config.agent_response_color, "agentResponseColor")?;
     config_file::validate_limits(config.safety_margin_tokens, config.max_tool_rounds)?;
     let python = config.python_eval_config();
     if python.timeout.is_zero() {
@@ -259,16 +240,6 @@ fn serialize_config_json(config: &Config) -> Result<String, ConfigError> {
         .map_err(|error| ConfigError::new(format!("encode config: {error}")))?;
     json.push('\n');
     Ok(json)
-}
-
-fn validate_color(value: &str, field: &str) -> Result<(), ConfigError> {
-    let bytes = value.as_bytes();
-    if bytes.len() != 7 || bytes[0] != b'#' || !bytes[1..].iter().all(u8::is_ascii_hexdigit) {
-        return Err(ConfigError::new(format!(
-            "invalid config: {field} must be #RRGGBB"
-        )));
-    }
-    Ok(())
 }
 
 pub fn config_path_from(

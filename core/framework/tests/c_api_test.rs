@@ -985,7 +985,11 @@ fn config_load_reads_explicit_path_and_returns_common_config_json() {
                 "reservedOutputTokens": 1024,
                 "safetyMarginTokens": 32,
                 "maxToolOutputBytes": 4096,
-                "maxToolRounds": 4
+                "maxToolRounds": 4,
+                "textColor": "#ffffff",
+                "thinkingTextColor": "#b0b0b0",
+                "toolCallColor": "#ffffff",
+                "agentResponseColor": "#ffffff"
             })
         );
     }
@@ -1010,6 +1014,10 @@ fn config_load_applies_defaults_and_rejects_malformed_or_invalid_config() {
     assert_eq!(document["safetyMarginTokens"], 64);
     assert_eq!(document["maxToolOutputBytes"], 16384);
     assert_eq!(document["maxToolRounds"], 16);
+    assert_eq!(document["textColor"], "#ffffff");
+    assert_eq!(document["thinkingTextColor"], "#b0b0b0");
+    assert_eq!(document["toolCallColor"], "#ffffff");
+    assert_eq!(document["agentResponseColor"], "#ffffff");
 
     let malformed = temp.path().join("malformed.json");
     fs::write(&malformed, "{not json").expect("write malformed");

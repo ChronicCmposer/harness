@@ -260,23 +260,68 @@ fn model_must_be_bare_model_id() {
 }
 
 #[test]
-fn invalid_colors_are_rejected() {
-    for color in ["#fff", "ffffff", "#gg0000", "#12345", "#1234567", ""] {
-        let json = with_field("textColor", &format!("\"{color}\""));
-        assert!(
-            Config::parse_json(&json).is_err(),
-            "color {color} should fail"
-        );
+fn invalid_colors_are_rejected_with_field_name() {
+    for field in [
+        "textColor",
+        "thinkingTextColor",
+        "toolCallColor",
+        "agentResponseColor",
+    ] {
+        for color in [
+            "#fff",
+            "ffffff",
+            "#gg0000",
+            "#12345",
+            "#1234567",
+            "",
+            " #ffffff",
+            "#ffffff ",
+        ] {
+            let json = with_field(field, &format!("\"{color}\""));
+            let error = Config::parse_json(&json).expect_err("invalid color rejected");
+            assert_eq!(
+                error.message(),
+                format!("invalid config: {field} must be #RRGGBB")
+            );
+        }
+        let valid = with_field(field, "\"#AbCdEf\"");
+        let config = Config::parse_json(&valid).expect("valid mixed-case color");
+        match field {
+            "textColor" => assert_eq!(config.text_color, "#AbCdEf"),
+            "thinkingTextColor" => assert_eq!(config.thinking_text_color, "#AbCdEf"),
+            "toolCallColor" => assert_eq!(config.tool_call_color, "#AbCdEf"),
+            _ => assert_eq!(config.agent_response_color, "#AbCdEf"),
+        }
     }
-    for field in ["thinkingTextColor", "toolCallColor", "agentResponseColor"] {
-        let json = with_field(field, "\"#zzzzzz\"");
-        assert!(
-            Config::parse_json(&json).is_err(),
-            "field {field} should fail"
-        );
-    }
-    let valid = with_field("textColor", "\"#AbCdEf\"");
-    assert!(Config::parse_json(&valid).is_ok());
+}
+
+#[test]
+fn custom_colors_parse_and_serialize() {
+    let temp = TempDir::new("custom-colors");
+    let config_path = temp.path().join("config.json");
+    let json = r##"{
+        "baseUrl": "https://example.com/v1",
+        "textColor": "#010203",
+        "thinkingTextColor": "#040506",
+        "toolCallColor": "#070809",
+        "agentResponseColor": "#0a0b0c"
+    }"##;
+    let config = Config::parse_json(json)
+        .expect("valid custom colors")
+        .validate()
+        .expect("valid config");
+    Config::write_atomic(&config_path, &config).expect("write config");
+    let value: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(&config_path).expect("read written config"),
+    )
+    .expect("valid written json");
+    let object = value.as_object().expect("object");
+    assert_eq!(object["textColor"], "#010203");
+    assert_eq!(object["thinkingTextColor"], "#040506");
+    assert_eq!(object["toolCallColor"], "#070809");
+    assert_eq!(object["agentResponseColor"], "#0a0b0c");
+    let reloaded = Config::load_from_path(&config_path).expect("reload config");
+    assert_eq!(reloaded, config);
 }
 
 #[test]
@@ -559,6 +604,15 @@ fn bootstrap_with_token_writes_config() {
     assert_eq!(config.api_token, "token-123");
     assert_eq!(config.base_url, "https://example.com/v1");
     assert_eq!(mode_of(&config_path), 0o600);
+    let written: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(&config_path).expect("read written config"),
+    )
+    .expect("valid written json");
+    let object = written.as_object().expect("object");
+    assert_eq!(object["textColor"], DEFAULT_TEXT_COLOR);
+    assert_eq!(object["thinkingTextColor"], DEFAULT_THINKING_TEXT_COLOR);
+    assert_eq!(object["toolCallColor"], DEFAULT_TOOL_CALL_COLOR);
+    assert_eq!(object["agentResponseColor"], DEFAULT_AGENT_RESPONSE_COLOR);
 }
 
 #[test]
@@ -572,6 +626,10 @@ fn existing_config_is_loaded_without_reprompt() {
     })
     .expect("load existing");
     assert_eq!(config.base_url, "https://example.com/v1");
+    assert_eq!(config.text_color, DEFAULT_TEXT_COLOR);
+    assert_eq!(config.thinking_text_color, DEFAULT_THINKING_TEXT_COLOR);
+    assert_eq!(config.tool_call_color, DEFAULT_TOOL_CALL_COLOR);
+    assert_eq!(config.agent_response_color, DEFAULT_AGENT_RESPONSE_COLOR);
     assert!(prompt.is_empty());
 }
 

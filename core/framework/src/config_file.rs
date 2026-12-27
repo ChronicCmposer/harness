@@ -17,6 +17,10 @@ pub const DEFAULT_RESERVED_OUTPUT_TOKENS: usize = 8_192;
 pub const DEFAULT_SAFETY_MARGIN_TOKENS: usize = 64;
 pub const DEFAULT_MAX_TOOL_OUTPUT_BYTES: usize = 16_384;
 pub const DEFAULT_MAX_TOOL_ROUNDS: usize = 16;
+pub const DEFAULT_TEXT_COLOR: &str = "#ffffff";
+pub const DEFAULT_THINKING_TEXT_COLOR: &str = "#b0b0b0";
+pub const DEFAULT_TOOL_CALL_COLOR: &str = "#ffffff";
+pub const DEFAULT_AGENT_RESPONSE_COLOR: &str = "#ffffff";
 
 pub const COMMON_CONFIG_FIELDS: &[&str] = &[
     "apiToken",
@@ -28,6 +32,10 @@ pub const COMMON_CONFIG_FIELDS: &[&str] = &[
     "safetyMarginTokens",
     "maxToolOutputBytes",
     "maxToolRounds",
+    "textColor",
+    "thinkingTextColor",
+    "toolCallColor",
+    "agentResponseColor",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -79,6 +87,10 @@ pub struct CommonConfig {
     pub safety_margin_tokens: usize,
     pub max_tool_output_bytes: usize,
     pub max_tool_rounds: usize,
+    pub text_color: String,
+    pub thinking_text_color: String,
+    pub tool_call_color: String,
+    pub agent_response_color: String,
 }
 
 impl fmt::Debug for CommonConfig {
@@ -94,6 +106,10 @@ impl fmt::Debug for CommonConfig {
             .field("safety_margin_tokens", &self.safety_margin_tokens)
             .field("max_tool_output_bytes", &self.max_tool_output_bytes)
             .field("max_tool_rounds", &self.max_tool_rounds)
+            .field("text_color", &self.text_color)
+            .field("thinking_text_color", &self.thinking_text_color)
+            .field("tool_call_color", &self.tool_call_color)
+            .field("agent_response_color", &self.agent_response_color)
             .finish()
     }
 }
@@ -110,6 +126,10 @@ impl CommonConfig {
             safety_margin_tokens: DEFAULT_SAFETY_MARGIN_TOKENS,
             max_tool_output_bytes: DEFAULT_MAX_TOOL_OUTPUT_BYTES,
             max_tool_rounds: DEFAULT_MAX_TOOL_ROUNDS,
+            text_color: DEFAULT_TEXT_COLOR.to_owned(),
+            thinking_text_color: DEFAULT_THINKING_TEXT_COLOR.to_owned(),
+            tool_call_color: DEFAULT_TOOL_CALL_COLOR.to_owned(),
+            agent_response_color: DEFAULT_AGENT_RESPONSE_COLOR.to_owned(),
         }
     }
 
@@ -152,6 +172,18 @@ impl CommonConfig {
                 DEFAULT_MAX_TOOL_OUTPUT_BYTES,
             )?,
             max_tool_rounds: optional_usize(object, "maxToolRounds", DEFAULT_MAX_TOOL_ROUNDS)?,
+            text_color: optional_string(object, "textColor", DEFAULT_TEXT_COLOR)?,
+            thinking_text_color: optional_string(
+                object,
+                "thinkingTextColor",
+                DEFAULT_THINKING_TEXT_COLOR,
+            )?,
+            tool_call_color: optional_string(object, "toolCallColor", DEFAULT_TOOL_CALL_COLOR)?,
+            agent_response_color: optional_string(
+                object,
+                "agentResponseColor",
+                DEFAULT_AGENT_RESPONSE_COLOR,
+            )?,
         })
     }
 
@@ -190,6 +222,10 @@ fn parse_common_config_json(input: &str) -> Result<CommonConfig, ConfigError> {
 fn validate_common_config(config: CommonConfig) -> Result<CommonConfig, ConfigError> {
     validate_endpoint(&config.base_url, &config.api_token)?;
     validate_model(&config.model)?;
+    validate_color(&config.text_color, "textColor")?;
+    validate_color(&config.thinking_text_color, "thinkingTextColor")?;
+    validate_color(&config.tool_call_color, "toolCallColor")?;
+    validate_color(&config.agent_response_color, "agentResponseColor")?;
     validate_limits(config.safety_margin_tokens, config.max_tool_rounds)?;
     validate_context_budget(
         config.context_window_tokens,
@@ -231,6 +267,22 @@ fn serialize_common_config(config: &CommonConfig) -> Result<String, ConfigError>
     object.insert(
         "maxToolRounds".to_owned(),
         Value::from(config.max_tool_rounds),
+    );
+    object.insert(
+        "textColor".to_owned(),
+        Value::String(config.text_color.clone()),
+    );
+    object.insert(
+        "thinkingTextColor".to_owned(),
+        Value::String(config.thinking_text_color.clone()),
+    );
+    object.insert(
+        "toolCallColor".to_owned(),
+        Value::String(config.tool_call_color.clone()),
+    );
+    object.insert(
+        "agentResponseColor".to_owned(),
+        Value::String(config.agent_response_color.clone()),
     );
     let mut json = serde_json::to_string_pretty(&Value::Object(object))
         .map_err(|error| ConfigError::new(format!("encode config: {error}")))?;
@@ -342,6 +394,16 @@ pub fn validate_model(model: &str) -> Result<(), ConfigError> {
     ModelOptions::new(model.to_owned())
         .validate()
         .map_err(invalid_framework_error)
+}
+
+pub fn validate_color(value: &str, field: &str) -> Result<(), ConfigError> {
+    let bytes = value.as_bytes();
+    if bytes.len() != 7 || bytes[0] != b'#' || !bytes[1..].iter().all(u8::is_ascii_hexdigit) {
+        return Err(ConfigError::new(format!(
+            "invalid config: {field} must be #RRGGBB"
+        )));
+    }
+    Ok(())
 }
 
 pub fn validate_limits(

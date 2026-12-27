@@ -165,11 +165,15 @@ handles and `extern "C"` callbacks for the tool executor, observer, and optional
   template set `reasoning_effort`, they must match.
 - `config_file` owns the shared JSON config file surface: common fields `apiToken`, `baseUrl`,
   `model`, `systemPrompt`, `contextWindowTokens`, `reservedOutputTokens`, `safetyMarginTokens`,
-  `maxToolOutputBytes`, and `maxToolRounds` with camelCase keys, strict unknown-field rejection
-  through a host extension allowlist (`parse_config_object`), shared field parsers, and common
-  endpoint/model/limit/budget validation helpers. Defaults match the harness schema (`minicpm5-2b`,
-  `131072`, `8192`, `64`, `16384`, `16`). `CommonConfig::Debug` redacts `apiToken`; validation errors
-  never include token values.
+  `maxToolOutputBytes`, `maxToolRounds`, `textColor`, `thinkingTextColor`, `toolCallColor`, and
+  `agentResponseColor` with camelCase keys, strict unknown-field rejection through a host extension
+  allowlist (`parse_config_object`), shared field parsers, and common
+  endpoint/model/color/limit/budget validation helpers. Color fields accept case-insensitive
+  `#RRGGBB` hex values and reject invalid input with the field name; defaults are `#ffffff`,
+  `#b0b0b0`, `#ffffff`, and `#ffffff`. Defaults for the other fields match the harness schema
+  (`minicpm5-2b`, `131072`, `8192`, `64`, `16384`, `16`). Parsing, serialization, bootstrap writes,
+  and `CommonConfig::Debug` include all four color fields; `CommonConfig::Debug` redacts `apiToken`
+  and validation errors never include token values.
 - Path resolution is parameterized by application directory name: `config_path_from(app_dir, xdg,
   home)` uses `$XDG_CONFIG_HOME/<app>/config.json`, then `$HOME/.config/<app>/config.json`;
   `config_path_with_override_from`/`config_path_with_override` select an explicit `--config`-style

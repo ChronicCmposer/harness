@@ -7,8 +7,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use framework::config_file::{
     CommonConfig, ConfigError, config_path_from, config_path_with_override_from,
     load_or_bootstrap_tty_with, load_or_bootstrap_with, write_atomic,
-    DEFAULT_CONTEXT_WINDOW_TOKENS, DEFAULT_MAX_TOOL_OUTPUT_BYTES, DEFAULT_MAX_TOOL_ROUNDS,
-    DEFAULT_MODEL, DEFAULT_RESERVED_OUTPUT_TOKENS, DEFAULT_SAFETY_MARGIN_TOKENS,
+    DEFAULT_AGENT_RESPONSE_COLOR, DEFAULT_CONTEXT_WINDOW_TOKENS, DEFAULT_MAX_TOOL_OUTPUT_BYTES,
+    DEFAULT_MAX_TOOL_ROUNDS, DEFAULT_MODEL, DEFAULT_RESERVED_OUTPUT_TOKENS,
+    DEFAULT_SAFETY_MARGIN_TOKENS, DEFAULT_TEXT_COLOR, DEFAULT_THINKING_TEXT_COLOR,
+    DEFAULT_TOOL_CALL_COLOR,
 };
 
 static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(0);
@@ -71,11 +73,15 @@ fn defaults_are_applied() {
     assert_eq!(config.safety_margin_tokens, DEFAULT_SAFETY_MARGIN_TOKENS);
     assert_eq!(config.max_tool_output_bytes, DEFAULT_MAX_TOOL_OUTPUT_BYTES);
     assert_eq!(config.max_tool_rounds, DEFAULT_MAX_TOOL_ROUNDS);
+    assert_eq!(config.text_color, DEFAULT_TEXT_COLOR);
+    assert_eq!(config.thinking_text_color, DEFAULT_THINKING_TEXT_COLOR);
+    assert_eq!(config.tool_call_color, DEFAULT_TOOL_CALL_COLOR);
+    assert_eq!(config.agent_response_color, DEFAULT_AGENT_RESPONSE_COLOR);
 }
 
 #[test]
 fn all_common_fields_override_defaults() {
-    let json = r#"{
+    let json = r##"{
         "apiToken": "token-123",
         "baseUrl": "http://localhost:3000/v1",
         "model": "custom-model",
@@ -84,8 +90,12 @@ fn all_common_fields_override_defaults() {
         "reservedOutputTokens": 1024,
         "safetyMarginTokens": 32,
         "maxToolOutputBytes": 4096,
-        "maxToolRounds": 4
-    }"#;
+        "maxToolRounds": 4,
+        "textColor": "#AbCdEf",
+        "thinkingTextColor": "#111111",
+        "toolCallColor": "#222222",
+        "agentResponseColor": "#333333"
+    }"##;
     let config = CommonConfig::parse_json(json).expect("valid full config");
     assert_eq!(config.api_token, "token-123");
     assert_eq!(config.base_url, "http://localhost:3000/v1");
@@ -96,6 +106,10 @@ fn all_common_fields_override_defaults() {
     assert_eq!(config.safety_margin_tokens, 32);
     assert_eq!(config.max_tool_output_bytes, 4096);
     assert_eq!(config.max_tool_rounds, 4);
+    assert_eq!(config.text_color, "#AbCdEf");
+    assert_eq!(config.thinking_text_color, "#111111");
+    assert_eq!(config.tool_call_color, "#222222");
+    assert_eq!(config.agent_response_color, "#333333");
 }
 
 #[test]
@@ -115,23 +129,84 @@ fn harness_specific_fields_are_rejected_without_extension_allowlist() {
         "pythonTimeoutSeconds",
         "pythonOutputCapBytes",
         "pythonStdoutTruncationBytes",
+    ] {
+        let json = with_field(field, "5");
+        let error = CommonConfig::parse_json(&json).expect_err("harness field rejected");
+        assert!(error.message().contains("unknown field"));
+        assert!(error.message().contains(field));
+    }
+    let allowed = r#"{
+        "baseUrl": "https://example.com/v1",
+        "pythonTimeoutSeconds": 5
+    }"#;
+    let config = CommonConfig::parse_json_with_extensions(allowed, &["pythonTimeoutSeconds"])
+        .expect("extension allowlist accepts host field");
+    assert_eq!(config.base_url, "https://example.com/v1");
+}
+
+#[test]
+fn invalid_colors_are_rejected_with_field_name() {
+    for field in [
         "textColor",
         "thinkingTextColor",
         "toolCallColor",
         "agentResponseColor",
     ] {
-        let json = with_field(field, "\"#ffffff\"");
-        let error = CommonConfig::parse_json(&json).expect_err("harness field rejected");
-        assert!(error.message().contains("unknown field"));
-        assert!(error.message().contains(field));
+        for color in [
+            "#fff",
+            "ffffff",
+            "#gg0000",
+            "#12345",
+            "#1234567",
+            "",
+            " #ffffff",
+            "#ffffff ",
+        ] {
+            let json = with_field(field, &format!("\"{color}\""));
+            let error = CommonConfig::parse_json(&json).expect_err("invalid color rejected");
+            assert_eq!(
+                error.message(),
+                format!("invalid config: {field} must be #RRGGBB")
+            );
+        }
     }
-    let allowed = r##"{
+    for field in [
+        "textColor",
+        "thinkingTextColor",
+        "toolCallColor",
+        "agentResponseColor",
+    ] {
+        let json = with_field(field, "\"#AbCdEf\"");
+        let config = CommonConfig::parse_json(&json).expect("valid mixed-case color");
+        match field {
+            "textColor" => assert_eq!(config.text_color, "#AbCdEf"),
+            "thinkingTextColor" => assert_eq!(config.thinking_text_color, "#AbCdEf"),
+            "toolCallColor" => assert_eq!(config.tool_call_color, "#AbCdEf"),
+            _ => assert_eq!(config.agent_response_color, "#AbCdEf"),
+        }
+    }
+}
+
+#[test]
+fn custom_colors_serialize_and_roundtrip() {
+    let json = r##"{
         "baseUrl": "https://example.com/v1",
-        "textColor": "#ffffff"
+        "textColor": "#010203",
+        "thinkingTextColor": "#040506",
+        "toolCallColor": "#070809",
+        "agentResponseColor": "#0a0b0c"
     }"##;
-    let config = CommonConfig::parse_json_with_extensions(allowed, &["textColor"])
-        .expect("extension allowlist accepts host field");
-    assert_eq!(config.base_url, "https://example.com/v1");
+    let config = CommonConfig::parse_json(json).expect("valid custom colors");
+    let serialized = config.to_json().expect("serialize config");
+    let value: serde_json::Value = serde_json::from_str(&serialized).expect("valid json");
+    let object = value.as_object().expect("object");
+    assert_eq!(object.len(), 13);
+    assert_eq!(object["textColor"], "#010203");
+    assert_eq!(object["thinkingTextColor"], "#040506");
+    assert_eq!(object["toolCallColor"], "#070809");
+    assert_eq!(object["agentResponseColor"], "#0a0b0c");
+    let reloaded = CommonConfig::parse_json(&serialized).expect("reload config");
+    assert_eq!(reloaded, config);
 }
 
 #[test]
@@ -152,7 +227,16 @@ fn malformed_and_non_object_json_are_rejected() {
 
 #[test]
 fn field_types_are_validated() {
-    for field in ["apiToken", "baseUrl", "model", "systemPrompt"] {
+    for field in [
+        "apiToken",
+        "baseUrl",
+        "model",
+        "systemPrompt",
+        "textColor",
+        "thinkingTextColor",
+        "toolCallColor",
+        "agentResponseColor",
+    ] {
         let json = with_field(field, "123");
         assert!(
             CommonConfig::parse_json(&json).is_err(),
@@ -404,7 +488,7 @@ fn write_atomic_creates_parents_writes_full_config_and_sets_0600() {
     assert!(contents.ends_with('\n'));
     let value: serde_json::Value = serde_json::from_str(&contents).expect("valid written json");
     let object = value.as_object().expect("object");
-    assert_eq!(object.len(), 9);
+    assert_eq!(object.len(), 13);
     for key in [
         "apiToken",
         "baseUrl",
@@ -415,9 +499,17 @@ fn write_atomic_creates_parents_writes_full_config_and_sets_0600() {
         "safetyMarginTokens",
         "maxToolOutputBytes",
         "maxToolRounds",
+        "textColor",
+        "thinkingTextColor",
+        "toolCallColor",
+        "agentResponseColor",
     ] {
         assert!(object.contains_key(key), "missing key {key}");
     }
+    assert_eq!(object["textColor"], DEFAULT_TEXT_COLOR);
+    assert_eq!(object["thinkingTextColor"], DEFAULT_THINKING_TEXT_COLOR);
+    assert_eq!(object["toolCallColor"], DEFAULT_TOOL_CALL_COLOR);
+    assert_eq!(object["agentResponseColor"], DEFAULT_AGENT_RESPONSE_COLOR);
     let parent_entries: Vec<String> = fs::read_dir(config_path.parent().expect("parent"))
         .expect("read parent")
         .map(|entry| {
@@ -506,6 +598,15 @@ fn bootstrap_with_token_writes_config() {
     assert_eq!(config.api_token, "token-123");
     assert_eq!(config.base_url, "https://example.com/v1");
     assert_eq!(mode_of(&config_path), 0o600);
+    let written: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(&config_path).expect("read written config"),
+    )
+    .expect("valid written json");
+    let object = written.as_object().expect("object");
+    assert_eq!(object["textColor"], DEFAULT_TEXT_COLOR);
+    assert_eq!(object["thinkingTextColor"], DEFAULT_THINKING_TEXT_COLOR);
+    assert_eq!(object["toolCallColor"], DEFAULT_TOOL_CALL_COLOR);
+    assert_eq!(object["agentResponseColor"], DEFAULT_AGENT_RESPONSE_COLOR);
 }
 
 #[test]
@@ -519,6 +620,10 @@ fn existing_config_is_loaded_without_reprompt() {
     })
     .expect("load existing");
     assert_eq!(config.base_url, "https://example.com/v1");
+    assert_eq!(config.text_color, DEFAULT_TEXT_COLOR);
+    assert_eq!(config.thinking_text_color, DEFAULT_THINKING_TEXT_COLOR);
+    assert_eq!(config.tool_call_color, DEFAULT_TOOL_CALL_COLOR);
+    assert_eq!(config.agent_response_color, DEFAULT_AGENT_RESPONSE_COLOR);
     assert!(prompt.is_empty());
 }
 
@@ -643,13 +748,22 @@ fn bootstrap_read_error_does_not_prompt_or_write() {
 
 #[test]
 fn debug_output_redacts_token() {
-    let config = CommonConfig::with_required(
-        "super-secret-token".to_owned(),
-        "https://example.com/v1".to_owned(),
+    let config = CommonConfig::parse_json(
+        r##"{
+            "apiToken": "super-secret-token",
+            "baseUrl": "https://example.com/v1",
+            "textColor": "#010203",
+            "thinkingTextColor": "#040506",
+            "toolCallColor": "#070809",
+            "agentResponseColor": "#0a0b0c"
+        }"##,
     )
-    .validate()
     .expect("valid config");
     let debug = format!("{config:?}");
     assert!(!debug.contains("super-secret-token"));
     assert!(debug.contains("<redacted>"));
+    assert!(debug.contains("text_color: \"#010203\""));
+    assert!(debug.contains("thinking_text_color: \"#040506\""));
+    assert!(debug.contains("tool_call_color: \"#070809\""));
+    assert!(debug.contains("agent_response_color: \"#0a0b0c\""));
 }

@@ -32,7 +32,8 @@ Vim-style editor on a TTY.
 - The common schema, defaults, validation helpers, XDG/HOME path resolution,
   bootstrap prompts, and atomic `0600` write come from the shared
   `framework_core::config_file` module. `harness_cli` keeps its `harness`
-  application directory, its full 16-field schema with the `python*` and color
+  application directory, its full 16-field schema with the shared common fields
+  (including the four color settings) plus its three `python*` host
   extensions, and its existing piped-stdin bootstrap behavior; the shared
   TTY-only bootstrap entry point rejects a missing config when stdin is not a
   terminal without writing.
@@ -45,9 +46,14 @@ Vim-style editor on a TTY.
 ### Schema and defaults
 
 The file is a JSON object with camelCase keys. `baseUrl` is the only required
-field; unknown fields and invalid types are rejected. The first nine fields are
-the shared `config_file` common schema; the remaining fields are the
-`harness_cli` host extension allowlist.
+field; unknown fields and invalid types are rejected. The shared `config_file`
+common schema covers `apiToken`, `baseUrl`, `model`, `systemPrompt`,
+`contextWindowTokens`, `reservedOutputTokens`, `safetyMarginTokens`,
+`maxToolOutputBytes`, `maxToolRounds`, `textColor`, `thinkingTextColor`,
+`toolCallColor`, and `agentResponseColor`. The three `python*` fields are the
+`harness_cli` host extension allowlist. Color values are case-insensitive
+`#RRGGBB` hex and reject invalid input with the field name; their defaults are
+`#ffffff`, `#b0b0b0`, `#ffffff`, and `#ffffff`.
 
 | Field | Type | Default | Constraints |
 | --- | --- | --- | --- |
@@ -63,10 +69,10 @@ the shared `config_file` common schema; the remaining fields are the
 | `pythonTimeoutSeconds` | integer | `5` | Greater than zero |
 | `pythonOutputCapBytes` | integer | `16384` | Greater than zero; `python_eval` stdout/stderr/result cap |
 | `pythonStdoutTruncationBytes` | integer | `256` | Greater than zero; `python_eval` stdout spill/truncation limit |
-| `textColor` | string | `#ffffff` | `#RRGGBB`; used for prompt, text, tool results, errors, and stats |
-| `thinkingTextColor` | string | `#b0b0b0` | `#RRGGBB`; reasoning deltas |
-| `toolCallColor` | string | `#ffffff` | `#RRGGBB`; compact `[tool] args` lines |
-| `agentResponseColor` | string | `#ffffff` | `#RRGGBB`; streamed assistant response text |
+| `textColor` | string | `#ffffff` | Case-insensitive `#RRGGBB`; used for prompt, text, tool results, errors, and stats |
+| `thinkingTextColor` | string | `#b0b0b0` | Case-insensitive `#RRGGBB`; reasoning deltas |
+| `toolCallColor` | string | `#ffffff` | Case-insensitive `#RRGGBB`; compact `[tool] args` lines |
+| `agentResponseColor` | string | `#ffffff` | Case-insensitive `#RRGGBB`; streamed assistant response text |
 
 A minimal config is:
 
