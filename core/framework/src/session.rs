@@ -9,13 +9,14 @@ use std::time::{Duration, Instant};
 use framework::{
     Agent, AgentConfig, AgentError, ContextBudget, ContextPruning, EndpointConfig, ModelOptions,
     Observer, PendingToolCall, ToolDecision, ToolPolicy, ToolRegistry, ToolResult, TurnMetadata,
-    TurnReport,
+    TurnReport, UsageMetadata,
 };
 use framework_core::{CancellationToken, CommonConfig};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::editor::{Editor, Tty};
 use crate::input::{LineInput, ReadOutcome, StdinInput};
+use crate::redaction::{Redactor, StreamRedactor};
 use crate::render::{PromptMode, Renderer};
 use crate::signal::{Shutdown, ShutdownMonitor, ShutdownState, shutdown_notice};
 use crate::stats::{
@@ -65,6 +66,26 @@ impl ToolPolicy for BoxedPolicy {
     }
 }
 
+pub const EVENT_TEXT: i32 = 0;
+pub const EVENT_REASONING: i32 = 1;
+pub const EVENT_TOOL_CALL_STARTED: i32 = 2;
+pub const EVENT_TOOL_CALL_FINISHED: i32 = 3;
+pub const EVENT_TURN_FINISHED: i32 = 4;
+pub const EVENT_CONTEXT_PRUNED: i32 = 5;
+
+pub trait ObserverTee {
+    fn on_event(&mut self, event_type: i32, payload: &Value);
+}
+
+impl<F> ObserverTee for F
+where
+    F: FnMut(i32, &Value),
+{
+    fn on_event(&mut self, event_type: i32, payload: &Value) {
+        self(event_type, payload);
+    }
+}
+
 pub struct SessionRequest {
     pub config: CommonConfig,
     pub registry: ToolRegistry,
@@ -72,6 +93,8 @@ pub struct SessionRequest {
     pub initial_context: String,
     pub program_label: String,
     pub one_shot_prompt: Option<String>,
+    pub redaction_secrets: Vec<String>,
+    pub observer_tee: Option<Box<dyn ObserverTee>>,
 }
 
 impl SessionRequest {
@@ -89,11 +112,33 @@ impl SessionRequest {
             initial_context: initial_context.into(),
             program_label: program_label.into(),
             one_shot_prompt: None,
+            redaction_secrets: Vec::new(),
+            observer_tee: None,
         }
     }
 
     pub fn with_one_shot_prompt(mut self, prompt: impl Into<String>) -> Self {
         self.one_shot_prompt = Some(prompt.into());
+        self
+    }
+
+    pub fn with_redaction_secret(mut self, secret: impl Into<String>) -> Self {
+        self.redaction_secrets.push(secret.into());
+        self
+    }
+
+    pub fn with_redaction_secrets<I, S>(mut self, secrets: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.redaction_secrets
+            .extend(secrets.into_iter().map(Into::into));
+        self
+    }
+
+    pub fn with_observer_tee(mut self, tee: impl ObserverTee + 'static) -> Self {
+        self.observer_tee = Some(Box::new(tee));
         self
     }
 }
@@ -129,22 +174,45 @@ impl SessionOptions {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum StreamKind {
+    Text,
+    Reasoning,
+}
+
 struct UiState<W: Write> {
     renderer: Renderer<W>,
     stats: SessionStats,
     step_start: Option<Instant>,
     tool_starts: HashMap<usize, Instant>,
     io_error: Option<String>,
+    redactor: Redactor,
+    text_stream: StreamRedactor,
+    reasoning_stream: StreamRedactor,
+    active_stream: Option<StreamKind>,
+    tee: Option<Box<dyn ObserverTee>>,
 }
 
 impl<W: Write> UiState<W> {
-    fn new(out: W, theme: Theme) -> Self {
+    fn new(
+        out: W,
+        theme: Theme,
+        redactor: Redactor,
+        tee: Option<Box<dyn ObserverTee>>,
+    ) -> Self {
+        let text_stream = redactor.stream();
+        let reasoning_stream = redactor.stream();
         Self {
             renderer: Renderer::new(out, theme),
             stats: SessionStats::new(),
             step_start: None,
             tool_starts: HashMap::new(),
             io_error: None,
+            redactor,
+            text_stream,
+            reasoning_stream,
+            active_stream: None,
+            tee,
         }
     }
 
@@ -156,8 +224,76 @@ impl<W: Write> UiState<W> {
         }
     }
 
+    fn emit_tee(&mut self, event_type: i32, payload: Value) {
+        if let Some(tee) = self.tee.as_mut() {
+            tee.on_event(event_type, &payload);
+        }
+    }
+
+    fn push_text(&mut self, delta: &str) {
+        if self.active_stream == Some(StreamKind::Reasoning) {
+            self.flush_reasoning();
+        }
+        self.active_stream = Some(StreamKind::Text);
+        let safe = self.text_stream.push(delta);
+        if safe.is_empty() {
+            return;
+        }
+        let result = self.renderer.agent_response(&safe);
+        self.record_io(result);
+        self.emit_tee(EVENT_TEXT, json!({"delta": safe}));
+    }
+
+    fn push_reasoning(&mut self, delta: &str) {
+        if self.active_stream == Some(StreamKind::Text) {
+            self.flush_text();
+        }
+        self.active_stream = Some(StreamKind::Reasoning);
+        let safe = self.reasoning_stream.push(delta);
+        if safe.is_empty() {
+            return;
+        }
+        let result = self.renderer.thinking(&safe);
+        self.record_io(result);
+        self.emit_tee(EVENT_REASONING, json!({"delta": safe}));
+    }
+
+    fn flush_text(&mut self) {
+        let safe = self.text_stream.finish();
+        if safe.is_empty() {
+            return;
+        }
+        let result = self.renderer.agent_response(&safe);
+        self.record_io(result);
+        self.emit_tee(EVENT_TEXT, json!({"delta": safe}));
+    }
+
+    fn flush_reasoning(&mut self) {
+        let safe = self.reasoning_stream.finish();
+        if safe.is_empty() {
+            return;
+        }
+        let result = self.renderer.thinking(&safe);
+        self.record_io(result);
+        self.emit_tee(EVENT_REASONING, json!({"delta": safe}));
+    }
+
+    fn flush_streams(&mut self) {
+        self.active_stream = None;
+        self.flush_text();
+        self.flush_reasoning();
+    }
+
+    fn end_section(&mut self) -> io::Result<()> {
+        self.flush_streams();
+        self.renderer.end_section()
+    }
+
     fn write_summary(&mut self, wall: Duration) -> io::Result<()> {
-        let summary = format_session_summary(&self.stats, wall);
+        self.flush_streams();
+        let summary = self
+            .redactor
+            .redact(&format_session_summary(&self.stats, wall));
         self.renderer.blank_line()?;
         self.renderer.stats(&summary)?;
         self.renderer.end_section()
@@ -170,46 +306,54 @@ struct UiObserver<W: Write> {
 
 impl<W: Write> Observer for UiObserver<W> {
     fn on_text_delta(&mut self, delta: &str) {
-        let mut ui = self.ui.borrow_mut();
-        let result = ui.renderer.agent_response(delta);
-        ui.record_io(result);
+        self.ui.borrow_mut().push_text(delta);
     }
 
     fn on_reasoning_delta(&mut self, delta: &str) {
-        let mut ui = self.ui.borrow_mut();
-        let result = ui.renderer.thinking(delta);
-        ui.record_io(result);
+        self.ui.borrow_mut().push_reasoning(delta);
     }
 
     fn on_tool_call_started(&mut self, call: &PendingToolCall) {
         let mut ui = self.ui.borrow_mut();
+        ui.flush_streams();
         ui.tool_starts.insert(call.index, Instant::now());
         let arguments = parse_tool_display_args(&call.arguments);
-        let result = ui.renderer.tool_call(&call.name, &arguments);
+        let safe_arguments = ui.redactor.redact_value(&arguments);
+        let safe_name = ui.redactor.redact(&call.name);
+        let result = ui.renderer.tool_call(&safe_name, &safe_arguments);
         ui.record_io(result);
+        let payload = ui.redactor.redact_value(&pending_call_json(call));
+        ui.emit_tee(EVENT_TOOL_CALL_STARTED, payload);
     }
 
     fn on_tool_call_finished(&mut self, call: &PendingToolCall, result: &ToolResult) {
         let mut ui = self.ui.borrow_mut();
+        ui.flush_streams();
         let duration = ui
             .tool_starts
             .remove(&call.index)
             .map(|start| start.elapsed())
             .unwrap_or_default();
-        let result_io = ui.renderer.tool_result(&result.content);
+        let safe_content = ui.redactor.redact(&result.content);
+        let result_io = ui.renderer.tool_result(&safe_content);
         ui.record_io(result_io);
         let end_io = ui.renderer.end_section();
         ui.record_io(end_io);
         let step = ui.stats.begin_step();
         let ok = !result.is_error;
         ui.stats.record_tool(&call.name, duration, ok);
-        let block = format_tool_step(step, &call.name, duration, ok);
+        let block = ui
+            .redactor
+            .redact(&format_tool_step(step, &call.name, duration, ok));
         let stats_io = ui.renderer.stats(&block);
         ui.record_io(stats_io);
+        let payload = ui.redactor.redact_value(&tool_finished_json(call, result));
+        ui.emit_tee(EVENT_TOOL_CALL_FINISHED, payload);
     }
 
     fn on_turn_finished(&mut self, metadata: &TurnMetadata) {
         let mut ui = self.ui.borrow_mut();
+        ui.flush_streams();
         let duration = ui
             .step_start
             .take()
@@ -218,19 +362,30 @@ impl<W: Write> Observer for UiObserver<W> {
         let end_io = ui.renderer.end_section();
         ui.record_io(end_io);
         let step = ui.stats.begin_step();
-        let block = format_assistant_step(step, duration, metadata);
+        let block = ui
+            .redactor
+            .redact(&format_assistant_step(step, duration, metadata));
         ui.stats.record_assistant(metadata);
         let stats_io = ui.renderer.stats(&block);
         ui.record_io(stats_io);
+        let payload = ui.redactor.redact_value(&turn_metadata_json(metadata));
+        ui.emit_tee(EVENT_TURN_FINISHED, payload);
     }
 
     fn on_context_pruned(&mut self, pruning: &ContextPruning) {
         let mut ui = self.ui.borrow_mut();
+        ui.flush_streams();
         ui.step_start = Some(Instant::now());
         if let Some(block) = format_context_pruning(pruning) {
+            let block = ui.redactor.redact(&block);
             let stats_io = ui.renderer.stats(&block);
             ui.record_io(stats_io);
         }
+        let payload = json!({
+            "omitted_turns": pruning.omitted_turns,
+            "omitted_tokens": pruning.omitted_tokens,
+        });
+        ui.emit_tee(EVENT_CONTEXT_PRUNED, payload);
     }
 }
 
@@ -243,6 +398,49 @@ fn parse_tool_display_args(raw: &str) -> Value {
         Ok(value) => value,
         Err(_) => Value::String(raw.to_owned()),
     }
+}
+
+fn pending_call_json(call: &PendingToolCall) -> Value {
+    json!({
+        "index": call.index,
+        "id": call.id,
+        "name": call.name,
+        "arguments": call.arguments,
+    })
+}
+
+fn tool_finished_json(call: &PendingToolCall, result: &ToolResult) -> Value {
+    let mut payload = pending_call_json(call);
+    if let Some(object) = payload.as_object_mut() {
+        object.insert("content".to_owned(), Value::String(result.content.clone()));
+        object.insert("is_error".to_owned(), Value::Bool(result.is_error));
+    }
+    payload
+}
+
+fn usage_json(usage: &UsageMetadata) -> Value {
+    json!({
+        "prompt_tokens": usage.prompt_tokens,
+        "completion_tokens": usage.completion_tokens,
+        "total_tokens": usage.total_tokens,
+        "cached_tokens": usage.cached_tokens,
+        "cache_write_tokens": usage.cache_write_tokens,
+        "reasoning_tokens": usage.reasoning_tokens,
+        "cost": usage.cost,
+    })
+}
+
+fn turn_metadata_json(metadata: &TurnMetadata) -> Value {
+    json!({
+        "http_status": metadata.http_status,
+        "log_id": metadata.log_id,
+        "response_id": metadata.response_id,
+        "model": metadata.model,
+        "finish_reason": metadata.finish_reason,
+        "usage": usage_json(&metadata.usage),
+        "retry_after": metadata.retry_after,
+        "retry_after_ms": metadata.retry_after_ms,
+    })
 }
 
 struct Session<W: Write> {
@@ -259,6 +457,8 @@ impl<W: Write + 'static> Session<W> {
         initial_context: &str,
         out: W,
         theme: Theme,
+        redactor: Redactor,
+        observer_tee: Option<Box<dyn ObserverTee>>,
     ) -> Result<Self, SessionError> {
         let endpoint = EndpointConfig::new(config.base_url.clone(), config.api_token.clone());
         let model = ModelOptions::new(config.model.clone());
@@ -269,7 +469,12 @@ impl<W: Write + 'static> Session<W> {
             ContextBudget::new(config.context_window_tokens, config.reserved_output_tokens)
                 .with_safety_margin_tokens(config.safety_margin_tokens)
                 .with_max_tool_output_bytes(config.max_tool_output_bytes);
-        let ui = Rc::new(RefCell::new(UiState::new(out, theme)));
+        let ui = Rc::new(RefCell::new(UiState::new(
+            out,
+            theme,
+            redactor.clone(),
+            observer_tee,
+        )));
         let observer = UiObserver {
             ui: Rc::clone(&ui),
         };
@@ -281,7 +486,9 @@ impl<W: Write + 'static> Session<W> {
             .with_cancellation_token(cancellation.clone())
             .with_max_tool_rounds(config.max_tool_rounds)
             .build()
-            .map_err(|error| SessionError::new(format!("assemble agent: {error}")))?;
+            .map_err(|error| {
+                SessionError::new(redactor.redact(&format!("assemble agent: {error}")))
+            })?;
         Ok(Self {
             agent,
             ui,
@@ -302,7 +509,7 @@ impl<W: Write + 'static> Session<W> {
     }
 
     fn end_section(&mut self) -> io::Result<()> {
-        self.ui.borrow_mut().renderer.end_section()
+        self.ui.borrow_mut().end_section()
     }
 
     fn record_turn(&mut self) {
@@ -326,12 +533,18 @@ struct PreparedSession {
     initial_context: String,
     program_label: String,
     one_shot_prompt: Option<String>,
+    redactor: Redactor,
+    observer_tee: Option<Box<dyn ObserverTee>>,
     options: SessionOptions,
 }
 
-fn write_failure<E: Write>(err: &mut E, program_label: &str, message: &str) -> u8 {
-    let _ = writeln!(err, "{program_label}: {message}");
+fn write_error_line<E: Write>(err: &mut E, redactor: &Redactor, message: &str) {
+    let _ = writeln!(err, "{}", redactor.redact(message));
     let _ = err.flush();
+}
+
+fn write_failure<E: Write>(err: &mut E, program_label: &str, redactor: &Redactor, message: &str) -> u8 {
+    write_error_line(err, redactor, &format!("{program_label}: {message}"));
     1
 }
 
@@ -340,16 +553,17 @@ fn prepare_theme<E: Write>(
     options: &SessionOptions,
     err: &mut E,
     program_label: &str,
+    redactor: &Redactor,
 ) -> Result<Theme, u8> {
     if options.stdout_is_tty {
         if let Err(message) =
             theme::check_terminal_colors(options.term.as_deref(), &options.color_probe)
         {
-            return Err(write_failure(err, program_label, &message));
+            return Err(write_failure(err, program_label, redactor, &message));
         }
     }
     Theme::from_config(config, options.stdout_is_tty)
-        .map_err(|message| write_failure(err, program_label, &message))
+        .map_err(|message| write_failure(err, program_label, redactor, &message))
 }
 
 fn prepare<E: Write>(
@@ -364,22 +578,36 @@ fn prepare<E: Write>(
         initial_context,
         program_label,
         one_shot_prompt,
+        redaction_secrets,
+        observer_tee,
     } = request;
+    let redactor = Redactor::for_session(&config.api_token, &redaction_secrets);
     if program_label.trim().is_empty() {
-        let _ = writeln!(err, "program label must not be empty");
-        let _ = err.flush();
+        write_error_line(err, &redactor, "program label must not be empty");
         return Err(1);
     }
     if let Some(prompt) = &one_shot_prompt {
         if prompt.trim().is_empty() {
-            return Err(write_failure(err, &program_label, "prompt must not be empty"));
+            return Err(write_failure(
+                err,
+                &program_label,
+                &redactor,
+                "prompt must not be empty",
+            ));
         }
     }
     let config = match config.validate() {
         Ok(config) => config,
-        Err(error) => return Err(write_failure(err, &program_label, &error.to_string())),
+        Err(error) => {
+            return Err(write_failure(
+                err,
+                &program_label,
+                &redactor,
+                &error.to_string(),
+            ));
+        }
     };
-    let theme = prepare_theme(&config, &options, err, &program_label)?;
+    let theme = prepare_theme(&config, &options, err, &program_label, &redactor)?;
     Ok(PreparedSession {
         config,
         theme,
@@ -388,6 +616,8 @@ fn prepare<E: Write>(
         initial_context,
         program_label,
         one_shot_prompt,
+        redactor,
+        observer_tee,
         options,
     })
 }
@@ -397,13 +627,13 @@ fn write_shutdown_notice<E: Write>(
     emitted: &mut bool,
     shutdown: &Shutdown,
     program_label: &str,
+    redactor: &Redactor,
 ) {
     if *emitted || shutdown.state() != ShutdownState::ShuttingDown {
         return;
     }
     *emitted = true;
-    let _ = writeln!(err, "{}", shutdown_notice(program_label));
-    let _ = err.flush();
+    write_error_line(err, redactor, &shutdown_notice(program_label));
 }
 
 enum ReplCommand {
@@ -425,6 +655,7 @@ fn run_repl<R, W, E>(
     err: &mut E,
     options: &SessionOptions,
     program_label: &str,
+    redactor: &Redactor,
     shutdown_notice_emitted: &mut bool,
     session_start: Instant,
 ) -> u8
@@ -437,13 +668,22 @@ where
     let mut exit_code = 0u8;
     loop {
         if options.shutdown.is_shutting_down() {
-            write_shutdown_notice(err, shutdown_notice_emitted, &options.shutdown, program_label);
+            write_shutdown_notice(
+                err,
+                shutdown_notice_emitted,
+                &options.shutdown,
+                program_label,
+                redactor,
+            );
             break;
         }
         if !input.renders_prompt() {
             if let Err(error) = session.prompt(PromptMode::Insert) {
-                let _ = writeln!(err, "{program_label}: write prompt: {error}");
-                let _ = err.flush();
+                write_error_line(
+                    err,
+                    redactor,
+                    &format!("{program_label}: write prompt: {error}"),
+                );
                 exit_code = 1;
                 break;
             }
@@ -461,8 +701,11 @@ where
                     }
                     Some(ReplCommand::Clear) => {
                         if let Err(error) = input.clear_screen() {
-                            let _ = writeln!(err, "{program_label}: clear screen: {error}");
-                            let _ = err.flush();
+                            write_error_line(
+                                err,
+                                redactor,
+                                &format!("{program_label}: clear screen: {error}"),
+                            );
                             exit_code = 1;
                             break;
                         }
@@ -489,16 +732,23 @@ where
                                 shutdown_notice_emitted,
                                 &options.shutdown,
                                 program_label,
+                                redactor,
                             );
                             break;
                         }
-                        let _ = writeln!(err, "{program_label}: {error}");
-                        let _ = err.flush();
+                        write_error_line(
+                            err,
+                            redactor,
+                            &format!("{program_label}: {error}"),
+                        );
                     }
                 }
                 if let Some(io_error) = session.io_error() {
-                    let _ = writeln!(err, "{program_label}: write output: {io_error}");
-                    let _ = err.flush();
+                    write_error_line(
+                        err,
+                        redactor,
+                        &format!("{program_label}: write output: {io_error}"),
+                    );
                     exit_code = 1;
                     break;
                 }
@@ -514,6 +764,7 @@ where
                         shutdown_notice_emitted,
                         &options.shutdown,
                         program_label,
+                        redactor,
                     );
                 }
                 let _ = session.end_section();
@@ -527,17 +778,23 @@ where
                         shutdown_notice_emitted,
                         &options.shutdown,
                         program_label,
+                        redactor,
                     );
                     break;
                 }
-                let _ = writeln!(err, "{program_label}: {message}");
-                let _ = err.flush();
+                write_error_line(err, redactor, &format!("{program_label}: {message}"));
                 exit_code = 1;
                 break;
             }
         }
     }
-    write_shutdown_notice(err, shutdown_notice_emitted, &options.shutdown, program_label);
+    write_shutdown_notice(
+        err,
+        shutdown_notice_emitted,
+        &options.shutdown,
+        program_label,
+        redactor,
+    );
     if options.shutdown.force_exit_requested() {
         let _ = session.end_section();
         return 130;
@@ -545,15 +802,21 @@ where
     let wall = session_start.elapsed();
     if let Err(error) = session.write_summary(wall) {
         if exit_code == 0 {
-            let _ = writeln!(err, "{program_label}: write output: {error}");
-            let _ = err.flush();
+            write_error_line(
+                err,
+                redactor,
+                &format!("{program_label}: write output: {error}"),
+            );
             exit_code = 1;
         }
     }
     if let Some(io_error) = session.io_error() {
         if exit_code == 0 {
-            let _ = writeln!(err, "{program_label}: write output: {io_error}");
-            let _ = err.flush();
+            write_error_line(
+                err,
+                redactor,
+                &format!("{program_label}: write output: {io_error}"),
+            );
             exit_code = 1;
         }
     }
@@ -566,6 +829,7 @@ fn run_one_shot<W, E>(
     err: &mut E,
     options: &SessionOptions,
     program_label: &str,
+    redactor: &Redactor,
     shutdown_notice_emitted: &mut bool,
 ) -> u8
 where
@@ -574,7 +838,13 @@ where
 {
     let mut exit_code = 0u8;
     if options.shutdown.is_shutting_down() {
-        write_shutdown_notice(err, shutdown_notice_emitted, &options.shutdown, program_label);
+        write_shutdown_notice(
+            err,
+            shutdown_notice_emitted,
+            &options.shutdown,
+            program_label,
+            redactor,
+        );
     } else {
         let result = session.run_turn(prompt);
         let _ = session.end_section();
@@ -592,23 +862,32 @@ where
                         shutdown_notice_emitted,
                         &options.shutdown,
                         program_label,
+                        redactor,
                     );
                 } else {
-                    let _ = writeln!(err, "{program_label}: {error}");
-                    let _ = err.flush();
+                    write_error_line(err, redactor, &format!("{program_label}: {error}"));
                     exit_code = 1;
                 }
             }
         }
         if let Some(io_error) = session.io_error() {
             if exit_code == 0 {
-                let _ = writeln!(err, "{program_label}: write output: {io_error}");
-                let _ = err.flush();
+                write_error_line(
+                    err,
+                    redactor,
+                    &format!("{program_label}: write output: {io_error}"),
+                );
                 exit_code = 1;
             }
         }
     }
-    write_shutdown_notice(err, shutdown_notice_emitted, &options.shutdown, program_label);
+    write_shutdown_notice(
+        err,
+        shutdown_notice_emitted,
+        &options.shutdown,
+        program_label,
+        redactor,
+    );
     if options.shutdown.force_exit_requested() {
         let _ = session.end_section();
         return 130;
@@ -630,6 +909,8 @@ where
         initial_context,
         program_label,
         one_shot_prompt,
+        redactor,
+        observer_tee,
         options,
     } = prepared;
     let session_start = Instant::now();
@@ -637,11 +918,23 @@ where
         return 130;
     }
     let mut shutdown_notice_emitted = options.shutdown.is_shutting_down();
-    let mut session =
-        match Session::new(&config, registry, policy, &initial_context, out, theme) {
-            Ok(session) => session,
-            Err(error) => return write_failure(err, &program_label, &error.to_string()),
-        };
+    let mut session = match Session::new(
+        &config,
+        registry,
+        policy,
+        &initial_context,
+        out,
+        theme,
+        redactor.clone(),
+        observer_tee,
+    ) {
+        Ok(session) => session,
+        Err(error) => {
+            let _ = writeln!(err, "{}: {}", redactor.redact(&program_label), error.message());
+            let _ = err.flush();
+            return 1;
+        }
+    };
     let cancellation = session.cancellation_token().clone();
     let _monitor = ShutdownMonitor::start(
         options.shutdown.clone(),
@@ -655,6 +948,7 @@ where
             err,
             &options,
             &program_label,
+            &redactor,
             &mut shutdown_notice_emitted,
         );
     }
@@ -664,6 +958,7 @@ where
         err,
         &options,
         &program_label,
+        &redactor,
         &mut shutdown_notice_emitted,
         session_start,
     )
@@ -710,11 +1005,8 @@ pub fn run_session_process_io(request: SessionRequest, options: SessionOptions) 
     let mut input: Box<dyn LineInput> = if prepared.one_shot_prompt.is_some() {
         Box::new(StdinInput::new())
     } else {
-        select_input(
-            theme::stdin_is_tty(),
-            &prepared.theme,
-            &prepared.program_label,
-        )
+        let program_label = prepared.redactor.redact(&prepared.program_label);
+        select_input(theme::stdin_is_tty(), &prepared.theme, &program_label)
     };
     let out = io::stdout();
     run_prepared(prepared, &mut *input, out, &mut err)

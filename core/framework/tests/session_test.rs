@@ -14,7 +14,12 @@ use framework::{
 use framework_core::CommonConfig;
 use framework_session::editor::{Editor, Terminal};
 use framework_session::input::{LineInput, MemoryInput, ReadOutcome};
-use framework_session::session::{AllowAllPolicy, SessionOptions, SessionRequest, run_session};
+use framework_session::redaction::REDACTED;
+use framework_session::session::{
+    AllowAllPolicy, EVENT_CONTEXT_PRUNED, EVENT_REASONING, EVENT_TEXT,
+    EVENT_TOOL_CALL_FINISHED, EVENT_TOOL_CALL_STARTED, EVENT_TURN_FINISHED, ObserverTee,
+    SessionOptions, SessionRequest, run_session,
+};
 use framework_session::signal::{Shutdown, ShutdownState};
 use framework_session::theme::{ColorProbe, StyleRole, Theme};
 use serde_json::{Value, json};
@@ -115,6 +120,40 @@ fn mock_tool_definitions() -> Vec<ToolDefinition> {
             ))
         })
         .collect()
+}
+
+#[derive(Clone, Default)]
+struct TeeCollector {
+    events: Arc<Mutex<Vec<(i32, Value)>>>,
+}
+
+impl TeeCollector {
+    fn new() -> Self {
+        Self::default()
+    }
+
+    fn events(&self) -> Vec<(i32, Value)> {
+        self.events
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone()
+    }
+
+    fn of_type(&self, event_type: i32) -> Vec<Value> {
+        self.events()
+            .into_iter()
+            .filter_map(|(kind, payload)| (kind == event_type).then_some(payload))
+            .collect()
+    }
+}
+
+impl ObserverTee for TeeCollector {
+    fn on_event(&mut self, event_type: i32, payload: &Value) {
+        self.events
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .push((event_type, payload.clone()));
+    }
 }
 
 fn request_for(config: &CommonConfig) -> SessionRequest {
@@ -1819,6 +1858,220 @@ fn write_error_is_reported_and_exits_nonzero() {
         String::from_utf8(err).expect("utf8 stderr"),
         "harness-cli: write output: disk full\n"
     );
+}
+
+#[test]
+fn streaming_text_and_reasoning_redact_split_secrets_and_tee_payloads() {
+    let _guard = session_guard();
+    let token = "api-secret-token";
+    let host_secret = "bridge-key-999";
+    let events = vec![
+        json!({"choices": [{"index": 0, "delta": {"reasoning_content": "thinking bridge-"}}]}),
+        json!({"choices": [{"index": 0, "delta": {"reasoning_content": "key-999 plan a"}}]}),
+        json!({"choices": [{"index": 0, "delta": {"content": "alpha api-se"}}]}),
+        json!({"choices": [{"index": 0, "delta": {"content": "cret-token omega"}}]}),
+        json!({"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}),
+        usage_event(12, 3),
+    ];
+    let (base, captured) = spawn_server(vec![ResponseSpec::sse(events)]);
+    let config = config_for(&base, token);
+    let tee = TeeCollector::new();
+    let observer = tee.clone();
+    let request = request_for(&config)
+        .with_one_shot_prompt("hello")
+        .with_redaction_secret(host_secret)
+        .with_observer_tee(tee);
+    let mut input = MemoryInput::new("");
+    let (code, out, err) = run_request(
+        request,
+        &mut input,
+        SessionOptions::new(Shutdown::new()),
+    );
+
+    assert_eq!(code, 0, "{err}");
+    assert!(err.is_empty(), "{err}");
+    assert!(out.contains(&format!("thinking {REDACTED} plan a")), "{out}");
+    assert!(out.contains(&format!("alpha {REDACTED} omega")), "{out}");
+    assert!(
+        out.find(&format!("thinking {REDACTED} plan a")).expect("reasoning")
+            < out.find(&format!("alpha {REDACTED} omega")).expect("text")
+    );
+    assert!(!out.contains(token), "{out}");
+    assert!(!out.contains(host_secret), "{out}");
+
+    let event_types: Vec<i32> = observer.events().into_iter().map(|(kind, _)| kind).collect();
+    assert_eq!(
+        event_types,
+        vec![
+            EVENT_CONTEXT_PRUNED,
+            EVENT_REASONING,
+            EVENT_REASONING,
+            EVENT_REASONING,
+            EVENT_TEXT,
+            EVENT_TEXT,
+            EVENT_TEXT,
+            EVENT_TURN_FINISHED,
+        ]
+    );
+    let reasoning: String = observer
+        .of_type(EVENT_REASONING)
+        .iter()
+        .map(|payload| payload["delta"].as_str().expect("reasoning delta"))
+        .collect();
+    let text: String = observer
+        .of_type(EVENT_TEXT)
+        .iter()
+        .map(|payload| payload["delta"].as_str().expect("text delta"))
+        .collect();
+    assert_eq!(reasoning, format!("thinking {REDACTED} plan a"));
+    assert_eq!(text, format!("alpha {REDACTED} omega"));
+    let pruned = observer.of_type(EVENT_CONTEXT_PRUNED);
+    assert_eq!(pruned[0]["omitted_turns"], 0);
+    assert_eq!(pruned[0]["omitted_tokens"], 0);
+    let turn = &observer.of_type(EVENT_TURN_FINISHED)[0];
+    assert_eq!(turn["finish_reason"], "stop");
+    assert_eq!(turn["usage"]["total_tokens"], 15);
+    assert!(turn.get("http_status").is_some());
+    for (_, payload) in observer.events() {
+        let serialized = payload.to_string();
+        assert!(!serialized.contains(token), "{serialized}");
+        assert!(!serialized.contains(host_secret), "{serialized}");
+    }
+    assert_eq!(captured.lock().expect("captured lock").len(), 1);
+}
+
+#[test]
+fn tool_arguments_name_results_and_observer_payloads_are_redacted() {
+    let _guard = session_guard();
+    let token = "api-secret-token";
+    let host_secret = "bridge-key-999";
+    let tool_name_secret = "mock_echo";
+    let arguments = json!({"text": format!("{host_secret} {token}")}).to_string();
+    let mut first_events = tool_call_events(&[("call_secret", tool_name_secret, &arguments)]);
+    first_events.push(usage_event(10, 5));
+    let mut second_events = text_events("tool finished", "stop");
+    second_events.push(usage_event(20, 4));
+    let (base, captured) = spawn_server(vec![
+        ResponseSpec::sse(first_events),
+        ResponseSpec::sse(second_events),
+    ]);
+    let config = config_for(&base, token);
+    let tee = TeeCollector::new();
+    let observer = tee.clone();
+    let request = request_for(&config)
+        .with_redaction_secrets([host_secret, tool_name_secret])
+        .with_observer_tee(tee);
+    let mut input = MemoryInput::new("use tool\n/exit\n");
+    let (code, out, err) = run_request(
+        request,
+        &mut input,
+        SessionOptions::new(Shutdown::new()),
+    );
+
+    assert_eq!(code, 0, "{err}");
+    assert!(err.is_empty(), "{err}");
+    assert!(out.contains(REDACTED), "{out}");
+    assert!(!out.contains(token), "{out}");
+    assert!(!out.contains(host_secret), "{out}");
+    assert!(!out.contains(tool_name_secret), "{out}");
+    assert!(
+        out.contains(&format!(
+            "{{\"text\":\"{REDACTED} {REDACTED}\"}}"
+        )),
+        "{out}"
+    );
+    assert!(out.contains(&format!("[stats] tool step=2 {REDACTED}")), "{out}");
+    assert!(out.contains(&format!("tools {REDACTED} x1")), "{out}");
+
+    let started = &observer.of_type(EVENT_TOOL_CALL_STARTED)[0];
+    assert_eq!(started["index"], 0);
+    assert_eq!(started["id"], "call_secret");
+    assert_eq!(started["name"], REDACTED);
+    assert_eq!(
+        started["arguments"],
+        format!("{{\"text\":\"{REDACTED} {REDACTED}\"}}")
+    );
+    let finished = &observer.of_type(EVENT_TOOL_CALL_FINISHED)[0];
+    assert_eq!(finished["id"], "call_secret");
+    assert_eq!(finished["name"], REDACTED);
+    assert_eq!(
+        finished["content"],
+        format!("{{\"echo\":\"{REDACTED} {REDACTED}\"}}")
+    );
+    assert_eq!(finished["is_error"], false);
+    let turns = observer.of_type(EVENT_TURN_FINISHED);
+    assert_eq!(turns[0]["finish_reason"], "tool_calls");
+    assert_eq!(turns[1]["finish_reason"], "stop");
+    assert!(turns[0].get("usage").is_some());
+    for (_, payload) in observer.events() {
+        let serialized = payload.to_string();
+        assert!(!serialized.contains(token), "{serialized}");
+        assert!(!serialized.contains(host_secret), "{serialized}");
+        assert!(!serialized.contains(tool_name_secret), "{serialized}");
+    }
+    assert_eq!(captured.lock().expect("captured lock").len(), 2);
+}
+
+#[test]
+fn host_secret_is_redacted_from_error_stats_and_notice_output() {
+    let _guard = session_guard();
+    let token = "api-secret-token";
+    let host_secret = "bridge-key-999";
+    let (base, _captured) = spawn_server(vec![ResponseSpec::status(
+        "500 Internal Server Error",
+        format!("{{\"error\":\"{host_secret} {token}\"}}"),
+    )]);
+    let config = config_for(&base, token);
+    let mut input = MemoryInput::new("");
+    let (code, out, err) = run_request(
+        one_shot_request(&config, "fail").with_redaction_secret(host_secret),
+        &mut input,
+        SessionOptions::new(Shutdown::new()),
+    );
+    assert_eq!(code, 1);
+    assert!(err.contains("HTTP 500"), "{err}");
+    assert!(err.contains(REDACTED), "{err}");
+    assert!(!err.contains(token), "{err}");
+    assert!(!err.contains(host_secret), "{err}");
+    assert!(out.is_empty());
+
+    let shutdown = Shutdown::new();
+    let reply = ResponseSpec::sse(text_events("late", "stop")).triggering(shutdown.clone());
+    let (notice_base, _notice_captured) = spawn_server(vec![reply]);
+    let mut input = MemoryInput::new("ignored\n");
+    let request = request_with_label(&config_for(&notice_base, token), "secret-label")
+        .with_redaction_secret("secret-label")
+        .with_redaction_secret(host_secret);
+    let (code, out, err) = run_request(
+        request,
+        &mut input,
+        SessionOptions::new(shutdown),
+    );
+    assert_eq!(code, 0);
+    assert_eq!(
+        err,
+        format!("{REDACTED}: shutting down gracefully (press Ctrl+C again to force exit)\n")
+    );
+    assert!(out.contains("[stats] summary"));
+    assert!(!out.contains("secret-label"));
+    assert!(!out.contains(host_secret));
+
+    let mut input = MemoryInput::new("hi\n");
+    let mut options = SessionOptions::new(Shutdown::new());
+    options.stdout_is_tty = true;
+    options.term = Some(host_secret.to_owned());
+    options.color_probe = ColorProbe::Fixed(None);
+    let (code, out, err) = run_request(
+        request_for(&config_for("http://127.0.0.1:1", token))
+            .with_redaction_secret(host_secret),
+        &mut input,
+        options,
+    );
+    assert_eq!(code, 1);
+    assert!(out.is_empty());
+    assert!(err.contains("terminal does not support 256 colors"), "{err}");
+    assert!(err.contains(REDACTED), "{err}");
+    assert!(!err.contains(host_secret), "{err}");
 }
 
 #[test]

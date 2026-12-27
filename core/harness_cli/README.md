@@ -6,7 +6,7 @@
 `build_info`), loads an XDG JSON config with interactive bootstrap, renders
 StreamServer-style themed sections and stats with the shared
 `//core/framework:framework_session` theme, renderer, stats, input, key
-decoding, raw-mode editor, shutdown/signal, and shared session runtime modules,
+decoding, raw-mode editor, shutdown/signal, redaction, and shared session runtime modules,
 and provides a raw-mode multiline Vim-style editor on a TTY.
 
 ## Config file
@@ -115,11 +115,14 @@ usage: harness-cli [--help | --version | --config <path>]
 - Theme construction, `#RRGGBB` color parsing, xterm-256 quantization, ANSI/plain
   section rendering, tool-call/result lines, and stats formatting come from the
   shared `//core/framework:framework_session` crate (`theme`, `render`, `stats`,
-  `input`, `keys`, `editor`, `signal`, `session`).
+  `input`, `keys`, `editor`, `signal`, `redaction`, `session`).
   This host maps its validated config to the shared `CommonConfig` through
   `Config::common_config` and calls `framework_session::session::run_session`
   (or `run_session_process_io` for the binary); the shared runtime builds the
-  theme from `CommonConfig` with `Theme::from_config`.
+  theme from `CommonConfig` with `Theme::from_config`. The shared runtime
+  redacts the model `apiToken` and any host-supplied secrets from displayed
+  text, reasoning, tools, stats, notices, errors, and optional observer tee
+  payloads.
 - Colors are `#RRGGBB` and are quantized to the nearest xterm-256 color.
 - ANSI color output is emitted only when stdout is a TTY. Non-TTY stdout is
   plain text so piped/logged transcripts stay clean.
@@ -313,8 +316,8 @@ head+tail elision.
   `//core/framework:framework`, `//core/framework:framework_session`, full
   `//core/tools/python_eval:python_eval`, and `serde_json`.
 - `//core/harness_cli:harness_cli_lib` is the umbrella crate that re-exports the
-  core modules, `framework_session`'s `editor`, `input`, `keys`, `render`,
-  `signal`, `stats`, and `theme`, `session`,
+  core modules, `framework_session`'s `editor`, `input`, `keys`, `redaction`,
+  `render`, `signal`, `stats`, `theme`, and `session`,
   and the session-wired `run`/`run_main` facade;
   `//core/harness_cli:harness_cli` is the binary.
 
@@ -325,11 +328,12 @@ Test targets are classified by their dependency closure:
   `serde_json`). None has a path to `framework_session`, full `framework`,
   `curl_native`, OpenSSL, `python_eval`, `cpython_native`, or `libpython`.
   The moved theme, renderer, stats, input, key-decoder, editor, Vim, signal,
-  and generic session tests are framework targets (`//core/framework:theme_test`,
-  `//core/framework:render_test`, `//core/framework:stats_test`,
-  `//core/framework:input_test`, `//core/framework:keys_test`,
-  `//core/framework:editor_test`, `//core/framework:vim_test`,
-  `//core/framework:signal_test`, and `//core/framework:session_test`);
+  redaction, and generic session tests are framework targets
+  (`//core/framework:theme_test`, `//core/framework:render_test`,
+  `//core/framework:stats_test`, `//core/framework:input_test`,
+  `//core/framework:keys_test`, `//core/framework:editor_test`,
+  `//core/framework:vim_test`, `//core/framework:signal_test`,
+  `//core/framework:redaction_test`, and `//core/framework:session_test`);
   `framework_session` now links full `framework` for the native session
   runtime, so those targets have no libpython path but do reach full framework.
 - **Host-heavy**: `session_test` covers host-specific behavior (Python and

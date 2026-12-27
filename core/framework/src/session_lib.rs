@@ -1,6 +1,7 @@
 pub mod editor;
 pub mod input;
 pub mod keys;
+pub mod redaction;
 pub mod render;
 pub mod session;
 pub mod signal;

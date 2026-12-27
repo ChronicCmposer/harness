@@ -75,6 +75,7 @@ rust_library(
         "src/editor.rs",
         "src/input.rs",
         "src/keys.rs",
+        "src/redaction.rs",
         "src/render.rs",
         "src/session.rs",
         "src/session_lib.rs",
@@ -283,6 +284,18 @@ rust_test(
     deps = [
         ":framework",
         ":framework_core",
+        ":framework_session",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "redaction_test",
+    srcs = ["tests/redaction_test.rs"],
+    crate_name = "redaction_test",
+    crate_root = "tests/redaction_test.rs",
+    edition = "2024",
+    deps = [
         ":framework_session",
         "//third_party/serde_json:serde_json",
     ],

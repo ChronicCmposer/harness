@@ -1,4 +1,6 @@
-pub use framework_session::{editor, input, keys, render, session, signal, stats, theme};
+pub use framework_session::{
+    editor, input, keys, redaction, render, session, signal, stats, theme,
+};
 pub use harness_cli_core::{COMMIT, VERSION, config};
 pub use harness_cli_session::host;
 

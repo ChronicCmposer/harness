@@ -48,15 +48,39 @@ shared native Rust session runtime and terminal presentation modules:
 | `keys` | `KeyEvent`, `KeyDecoder`, escape/paste timeouts, bracketed-paste and Kitty protocol constants, bounded CSI/paste limits, and `normalize_newlines` |
 | `editor` | Raw-mode multiline Vim-style `Editor`/`EditorCore` (Insert, Normal, Visual, Search), history, registers, undo/redo, prompt/layout rendering, terminal protocol enter/leave, screen clearing, `Tty`, `Terminal`, and terminal-state restore |
 | `signal` | `Shutdown` graceful-then-forced state machine, two-stage `SIGINT`/`SIGTERM` handler installation and global signal tracking, `ShutdownState`, `ShutdownMonitor` cancellation-token propagation and stop/join, terminal restoration and exit `130` on forced shutdown, and program-label shutdown notices |
-| `session` | `SessionRequest` (shared `CommonConfig`, `ToolRegistry`, policy, initial context, program label, optional one-shot prompt), `SessionOptions`, `AllowAllPolicy`, `run_session`, `run_session_process_io`, and `select_input`; creates the agent internally and owns the observer, renderer, stats, REPL/one-shot loops, prompt and editor selection, shutdown notices, and exit codes |
+| `redaction` | `REDACTED` (`[REDACTED]`), `Redactor`, and `StreamRedactor`: automatic `apiToken` plus host-secret redaction, longest-first overlapping-secret matching, recursive JSON value redaction, and bounded streaming holdback for split deltas |
+| `session` | `SessionRequest` (shared `CommonConfig`, `ToolRegistry`, policy, initial context, program label, optional one-shot prompt, `redaction_secrets`, optional `observer_tee`), `ObserverTee` and C ABI-compatible `EVENT_*` event types, `SessionOptions`, `AllowAllPolicy`, `run_session`, `run_session_process_io`, and `select_input`; creates the agent internally and owns the observer, renderer, stats, REPL/one-shot loops, prompt and editor selection, shutdown notices, and exit codes |
 
 It depends on `//core/framework:framework` (agent runtime, transport, tokenizers, tools),
 `//core/framework:framework_core` (shared `CommonConfig` and metadata types), `libc`, and
 `serde_json`; it does not depend on `harness_cli` or libpython. Focused tests are
 `//core/framework:theme_test`, `//core/framework:render_test`, `//core/framework:stats_test`,
 `//core/framework:input_test`, `//core/framework:keys_test`, `//core/framework:editor_test`,
-`//core/framework:vim_test`, `//core/framework:signal_test`, and `//core/framework:session_test`
-(the last uses mock tools and loopback SSE servers).
+`//core/framework:vim_test`, `//core/framework:signal_test`, `//core/framework:redaction_test`,
+and `//core/framework:session_test` (the last uses mock tools and loopback SSE servers).
+
+### Session redaction and observer tee
+
+The shared session runtime builds a `Redactor` from the model `apiToken` plus any host secrets
+supplied through `SessionRequest::redaction_secrets` or `with_redaction_secret` /
+`with_redaction_secrets`. Empty secrets are ignored. Longer secrets win over shorter overlapping
+secrets. Every displayed text and reasoning fragment, tool name, tool argument, tool result,
+stats block, notice, error line, and observer JSON payload is redacted with `[REDACTED]`.
+
+Text and reasoning deltas use a `StreamRedactor`. It emits safe text as soon as possible and holds
+back only a suffix that can be the start of a secret, bounded by the longest secret length minus one
+byte. Held text is flushed at section, turn, and session end. A secret split across any number of
+deltas never reaches rendered output or observer events.
+
+`SessionRequest::with_observer_tee` installs an optional `ObserverTee` callback. It receives events
+after redaction with the same event type values and payload fields as the C ABI observer contract:
+`EVENT_TEXT` (`0`, `{"delta": ...}`), `EVENT_REASONING` (`1`, `{"delta": ...}`),
+`EVENT_TOOL_CALL_STARTED` (`2`, `index`, `id`, `name`, `arguments`),
+`EVENT_TOOL_CALL_FINISHED` (`3`, same fields plus `content` and `is_error`),
+`EVENT_TURN_FINISHED` (`4`, turn metadata and usage fields), and `EVENT_CONTEXT_PRUNED` (`5`,
+`omitted_turns` and `omitted_tokens`). Rendering never requires a host observer; the tee only
+observes redacted events. Errors returned from session setup and written to stderr are redacted
+the same way.
 
 ## Quick start
 
