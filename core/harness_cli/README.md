@@ -2,9 +2,10 @@
 
 `//core/harness_cli:harness_cli` is a standalone terminal REPL that connects
 `//core/framework:framework` to an OpenAI-compatible streaming
-`/chat/completions` endpoint. It registers exactly two tools (`python_eval` and
-`build_info`), loads an XDG JSON config with interactive bootstrap, renders
-StreamServer-style themed sections and stats with the shared
+`/chat/completions` endpoint. It exposes exactly two tools (`python_eval` and
+the shared framework `build_info` tool), loads an XDG JSON config with
+interactive bootstrap, renders StreamServer-style themed sections and stats
+with the shared
 `//core/framework:framework_session` theme, renderer, stats, input, key
 decoding, raw-mode editor, shutdown/signal, redaction, and shared session runtime modules,
 and provides a raw-mode multiline Vim-style editor on a TTY.
@@ -42,8 +43,8 @@ and provides a raw-mode multiline Vim-style editor on a TTY.
 - After config load or bootstrap succeeds, the CLI resolves the loaded file's
   canonical absolute path (relative `--config` paths are resolved against the
   working directory; `.`/`..` components and symlinks are resolved). The
-  `build_info` tool returns this path as `configPath`; config contents and
-  tokens are never included.
+  shared `build_info` tool returns this path as `configPath`; config contents
+  and tokens are never included.
 
 ### Schema and defaults
 
@@ -287,15 +288,20 @@ Exactly two tools are exposed to the model; the policy is allow-all and
   `pythonTimeoutSeconds`, `pythonOutputCapBytes`, and
   `pythonStdoutTruncationBytes`. Results and errors use the JSON envelope documented
   in `core/tools/python_eval/README.md`; `parallel_safe` is `false`.
-- `build_info`: takes an empty object (`{"type":"object","properties":{}}`) and
-  returns `{"version":"<version>","commit":"<commit>","configPath":"<absolute path>"}`
+- `build_info`: the shared `framework::build_info::BuildInfoTool` with
+  description `Return build and configuration information for this harness.`,
+  empty object parameters (`{"type":"object","properties":{}}`), non-object
+  arguments returned as a tool error, and `parallel_safe` `true`. The host
+  supplies its build-info input from `harness_cli_core::{VERSION, COMMIT}` and
+  the resolved config path when present. It returns
+  `{"version":"<version>","commit":"<commit>","configPath":"<absolute path>","libharness":{"version":"<libharness version>","commit":"<libharness commit>"}}`
   for sessions that loaded or bootstrapped a config file from disk, where
   `configPath` is the resolved absolute canonical filesystem path of that
   `config.json`. In-process callers that pass no config path to
-  `harness_cli::host::run_host_session` receive only
-  `{"version":"<version>","commit":"<commit>"}` with `configPath` omitted
-  deterministically and no environment or filesystem path discovery. Tool
-  parameters and error behavior are unchanged; `parallel_safe` is `false`.
+  `harness_cli::host::run_host_session` receive
+  `{"version":"<version>","commit":"<commit>","libharness":{"version":"<libharness version>","commit":"<libharness commit>"}}`
+  with `configPath` omitted deterministically and no environment or filesystem
+  path discovery.
 
 The framework caps stored tool output at `maxToolOutputBytes` with UTF-8-safe
 head+tail elision.
@@ -310,9 +316,11 @@ head+tail elision.
   transport/tokenizer.
 - `//core/harness_cli:harness_cli_session` contains the thin host wrapper
   (`host::run_host_session`, `host::run_cli`): it maps `Config` to the shared
-  `CommonConfig`, registers the host `python_eval` and `build_info` tools with
-  the config path, passes the `harness-cli` program label, and calls the
-  `framework_session` session runtime. It depends on `:harness_cli_core`,
+  `CommonConfig`, registers the host `python_eval` tool, passes the framework
+  build-info input (`version`, `commit`, and the resolved config path when
+  available) and the `harness-cli` program label, and calls the
+  `framework_session` session runtime, which registers the shared `build_info`
+  tool. It depends on `:harness_cli_core`,
   `//core/framework:framework`, `//core/framework:framework_session`, full
   `//core/tools/python_eval:python_eval`, and `serde_json`.
 - `//core/harness_cli:harness_cli_lib` is the umbrella crate that re-exports the
@@ -337,9 +345,9 @@ Test targets are classified by their dependency closure:
   `framework_session` now links full `framework` for the native session
   runtime, so those targets have no libpython path but do reach full framework.
 - **Host-heavy**: `session_test` covers host-specific behavior (Python and
-  `build_info` tool registration, config integration, `Config` validation,
-  `harness-cli` program label, and the thin host wrapper) and links the
-  umbrella crate, full framework, and real `python_eval`. Generic session
+  shared `build_info` output and description, config integration, `Config`
+  validation, `harness-cli` program label, and the thin host wrapper) and links
+  the umbrella crate, full framework, and real `python_eval`. Generic session
   behavior lives in `//core/framework:session_test` with mock tools and
   loopback SSE servers.
 - **Black-box**: `e2e_test` spawns the `harness_cli` binary through

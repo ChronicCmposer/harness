@@ -110,6 +110,7 @@ rust_test(
     edition = "2024",
     deps = [
         ":harness_cli_lib",
+        "//core/framework:framework",
         "//core/framework:framework_session",
         "//third_party/serde_json:serde_json",
     ],

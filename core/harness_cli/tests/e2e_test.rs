@@ -298,6 +298,21 @@ fn build_info_reply() -> ResponseSpec {
     ResponseSpec::sse(events)
 }
 
+fn build_info_output(config_path: Option<&str>) -> Value {
+    let mut output = json!({
+        "version": VERSION,
+        "commit": COMMIT,
+        "libharness": {
+            "version": VERSION,
+            "commit": COMMIT,
+        },
+    });
+    if let Some(config_path) = config_path {
+        output["configPath"] = json!(config_path);
+    }
+    output
+}
+
 fn parse_build_info(requests: &[CapturedRequest], request_index: usize) -> Value {
     let body = requests[request_index].json();
     let content = body["messages"]
@@ -375,6 +390,7 @@ fn binary_bootstraps_config_at_path_override_and_runs_tool_repl() {
     assert!(out.contains(&format!("\"version\":\"{VERSION}\"")));
     assert!(out.contains(&format!("\"commit\":\"{COMMIT}\"")));
     assert!(out.contains("\"configPath\":"));
+    assert!(out.contains("\"libharness\":"));
     assert!(out.contains("binary tool reply"));
     assert!(out.contains("binary second reply"));
     assert!(out.contains("turns=2 assistant_steps=3 tool_calls=2"));
@@ -408,11 +424,9 @@ fn binary_bootstraps_config_at_path_override_and_runs_tool_repl() {
     let expected_config_path = fs::canonicalize(&config_path).expect("canonical config path");
     assert_eq!(
         parse_build_info(&requests, 1),
-        json!({
-            "version": VERSION,
-            "commit": COMMIT,
-            "configPath": expected_config_path.to_str().expect("utf8 config path"),
-        })
+        build_info_output(Some(
+            expected_config_path.to_str().expect("utf8 config path")
+        ))
     );
 }
 
@@ -442,11 +456,9 @@ fn binary_build_info_reports_absolute_config_path_for_relative_override() {
     assert_eq!(requests.len(), 2);
     assert_eq!(
         parse_build_info(&requests, 1),
-        json!({
-            "version": VERSION,
-            "commit": COMMIT,
-            "configPath": expected_config_path.to_str().expect("utf8 config path"),
-        })
+        build_info_output(Some(
+            expected_config_path.to_str().expect("utf8 config path")
+        ))
     );
 }
 
@@ -474,11 +486,9 @@ fn binary_build_info_reports_absolute_config_path_for_xdg_default() {
     assert_eq!(requests.len(), 2);
     assert_eq!(
         parse_build_info(&requests, 1),
-        json!({
-            "version": VERSION,
-            "commit": COMMIT,
-            "configPath": expected_config_path.to_str().expect("utf8 config path"),
-        })
+        build_info_output(Some(
+            expected_config_path.to_str().expect("utf8 config path")
+        ))
     );
 }
 
@@ -509,11 +519,9 @@ fn binary_build_info_reports_absolute_config_path_for_home_default() {
     assert_eq!(requests.len(), 2);
     assert_eq!(
         parse_build_info(&requests, 1),
-        json!({
-            "version": VERSION,
-            "commit": COMMIT,
-            "configPath": expected_config_path.to_str().expect("utf8 config path"),
-        })
+        build_info_output(Some(
+            expected_config_path.to_str().expect("utf8 config path")
+        ))
     );
 }
 

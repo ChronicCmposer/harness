@@ -1,68 +1,19 @@
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use framework::{Tool, ToolRegistry, empty_parameters, require_object};
+use framework::{BuildInfo, ToolRegistry};
 use framework_session::input::LineInput;
 use framework_session::session::{
     AllowAllPolicy, SessionOptions, SessionRequest, run_session, run_session_process_io,
 };
 use framework_session::signal::Shutdown;
 use python_eval::PythonEvalTool;
-use serde_json::{Value, json};
+use serde_json::json;
 
 use harness_cli_core::config::{self, Config};
 use harness_cli_core::{COMMIT, VERSION};
 
 pub const PROGRAM_LABEL: &str = "harness-cli";
-
-struct BuildInfoTool {
-    config_path: Option<String>,
-}
-
-impl BuildInfoTool {
-    fn new(config_path: Option<PathBuf>) -> Self {
-        Self {
-            config_path: config_path.map(|path| path.to_string_lossy().into_owned()),
-        }
-    }
-}
-
-impl Tool for BuildInfoTool {
-    fn name(&self) -> &str {
-        "build_info"
-    }
-
-    fn description(&self) -> &str {
-        "Return the harness-cli build version, commit SHA, and loaded config path."
-    }
-
-    fn parameters(&self) -> Value {
-        empty_parameters()
-    }
-
-    fn execute(&self, arguments: &Value) -> framework::ToolResult {
-        if let Err(result) = require_object(self.name(), arguments) {
-            return result;
-        }
-        let output = match &self.config_path {
-            Some(config_path) => json!({
-                "version": VERSION,
-                "commit": COMMIT,
-                "configPath": config_path,
-            }),
-            None => json!({
-                "version": VERSION,
-                "commit": COMMIT,
-            }),
-        }
-        .to_string();
-        framework::ToolResult::success(output)
-    }
-
-    fn parallel_safe(&self) -> bool {
-        false
-    }
-}
 
 fn write_failure<E: Write>(err: &mut E, message: &str) -> u8 {
     let _ = writeln!(err, "{PROGRAM_LABEL}: {message}");
@@ -77,16 +28,20 @@ fn build_request(config: &Config, config_path: Option<PathBuf>) -> Result<Sessio
     registry
         .register(python)
         .map_err(|error| format!("register python_eval: {error}"))?;
-    registry
-        .register(BuildInfoTool::new(config_path))
-        .map_err(|error| format!("register build_info: {error}"))?;
+    let build_info_json = json!({"version": VERSION, "commit": COMMIT}).to_string();
+    let mut build_info = BuildInfo::parse_json(&build_info_json)
+        .map_err(|error| format!("build info: {error}"))?;
+    if let Some(config_path) = config_path {
+        build_info = build_info.with_config_path(config_path.to_string_lossy().into_owned());
+    }
     Ok(SessionRequest::new(
         config.common_config(),
         registry,
         AllowAllPolicy,
         "",
         PROGRAM_LABEL,
-    ))
+    )
+    .with_build_info(build_info))
 }
 
 pub fn run_host_session<R, W, E>(

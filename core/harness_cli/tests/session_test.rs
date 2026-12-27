@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use framework::libharness_build_info;
 use framework_session::input::MemoryInput;
 use framework_session::session::SessionOptions;
 use framework_session::signal::Shutdown;
@@ -324,6 +325,10 @@ fn host_session_registers_python_eval_and_build_info_from_config() {
         .find(|tool| tool["function"]["name"] == "build_info")
         .expect("build_info definition");
     assert_eq!(
+        build_info["function"]["description"],
+        "Return build and configuration information for this harness."
+    );
+    assert_eq!(
         build_info["function"]["parameters"],
         json!({"type": "object", "properties": {}})
     );
@@ -411,6 +416,7 @@ fn build_info_tool_returns_version_commit_and_optional_config_path() {
             "version": VERSION,
             "commit": COMMIT,
             "configPath": config_path.to_str().expect("utf8 config path"),
+            "libharness": libharness_build_info(),
         })
     );
     drop(requests);
@@ -436,7 +442,14 @@ fn build_info_tool_returns_version_commit_and_optional_config_path() {
             .expect("tool content"),
     )
     .expect("build_info JSON");
-    assert_eq!(parsed, json!({"version": VERSION, "commit": COMMIT}));
+    assert_eq!(
+        parsed,
+        json!({
+            "version": VERSION,
+            "commit": COMMIT,
+            "libharness": libharness_build_info(),
+        })
+    );
     assert!(parsed.get("configPath").is_none());
 }
 
