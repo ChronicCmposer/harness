@@ -24,6 +24,7 @@ thread; an agent is neither `Send` nor safe to call concurrently. There is no as
 | `cancel` | Cloneable `CancellationToken` |
 | `observer` / `policy` | Single-threaded `Observer` trait and `ToolPolicy` trait; `PendingToolCall`, `ToolDecision` |
 | `tools` | Object-safe `Tool` trait, `ToolRegistry`, JSON argument helpers |
+| `build_info` | Shared `BuildInfoTool` (`build_info`), validated `BuildInfo` input, and libharness build stamp |
 | `history` / `context` | Authoritative `ConversationHistory`, `Turn`/`TurnStep`, `ContextManager`, `ContextError`, `RequestProjection` |
 | `tokenizer` | Pinned tokenizers, `TokenCounter`, `TokenizerCounter`, `ConservativeCounter`, `TokenCounterConfig`, model-name inference |
 | `prompt` | `PromptInput`, `PromptRenderer`, `PromptTokenCounter`, `ExactPromptCounter`, DeepSeek/MiniCPM renderers and option types |
@@ -49,7 +50,7 @@ shared native Rust session runtime and terminal presentation modules:
 | `editor` | Raw-mode multiline Vim-style `Editor`/`EditorCore` (Insert, Normal, Visual, Search), history, registers, undo/redo, prompt/layout rendering, terminal protocol enter/leave, screen clearing, `Tty`, `Terminal`, and terminal-state restore |
 | `signal` | `Shutdown` graceful-then-forced state machine, two-stage `SIGINT`/`SIGTERM` handler installation and global signal tracking, `ShutdownState`, `ShutdownMonitor` cancellation-token propagation and stop/join, terminal restoration and exit `130` on forced shutdown, program-label shutdown notices, and restorable `SignalHandlerRestore` installation for process-owning hosts |
 | `redaction` | `REDACTED` (`[REDACTED]`), `Redactor`, and `StreamRedactor`: automatic `apiToken` plus host-secret redaction, longest-first overlapping-secret matching, recursive JSON value redaction, and bounded streaming holdback for split deltas |
-| `session` | `SessionRequest` (shared `CommonConfig`, `ToolRegistry`, policy, initial context, program label, optional one-shot prompt, `redaction_secrets`, optional `observer_tee`), `ObserverTee` and C ABI-compatible `EVENT_*` event types, `SessionOptions`, `AllowAllPolicy`, `run_session`, `run_session_process_io`, and `select_input`; creates the agent internally and owns the observer, renderer, stats, REPL/one-shot loops, prompt and editor selection, shutdown notices, and exit codes |
+| `session` | `SessionRequest` (shared `CommonConfig`, `ToolRegistry`, policy, initial context, program label, optional one-shot prompt, `redaction_secrets`, optional `observer_tee`, optional `build_info`), `ObserverTee` and C ABI-compatible `EVENT_*` event types, `SessionOptions`, `AllowAllPolicy`, `run_session`, `run_session_process_io`, and `select_input`; creates the agent internally and owns the observer, renderer, stats, REPL/one-shot loops, prompt and editor selection, shutdown notices, and exit codes |
 
 It depends on `//core/framework:framework` (agent runtime, transport, tokenizers, tools),
 `//core/framework:framework_core` (shared `CommonConfig` and metadata types), `libc`, and
@@ -58,6 +59,25 @@ It depends on `//core/framework:framework` (agent runtime, transport, tokenizers
 `//core/framework:input_test`, `//core/framework:keys_test`, `//core/framework:editor_test`,
 `//core/framework:vim_test`, `//core/framework:signal_test`, `//core/framework:redaction_test`,
 and `//core/framework:session_test` (the last uses mock tools and loopback SSE servers).
+
+### Shared build-info tool
+
+`framework::build_info` provides the built-in `build_info` tool
+(`BUILD_INFO_TOOL_NAME = "build_info"`, description `Return build and configuration information for this harness.`).
+It takes empty object parameters, returns non-object arguments as a tool error, reports
+`parallel_safe() = true`, and returns a JSON object with `version`, `commit`, optional `configPath`,
+nested `libharness: {"version", "commit"}` from libharness's generated build stamp, and any extra
+key-value pairs verbatim.
+
+`BuildInfo::parse_json` validates the downstream build-info input. When supplied, the JSON must be
+an object with non-empty string `version` and `commit`; the reserved keys `configPath`, `libharness`,
+`version`, and `commit` are rejected as extras, and any other key accepts any JSON value. Errors are
+stable, non-secret, and never echo rejected values. `with_config_path` sets the optional config path
+(an empty path is omitted from output).
+
+Call `SessionRequest::with_build_info` to register the shared tool during session setup. Setup fails
+cleanly before any model request when the request registry already contains a tool named `build_info`.
+A `BuildInfoTool` built without a build-info value returns only the nested `libharness` object.
 
 ### Session redaction and observer tee
 
@@ -365,6 +385,8 @@ History rules:
 - Helpers `parse_arguments`, `require_object`, `malformed_arguments`, `empty_parameters`, and
   `tool_definition` implement the standard JSON-object argument boundary. Empty raw arguments parse
   as `{}`; non-object JSON or non-object parsed arguments return error results.
+- The shared `build_info` tool is provided by `framework::build_info::BuildInfoTool` and registered by
+  `SessionRequest::with_build_info`; see "Shared build-info tool".
 - Unknown tools and malformed arguments become `ToolResult::error` values rather than aborting the
   turn. Denied calls become `tool call denied: <reason>` error results. Tool result errors are fed
   back to the model as `role: tool` messages in model order.

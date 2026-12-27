@@ -99,6 +99,7 @@ rust_library(
     srcs = [
         "src/agent.rs",
         "src/budget.rs",
+        "src/build_info.rs",
         "src/context.rs",
         "src/history.rs",
         "src/lib.rs",
@@ -122,6 +123,7 @@ rust_library(
     compile_data = [
         ":deepseek_chat_template_deflate",
         ":deepseek_tokenizer_deflate",
+        ":libharness_build_info_rs",
         ":minicpm_chat_template_deflate",
         ":minicpm_tokenizer_deflate",
     ],
@@ -133,6 +135,7 @@ rust_library(
         "FRAMEWORK_DEEPSEEK_TOKENIZER_DEFLATE": "$(execpath :deepseek_tokenizer_deflate)",
         "FRAMEWORK_MINICPM_CHAT_TEMPLATE_DEFLATE": "$(execpath :minicpm_chat_template_deflate)",
         "FRAMEWORK_MINICPM_TOKENIZER_DEFLATE": "$(execpath :minicpm_tokenizer_deflate)",
+        "LIBHARNESS_BUILD_INFO_RS": "$(execpath :libharness_build_info_rs)",
     },
     deps = [
         ":curl_native",
@@ -190,6 +193,20 @@ rust_test(
     },
     deps = [
         ":framework_c_api",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "build_info_test",
+    srcs = ["tests/build_info_test.rs"],
+    crate_name = "build_info_test",
+    crate_root = "tests/build_info_test.rs",
+    edition = "2024",
+    deps = [
+        ":framework",
+        ":framework_core",
+        ":framework_session",
         "//third_party/serde_json:serde_json",
     ],
 )

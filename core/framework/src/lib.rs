@@ -1,5 +1,6 @@
 pub mod agent;
 pub mod budget;
+pub mod build_info;
 pub mod context;
 pub mod history;
 pub mod observer;
@@ -19,6 +20,10 @@ pub use agent::{
 };
 pub use budget::{
     ContextBudget, DEFAULT_MAX_TOOL_OUTPUT_BYTES, DEFAULT_SAFETY_MARGIN_TOKENS,
+};
+pub use build_info::{
+    BUILD_INFO_TOOL_DESCRIPTION, BUILD_INFO_TOOL_NAME, BuildInfo, BuildInfoError, BuildInfoTool,
+    libharness_build_info,
 };
 pub use context::{ContextError, ContextManager, RequestProjection};
 pub use framework_core::{

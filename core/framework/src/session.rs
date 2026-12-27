@@ -7,9 +7,9 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use framework::{
-    Agent, AgentConfig, AgentError, ContextBudget, ContextPruning, EndpointConfig, ModelOptions,
-    Observer, PendingToolCall, ToolDecision, ToolPolicy, ToolRegistry, ToolResult, TurnMetadata,
-    TurnReport, UsageMetadata,
+    Agent, AgentConfig, AgentError, BuildInfo, BuildInfoTool, ContextBudget, ContextPruning,
+    EndpointConfig, ModelOptions, Observer, PendingToolCall, ToolDecision, ToolPolicy, ToolRegistry,
+    ToolResult, TurnMetadata, TurnReport, UsageMetadata,
 };
 use framework_core::{CancellationToken, CommonConfig};
 use serde_json::{Map, Value, json};
@@ -95,6 +95,7 @@ pub struct SessionRequest {
     pub one_shot_prompt: Option<String>,
     pub redaction_secrets: Vec<String>,
     pub observer_tee: Option<Box<dyn ObserverTee>>,
+    pub build_info: Option<BuildInfo>,
 }
 
 impl SessionRequest {
@@ -114,6 +115,7 @@ impl SessionRequest {
             one_shot_prompt: None,
             redaction_secrets: Vec::new(),
             observer_tee: None,
+            build_info: None,
         }
     }
 
@@ -139,6 +141,11 @@ impl SessionRequest {
 
     pub fn with_observer_tee(mut self, tee: impl ObserverTee + 'static) -> Self {
         self.observer_tee = Some(Box::new(tee));
+        self
+    }
+
+    pub fn with_build_info(mut self, build_info: BuildInfo) -> Self {
+        self.build_info = Some(build_info);
         self
     }
 }
@@ -573,13 +580,14 @@ fn prepare<E: Write>(
 ) -> Result<PreparedSession, u8> {
     let SessionRequest {
         config,
-        registry,
+        mut registry,
         policy,
         initial_context,
         program_label,
         one_shot_prompt,
         redaction_secrets,
         observer_tee,
+        build_info,
     } = request;
     let redactor = Redactor::for_session(&config.api_token, &redaction_secrets);
     if program_label.trim().is_empty() {
@@ -607,6 +615,16 @@ fn prepare<E: Write>(
             ));
         }
     };
+    if let Some(build_info) = build_info {
+        if let Err(error) = registry.register(BuildInfoTool::new(Some(build_info))) {
+            return Err(write_failure(
+                err,
+                &program_label,
+                &redactor,
+                &format!("register build_info tool: {error}"),
+            ));
+        }
+    }
     let theme = prepare_theme(&config, &options, err, &program_label, &redactor)?;
     Ok(PreparedSession {
         config,
