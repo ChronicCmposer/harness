@@ -114,7 +114,7 @@ branch `main`, an annotated `vX.Y.Z` tag at HEAD, and matching `main` and tag
 refs on every configured remote:
 
 ```sh
-bazel build --config=release //:harness_opencode_arm64_deployment //:harness_deepseek_arm64_deployment //:libharness_linux_aarch64_musl
+bazel build --config=release //:harness_opencode_arm64_deployment //:libharness_linux_aarch64_musl
 ```
 
 The canonical release publish invocation is:
@@ -123,8 +123,8 @@ The canonical release publish invocation is:
 bazel run --config=release //:publish
 ```
 
-`//:publish` runs the pinned strict `publish` tool over both deployment
-archives and the libharness archive. It verifies provenance and target
+`//:publish` runs the pinned strict `publish` tool over the OpenCode
+deployment archive and the libharness archive. It verifies provenance and target
 freshness before copying versioned archives to `~/Downloads` and printing
 SHA-256 checksums. Plain
 `bazel run //:publish` uses the default build configuration, which is
