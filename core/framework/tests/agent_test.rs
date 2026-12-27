@@ -1493,3 +1493,49 @@ fn malformed_tool_arguments_become_error_results_for_both_prompt_renderers() {
         );
     }
 }
+
+#[test]
+fn nested_object_tool_arguments_are_preserved_for_both_prompt_renderers() {
+    let nested = "{\"name\":\"Ada\",\"state\":{\"on\":{\"on\":true}}}";
+    for model in ["deepseek-v4.1-flash", "minicpm5-2b"] {
+        let first = tool_call_events(&[("call_state", "example_greet", nested)]);
+        let second = text_events("done", "stop");
+        let (base, captured) = spawn_server(vec![
+            ResponseSpec::sse(first),
+            ResponseSpec::sse(second),
+        ]);
+        let config = config_for(&base, model, "You are helpful.");
+        let (registry, host) = registry_with_plugin("hello");
+        let mut agent = Agent::builder(config, generous_budget())
+            .with_registry(registry)
+            .with_policy(ScriptedPolicy::new(Vec::new(), event_log()))
+            .build()
+            .expect("build agent");
+
+        let report = agent
+            .run_turn("nested tool arguments")
+            .expect("turn continues with nested tool arguments");
+        assert_eq!(report.outcome.message.content, "done", "model {model}");
+        assert_eq!(report.model_requests, 2, "model {model}");
+        assert_eq!(report.tool_calls_handled, 1, "model {model}");
+        assert_eq!(host.call_count(), 1, "model {model}");
+        let stored_call = &agent.history().turns()[0].steps()[0].assistant().tool_calls[0];
+        assert_eq!(stored_call.function.arguments, nested, "model {model}");
+
+        let requests = captured.lock().expect("captured lock");
+        assert_eq!(requests.len(), 2, "model {model}");
+        let second_messages = requests[1].json()["messages"]
+            .as_array()
+            .expect("messages")
+            .clone();
+        let assistant_call = second_messages
+            .iter()
+            .find(|message| message["role"] == "assistant" && message.get("tool_calls").is_some())
+            .expect("assistant tool call in second request");
+        assert_eq!(
+            assistant_call["tool_calls"][0]["function"]["arguments"],
+            nested,
+            "model {model}"
+        );
+    }
+}

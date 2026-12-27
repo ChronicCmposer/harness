@@ -1,7 +1,7 @@
 use serde_json::Value;
 
 use crate::config::TemplateOptions;
-use crate::prompt::serialize::{python_number_string, tool_definition_tojson};
+use crate::prompt::serialize::{python_number_string, tool_definition_tojson, write_json_value};
 use crate::prompt::sha256::sha256_hex;
 use crate::prompt::types::{PromptError, PromptInput, PromptRenderer};
 use crate::tokenizer::minicpm_chat_template;
@@ -281,12 +281,7 @@ fn render_assistant(
                     output.push_str("<param name=\"");
                     output.push_str(&param_name);
                     output.push_str("\">");
-                    output.push_str(&render_param_value(
-                        &param_value,
-                        original_index,
-                        call_index,
-                        &param_name,
-                    )?);
+                    output.push_str(&render_param_value(&param_value));
                     output.push_str("</param>");
                 }
             }
@@ -297,30 +292,30 @@ fn render_assistant(
     Ok(())
 }
 
-fn render_param_value(
-    value: &Value,
-    message_index: usize,
-    call_index: usize,
-    param_name: &str,
-) -> Result<String, PromptError> {
-    match value {
-        Value::String(text) => {
-            if text.contains('<') || text.contains('&') || text.contains('\n') {
-                Ok(format!("<![CDATA[{text}]]>"))
+fn render_param_value(value: &Value) -> String {
+    let rendered = match value {
+        Value::String(text) => text.clone(),
+        Value::Number(number) => python_number_string(number),
+        Value::Bool(true) => "True".to_owned(),
+        Value::Bool(false) => "False".to_owned(),
+        Value::Null => "None".to_owned(),
+        Value::Array(_) | Value::Object(_) => {
+            let mut serialized = String::new();
+            write_json_value(value, &mut serialized);
+            return if serialized.contains('<')
+                || serialized.contains('&')
+                || serialized.contains('\n')
+            {
+                format!("<![CDATA[{serialized}]]>")
             } else {
-                Ok(text.clone())
-            }
+                serialized
+            };
         }
-        Value::Number(number) => Ok(python_number_string(number)),
-        Value::Bool(true) => Ok("True".to_owned()),
-        Value::Bool(false) => Ok("False".to_owned()),
-        Value::Null => Ok("None".to_owned()),
-        Value::Array(_) | Value::Object(_) => Err(PromptError::unsupported_message(
-            message_index,
-            format!(
-                "tool call {call_index} parameter {param_name:?} must be a scalar value"
-            ),
-        )),
+    };
+    if rendered.contains('<') || rendered.contains('&') || rendered.contains('\n') {
+        format!("<![CDATA[{rendered}]]>")
+    } else {
+        rendered
     }
 }
 

@@ -258,7 +258,10 @@ History rules:
   back to the model as `role: tool` messages in model order.
 - `ConversationHistory::append_assistant` normalizes model tool-call arguments that are whitespace or
   invalid/non-object JSON to `{}` so later prompt projections stay renderable for both providers;
-  valid object JSON and empty arguments are preserved unchanged.
+  valid object JSON and empty arguments are preserved unchanged. The MiniCPM prompt renderer keeps
+  scalar parameters in Python `str` form and serializes array and object parameters as Python `tojson`
+  JSON text (wrapping the value in CDATA when it contains `<`, `&`, or a newline), so nested object
+  arguments such as Hue `state` payloads can be projected and token-counted.
 
 ## Tokenizers, templates, and model inference
 

@@ -749,6 +749,52 @@
       },
       "expected_prompt": "<s><|im_start|>system\nFloat schema.\n\n# Tools\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"float_defaults\", \"description\": \"Defaults with Python float formatting.\", \"parameters\": {\"properties\": {\"large\": {\"default\": 1e+20, \"type\": \"number\"}, \"small\": {\"default\": 1e-05, \"type\": \"number\"}, \"tiny\": {\"default\": 1e-07, \"type\": \"number\"}, \"zero\": {\"default\": -0.0, \"type\": \"number\"}}, \"type\": \"object\"}}}\n</tools>\n\nTool usage guidelines:\n- You may call zero or more functions. If no function calls are needed, just answer normally and do not include any <function ... </function>.\n- When calling a function, return an XML object within <function ... </function> using:\n<function name=\"function-name\"><param name=\"param-name\">param-value</param></function>\n- param-value may be multi-line. If it contains <, & or newline characters, wrap it in a CDATA block: <param name=\"param-name\"><![CDATA[...multi-line value...]]></param><|im_end|>\n<|im_start|>user\nUse defaults.<|im_end|>\n<|im_start|>assistant\n",
       "expected_tokens": 266
+    },
+    {
+      "name": "non_scalar_param_value",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "bad",
+                "kind": "function",
+                "name": "f",
+                "arguments": "{\"x\":[1,2]}"
+              }
+            ]
+          }
+        ],
+        "tools": []
+      },
+      "expected_prompt": "<s><|im_start|>assistant\n<think>\n\n</think>\n\n<function name=\"f\"><param name=\"x\">[1, 2]</param></function><|im_end|>\n<|im_start|>assistant\n",
+      "expected_tokens": 30
+    },
+    {
+      "name": "nested_object_param_value",
+      "input": {
+        "system_prompt": null,
+        "messages": [
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call_state",
+                "kind": "function",
+                "name": "hue_set_light",
+                "arguments": "{\"id\":\"light-1\",\"state\":{\"on\":{\"on\":true}}}"
+              }
+            ]
+          }
+        ],
+        "tools": []
+      },
+      "expected_prompt": "<s><|im_start|>assistant\n<think>\n\n</think>\n\n<function name=\"hue_set_light\"><param name=\"id\">light-1</param><param name=\"state\">{\"on\": {\"on\": true}}</param></function><|im_end|>\n<|im_start|>assistant\n",
+      "expected_tokens": 45
     }
   ],
   "error_cases": [
@@ -902,29 +948,6 @@
       },
       "expected_error": "unsupported_message",
       "expected_error_contains": "arguments are not valid JSON"
-    },
-    {
-      "name": "non_scalar_param_value",
-      "input": {
-        "system_prompt": null,
-        "messages": [
-          {
-            "role": "assistant",
-            "content": "",
-            "tool_calls": [
-              {
-                "id": "bad",
-                "kind": "function",
-                "name": "f",
-                "arguments": "{\"x\":[1,2]}"
-              }
-            ]
-          }
-        ],
-        "tools": []
-      },
-      "expected_error": "unsupported_message",
-      "expected_error_contains": "must be a scalar value"
     },
     {
       "name": "unsupported_tool_call_kind",
