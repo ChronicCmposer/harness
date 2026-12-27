@@ -9,7 +9,7 @@ Selected OpenCode skills migrated from the global profile into repository
 `code-review`, `concurrency-philosophy`, `data-schema-philosophy`, `dnn-latest`,
 `engineering-blog-trends`, `frontend-philosophy`, `grilling`,
 `internal-logic-philosophy`, `plan-protocol`, `save-youtube-playlist`,
-`testing-philosophy`, `video-search`.
+`session-memory-checkpoint`, `testing-philosophy`, `video-search`.
 
 `code-philosophy/design-doc-template.md` is an optional template projects may
 copy; it is not a skill.
