@@ -1,8 +1,6 @@
 pub mod cli;
 pub mod config;
 pub mod editor;
-pub mod input;
-pub mod keys;
 pub mod signal;
 
 mod build_info {

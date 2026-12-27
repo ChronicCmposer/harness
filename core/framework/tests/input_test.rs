@@ -1,5 +1,5 @@
 use framework_core::CancellationToken;
-use harness_cli_core::input::{LineInput, MemoryInput, ReadOutcome, StdinInput, decode_line};
+use framework_session::input::{LineInput, MemoryInput, ReadOutcome, StdinInput, decode_line};
 
 #[test]
 fn decode_line_strips_lf_and_crlf_only() {

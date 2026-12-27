@@ -4,14 +4,14 @@ use std::io::{self, Write};
 use std::rc::Rc;
 
 use framework_core::CancellationToken;
+use framework_session::input::ReadOutcome;
+use framework_session::keys::KeyEvent;
 use framework_session::render::PromptMode;
 use framework_session::theme::{Color, StyleRole, Theme};
 use harness_cli_core::editor::{
     Editor, EditorAction, EditorCore, EditorMode, SelectionSpan, Terminal, VisualKind,
     layout_with_prompt,
 };
-use harness_cli_core::input::ReadOutcome;
-use harness_cli_core::keys::{KeyDecoder, KeyEvent};
 
 fn theme(ansi: bool) -> Theme {
     let white = Color {
@@ -64,16 +64,6 @@ fn submit(core: &mut EditorCore, text: &str) {
         press(core, KeyEvent::Enter),
         EditorAction::Submit(text.to_owned())
     );
-}
-
-#[test]
-fn decoder_maps_ctrl_history_redo_and_rejects_blockwise_visual_bytes() {
-    let mut decoder = KeyDecoder::new();
-    assert_eq!(
-        decoder.feed(b"\x0e\x10\x12"),
-        vec![KeyEvent::CtrlN, KeyEvent::CtrlP, KeyEvent::CtrlR]
-    );
-    assert_eq!(decoder.feed(b"\x16"), vec![KeyEvent::Unknown]);
 }
 
 #[test]

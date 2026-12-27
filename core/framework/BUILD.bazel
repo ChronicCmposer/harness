@@ -72,6 +72,8 @@ rust_library(
 rust_library(
     name = "framework_session",
     srcs = [
+        "src/input.rs",
+        "src/keys.rs",
         "src/render.rs",
         "src/session_lib.rs",
         "src/stats.rs",
@@ -207,6 +209,28 @@ rust_test(
         ":framework_core",
         ":framework_session",
     ],
+)
+
+rust_test(
+    name = "input_test",
+    srcs = ["tests/input_test.rs"],
+    crate_name = "input_test",
+    crate_root = "tests/input_test.rs",
+    edition = "2024",
+    deps = [
+        ":framework_core",
+        ":framework_session",
+        "//third_party/libc:libc",
+    ],
+)
+
+rust_test(
+    name = "keys_test",
+    srcs = ["tests/keys_test.rs"],
+    crate_name = "keys_test",
+    crate_root = "tests/keys_test.rs",
+    edition = "2024",
+    deps = [":framework_session"],
 )
 
 rust_test(

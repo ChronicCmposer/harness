@@ -18,8 +18,6 @@ rust_library(
         "src/config.rs",
         "src/core_lib.rs",
         "src/editor.rs",
-        "src/input.rs",
-        "src/keys.rs",
         "src/signal.rs",
     ],
     compile_data = [":build_info_rs"],
@@ -106,19 +104,6 @@ rust_test(
     deps = [
         ":harness_cli_core",
         "//third_party/serde_json:serde_json",
-    ],
-)
-
-rust_test(
-    name = "input_test",
-    srcs = ["tests/input_test.rs"],
-    crate_name = "input_test",
-    crate_root = "tests/input_test.rs",
-    edition = "2024",
-    deps = [
-        ":harness_cli_core",
-        "//core/framework:framework_core",
-        "//third_party/libc:libc",
     ],
 )
 

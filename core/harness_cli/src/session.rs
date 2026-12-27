@@ -15,6 +15,7 @@ use framework::{
 use python_eval::PythonEvalTool;
 use serde_json::{Map, Value, json};
 
+use framework_session::input::{LineInput, ReadOutcome, StdinInput};
 use framework_session::render::{PromptMode, Renderer};
 use framework_session::stats::{
     SessionStats, format_assistant_step, format_context_pruning, format_session_summary,
@@ -23,7 +24,6 @@ use framework_session::stats::{
 use framework_session::theme::{self, ColorProbe, Theme};
 use harness_cli_core::config::{self, Config};
 use harness_cli_core::editor::{Editor, Tty};
-use harness_cli_core::input::{LineInput, ReadOutcome, StdinInput};
 use harness_cli_core::signal::{Shutdown, ShutdownMonitor, ShutdownState};
 use harness_cli_core::{COMMIT, VERSION};
 

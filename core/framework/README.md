@@ -4,7 +4,7 @@
 OpenAI-compatible streaming chat turn loop, exact context-window accounting, compile-time tool
 plugins, and the shared JSON config-file schema, validation, path resolution, atomic `0600` write,
 and TTY bootstrap. `//core/framework:framework_session` is the shared session presentation library
-(theme, renderer, and stats) built over the shared common config; hosts keep their own preflight,
+(theme, renderer, stats, line input, and key decoding) built over the shared common config; hosts keep their own preflight,
 host-specific config extensions, signal handling, and command-line binaries.
 
 The turn loop and all callbacks are blocking. One `Agent` owns one conversation and runs on one host
@@ -42,11 +42,14 @@ library exposing the shared terminal session presentation modules:
 | `theme` | `Color`, `StyleRole`, `Theme`, `ColorSettings`, `ColorProbe`, `#RRGGBB` parsing, xterm-256 quantization, `Theme::from_config` over shared `CommonConfig`, `Theme::from_settings` over explicit `ColorSettings`, `Theme::from_colors`, terminal color capability checks, and TTY detection |
 | `render` | `PromptMode`, section-framed `Renderer` for prompt, thinking, agent response, tool call, tool result, error, and stats output, plus `reverse_video` |
 | `stats` | `SessionStats`, `TokenTotals`, `ToolAggregate`, assistant/tool step lines, context-pruning lines, and session summary formatting |
+| `input` | `ReadOutcome`, `LineInput`, `MemoryInput`, `StdinInput` with TTY/secret reading, non-TTY polling, shutdown handling, and `decode_line` |
+| `keys` | `KeyEvent`, `KeyDecoder`, escape/paste timeouts, bracketed-paste and Kitty protocol constants, bounded CSI/paste limits, and `normalize_newlines` |
 
 It depends only on `//core/framework:framework_core` (shared `CommonConfig` and stats metadata
 types), `libc`, and `serde_json`; it does not depend on `harness_cli`, full `framework`, or
-libpython. Focused tests are `//core/framework:theme_test`, `//core/framework:render_test`, and
-`//core/framework:stats_test`.
+libpython. Focused tests are `//core/framework:theme_test`, `//core/framework:render_test`,
+`//core/framework:stats_test`, `//core/framework:input_test`, and
+`//core/framework:keys_test`.
 
 ## Quick start
 
