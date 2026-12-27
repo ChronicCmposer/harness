@@ -497,6 +497,18 @@ fn create_run_free_lifecycle_with_text_turn_and_null_callbacks() {
     assert_eq!(requests.len(), 1);
     assert!(requests[0].head.starts_with("POST /v1/chat/completions HTTP/1.1"));
     assert!(requests[0].head.contains("Authorization: Bearer secret-token"));
+    let session_header = requests[0]
+        .head
+        .lines()
+        .find_map(|line| {
+            let (name, value) = line.split_once(':')?;
+            name.trim()
+                .eq_ignore_ascii_case("x-opencode-session")
+                .then(|| value.trim().to_owned())
+        })
+        .expect("session header");
+    assert!(session_header.starts_with("ses_") && session_header.len() == 36);
+    assert!(session_header[4..].bytes().all(|byte| byte.is_ascii_hexdigit()));
     assert_eq!(requests[0].json()["messages"][1]["content"], "hi");
     drop(requests);
 

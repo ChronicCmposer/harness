@@ -25,5 +25,5 @@ pub use types::{
 };
 pub use wire::{
     CHAT_COMPLETIONS_PATH, ChatRequestInput, ChatRequestSpec, SESSION_HEADER, USER_AGENT,
-    build_body, build_chat_request, build_headers, join_url,
+    build_body, build_chat_request, build_headers, join_url, new_session_id,
 };

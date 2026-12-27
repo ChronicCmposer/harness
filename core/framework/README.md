@@ -195,9 +195,11 @@ handles and `extern "C"` callbacks for the tool executor, observer, and optional
 A `ToolPolicy` is required (`with_policy`); the observer defaults to a no-op, the cancellation token
 to a fresh one, `max_tool_rounds` to `DEFAULT_MAX_TOOL_ROUNDS` (16), and `max_parallel_tools` to
 `default_max_parallel_tools()`. Optional builder methods are `with_registry`,
-`with_token_counter`, `with_observer`, `with_cancellation_token`, `with_session_header` (adds the
-`x-opencode-session`-style header), and `with_max_tool_rounds`/`with_max_parallel_tools` (both must
-be greater than zero).
+`with_token_counter`, `with_observer`, `with_cancellation_token`, `with_session_header` (overrides
+the generated `x-opencode-session` header), and `with_max_tool_rounds`/`with_max_parallel_tools`
+(both must be greater than zero). Every agent generates one random `ses_<32 hex>` session ID at
+build time unless `with_session_header` overrides it, and sends it as `x-opencode-session` on every
+model request so OpenCode Go/Console can route and cache the conversation.
 
 `Agent::run_turn(user_content)` runs `request -> stream/assemble -> append assistant -> execute tools
 -> repeat` until a response has no tool calls. For each model request it:
@@ -210,7 +212,7 @@ be greater than zero).
 2. Builds `/chat/completions` JSON (system prompt, projected messages, registered tool definitions,
    `stream: true`, `stream_options.include_usage: true`, explicit model options) and headers
    (`Authorization: Bearer ...` only when `api_token` is non-empty, `Content-Type`, `User-Agent`,
-   optional session header, configured extra headers).
+   the generated or overridden session header, configured extra headers).
 3. Streams SSE through `HttpClient::stream_chat`, forwarding text/reasoning deltas to the observer.
 4. Records usage, rejects tool-call rounds beyond `max_tool_rounds` with `AgentError::Protocol`,
    appends the assistant message, emits `on_turn_finished`, and stops if there are no tool calls.

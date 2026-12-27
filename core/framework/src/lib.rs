@@ -26,8 +26,8 @@ pub use framework_core::{
     DEFAULT_READ_TIMEOUT_MS, EndpointConfig, FunctionCall, HttpStatusClass, ModelOptions,
     SESSION_HEADER, TemplateOptions, ToolCall, ToolChoice, ToolDefinition, ToolResult,
     TransportKind, TurnMetadata, TurnOutcome, USER_AGENT, UsageMetadata, build_body,
-    build_chat_request, build_headers, join_url, redact_excerpt, redact_secret, redact_secrets,
-    strip_url_userinfo,
+    build_chat_request, build_headers, join_url, new_session_id, redact_excerpt, redact_secret,
+    redact_secrets, strip_url_userinfo,
 };
 pub use history::{
     ConversationHistory, TOOL_OUTPUT_ELISION_MARKER, ToolResultEntry, Turn, TurnStep,

@@ -9,9 +9,9 @@ use example_plugin::{ExamplePlugin, HostState};
 use framework::{
     Agent, AgentConfig, AgentError, AssistantMessage, CancellationToken, ChatMessage, ContextBudget,
     ContextPruning, ConversationHistory, EndpointConfig, HttpStatusClass, ModelOptions, Observer,
-    PendingToolCall, PromptInput, PromptTokenCounter, TemplateOptions, TokenCounter, Tool, ToolCall,
-    ToolDecision, ToolDefinition, ToolPolicy, ToolRegistry, ToolResult, TurnMetadata,
-    deepseek_exact_prompt_counter,
+    PendingToolCall, PromptInput, PromptTokenCounter, SESSION_HEADER, TemplateOptions,
+    TokenCounter, Tool, ToolCall, ToolDecision, ToolDefinition, ToolPolicy, ToolRegistry,
+    ToolResult, TurnMetadata, deepseek_exact_prompt_counter,
 };
 use serde_json::{Value, json};
 
@@ -390,6 +390,56 @@ fn count_history_tokens(
         template: TemplateOptions::default(),
     };
     counter.count_prompt_tokens(&input).expect("prompt tokens")
+}
+
+#[test]
+fn agents_generate_one_session_header_by_default_and_keep_it_across_requests() {
+    let (base, captured) = spawn_server(vec![
+        ResponseSpec::sse(text_events("first reply", "stop")),
+        ResponseSpec::sse(text_events("second reply", "stop")),
+        ResponseSpec::sse(text_events("other reply", "stop")),
+    ]);
+    let mut first_agent = Agent::builder(
+        config_for(&base, "deepseek-v4.1-flash", "You are helpful."),
+        generous_budget(),
+    )
+    .with_policy(ScriptedPolicy::new(Vec::new(), event_log()))
+    .build()
+    .expect("build first agent");
+    first_agent.run_turn("first").expect("first turn");
+    first_agent.run_turn("second").expect("second turn");
+    let mut second_agent = Agent::builder(
+        config_for(&base, "deepseek-v4.1-flash", "You are helpful."),
+        generous_budget(),
+    )
+    .with_policy(ScriptedPolicy::new(Vec::new(), event_log()))
+    .build()
+    .expect("build second agent");
+    second_agent.run_turn("third").expect("third turn");
+
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 3);
+    let header_values: Vec<String> = requests
+        .iter()
+        .map(|request| {
+            request
+                .head
+                .lines()
+                .find_map(|line| {
+                    let (name, value) = line.split_once(':')?;
+                    name.trim()
+                        .eq_ignore_ascii_case(SESSION_HEADER)
+                        .then(|| value.trim().to_owned())
+                })
+                .expect("session header")
+        })
+        .collect();
+    assert_eq!(header_values[0], header_values[1]);
+    assert_ne!(header_values[0], header_values[2]);
+    for value in &header_values {
+        assert!(value.starts_with("ses_") && value.len() == 36);
+        assert!(value[4..].bytes().all(|byte| byte.is_ascii_hexdigit()));
+    }
 }
 
 #[test]

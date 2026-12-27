@@ -1,4 +1,6 @@
 use std::fmt;
+use std::fs::File;
+use std::io::Read;
 
 use serde_json::{Map, Value, json};
 
@@ -9,6 +11,21 @@ use crate::types::{ChatMessage, FunctionCall, ToolCall, ToolDefinition};
 pub const CHAT_COMPLETIONS_PATH: &str = "/chat/completions";
 pub const SESSION_HEADER: &str = "x-opencode-session";
 pub const USER_AGENT: &str = "harness-framework/0.1.0";
+
+pub fn new_session_id() -> Result<String, AgentError> {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut bytes = [0u8; 16];
+    File::open("/dev/urandom")
+        .and_then(|mut file| file.read_exact(&mut bytes))
+        .map_err(|error| AgentError::config(format!("generate session id: {error}")))?;
+    let mut id = String::with_capacity(36);
+    id.push_str("ses_");
+    for byte in bytes {
+        id.push(HEX[(byte >> 4) as usize] as char);
+        id.push(HEX[(byte & 0x0f) as usize] as char);
+    }
+    Ok(id)
+}
 
 pub(crate) fn function_call_to_json(call: &FunctionCall) -> Value {
     json!({

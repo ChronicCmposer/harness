@@ -21,7 +21,7 @@ use crate::transport::HttpClient;
 use crate::types::{
     ContextPruning, ToolCall, ToolDefinition, ToolResult, TurnOutcome, UsageMetadata,
 };
-use crate::wire::{ChatRequestInput, build_chat_request, build_headers};
+use crate::wire::{ChatRequestInput, SESSION_HEADER, build_chat_request, build_headers, new_session_id};
 
 pub const DEFAULT_MAX_TOOL_ROUNDS: usize = 16;
 
@@ -151,10 +151,11 @@ impl AgentBuilder {
                 "max_parallel_tools must be greater than zero",
             ));
         }
-        let session_validation = self
-            .session_header
-            .as_ref()
-            .map(|(name, value)| (name.as_str(), value.as_str()));
+        let session_header = match self.session_header {
+            Some(header) => header,
+            None => (SESSION_HEADER.to_owned(), new_session_id()?),
+        };
+        let session_validation = Some((session_header.0.as_str(), session_header.1.as_str()));
         build_headers(&self.config.endpoint, session_validation)?;
         let prompt_counter = resolve_prompt_counter(&self.config, self.token_counter)?;
         let history =
@@ -194,7 +195,7 @@ impl AgentBuilder {
             policy,
             max_tool_rounds: self.max_tool_rounds,
             max_parallel_tools: self.max_parallel_tools,
-            session_header: self.session_header,
+            session_header: Some(session_header),
             usage: UsageMetadata::default(),
             completed_turns: 0,
         })
