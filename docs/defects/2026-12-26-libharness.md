@@ -181,3 +181,22 @@ No defects found. Checked removal of the host-local `BuildInfoTool` and duplicat
 - Evidence: Phase S5 declares `Depends on: Phase S4`, but both synchronized plan copies still show all four S4 checkboxes unchecked, the run-local defect log and `/root/dev/harness/docs/defects/2026-12-26-libharness.md` contain no S4 defect entry, `git log -1` in `/root/dev/harness` is still the S3 commit `29353eabec0750aba76fcb59f387a7efb7aaa40d`, and `stage-04-output.md` only states that the background `bazel build //... --jobs=1` (PIDs 18178/18182) is still running. No `bazel run //tools:verify`, S4 review/logging, or S4 phase commit was recorded.
 - Description: The prerequisite Phase S4 verification and defect-audit gate is not complete, so Phase S5 cannot rely on a completed harness verification/audit gate.
 - Resolution or next step: Complete Phase S4 (verification `bazel build //... --jobs=1`, focused tests, `bazel run //tools:verify`, diff/ownership audit, S4-NN defect logging, and local commit), then re-run Phase S5 after resolving `S5-01`.
+
+
+## Phase S4 — Harness final verification and defect audit — 2026-12-27
+
+### S4-01
+- Severity: Low
+- Category: Maintainability / dead public API
+- Status: fixed
+- Evidence: `core/framework/src/build_info.rs` exposed `BuildInfoTool::from_json`, which had no callers in the crate, tests, or C ABI; `grep -rn "from_json" core/` matched only its definition. Removed the helper. Re-verified `bazel test //core/framework:build_info_test //core/framework:c_api_test //tools/lint/starlark:no_comments //tools/lint/c:no_comments --jobs=1 --nocache_test_results --test_output=errors` (4/4 pass), `bazel test //core/framework/... --jobs=1 --nocache_test_results --test_output=errors` (28/28 pass), and `bazel test //core/harness_cli:cli_test //core/harness_cli:config_test //core/harness_cli:e2e_test //tools/libharness_archive:archive_test --jobs=1 --nocache_test_results --test_output=errors` (4/4 pass).
+- Description: Phase S1 added an unused alternate constructor for `BuildInfoTool` alongside `BuildInfo::parse_json` plus `BuildInfoTool::new`/`with_config_path`.
+- Resolution or next step: Removed the unused method; `BuildInfo::parse_json` with `BuildInfoTool::new` remains the single construction path. No open defect.
+
+### S4-02
+- Severity: Info
+- Category: Verification / environment limit
+- Status: blocked
+- Evidence: `bazel run //tools:verify --jobs=1` passed the libpython link guard (`libpython link guard: 5 allowed target(s)`) and failed in its `bazel build //...` step while linking `//core/harness_cli:session_test` with `clang++: error: unable to execute command: Killed` (linker exit -2); `free -m` reported 11929 MiB total, 664 MiB available, and no swap. The same target passed earlier from cache; the failure occurred only because the S4-01 source edit required a fresh link. `//core/framework/...` (28/28), `//core/framework:build_info_test`, `//core/framework:c_api_test`, `//core/harness_cli:cli_test`, `//core/harness_cli:config_test`, `//core/harness_cli:e2e_test`, `//tools/libharness_archive:archive_test`, and both comment lints passed (35/35 on the pre-edit focused run, 8/8 on the post-edit reruns). This matches the known libpython static-link host-memory limit recorded in H1/H5 and is not a code defect.
+- Description: The canonical `//tools:verify` gate cannot complete its full `bazel build //...` step on this host because the local linker cannot fit the libpython static link in available memory.
+- Resolution or next step: Environment-blocked; rerun `bazel run //tools:verify` on a host with sufficient memory. No open Critical or High defect from Phase S4.

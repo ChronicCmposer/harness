@@ -119,13 +119,6 @@ impl BuildInfoTool {
         }
     }
 
-    pub fn from_json(input: &str) -> Result<Self, BuildInfoError> {
-        Ok(Self {
-            build_info: Some(BuildInfo::parse_json(input)?),
-            config_path: None,
-        })
-    }
-
     pub fn with_config_path(mut self, config_path: impl Into<String>) -> Self {
         let path = config_path.into();
         self.config_path = (!path.is_empty()).then_some(path);
