@@ -4,8 +4,9 @@
 `//core/framework:framework` to an OpenAI-compatible streaming
 `/chat/completions` endpoint. It registers exactly two tools (`python_eval` and
 `build_info`), loads an XDG JSON config with interactive bootstrap, renders
-StreamServer-style themed sections and stats, and provides a raw-mode multiline
-Vim-style editor on a TTY.
+StreamServer-style themed sections and stats with the shared
+`//core/framework:framework_session` theme, renderer, and stats modules, and
+provides a raw-mode multiline Vim-style editor on a TTY.
 
 ## Config file
 
@@ -110,6 +111,12 @@ usage: harness-cli [--help | --version | --config <path>]
 
 ## Theme and terminal behavior
 
+- Theme construction, `#RRGGBB` color parsing, xterm-256 quantization, ANSI/plain
+  section rendering, tool-call/result lines, and stats formatting come from the
+  shared `//core/framework:framework_session` crate (`theme`, `render`, `stats`).
+  `Theme::from_config` reads the shared `CommonConfig` color values; this host
+  builds `ColorSettings` from its validated config through
+  `Config::color_settings` and calls `Theme::from_settings`.
 - Colors are `#RRGGBB` and are quantized to the nearest xterm-256 color.
 - ANSI color output is emitted only when stdout is a TTY. Non-TTY stdout is
   plain text so piped/logged transcripts stay clean.
@@ -289,26 +296,30 @@ head+tail elision.
 ## Target layout and dependency boundaries
 
 - `//core/harness_cli:harness_cli_core` contains the non-session modules
-  (`cli`, `config`, `editor`, `input`, `keys`, `render`, `signal`, `stats`,
-  `theme`) and build provenance. It depends only on
-  `//core/framework:framework_core`, `//core/tools/python_eval:config`,
+  (`cli`, `config`, `editor`, `input`, `keys`, `signal`) and build provenance.
+  It depends on `//core/framework:framework_core`,
+  `//core/framework:framework_session`, `//core/tools/python_eval:config`,
   `libc`, `serde`, and `serde_json`; it does not link `python_eval`/libpython
   or the full framework transport/tokenizer.
 - `//core/harness_cli:harness_cli_session` contains the session runtime and
-  depends on `:harness_cli_core`, full `//core/framework:framework`, full
+  depends on `:harness_cli_core`, `//core/framework:framework`,
+  `//core/framework:framework_session`, full
   `//core/tools/python_eval:python_eval`, `libc`, and `serde_json`.
 - `//core/harness_cli:harness_cli_lib` is the umbrella crate that re-exports the
-  core modules, `session`, and the session-wired `run`/`run_main` facade;
+  core modules, `framework_session`'s `render`, `stats`, and `theme`, `session`,
+  and the session-wired `run`/`run_main` facade;
   `//core/harness_cli:harness_cli` is the binary.
 
 Test targets are classified by their dependency closure:
 
-- **Light**: `cli_test`, `config_test`, `theme_test`, `render_test`,
-  `stats_test`, `input_test`, `editor_test`, and `vim_test` depend only on
-  `:harness_cli_core` plus the direct lightweight crates their imports use
-  (`framework_core`, `serde_json`, `libc`). None has a path to full
-  `framework`, `curl_native`, OpenSSL, `python_eval`, `cpython_native`, or
-  `libpython`.
+- **Light**: `cli_test`, `config_test`, `input_test`, `editor_test`, and
+  `vim_test` depend only on `:harness_cli_core` plus the direct lightweight
+  crates their imports use (`framework_core`, `framework_session`,
+  `serde_json`, `libc`). None has a path to full `framework`, `curl_native`,
+  OpenSSL, `python_eval`, `cpython_native`, or `libpython`. The moved theme,
+  renderer, and stats tests are framework targets (`//core/framework:theme_test`,
+  `//core/framework:render_test`, `//core/framework:stats_test`) with the same
+  lightweight closure.
 - **Session-heavy**: `session_test` runs in-process session coverage,
   including the editor/e2e scenarios, and links the umbrella crate, full
   framework, and real `python_eval`.
@@ -325,7 +336,7 @@ bazel query 'deps(//core/harness_cli:harness_cli_core, 1)'
 bazel query 'somepath(//core/harness_cli:cli_test, //core/framework:framework)'
 bazel query 'somepath(//core/harness_cli:cli_test, //core/framework:curl_native)'
 bazel query 'somepath(//core/harness_cli:cli_test, //third_party/cpython:libpython)'
-for t in cli_test config_test theme_test render_test stats_test input_test editor_test vim_test; do
+for t in cli_test config_test input_test editor_test vim_test; do
   bazel query "somepath(//core/harness_cli:$t, //core/framework:framework)"
   bazel query "somepath(//core/harness_cli:$t, //core/framework:curl_native)"
   bazel query "somepath(//core/harness_cli:$t, //third_party/cpython:libpython)"

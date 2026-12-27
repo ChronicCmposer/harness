@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use framework_core::{ContextPruning, TurnMetadata, UsageMetadata};
-use harness_cli_core::stats::{
+use framework_session::stats::{
     SessionStats, format_assistant_step, format_context_pruning, format_money,
     format_session_summary, format_tool_step, format_wall_clock,
 };

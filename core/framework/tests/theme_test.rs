@@ -1,5 +1,5 @@
-use harness_cli_core::config::Config;
-use harness_cli_core::theme::{Color, ColorProbe, StyleRole, Theme, check_terminal_colors};
+use framework_core::CommonConfig;
+use framework_session::theme::{Color, ColorProbe, StyleRole, Theme, check_terminal_colors};
 
 fn color(input: &str) -> Color {
     Color::parse(input).expect("valid color")
@@ -34,7 +34,7 @@ fn quantization_matches_xterm_256_cube_and_grayscale() {
 
 #[test]
 fn default_role_mapping_uses_expected_config_colors() {
-    let config = Config::with_required("tok".to_owned(), "https://example.com".to_owned())
+    let config = CommonConfig::with_required("tok".to_owned(), "https://example.com".to_owned())
         .validate()
         .expect("valid config");
     let theme = Theme::from_config(&config, true).expect("theme");
@@ -54,7 +54,7 @@ fn default_role_mapping_uses_expected_config_colors() {
 
 #[test]
 fn custom_colors_map_by_role() {
-    let mut config = Config::with_required("tok".to_owned(), "https://example.com".to_owned())
+    let mut config = CommonConfig::with_required("tok".to_owned(), "https://example.com".to_owned())
         .validate()
         .expect("valid config");
     config.text_color = "#000000".to_owned();
@@ -72,10 +72,10 @@ fn custom_colors_map_by_role() {
 
 #[test]
 fn theme_rejects_invalid_config_colors_with_field_context() {
-    let base = Config::with_required("tok".to_owned(), "https://example.com".to_owned())
+    let base = CommonConfig::with_required("tok".to_owned(), "https://example.com".to_owned())
         .validate()
         .expect("valid config");
-    let cases: [(&str, fn(&mut Config)); 4] = [
+    let cases: [(&str, fn(&mut CommonConfig)); 4] = [
         ("textColor", |config| config.text_color = "nope".to_owned()),
         ("thinkingTextColor", |config| {
             config.thinking_text_color = "nope".to_owned()

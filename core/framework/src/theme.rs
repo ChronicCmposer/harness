@@ -1,6 +1,25 @@
 use std::process::Command;
 
-use crate::config::Config;
+use framework_core::CommonConfig;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ColorSettings {
+    pub text: String,
+    pub thinking: String,
+    pub tool_call: String,
+    pub agent_response: String,
+}
+
+impl ColorSettings {
+    pub fn from_common_config(config: &CommonConfig) -> Self {
+        Self {
+            text: config.text_color.clone(),
+            thinking: config.thinking_text_color.clone(),
+            tool_call: config.tool_call_color.clone(),
+            agent_response: config.agent_response_color.clone(),
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Color {
@@ -120,14 +139,17 @@ pub struct Theme {
 }
 
 impl Theme {
-    pub fn from_config(config: &Config, ansi: bool) -> Result<Self, String> {
-        let text = Color::parse(&config.text_color)
-            .map_err(|error| format!("textColor: {error}"))?;
-        let thinking = Color::parse(&config.thinking_text_color)
+    pub fn from_config(config: &CommonConfig, ansi: bool) -> Result<Self, String> {
+        Self::from_settings(&ColorSettings::from_common_config(config), ansi)
+    }
+
+    pub fn from_settings(settings: &ColorSettings, ansi: bool) -> Result<Self, String> {
+        let text = Color::parse(&settings.text).map_err(|error| format!("textColor: {error}"))?;
+        let thinking = Color::parse(&settings.thinking)
             .map_err(|error| format!("thinkingTextColor: {error}"))?;
-        let tool_call = Color::parse(&config.tool_call_color)
+        let tool_call = Color::parse(&settings.tool_call)
             .map_err(|error| format!("toolCallColor: {error}"))?;
-        let agent_response = Color::parse(&config.agent_response_color)
+        let agent_response = Color::parse(&settings.agent_response)
             .map_err(|error| format!("agentResponseColor: {error}"))?;
         Ok(Self {
             text,

@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use framework_core::config_file::{self, CommonConfig};
+use framework_session::theme::ColorSettings;
 use python_eval_config::PythonEvalConfig;
 use serde::ser::{Serialize, SerializeStruct, Serializer};
 
@@ -137,6 +138,15 @@ impl Config {
             self.python_output_cap_bytes,
         )
         .with_stdout_truncation_bytes(self.python_stdout_truncation_bytes)
+    }
+
+    pub fn color_settings(&self) -> ColorSettings {
+        ColorSettings {
+            text: self.text_color.clone(),
+            thinking: self.thinking_text_color.clone(),
+            tool_call: self.tool_call_color.clone(),
+            agent_response: self.agent_response_color.clone(),
+        }
     }
 
     pub fn load_from_path(path: &Path) -> Result<Self, ConfigError> {

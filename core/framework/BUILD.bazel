@@ -70,6 +70,24 @@ rust_library(
 )
 
 rust_library(
+    name = "framework_session",
+    srcs = [
+        "src/render.rs",
+        "src/session_lib.rs",
+        "src/stats.rs",
+        "src/theme.rs",
+    ],
+    crate_name = "framework_session",
+    crate_root = "src/session_lib.rs",
+    edition = "2024",
+    deps = [
+        ":framework_core",
+        "//third_party/libc:libc",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_library(
     name = "framework",
     srcs = [
         "src/agent.rs",
@@ -176,6 +194,42 @@ rust_test(
     deps = [
         ":framework",
         "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "theme_test",
+    srcs = ["tests/theme_test.rs"],
+    crate_name = "theme_test",
+    crate_root = "tests/theme_test.rs",
+    edition = "2024",
+    deps = [
+        ":framework_core",
+        ":framework_session",
+    ],
+)
+
+rust_test(
+    name = "render_test",
+    srcs = ["tests/render_test.rs"],
+    crate_name = "render_test",
+    crate_root = "tests/render_test.rs",
+    edition = "2024",
+    deps = [
+        ":framework_session",
+        "//third_party/serde_json:serde_json",
+    ],
+)
+
+rust_test(
+    name = "stats_test",
+    srcs = ["tests/stats_test.rs"],
+    crate_name = "stats_test",
+    crate_root = "tests/stats_test.rs",
+    edition = "2024",
+    deps = [
+        ":framework_core",
+        ":framework_session",
     ],
 )
 

@@ -14,6 +14,7 @@ use framework::{
     CancellationToken, ChatMessage, PromptInput, PromptTokenCounter, ToolDefinition,
     exact_prompt_counter_for_model,
 };
+use framework_session::theme::{StyleRole, Theme};
 use harness_cli::config::Config;
 use harness_cli::editor::{Editor, Terminal};
 use harness_cli::input::MemoryInput;
@@ -22,7 +23,6 @@ use harness_cli::signal::{
     FORCE, GRACEFUL, RUNNING, Shutdown, ShutdownMonitor, ShutdownState, global_signal_state,
     install_signal_handlers,
 };
-use harness_cli::theme::{StyleRole, Theme};
 use harness_cli::{COMMIT, VERSION};
 use serde_json::{Value, json};
 
@@ -339,7 +339,7 @@ fn run_harness(config: Config, input_text: &str, shutdown: Shutdown) -> (u8, Str
 
 fn tool_definitions() -> Vec<ToolDefinition> {
     let config = config_for("http://127.0.0.1:1", "");
-    let theme = Theme::from_config(&config, false).expect("theme");
+    let theme = Theme::from_settings(&config.color_settings(), false).expect("theme");
     let session: Session<Vec<u8>> = Session::new(&config, Vec::new(), theme).expect("session");
     session.agent().tool_definitions().to_vec()
 }
@@ -446,7 +446,8 @@ fn run_editor_session(
     bytes_per_turn: Vec<Vec<u8>>,
     options: SessionOptions,
 ) -> (u8, String, String, Rc<RefCell<FakeState>>) {
-    let theme = Theme::from_config(&config, options.stdout_is_tty).expect("theme");
+    let theme = Theme::from_settings(&config.color_settings(), options.stdout_is_tty)
+        .expect("theme");
     let mut steps: Vec<InputStep> = bytes_per_turn.into_iter().map(InputStep::Bytes).collect();
     steps.push(InputStep::Eof);
     let (terminal, terminal_state) = FakeTerminal::new(steps, 40);
@@ -998,7 +999,7 @@ fn config_file_themed_editor_streams_tools_visual_search_and_history() {
     config.tool_call_color = "#ff00ff".to_owned();
     Config::write_atomic(&config_path, &config).expect("write config");
     let loaded = Config::load_from_path(&config_path).expect("load config");
-    let theme = Theme::from_config(&loaded, true).expect("theme");
+    let theme = Theme::from_settings(&loaded.color_settings(), true).expect("theme");
 
     let bytes_per_turn = vec![
         b"line one\x1b[13;2uline two\r".to_vec(),

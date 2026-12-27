@@ -1,7 +1,7 @@
 use std::io::{self, Write};
 
-use harness_cli_core::render::{PromptMode, Renderer, reverse_video};
-use harness_cli_core::theme::{Color, Theme};
+use framework_session::render::{PromptMode, Renderer, reverse_video};
+use framework_session::theme::{Color, Theme};
 use serde_json::json;
 
 fn plain_theme() -> Theme {

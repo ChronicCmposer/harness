@@ -5,6 +5,8 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 
 use framework_core::CancellationToken;
+use framework_session::render::PromptMode;
+use framework_session::theme::{Color, StyleRole, Theme};
 use harness_cli_core::editor::{
     Editor, EditorAction, EditorCore, EditorMode, Row, Terminal, Tty, finish_sequence, layout,
     redraw_sequence, write_protocol_enter, write_protocol_leave,
@@ -14,8 +16,6 @@ use harness_cli_core::keys::{
     BRACKETED_PASTE_OFF, BRACKETED_PASTE_ON, ESC_TIMEOUT, KITTY_POP, KITTY_PUSH,
     MAX_PASTE_BYTES, PASTE_TIMEOUT, KeyDecoder, KeyEvent,
 };
-use harness_cli_core::render::PromptMode;
-use harness_cli_core::theme::{Color, StyleRole, Theme};
 
 fn theme(ansi: bool) -> Theme {
     let white = Color {

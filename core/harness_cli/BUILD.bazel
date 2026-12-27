@@ -20,10 +20,7 @@ rust_library(
         "src/editor.rs",
         "src/input.rs",
         "src/keys.rs",
-        "src/render.rs",
         "src/signal.rs",
-        "src/stats.rs",
-        "src/theme.rs",
     ],
     compile_data = [":build_info_rs"],
     crate_name = "harness_cli_core",
@@ -34,6 +31,7 @@ rust_library(
     },
     deps = [
         "//core/framework:framework_core",
+        "//core/framework:framework_session",
         "//core/tools/python_eval:config",
         "//third_party/libc:libc",
         "//third_party/serde:serde",
@@ -53,6 +51,7 @@ rust_library(
     deps = [
         ":harness_cli_core",
         "//core/framework:framework",
+        "//core/framework:framework_session",
         "//core/tools/python_eval:python_eval",
         "//third_party/libc:libc",
         "//third_party/serde_json:serde_json",
@@ -68,6 +67,7 @@ rust_library(
     deps = [
         ":harness_cli_core",
         ":harness_cli_session",
+        "//core/framework:framework_session",
     ],
 )
 
@@ -110,39 +110,6 @@ rust_test(
 )
 
 rust_test(
-    name = "theme_test",
-    srcs = ["tests/theme_test.rs"],
-    crate_name = "theme_test",
-    crate_root = "tests/theme_test.rs",
-    edition = "2024",
-    deps = [":harness_cli_core"],
-)
-
-rust_test(
-    name = "render_test",
-    srcs = ["tests/render_test.rs"],
-    crate_name = "render_test",
-    crate_root = "tests/render_test.rs",
-    edition = "2024",
-    deps = [
-        ":harness_cli_core",
-        "//third_party/serde_json:serde_json",
-    ],
-)
-
-rust_test(
-    name = "stats_test",
-    srcs = ["tests/stats_test.rs"],
-    crate_name = "stats_test",
-    crate_root = "tests/stats_test.rs",
-    edition = "2024",
-    deps = [
-        ":harness_cli_core",
-        "//core/framework:framework_core",
-    ],
-)
-
-rust_test(
     name = "input_test",
     srcs = ["tests/input_test.rs"],
     crate_name = "input_test",
@@ -164,6 +131,7 @@ rust_test(
     deps = [
         ":harness_cli_core",
         "//core/framework:framework_core",
+        "//core/framework:framework_session",
     ],
 )
 
@@ -176,6 +144,7 @@ rust_test(
     deps = [
         ":harness_cli_core",
         "//core/framework:framework_core",
+        "//core/framework:framework_session",
     ],
 )
 
@@ -188,6 +157,7 @@ rust_test(
     deps = [
         ":harness_cli_lib",
         "//core/framework:framework",
+        "//core/framework:framework_session",
         "//third_party/libc:libc",
         "//third_party/serde_json:serde_json",
     ],

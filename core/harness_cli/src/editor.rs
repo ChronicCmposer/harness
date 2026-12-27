@@ -1,13 +1,13 @@
 use std::io::{self, Write};
 
 use framework_core::CancellationToken;
+use framework_session::render::{PromptMode, reverse_video};
+use framework_session::theme::{StyleRole, Theme};
 
 use crate::input::{LineInput, ReadOutcome};
 use crate::keys::{
     BRACKETED_PASTE_OFF, BRACKETED_PASTE_ON, KITTY_POP, KITTY_PUSH, KeyDecoder, KeyEvent,
 };
-use crate::render::{PromptMode, reverse_video};
-use crate::theme::{StyleRole, Theme};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EditorAction {

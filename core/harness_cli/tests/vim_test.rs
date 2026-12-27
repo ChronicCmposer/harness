@@ -4,14 +4,14 @@ use std::io::{self, Write};
 use std::rc::Rc;
 
 use framework_core::CancellationToken;
+use framework_session::render::PromptMode;
+use framework_session::theme::{Color, StyleRole, Theme};
 use harness_cli_core::editor::{
     Editor, EditorAction, EditorCore, EditorMode, SelectionSpan, Terminal, VisualKind,
     layout_with_prompt,
 };
 use harness_cli_core::input::ReadOutcome;
 use harness_cli_core::keys::{KeyDecoder, KeyEvent};
-use harness_cli_core::render::PromptMode;
-use harness_cli_core::theme::{Color, StyleRole, Theme};
 
 fn theme(ansi: bool) -> Theme {
     let white = Color {

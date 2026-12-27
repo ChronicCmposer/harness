@@ -3,8 +3,9 @@
 `//core/framework:framework` is a synchronous Rust library for thin agentic harnesses. It owns the
 OpenAI-compatible streaming chat turn loop, exact context-window accounting, compile-time tool
 plugins, and the shared JSON config-file schema, validation, path resolution, atomic `0600` write,
-and TTY bootstrap; hosts keep their own UI, themes, stats, preflight, host-specific config
-extensions, signal handling, and command-line binaries.
+and TTY bootstrap. `//core/framework:framework_session` is the shared session presentation library
+(theme, renderer, and stats) built over the shared common config; hosts keep their own preflight,
+host-specific config extensions, signal handling, and command-line binaries.
 
 The turn loop and all callbacks are blocking. One `Agent` owns one conversation and runs on one host
 thread; an agent is neither `Send` nor safe to call concurrently. There is no async runtime.
@@ -30,6 +31,22 @@ thread; an agent is neither `Send` nor safe to call concurrently. There is no as
 
 Common items are re-exported at the crate root (`framework::...`). All modules except `parallel` are
 public.
+
+## Shared session UI
+
+`//core/framework:framework_session` (`crate_name = "framework_session"`) is a lightweight Rust
+library exposing the shared terminal session presentation modules:
+
+| Module | Role |
+| --- | --- |
+| `theme` | `Color`, `StyleRole`, `Theme`, `ColorSettings`, `ColorProbe`, `#RRGGBB` parsing, xterm-256 quantization, `Theme::from_config` over shared `CommonConfig`, `Theme::from_settings` over explicit `ColorSettings`, `Theme::from_colors`, terminal color capability checks, and TTY detection |
+| `render` | `PromptMode`, section-framed `Renderer` for prompt, thinking, agent response, tool call, tool result, error, and stats output, plus `reverse_video` |
+| `stats` | `SessionStats`, `TokenTotals`, `ToolAggregate`, assistant/tool step lines, context-pruning lines, and session summary formatting |
+
+It depends only on `//core/framework:framework_core` (shared `CommonConfig` and stats metadata
+types), `libc`, and `serde_json`; it does not depend on `harness_cli`, full `framework`, or
+libpython. Focused tests are `//core/framework:theme_test`, `//core/framework:render_test`, and
+`//core/framework:stats_test`.
 
 ## Quick start
 

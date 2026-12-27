@@ -15,16 +15,16 @@ use framework::{
 use python_eval::PythonEvalTool;
 use serde_json::{Map, Value, json};
 
-use harness_cli_core::config::{self, Config};
-use harness_cli_core::editor::{Editor, Tty};
-use harness_cli_core::input::{LineInput, ReadOutcome, StdinInput};
-use harness_cli_core::render::{PromptMode, Renderer};
-use harness_cli_core::signal::{Shutdown, ShutdownMonitor, ShutdownState};
-use harness_cli_core::stats::{
+use framework_session::render::{PromptMode, Renderer};
+use framework_session::stats::{
     SessionStats, format_assistant_step, format_context_pruning, format_session_summary,
     format_tool_step,
 };
-use harness_cli_core::theme::{self, ColorProbe, Theme};
+use framework_session::theme::{self, ColorProbe, Theme};
+use harness_cli_core::config::{self, Config};
+use harness_cli_core::editor::{Editor, Tty};
+use harness_cli_core::input::{LineInput, ReadOutcome, StdinInput};
+use harness_cli_core::signal::{Shutdown, ShutdownMonitor, ShutdownState};
 use harness_cli_core::{COMMIT, VERSION};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -390,7 +390,7 @@ pub fn run_session<R: LineInput + ?Sized, W: Write + 'static, E: Write>(
             return write_failure(err, &message);
         }
     }
-    let theme = match Theme::from_config(&config, options.stdout_is_tty) {
+    let theme = match Theme::from_settings(&config.color_settings(), options.stdout_is_tty) {
         Ok(theme) => theme,
         Err(message) => return write_failure(err, &message),
     };
@@ -575,7 +575,7 @@ pub fn run_cli(config_path: Option<&Path>) -> u8 {
             return write_failure(&mut err, &message);
         }
     }
-    let theme = match Theme::from_config(&config, stdout_is_tty) {
+    let theme = match Theme::from_settings(&config.color_settings(), stdout_is_tty) {
         Ok(theme) => theme,
         Err(message) => return write_failure(&mut err, &message),
     };
