@@ -108,17 +108,28 @@ pub fn libharness_build_info() -> Value {
 
 pub struct BuildInfoTool {
     build_info: Option<BuildInfo>,
+    config_path: Option<String>,
 }
 
 impl BuildInfoTool {
     pub fn new(build_info: Option<BuildInfo>) -> Self {
-        Self { build_info }
+        Self {
+            build_info,
+            config_path: None,
+        }
     }
 
     pub fn from_json(input: &str) -> Result<Self, BuildInfoError> {
         Ok(Self {
             build_info: Some(BuildInfo::parse_json(input)?),
+            config_path: None,
         })
+    }
+
+    pub fn with_config_path(mut self, config_path: impl Into<String>) -> Self {
+        let path = config_path.into();
+        self.config_path = (!path.is_empty()).then_some(path);
+        self
     }
 
     fn output(&self) -> Value {
@@ -126,12 +137,16 @@ impl BuildInfoTool {
         if let Some(info) = &self.build_info {
             output.insert("version".to_owned(), Value::String(info.version.clone()));
             output.insert("commit".to_owned(), Value::String(info.commit.clone()));
-            if let Some(config_path) = &info.config_path {
-                output.insert(
-                    "configPath".to_owned(),
-                    Value::String(config_path.clone()),
-                );
-            }
+        }
+        let config_path = self
+            .config_path
+            .as_deref()
+            .or_else(|| self.build_info.as_ref().and_then(|info| info.config_path.as_deref()));
+        if let Some(config_path) = config_path {
+            output.insert(
+                "configPath".to_owned(),
+                Value::String(config_path.to_owned()),
+            );
         }
         output.insert("libharness".to_owned(), libharness_build_info());
         if let Some(info) = &self.build_info {

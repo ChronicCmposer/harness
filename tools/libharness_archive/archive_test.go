@@ -149,6 +149,7 @@ func TestLibharnessReleaseArchiveLayout(t *testing.T) {
 		"libharness_agent_free",
 		"libharness_string_free",
 		"libharness_config_load",
+		"libharness_config_resolve_path",
 		"libharness_build_info",
 		"libharness_session_run",
 	} {
@@ -176,6 +177,7 @@ func TestLibharnessReleaseArchiveLayout(t *testing.T) {
 		"libharness_agent_new",
 		"libharness_session_run",
 		"libharness_config_load",
+		"libharness_config_resolve_path",
 		"libharness_build_info",
 		"libharness-linux-aarch64-musl-vX.Y.Z.tar.gz",
 		"aarch64-unknown-linux-musl",

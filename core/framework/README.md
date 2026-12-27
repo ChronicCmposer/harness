@@ -72,12 +72,16 @@ key-value pairs verbatim.
 `BuildInfo::parse_json` validates the downstream build-info input. When supplied, the JSON must be
 an object with non-empty string `version` and `commit`; the reserved keys `configPath`, `libharness`,
 `version`, and `commit` are rejected as extras, and any other key accepts any JSON value. Errors are
-stable, non-secret, and never echo rejected values. `with_config_path` sets the optional config path
-(an empty path is omitted from output).
+stable, non-secret, and never echo rejected values. `BuildInfo::with_config_path` sets the optional
+config path on a validated input, and `BuildInfoTool::with_config_path` sets it even when no
+build-info input is present (an empty path is omitted from output).
 
 Call `SessionRequest::with_build_info` to register the shared tool during session setup. Setup fails
 cleanly before any model request when the request registry already contains a tool named `build_info`.
-A `BuildInfoTool` built without a build-info value returns only the nested `libharness` object.
+The C ABI session runner always registers the reserved `build_info` tool, including sessions with no
+`build_info_json`, and rejects a downstream `tools_json` entry named `build_info`. A `BuildInfoTool`
+built without a build-info value returns only the nested `libharness` object (plus `configPath` when
+configured).
 
 ### Session redaction and observer tee
 
@@ -181,7 +185,8 @@ archive, while `//core/framework:libharness` remains unstripped for local debugg
 distributable release archive, static link flags, and asset naming are documented in
 `core/framework/libharness/README.md`. The C ABI exposes
 `libharness_agent_new`, `libharness_agent_run_turn`, `libharness_config_load`,
-`libharness_build_info`, `libharness_agent_free`, and `libharness_string_free` with opaque agent
+`libharness_config_resolve_path`, `libharness_build_info`, `libharness_agent_free`, and
+`libharness_string_free` with opaque agent
 handles and `extern "C"` callbacks for the tool executor, observer, and optional policy. It also
 exposes `libharness_session_run` and the `libharness_session_options` / `libharness_session_io`
 contracts for running the shared session runtime over caller-injected I/O.
@@ -207,6 +212,12 @@ contracts for running the shared session runtime over caller-injected I/O.
   invalid configs fail without writing. Success returns the config JSON; failures return structured
   error JSON with status `LIBHARNESS_STATUS_CONFIG` or `LIBHARNESS_STATUS_INVALID_ARGUMENT` and no
   token values.
+- `libharness_config_resolve_path(app_dir, config_path, out_path, out_error_json)` resolves the
+  config file path with the same XDG/HOME rules as `libharness_config_load`: a non-null
+  `config_path` is returned as the explicit override, otherwise `$XDG_CONFIG_HOME/<app_dir>/config.json`
+  then `$HOME/.config/<app_dir>/config.json`. It performs no existence check and no canonicalization,
+  writes the owned path string to `out_path` (released with `libharness_string_free`), and returns
+  structured non-secret error JSON on invalid arguments or missing environment.
 - `libharness_build_info()` returns an owned JSON string `{"version":"...","commit":"..."}` generated
   through `//rules:build_info.bzl`; unstamped builds report `0.0.0` and a 40-zero placeholder commit,
   and release stamping propagates the validated tag version and commit.
@@ -253,6 +264,17 @@ or `LIBHARNESS_STATUS_RUNTIME`. Panics across the extern boundary are contained 
   struct must provide `write_output` and, in REPL mode, `read_line`; optional `is_tty` and
   `clear_screen` callbacks default to non-TTY and no-op. Callback text/bytes remain borrowed until
   the next callback or session end. A non-zero write callback result reports an output error.
+- `build_info_json`: optional JSON object used by the always-registered reserved `build_info` tool.
+  `null` means no downstream build info; a non-null value must be valid JSON (an empty string is
+  invalid). When provided, `version` and `commit` must be non-empty strings; `configPath` and `libharness` are
+  reserved extra keys; other keys accept any JSON value and are emitted verbatim. Invalid JSON,
+  non-objects, missing/empty `version`/`commit`, and reserved keys fail session setup with
+  `LIBHARNESS_STATUS_INVALID_ARGUMENT` and stable non-secret errors that do not echo rejected values.
+  Without it the tool returns only nested `libharness` (plus `configPath` when given). A `tools_json`
+  entry named `build_info` fails session setup with `LIBHARNESS_STATUS_CONFIG`.
+- `config_path`: optional config file path emitted as `configPath` when non-empty (`null` or empty
+  is omitted). Only the path is reported; config file contents (including `apiToken`) are never
+  included.
 
 `libharness_session_io` callback contract:
 
@@ -303,8 +325,9 @@ and tracked signal state when the call returns.
 - Path resolution is parameterized by application directory name: `config_path_from(app_dir, xdg,
   home)` uses `$XDG_CONFIG_HOME/<app>/config.json`, then `$HOME/.config/<app>/config.json`;
   `config_path_with_override_from`/`config_path_with_override` select an explicit `--config`-style
-  override first and otherwise fall back to env-based XDG/HOME resolution. `resolve_config_path`
-  canonicalizes an existing path.
+  override first and otherwise fall back to env-based XDG/HOME resolution. The C ABI
+  `libharness_config_resolve_path` exposes that same resolution without an existence check or
+  canonicalization. `resolve_config_path` canonicalizes an existing path.
 - `write_atomic(path, bytes)` and `write_config_atomic(path, &config)` create parents, write a
   `0600` temp file, `sync_all`, and rename atomically, removing the temp file on failure. Bootstrap
   prompts `apiToken (optional): ` then `baseUrl: `, validates before writing, and leaves the
@@ -386,7 +409,8 @@ History rules:
   `tool_definition` implement the standard JSON-object argument boundary. Empty raw arguments parse
   as `{}`; non-object JSON or non-object parsed arguments return error results.
 - The shared `build_info` tool is provided by `framework::build_info::BuildInfoTool` and registered by
-  `SessionRequest::with_build_info`; see "Shared build-info tool".
+  `SessionRequest::with_build_info` (and always by the C ABI session runner); see "Shared build-info
+  tool".
 - Unknown tools and malformed arguments become `ToolResult::error` values rather than aborting the
   turn. Denied calls become `tool call denied: <reason>` error results. Tool result errors are fed
   back to the model as `role: tool` messages in model order.

@@ -149,3 +149,13 @@ No defects found. Checked the complete shared-session harness diff (`e39cd42..4d
 - Evidence: An early review version exposed `BuildInfo::new` and public `BuildInfo` fields, letting callers create empty `version`/`commit` values or reserved extras without validation. `core/framework/src/build_info.rs` now keeps the fields private and exposes only `BuildInfo::parse_json` and `with_config_path`. `//core/framework:build_info_test` passes its 8 tool, parsing, duplicate-registration, and session tests and `//core/framework:session_test` passes.
 - Description: The validated input type could be bypassed during construction, permitting invalid build-info output states.
 - Resolution or next step: Removed the unchecked constructor and made fields private so `parse_json` is the only validated JSON boundary. No open defects.
+
+## Phase S2 — C ABI session options, reserved tool registration, and config-path resolver — 2026-12-27
+
+### S2-01
+- Severity: Low
+- Category: Testing / environment isolation
+- Status: fixed
+- Evidence: An early version of `config_resolve_path_uses_xdg_home_and_reports_missing_environment` in `core/framework/tests/c_api_test.rs` called `std::env::set_var`/`remove_var` for `XDG_CONFIG_HOME` and `HOME` inside the test process, which could race with parallel tests and environment reads. The final test spawns `config_resolve_path_env_child_helper` in a child process with explicit `command.env`/`env_remove`, and `//core/framework:c_api_test` passes.
+- Description: Resolver environment tests mutated process-global environment variables while other tests in the same binary could run concurrently.
+- Resolution or next step: Replaced in-process mutation with an ignored child-helper test driven through `Command` environment overrides; removed the global mutex/env restore helper. No open defects.

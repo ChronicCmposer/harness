@@ -92,6 +92,8 @@ typedef struct libharness_session_options {
     const char *one_shot_prompt;
     const char *redaction_secrets_json;
     const libharness_session_io *io;
+    const char *build_info_json;
+    const char *config_path;
 } libharness_session_options;
 
 libharness_status libharness_agent_new(
@@ -115,6 +117,12 @@ libharness_status libharness_config_load(
     const char *config_path,
     int bootstrap,
     char **out_config_json,
+    char **out_error_json);
+
+libharness_status libharness_config_resolve_path(
+    const char *app_dir,
+    const char *config_path,
+    char **out_path,
     char **out_error_json);
 
 char *libharness_build_info(void);

@@ -20,7 +20,8 @@ use framework_c_api::{
     LIBHARNESS_STATUS_RUNTIME, LIBHARNESS_STREAM_STDERR, LIBHARNESS_STREAM_STDOUT,
     LibharnessAgent, LibharnessAgentOptions, LibharnessSessionIo, LibharnessSessionOptions,
     libharness_agent_free, libharness_agent_new, libharness_agent_run_turn, libharness_build_info,
-    libharness_config_load, libharness_session_run, libharness_string_free,
+    libharness_config_load, libharness_config_resolve_path, libharness_session_run,
+    libharness_string_free,
 };
 use serde_json::{Value, json};
 
@@ -303,6 +304,28 @@ fn config_load_call(
         Some(take_json(error))
     };
     (status, config_document, error_document)
+}
+
+fn config_resolve_call(
+    app_dir: *const c_char,
+    config_path: *const c_char,
+) -> (c_int, Option<String>, Option<Value>) {
+    let mut path: *mut c_char = ptr::null_mut();
+    let mut error: *mut c_char = ptr::null_mut();
+    let status = unsafe {
+        libharness_config_resolve_path(app_dir, config_path, &mut path, &mut error)
+    };
+    let resolved = if path.is_null() {
+        None
+    } else {
+        Some(take_string(path))
+    };
+    let error_document = if error.is_null() {
+        None
+    } else {
+        Some(take_json(error))
+    };
+    (status, resolved, error_document)
 }
 
 struct TestState {
@@ -1173,6 +1196,167 @@ fn build_info_returns_generated_version_and_commit() {
     }
 }
 
+
+#[test]
+fn config_resolve_path_returns_explicit_override_without_touching_filesystem() {
+    let temp = TempDir::new("config-resolve-override");
+    let override_path = format!(
+        "{}/missing/../custom.json",
+        temp.path().to_str().expect("temp path utf8")
+    );
+    assert!(!Path::new(&override_path).exists());
+    let app = c_string("hue-lights");
+    let config_path = c_string(&override_path);
+    let (status, path, error) = config_resolve_call(app.as_ptr(), config_path.as_ptr());
+    assert_eq!(status, LIBHARNESS_STATUS_OK);
+    assert!(error.is_none());
+    assert_eq!(path.as_deref(), Some(override_path.as_str()));
+}
+
+fn resolver_env_child_output(app_dir: &str, xdg: Option<&str>, home: Option<&str>) -> Value {
+    let executable = std::env::current_exe().expect("current test executable");
+    let mut command = Command::new(executable);
+    command.args([
+        "--exact",
+        "config_resolve_path_env_child_helper",
+        "--ignored",
+        "--nocapture",
+    ]);
+    command.env("LIBHARNESS_RESOLVER_CHILD_APP", app_dir);
+    command.env_remove("XDG_CONFIG_HOME");
+    command.env_remove("HOME");
+    if let Some(xdg) = xdg {
+        command.env("XDG_CONFIG_HOME", xdg);
+    }
+    if let Some(home) = home {
+        command.env("HOME", home);
+    }
+    let output = command.output().expect("run resolver child");
+    assert!(
+        output.status.success(),
+        "status {:?} stdout {} stderr {}",
+        output.status,
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8(output.stdout).expect("child stdout utf8");
+    let line = stdout
+        .lines()
+        .find_map(|line| line.strip_prefix("LIBHARNESS_RESOLVER_RESULT "))
+        .expect("resolver child result line");
+    serde_json::from_str(line).expect("resolver child result JSON")
+}
+
+#[test]
+#[ignore]
+fn config_resolve_path_env_child_helper() {
+    let app_text =
+        std::env::var("LIBHARNESS_RESOLVER_CHILD_APP").expect("resolver child app env");
+    let app = c_string(&app_text);
+    let (status, path, error) = config_resolve_call(app.as_ptr(), ptr::null());
+    let mut result = json!({"status": status});
+    if let Some(path) = path {
+        result["path"] = Value::String(path);
+    }
+    if let Some(error) = error {
+        result["error"] = error;
+    }
+    println!("LIBHARNESS_RESOLVER_RESULT {result}");
+}
+
+#[test]
+fn config_resolve_path_uses_xdg_home_and_reports_missing_environment() {
+    let xdg_result = resolver_env_child_output(
+        "hue-lights",
+        Some("/tmp/xdg-root"),
+        Some("/tmp/home-root"),
+    );
+    assert_eq!(xdg_result["status"], LIBHARNESS_STATUS_OK);
+    assert_eq!(xdg_result["path"], "/tmp/xdg-root/hue-lights/config.json");
+    assert!(xdg_result.get("error").is_none());
+
+    let home_result =
+        resolver_env_child_output("hue-lights", None, Some("/tmp/home-root"));
+    assert_eq!(home_result["status"], LIBHARNESS_STATUS_OK);
+    assert_eq!(
+        home_result["path"],
+        "/tmp/home-root/.config/hue-lights/config.json"
+    );
+    assert!(home_result.get("error").is_none());
+
+    let empty_xdg_result = resolver_env_child_output(
+        "hue-lights",
+        Some(""),
+        Some("/tmp/home-root"),
+    );
+    assert_eq!(empty_xdg_result["status"], LIBHARNESS_STATUS_OK);
+    assert_eq!(
+        empty_xdg_result["path"],
+        "/tmp/home-root/.config/hue-lights/config.json"
+    );
+    assert!(empty_xdg_result.get("error").is_none());
+
+    let missing_env_result = resolver_env_child_output("hue-lights", None, None);
+    assert_eq!(missing_env_result["status"], LIBHARNESS_STATUS_CONFIG);
+    assert!(missing_env_result.get("path").is_none());
+    let error = &missing_env_result["error"];
+    assert_eq!(error["error"]["status"], LIBHARNESS_STATUS_CONFIG);
+    assert_eq!(error["error"]["code"], "config");
+    assert!(
+        error["error"]["message"]
+            .as_str()
+            .expect("message")
+            .contains("set XDG_CONFIG_HOME or HOME")
+    );
+}
+
+#[test]
+fn config_resolve_path_rejects_invalid_arguments_and_empty_override() {
+    let app = c_string("hue-lights");
+    let empty_app = c_string("");
+    let empty_override = c_string("");
+
+    let (status, path, error) = config_resolve_call(ptr::null(), ptr::null());
+    assert_eq!(status, LIBHARNESS_STATUS_INVALID_ARGUMENT);
+    assert!(path.is_none());
+    let error = error.expect("resolver error JSON");
+    assert_eq!(error["error"]["code"], "invalid_argument");
+    assert_eq!(error["error"]["message"], "app_dir must not be null");
+
+    let (status, path, error) = config_resolve_call(empty_app.as_ptr(), ptr::null());
+    assert_eq!(status, LIBHARNESS_STATUS_INVALID_ARGUMENT);
+    assert!(path.is_none());
+    let error = error.expect("resolver error JSON");
+    assert_eq!(error["error"]["code"], "invalid_argument");
+    assert_eq!(error["error"]["message"], "app_dir must not be empty");
+
+    let (status, path, error) = config_resolve_call(app.as_ptr(), empty_override.as_ptr());
+    assert_eq!(status, LIBHARNESS_STATUS_CONFIG);
+    assert!(path.is_none());
+    let error = error.expect("resolver error JSON");
+    assert_eq!(error["error"]["code"], "config");
+    assert!(
+        error["error"]["message"]
+            .as_str()
+            .expect("message")
+            .contains("override")
+    );
+
+    let mut error: *mut c_char = ptr::null_mut();
+    let status = unsafe {
+        libharness_config_resolve_path(
+            app.as_ptr(),
+            ptr::null(),
+            ptr::null_mut(),
+            &mut error,
+        )
+    };
+    assert_eq!(status, LIBHARNESS_STATUS_INVALID_ARGUMENT);
+    let error = take_json(error);
+    assert_eq!(error["error"]["code"], "invalid_argument");
+    assert_eq!(error["error"]["message"], "out_path must not be null");
+}
+
 #[test]
 fn initial_context_is_sent_after_system_prompt_before_history() {
     let (base_url, captured) = spawn_server(vec![ResponseSpec::sse(text_events("hello", "stop"))]);
@@ -1596,6 +1780,8 @@ fn session_options_with(
         one_shot_prompt: ptr::null(),
         redaction_secrets_json: ptr::null(),
         io: ptr::null(),
+        build_info_json: ptr::null(),
+        config_path: ptr::null(),
     }
 }
 
@@ -1620,6 +1806,215 @@ fn expect_session_error(options: *const LibharnessSessionOptions, expected_statu
     assert!(document["error"]["code"].is_string());
     assert!(document["error"]["message"].is_string());
     document
+}
+
+
+fn session_build_info_output(build_info_json: Option<&str>, config_path: Option<&str>) -> Value {
+    let (base_url, captured) = spawn_server(vec![
+        ResponseSpec::sse(tool_call_events(&[("call_info", "build_info", "{}")])),
+        ResponseSpec::sse(text_events("info complete", "stop")),
+    ]);
+    let config_text = config_json(&base_url, "secret-token");
+    let config_c = c_string(&config_text);
+    let tools_c = c_string("[]");
+    let program_c = c_string("info-test");
+    let prompt_c = c_string("show info");
+    let build_info_c = build_info_json.map(c_string);
+    let config_path_c = config_path.map(c_string);
+    let mut io = session_io();
+    io.read_line = None;
+    let state = Box::new(SessionTestState::new());
+    let mut options = session_options_with(config_c.as_ptr(), tools_c.as_ptr());
+    options.one_shot_prompt = prompt_c.as_ptr();
+    options.program_label = program_c.as_ptr();
+    options.io = &io;
+    options.user_data = session_user_data(&state);
+    options.build_info_json = build_info_c.as_ref().map_or(ptr::null(), |value| value.as_ptr());
+    options.config_path = config_path_c.as_ref().map_or(ptr::null(), |value| value.as_ptr());
+    let (status, exit_code, error) = run_session_call(&options);
+    assert_eq!(status, LIBHARNESS_STATUS_OK, "{error:?}");
+    assert_eq!(exit_code, 0, "{error:?}");
+    assert!(error.is_none());
+    assert!(state.stdout().contains("info complete"), "{}", state.stdout());
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 2);
+    let first = requests[0].json();
+    let tools = first["tools"].as_array().expect("tools array");
+    assert_eq!(tools.len(), 1);
+    assert_eq!(tools[0]["function"]["name"], "build_info");
+    assert_eq!(
+        tools[0]["function"]["description"],
+        "Return build and configuration information for this harness."
+    );
+    assert_eq!(
+        tools[0]["function"]["parameters"],
+        json!({"type": "object", "properties": {}})
+    );
+    let second = requests[1].json();
+    let messages = second["messages"].as_array().expect("messages array");
+    let tool_message = messages
+        .iter()
+        .find(|message| message["role"] == "tool")
+        .expect("tool result message");
+    let content_text = tool_message["content"].as_str().expect("tool content");
+    assert!(!content_text.contains("secret-token"));
+    serde_json::from_str(content_text).expect("build_info output JSON")
+}
+
+#[test]
+fn session_build_info_without_input_returns_nested_libharness_only() {
+    let output = session_build_info_output(None, None);
+    assert_eq!(
+        output,
+        json!({
+            "libharness": {
+                "version": build_info::VERSION,
+                "commit": build_info::COMMIT
+            }
+        })
+    );
+}
+
+#[test]
+fn session_build_info_with_input_returns_core_config_path_and_extra_values() {
+    let input = json!({
+        "version": "1.2.3",
+        "commit": "abc123",
+        "text": "value",
+        "count": 7,
+        "enabled": true,
+        "missing": null,
+        "items": ["a", 2, false],
+        "nested": {"inner": "ok", "number": 4}
+    })
+    .to_string();
+    let output = session_build_info_output(Some(&input), Some("/config/harness/config.json"));
+    assert_eq!(
+        output,
+        json!({
+            "version": "1.2.3",
+            "commit": "abc123",
+            "configPath": "/config/harness/config.json",
+            "libharness": {
+                "version": build_info::VERSION,
+                "commit": build_info::COMMIT
+            },
+            "text": "value",
+            "count": 7,
+            "enabled": true,
+            "missing": null,
+            "items": ["a", 2, false],
+            "nested": {"inner": "ok", "number": 4}
+        })
+    );
+}
+
+#[test]
+fn session_build_info_input_omits_absent_or_empty_config_path() {
+    let input = json!({"version": "1.2.3", "commit": "abc123"}).to_string();
+    let expected = json!({
+        "version": "1.2.3",
+        "commit": "abc123",
+        "libharness": {
+            "version": build_info::VERSION,
+            "commit": build_info::COMMIT
+        }
+    });
+    assert_eq!(session_build_info_output(Some(&input), None), expected);
+    assert_eq!(session_build_info_output(Some(&input), Some("")), expected);
+}
+
+#[test]
+fn session_config_path_without_build_info_emits_only_config_path_and_libharness() {
+    let output = session_build_info_output(None, Some("/tmp/harness/config.json"));
+    assert_eq!(
+        output,
+        json!({
+            "configPath": "/tmp/harness/config.json",
+            "libharness": {
+                "version": build_info::VERSION,
+                "commit": build_info::COMMIT
+            }
+        })
+    );
+}
+
+#[test]
+fn session_build_info_invalid_input_fails_startup_without_echoing_values() {
+    let config_text = config_json("http://127.0.0.1:1", "secret-token");
+    let config_c = c_string(&config_text);
+    let tools_c = c_string("[]");
+    let program_c = c_string("info-test");
+    let prompt_c = c_string("show info");
+    let cases = [
+        (
+            "{not json secret-token-value",
+            "invalid build info: malformed JSON",
+        ),
+        (
+            r#"["secret-token-value"]"#,
+            "invalid build info: top-level value must be a JSON object",
+        ),
+        (
+            r#"{"commit":"abc123"}"#,
+            "invalid build info: version must be a non-empty string",
+        ),
+        (
+            r#"{"version":"","commit":"abc123"}"#,
+            "invalid build info: version must be a non-empty string",
+        ),
+        (
+            r#"{"version":"1.2.3"}"#,
+            "invalid build info: commit must be a non-empty string",
+        ),
+        (
+            r#"{"version":"1.2.3","commit":""}"#,
+            "invalid build info: commit must be a non-empty string",
+        ),
+        (
+            r#"{"version":"1.2.3","commit":"abc123","configPath":"secret-token-value"}"#,
+            "invalid build info: extra key is reserved",
+        ),
+        (
+            r#"{"version":"1.2.3","commit":"abc123","libharness":"secret-token-value"}"#,
+            "invalid build info: extra key is reserved",
+        ),
+    ];
+    for (input, expected) in cases {
+        let input_c = c_string(input);
+        let mut options = session_options_with(config_c.as_ptr(), tools_c.as_ptr());
+        options.program_label = program_c.as_ptr();
+        options.one_shot_prompt = prompt_c.as_ptr();
+        options.build_info_json = input_c.as_ptr();
+        let error = expect_session_error(&options, LIBHARNESS_STATUS_INVALID_ARGUMENT);
+        assert_eq!(error["error"]["code"], "invalid_argument");
+        assert_eq!(error["error"]["message"], expected, "input {input}");
+        let rendered = error.to_string();
+        assert!(!rendered.contains("secret-token"));
+        assert!(!rendered.contains("secret-token-value"));
+    }
+}
+
+#[test]
+fn session_rejects_downstream_build_info_tool_definition() {
+    let config_text = config_json("http://127.0.0.1:1", "secret-token");
+    let config_c = c_string(&config_text);
+    let tools_text =
+        json!([{"type": "function", "function": {"name": "build_info"}}]).to_string();
+    let tools_c = c_string(&tools_text);
+    let program_c = c_string("info-test");
+    let prompt_c = c_string("show info");
+    let state = Box::new(SessionTestState::new());
+    let mut options = session_options_with(config_c.as_ptr(), tools_c.as_ptr());
+    options.tool_executor = Some(session_tool_executor);
+    options.user_data = session_user_data(&state);
+    options.program_label = program_c.as_ptr();
+    options.one_shot_prompt = prompt_c.as_ptr();
+    let error = expect_session_error(&options, LIBHARNESS_STATUS_CONFIG);
+    assert_eq!(error["error"]["code"], "config");
+    let message = error["error"]["message"].as_str().expect("message");
+    assert!(message.contains("build_info"), "{message}");
+    assert!(message.contains("already registered"), "{message}");
 }
 
 #[test]
@@ -2271,6 +2666,8 @@ fn default_stdio_child_helper() {
         one_shot_prompt: prompt_c.as_ref().map_or(ptr::null(), |text| text.as_ptr()),
         redaction_secrets_json: ptr::null(),
         io: ptr::null(),
+        build_info_json: ptr::null(),
+        config_path: ptr::null(),
     };
     let (status, exit_code, error) = run_session_call(&options);
     assert_eq!(status, LIBHARNESS_STATUS_OK, "{error:?}");

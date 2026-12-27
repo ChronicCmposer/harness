@@ -11,10 +11,10 @@ use framework::config_file::{
     CommonConfig, config_path_with_override, load_from_path, load_or_bootstrap_common_from_env,
 };
 use framework::{
-    Agent, AgentConfig, AgentError, CancellationToken, ContextBudget, ContextPruning,
-    EndpointConfig, ModelOptions, Observer, PendingToolCall, Tool, ToolDecision, ToolPolicy,
-    ToolRegistry, ToolResult, TurnMetadata, TurnReport, UsageMetadata, empty_parameters,
-    redact_secret, validate_initial_context,
+    Agent, AgentConfig, AgentError, BuildInfo, BuildInfoTool, CancellationToken, ContextBudget,
+    ContextPruning, EndpointConfig, ModelOptions, Observer, PendingToolCall, Tool, ToolDecision,
+    ToolPolicy, ToolRegistry, ToolResult, TurnMetadata, TurnReport, UsageMetadata,
+    empty_parameters, redact_secret, validate_initial_context,
 };
 use framework_session::input::{LineInput, ReadOutcome};
 use framework_session::redaction::Redactor;
@@ -127,6 +127,8 @@ pub struct LibharnessSessionOptions {
     pub one_shot_prompt: *const c_char,
     pub redaction_secrets_json: *const c_char,
     pub io: *const LibharnessSessionIo,
+    pub build_info_json: *const c_char,
+    pub config_path: *const c_char,
 }
 
 pub struct LibharnessAgent {
@@ -411,6 +413,28 @@ pub unsafe extern "C" fn libharness_config_load(
 }
 
 #[unsafe(no_mangle)]
+pub unsafe extern "C" fn libharness_config_resolve_path(
+    app_dir: *const c_char,
+    config_path: *const c_char,
+    out_path: *mut *mut c_char,
+    out_error_json: *mut *mut c_char,
+) -> c_int {
+    let outcome = catch_unwind(AssertUnwindSafe(|| {
+        config_resolve_path_ffi(app_dir, config_path, out_path, out_error_json)
+    }));
+    match outcome {
+        Ok(status) => status,
+        Err(_) => {
+            if !out_path.is_null() {
+                unsafe { *out_path = ptr::null_mut() };
+            }
+            write_error_json(out_error_json, LIBHARNESS_STATUS_PANIC, "internal panic");
+            LIBHARNESS_STATUS_PANIC
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn libharness_build_info() -> *mut c_char {
     let outcome = catch_unwind(AssertUnwindSafe(|| {
         into_c_string(
@@ -506,6 +530,71 @@ fn config_load_ffi(
         }
     };
     unsafe { *out_config_json = into_c_string(document) };
+    LIBHARNESS_STATUS_OK
+}
+
+fn config_resolve_path_ffi(
+    app_dir: *const c_char,
+    config_path: *const c_char,
+    out_path: *mut *mut c_char,
+    out_error_json: *mut *mut c_char,
+) -> c_int {
+    if !out_path.is_null() {
+        unsafe { *out_path = ptr::null_mut() };
+    }
+    if !out_error_json.is_null() {
+        unsafe { *out_error_json = ptr::null_mut() };
+    }
+    if out_path.is_null() {
+        write_error_json(
+            out_error_json,
+            LIBHARNESS_STATUS_INVALID_ARGUMENT,
+            "out_path must not be null",
+        );
+        return LIBHARNESS_STATUS_INVALID_ARGUMENT;
+    }
+    let app_dir_text = match required_utf8(app_dir, "app_dir") {
+        Ok(value) => value,
+        Err((status, message)) => {
+            write_error_json(out_error_json, status, &message);
+            return status;
+        }
+    };
+    if app_dir_text.is_empty() {
+        write_error_json(
+            out_error_json,
+            LIBHARNESS_STATUS_INVALID_ARGUMENT,
+            "app_dir must not be empty",
+        );
+        return LIBHARNESS_STATUS_INVALID_ARGUMENT;
+    }
+    let override_path = match optional_path(config_path) {
+        Ok(path) => path,
+        Err((status, message)) => {
+            write_error_json(out_error_json, status, &message);
+            return status;
+        }
+    };
+    let resolved = match config_path_with_override(&app_dir_text, override_path.as_deref()) {
+        Ok(path) => path,
+        Err(error) => {
+            write_error_json(
+                out_error_json,
+                LIBHARNESS_STATUS_CONFIG,
+                error.message(),
+            );
+            return LIBHARNESS_STATUS_CONFIG;
+        }
+    };
+    let Some(resolved_text) = resolved.to_str() else {
+        write_error_json(
+            out_error_json,
+            LIBHARNESS_STATUS_CONFIG,
+            "resolved config path is not valid UTF-8",
+        );
+        return LIBHARNESS_STATUS_CONFIG;
+    };
+    unsafe { *out_path = into_c_string(resolved_text.to_owned()) };
     LIBHARNESS_STATUS_OK
 }
 
@@ -1222,12 +1311,20 @@ fn prepare_session_run(
     let tools_text = required_utf8(options.tools_json, "options.tools_json")
         .map_err(|error| redact_error(error, &redactor))?;
     let tools = parse_tools(&tools_text).map_err(|error| redact_error(error, &redactor))?;
-    if !tools.is_empty() && options.tool_executor.is_none() {
-        return Err((
-            LIBHARNESS_STATUS_INVALID_ARGUMENT,
-            redactor.redact("invalid tools: tool_executor is required when tools are defined"),
-        ));
-    }
+    let build_info = optional_present_utf8(options.build_info_json, "options.build_info_json")
+        .map_err(|error| redact_error(error, &redactor))?
+        .map(|text| {
+            BuildInfo::parse_json(&text).map_err(|error| {
+                (
+                    LIBHARNESS_STATUS_INVALID_ARGUMENT,
+                    redactor.redact(error.message()),
+                )
+            })
+        })
+        .transpose()?;
+    let config_path = optional_utf8(options.config_path, "options.config_path")
+        .map_err(|error| redact_error(error, &redactor))?;
+    let has_tools = !tools.is_empty();
     let mut registry = ToolRegistry::new();
     for tool in tools {
         registry
@@ -1244,6 +1341,22 @@ fn prepare_session_run(
                     redactor.redact(&format!("invalid tools: {error}")),
                 )
             })?;
+    }
+    let mut build_info_tool = BuildInfoTool::new(build_info);
+    if let Some(path) = config_path {
+        build_info_tool = build_info_tool.with_config_path(path);
+    }
+    registry.register(build_info_tool).map_err(|error| {
+        (
+            LIBHARNESS_STATUS_CONFIG,
+            redactor.redact(&format!("register build_info tool: {error}")),
+        )
+    })?;
+    if has_tools && options.tool_executor.is_none() {
+        return Err((
+            LIBHARNESS_STATUS_INVALID_ARGUMENT,
+            redactor.redact("invalid tools: tool_executor is required when tools are defined"),
+        ));
     }
     let io = if options.io.is_null() {
         None

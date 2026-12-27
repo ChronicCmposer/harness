@@ -44,12 +44,14 @@ header). The header declares:
   out_error_json)` with `libharness_session_options` and the injected
   `libharness_session_io` contract.
 - Configuration: `libharness_config_load(app_dir, config_path, bootstrap,
-  out_config_json, out_error_json)`.
+  out_config_json, out_error_json)` and path resolution
+  `libharness_config_resolve_path(app_dir, config_path, out_path, out_error_json)`.
 - Provenance: `libharness_build_info()`.
 - String ownership: `libharness_string_free(text)`.
 
-Every returned string (config JSON, build info, report JSON, and error JSON)
-is owned by the library and must be released with `libharness_string_free`.
+Every returned string (config JSON, resolved config path, build info, report JSON,
+and error JSON) is owned by the library and must be released with
+`libharness_string_free`.
 Null is accepted by the free functions. Agent handles must be released with
 `libharness_agent_free`. Callback-returned tool strings are copied before the
 callback returns, so the caller keeps ownership of them.
@@ -124,6 +126,25 @@ four color fields and budget limits.
 - `redaction_secrets_json` is an optional JSON array of secret strings. The
   runner redacts `apiToken`, supplied secrets, rendered output, tool lines,
   stats, notices/errors, and observer tee JSON payloads with `[REDACTED]`.
+- `build_info_json` is an optional JSON object for the reserved `build_info`
+  tool that every session registers automatically. `null` means no downstream
+  build info; a non-null value must be valid JSON (an empty string is invalid).
+  "Provided" means the JSON object must contain non-empty string `version` and
+  `commit`; `configPath` and
+  `libharness` are reserved keys and `configPath` cannot be supplied through
+  `build_info_json`. All other keys are emitted verbatim with any JSON value.
+  Invalid JSON, non-object JSON, missing/empty `version` or `commit`, and
+  reserved keys fail session setup with `LIBHARNESS_STATUS_INVALID_ARGUMENT`
+  and stable non-secret errors that do not echo rejected values. Without
+  `build_info_json` the tool returns only nested `libharness`. A `tools_json`
+  entry named `build_info` fails session setup with `LIBHARNESS_STATUS_CONFIG`.
+  The tool description is `Return build and configuration information for this
+  harness.`, parameters are an empty object, non-object arguments return a tool
+  error, and the tool is read-only (`parallel_safe = true`).
+- `config_path` is an optional config file path. When non-empty it is emitted as
+  `configPath` in the `build_info` tool output, independently of
+  `build_info_json`. Only the path is reported; config file contents (including
+  `apiToken`) are never included.
 - `io` is optional. `null` uses the process stdio with the raw-mode TTY
   editor, terminal color checks, and process signal handlers. A non-null
   `libharness_session_io` must provide `write_output` and (in REPL mode)
@@ -163,6 +184,15 @@ config schema:
 
 On success the config JSON is returned through `out_config_json`.
 
+`libharness_config_resolve_path(app_dir, config_path, out_path, out_error_json)`
+uses the same resolution rules without reading, checking existence of, or
+canonicalizing the file: a non-null override is returned unchanged, otherwise
+`$XDG_CONFIG_HOME/<app_dir>/config.json` then
+`$HOME/.config/<app_dir>/config.json`. `out_path` must be non-null and receives
+an owned string released with `libharness_string_free`. Invalid arguments return
+`LIBHARNESS_STATUS_INVALID_ARGUMENT`; missing environment or an empty override
+returns `LIBHARNESS_STATUS_CONFIG`; errors use structured non-secret JSON.
+
 ## Build info
 
 `libharness_build_info()` returns an owned JSON string
@@ -170,6 +200,12 @@ On success the config JSON is returned through `out_config_json`.
 status through `//rules:build_info.bzl`: unstamped builds report version
 `0.0.0` and a 40-zero commit, while `--config=release` builds propagate the
 validated release tag version and commit.
+
+Every `libharness_session_run` session registers the reserved `build_info` tool.
+Its output is
+`{"version","commit","configPath"?,"libharness":{"version","commit"},...extras}`,
+where the nested `libharness` stamp comes from libharness's own compile-time
+build info and `version`/`commit`/extras come from `build_info_json` when given.
 
 ## Static linking on musl Linux aarch64
 
