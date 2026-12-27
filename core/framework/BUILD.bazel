@@ -153,9 +153,13 @@ rust_static_library(
 rust_test(
     name = "c_api_test",
     srcs = ["tests/c_api_test.rs"],
+    compile_data = [":libharness_build_info_rs"],
     crate_name = "c_api_test",
     crate_root = "tests/c_api_test.rs",
     edition = "2024",
+    rustc_env = {
+        "LIBHARNESS_BUILD_INFO_RS": "$(execpath :libharness_build_info_rs)",
+    },
     deps = [
         ":framework_c_api",
         "//third_party/serde_json:serde_json",

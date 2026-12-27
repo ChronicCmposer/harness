@@ -808,3 +808,155 @@ fn builtin_prompt_counters_project_capped_tool_results_without_mutation() {
         minicpm_exact_prompt_counter().expect("minicpm counter"),
     ));
 }
+
+#[test]
+fn initial_context_is_prepended_and_dropped_before_older_turns() {
+    let history = plain_history(2);
+    let before = history.clone();
+    let tools = Vec::new();
+    let template = TemplateOptions::default();
+    let full_messages = history.messages();
+
+    let projection = manager_with_available(1000, fake_counter())
+        .project_with_initial_context(&history, Some("sys"), Some("ctx"), &tools, &template)
+        .expect("full prompt with initial context");
+    assert_eq!(projection.prompt_tokens, 38);
+    assert_eq!(projection.pruning, ContextPruning::default());
+    assert_eq!(projection.input.messages[0], ChatMessage::user("ctx"));
+    assert_eq!(projection.input.messages[1..], full_messages[..]);
+
+    let projection = manager_with_available(37, fake_counter())
+        .project_with_initial_context(&history, Some("sys"), Some("ctx"), &tools, &template)
+        .expect("initial context dropped before turns");
+    assert_eq!(projection.prompt_tokens, 33);
+    assert_eq!(
+        projection.pruning,
+        ContextPruning {
+            omitted_turns: 0,
+            omitted_tokens: 5,
+        }
+    );
+    assert_eq!(projection.input.messages, full_messages);
+
+    let projection = manager_with_available(32, fake_counter())
+        .project_with_initial_context(&history, Some("sys"), Some("ctx"), &tools, &template)
+        .expect("older turn dropped after initial context");
+    assert_eq!(projection.prompt_tokens, 23);
+    assert_eq!(
+        projection.pruning,
+        ContextPruning {
+            omitted_turns: 1,
+            omitted_tokens: 15,
+        }
+    );
+    assert_eq!(projection.input.messages, history.turns()[1].messages());
+
+    let overflow = manager_with_available(22, fake_counter())
+        .project_with_initial_context(&history, Some("sys"), Some("ctx"), &tools, &template)
+        .expect_err("newest turn without initial context overflows");
+    assert_eq!(
+        overflow,
+        ContextError::MandatoryTurnOverflow {
+            required_tokens: 23,
+            available_tokens: 22,
+        }
+    );
+
+    let projection = manager_with_available(33, fake_counter())
+        .project_with_initial_context(&history, Some("sys"), Some(""), &tools, &template)
+        .expect("empty initial context is ignored");
+    assert_eq!(projection.prompt_tokens, 33);
+    assert_eq!(projection.pruning, ContextPruning::default());
+    assert_eq!(projection.input.messages, full_messages);
+    assert_eq!(history, before);
+}
+
+#[test]
+fn builtin_prompt_counters_count_initial_context() {
+    let history = plain_history(1);
+    let tools = Vec::new();
+    let template = TemplateOptions::default();
+    for counter in [
+        Arc::new(deepseek_exact_prompt_counter().expect("deepseek counter"))
+            as Arc<dyn PromptTokenCounter>,
+        Arc::new(minicpm_exact_prompt_counter().expect("minicpm counter")),
+    ] {
+        let without = manager_with_available(1_000_000, Arc::clone(&counter))
+            .project_with_initial_context(&history, Some("system"), None, &tools, &template)
+            .expect("project without initial context");
+        let with = manager_with_available(1_000_000, Arc::clone(&counter))
+            .project_with_initial_context(
+                &history,
+                Some("system"),
+                Some("startup snapshot"),
+                &tools,
+                &template,
+            )
+            .expect("project with initial context");
+        assert!(with.prompt_tokens > without.prompt_tokens);
+        assert_eq!(with.input.messages[0], ChatMessage::user("startup snapshot"));
+        assert_eq!(with.input.messages[1..], history.messages()[..]);
+
+        let exact = manager_with_available(with.prompt_tokens, Arc::clone(&counter))
+            .project_with_initial_context(
+                &history,
+                Some("system"),
+                Some("startup snapshot"),
+                &tools,
+                &template,
+            )
+            .expect("exact boundary includes initial context");
+        assert_eq!(exact.prompt_tokens, with.prompt_tokens);
+        assert_eq!(exact.pruning, ContextPruning::default());
+
+        let pruned = manager_with_available(with.prompt_tokens - 1, Arc::clone(&counter))
+            .project_with_initial_context(
+                &history,
+                Some("system"),
+                Some("startup snapshot"),
+                &tools,
+                &template,
+            )
+            .expect("initial context dropped before turns");
+        assert_eq!(pruned.prompt_tokens, without.prompt_tokens);
+        assert_eq!(pruned.pruning.omitted_turns, 0);
+        assert_eq!(
+            pruned.pruning.omitted_tokens,
+            with.prompt_tokens - without.prompt_tokens
+        );
+        assert_eq!(pruned.input.messages, history.messages());
+    }
+}
+
+#[test]
+fn validate_initial_context_enforces_prompt_budget() {
+    let tools = Vec::new();
+    let template = TemplateOptions::default();
+    let manager = manager_with_available(5, fake_counter());
+    assert_eq!(
+        manager.validate_initial_context(None, None, &tools, &template),
+        Ok(())
+    );
+    assert_eq!(
+        manager.validate_initial_context(None, Some(""), &tools, &template),
+        Ok(())
+    );
+    assert_eq!(
+        manager.validate_initial_context(None, Some("ctx"), &tools, &template),
+        Ok(())
+    );
+    assert_eq!(
+        manager.validate_initial_context(None, Some("ctx!"), &tools, &template),
+        Err(ContextError::InitialContextOverflow {
+            required_tokens: 6,
+            available_tokens: 5,
+        })
+    );
+    assert_eq!(
+        manager.validate_initial_context(Some("sys"), Some("ctx"), &tools, &template),
+        Err(ContextError::InitialContextOverflow {
+            required_tokens: 18,
+            available_tokens: 5,
+        })
+    );
+}

@@ -48,6 +48,7 @@ typedef struct libharness_agent_options {
     libharness_observer_callback observer;
     libharness_policy_callback policy;
     void *user_data;
+    const char *initial_context;
 } libharness_agent_options;
 
 libharness_status libharness_agent_new(
@@ -60,6 +61,15 @@ libharness_status libharness_agent_run_turn(
     const char *user_content,
     char **out_report_json,
     char **out_error_json);
+
+libharness_status libharness_config_load(
+    const char *app_dir,
+    const char *config_path,
+    int bootstrap,
+    char **out_config_json,
+    char **out_error_json);
+
+char *libharness_build_info(void);
 
 void libharness_agent_free(libharness_agent *agent);
 

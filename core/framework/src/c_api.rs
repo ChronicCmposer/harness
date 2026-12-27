@@ -2,9 +2,12 @@ use std::collections::HashSet;
 use std::ffi::{CStr, CString};
 use std::os::raw::{c_char, c_int, c_void};
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::PathBuf;
 use std::ptr;
 
-use framework::config_file::CommonConfig;
+use framework::config_file::{
+    CommonConfig, config_path_with_override, load_from_path, load_or_bootstrap_common_from_env,
+};
 use framework::{
     Agent, AgentConfig, AgentError, ContextBudget, ContextPruning, EndpointConfig, ModelOptions,
     Observer, PendingToolCall, Tool, ToolDecision, ToolPolicy, ToolRegistry, ToolResult,
@@ -65,6 +68,7 @@ pub struct LibharnessAgentOptions {
     pub observer: ObserverCallback,
     pub policy: PolicyCallback,
     pub user_data: *mut c_void,
+    pub initial_context: *const c_char,
 }
 
 pub struct LibharnessAgent {
@@ -293,6 +297,52 @@ pub unsafe extern "C" fn libharness_agent_run_turn(
 }
 
 #[unsafe(no_mangle)]
+pub unsafe extern "C" fn libharness_config_load(
+    app_dir: *const c_char,
+    config_path: *const c_char,
+    bootstrap: c_int,
+    out_config_json: *mut *mut c_char,
+    out_error_json: *mut *mut c_char,
+) -> c_int {
+    let outcome = catch_unwind(AssertUnwindSafe(|| {
+        config_load_ffi(
+            app_dir,
+            config_path,
+            bootstrap,
+            out_config_json,
+            out_error_json,
+        )
+    }));
+    match outcome {
+        Ok(status) => status,
+        Err(_) => {
+            if !out_config_json.is_null() {
+                unsafe { *out_config_json = ptr::null_mut() };
+            }
+            write_error_json(out_error_json, LIBHARNESS_STATUS_PANIC, "internal panic");
+            LIBHARNESS_STATUS_PANIC
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn libharness_build_info() -> *mut c_char {
+    let outcome = catch_unwind(AssertUnwindSafe(|| {
+        into_c_string(
+            json!({
+                "version": build_info::VERSION,
+                "commit": build_info::COMMIT,
+            })
+            .to_string(),
+        )
+    }));
+    match outcome {
+        Ok(pointer) => pointer,
+        Err(_) => new_internal_error_string(),
+    }
+}
+
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn libharness_agent_free(agent: *mut LibharnessAgent) {
     let _ = catch_unwind(AssertUnwindSafe(|| {
         if !agent.is_null() {
@@ -308,6 +358,86 @@ pub unsafe extern "C" fn libharness_string_free(text: *mut c_char) {
             unsafe { drop(CString::from_raw(text)) };
         }
     }));
+}
+
+fn config_load_ffi(
+    app_dir: *const c_char,
+    config_path: *const c_char,
+    bootstrap: c_int,
+    out_config_json: *mut *mut c_char,
+    out_error_json: *mut *mut c_char,
+) -> c_int {
+    if !out_config_json.is_null() {
+        unsafe { *out_config_json = ptr::null_mut() };
+    }
+    if !out_error_json.is_null() {
+        unsafe { *out_error_json = ptr::null_mut() };
+    }
+    if out_config_json.is_null() {
+        write_error_json(
+            out_error_json,
+            LIBHARNESS_STATUS_INVALID_ARGUMENT,
+            "out_config_json must not be null",
+        );
+        return LIBHARNESS_STATUS_INVALID_ARGUMENT;
+    }
+    let app_dir_text = match required_utf8(app_dir, "app_dir") {
+        Ok(value) => value,
+        Err((status, message)) => {
+            write_error_json(out_error_json, status, &message);
+            return status;
+        }
+    };
+    if app_dir_text.is_empty() {
+        write_error_json(
+            out_error_json,
+            LIBHARNESS_STATUS_INVALID_ARGUMENT,
+            "app_dir must not be empty",
+        );
+        return LIBHARNESS_STATUS_INVALID_ARGUMENT;
+    }
+    let override_path = match optional_path(config_path) {
+        Ok(path) => path,
+        Err((status, message)) => {
+            write_error_json(out_error_json, status, &message);
+            return status;
+        }
+    };
+    let loaded = if bootstrap != 0 {
+        load_or_bootstrap_common_from_env(&app_dir_text, override_path.as_deref())
+    } else {
+        config_path_with_override(&app_dir_text, override_path.as_deref())
+            .and_then(|path| load_from_path::<CommonConfig>(&path))
+    };
+    let document = match loaded.and_then(|config| config.to_json()) {
+        Ok(document) => document,
+        Err(error) => {
+            write_error_json(
+                out_error_json,
+                LIBHARNESS_STATUS_CONFIG,
+                error.message(),
+            );
+            return LIBHARNESS_STATUS_CONFIG;
+        }
+    };
+    unsafe { *out_config_json = into_c_string(document) };
+    LIBHARNESS_STATUS_OK
+}
+
+fn optional_path(pointer: *const c_char) -> Result<Option<PathBuf>, (c_int, String)> {
+    if pointer.is_null() {
+        return Ok(None);
+    }
+    let text = required_utf8(pointer, "config_path")?;
+    Ok(Some(PathBuf::from(text)))
+}
+
+fn optional_utf8(pointer: *const c_char, field: &str) -> Result<Option<String>, (c_int, String)> {
+    if pointer.is_null() {
+        return Ok(None);
+    }
+    let text = required_utf8(pointer, field)?;
+    Ok((!text.is_empty()).then_some(text))
 }
 
 fn create_agent_ffi(
@@ -412,6 +542,8 @@ fn create_agent(
             redact_secret(&error.to_string(), &potential_secret),
         )
     })?;
+    let initial_context = optional_utf8(options.initial_context, "options.initial_context")
+        .map_err(|(status, message)| (status, redact_secret(&message, &config.api_token)))?;
     let tools_text = required_utf8(options.tools_json, "options.tools_json")?;
     let tools = parse_tools(&tools_text).map_err(|(status, message)| {
         (status, redact_secret(&message, &config.api_token))
@@ -441,8 +573,9 @@ fn create_agent(
     }
     let endpoint = EndpointConfig::new(config.base_url.clone(), config.api_token.clone());
     let model = ModelOptions::new(config.model.clone());
-    let agent_config =
-        AgentConfig::new(endpoint, model).with_system_prompt(config.system_prompt.clone());
+    let agent_config = AgentConfig::new(endpoint, model)
+        .with_system_prompt(config.system_prompt.clone())
+        .with_initial_context(initial_context.unwrap_or_default());
     let budget = ContextBudget::new(config.context_window_tokens, config.reserved_output_tokens)
         .with_safety_margin_tokens(config.safety_margin_tokens)
         .with_max_tool_output_bytes(config.max_tool_output_bytes);

@@ -1,20 +1,60 @@
 use std::ffi::{CStr, CString};
-use std::io::{Read, Write};
+use std::fs;
+use std::io::{IsTerminal, Read, Write};
 use std::net::{Shutdown as SocketShutdown, TcpListener, TcpStream};
 use std::os::raw::{c_char, c_int, c_void};
+use std::path::{Path, PathBuf};
 use std::ptr;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use framework_c_api::{
     LIBHARNESS_EVENT_CONTEXT_PRUNED, LIBHARNESS_EVENT_TEXT, LIBHARNESS_EVENT_TOOL_CALL_FINISHED,
     LIBHARNESS_EVENT_TOOL_CALL_STARTED, LIBHARNESS_EVENT_TURN_FINISHED,
     LIBHARNESS_STATUS_CONFIG, LIBHARNESS_STATUS_INVALID_ARGUMENT, LIBHARNESS_STATUS_OK,
     LIBHARNESS_STATUS_RUNTIME, LibharnessAgent, LibharnessAgentOptions, libharness_agent_free,
-    libharness_agent_new, libharness_agent_run_turn, libharness_string_free,
+    libharness_agent_new, libharness_agent_run_turn, libharness_build_info, libharness_config_load,
+    libharness_string_free,
 };
 use serde_json::{Value, json};
+
+mod build_info {
+    include!(env!("LIBHARNESS_BUILD_INFO_RS"));
+}
+
+static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(0);
+
+struct TempDir {
+    path: PathBuf,
+}
+
+impl TempDir {
+    fn new(label: &str) -> Self {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0);
+        let id = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "framework-c-api-{label}-{}-{nanos}-{id}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&path).expect("create temp dir");
+        Self { path }
+    }
+
+    fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.path);
+    }
+}
 
 #[derive(Debug, Clone)]
 struct CapturedRequest {
@@ -239,6 +279,28 @@ fn take_json(pointer: *mut c_char) -> Value {
     serde_json::from_str(&take_string(pointer)).expect("JSON document")
 }
 
+fn config_load_call(
+    app_dir: *const c_char,
+    config_path: *const c_char,
+    bootstrap: c_int,
+) -> (c_int, Option<Value>, Option<Value>) {
+    let mut config: *mut c_char = ptr::null_mut();
+    let mut error: *mut c_char = ptr::null_mut();
+    let status =
+        unsafe { libharness_config_load(app_dir, config_path, bootstrap, &mut config, &mut error) };
+    let config_document = if config.is_null() {
+        None
+    } else {
+        Some(take_json(config))
+    };
+    let error_document = if error.is_null() {
+        None
+    } else {
+        Some(take_json(error))
+    };
+    (status, config_document, error_document)
+}
+
 struct TestState {
     events: Mutex<Vec<(c_int, Value)>>,
     tool_calls: Mutex<Vec<(String, Value)>>,
@@ -359,6 +421,7 @@ fn options_with(
         observer: None,
         policy: None,
         user_data: ptr::null_mut(),
+        initial_context: ptr::null(),
     }
 }
 
@@ -850,4 +913,345 @@ fn secret_values_are_redacted_from_error_json() {
     assert_eq!(captured.lock().expect("captured lock").len(), 1);
 
     unsafe { libharness_agent_free(agent) };
+}
+
+#[test]
+fn config_load_reads_explicit_path_and_returns_common_config_json() {
+    let temp = TempDir::new("config-load");
+    let path = temp.path().join("custom.json");
+    fs::write(
+        &path,
+        r#"{"baseUrl":"https://example.com/v1","apiToken":"secret-token","model":"custom-model","systemPrompt":"be brief","contextWindowTokens":65536,"reservedOutputTokens":1024,"safetyMarginTokens":32,"maxToolOutputBytes":4096,"maxToolRounds":4}"#,
+    )
+    .expect("write config");
+    let app_dir = c_string("hue-lights");
+    let config_path = c_string(path.to_str().expect("path utf8"));
+    for bootstrap in [0, 1] {
+        let (status, config, error) =
+            config_load_call(app_dir.as_ptr(), config_path.as_ptr(), bootstrap);
+        assert_eq!(status, LIBHARNESS_STATUS_OK, "bootstrap {bootstrap}");
+        assert!(error.is_none());
+        assert_eq!(
+            config.expect("config JSON"),
+            json!({
+                "apiToken": "secret-token",
+                "baseUrl": "https://example.com/v1",
+                "model": "custom-model",
+                "systemPrompt": "be brief",
+                "contextWindowTokens": 65536,
+                "reservedOutputTokens": 1024,
+                "safetyMarginTokens": 32,
+                "maxToolOutputBytes": 4096,
+                "maxToolRounds": 4
+            })
+        );
+    }
+}
+
+#[test]
+fn config_load_applies_defaults_and_rejects_malformed_or_invalid_config() {
+    let temp = TempDir::new("config-errors");
+    let minimal = temp.path().join("minimal.json");
+    fs::write(&minimal, r#"{"baseUrl":"https://example.com/v1"}"#).expect("write minimal");
+    let app_dir = c_string("hue-lights");
+    let minimal_c = c_string(minimal.to_str().expect("path utf8"));
+    let (status, config, error) = config_load_call(app_dir.as_ptr(), minimal_c.as_ptr(), 0);
+    assert_eq!(status, LIBHARNESS_STATUS_OK);
+    assert!(error.is_none());
+    let document = config.expect("config JSON");
+    assert_eq!(document["apiToken"], "");
+    assert_eq!(document["model"], "minicpm5-2b");
+    assert_eq!(document["systemPrompt"], "");
+    assert_eq!(document["contextWindowTokens"], 131072);
+    assert_eq!(document["reservedOutputTokens"], 8192);
+    assert_eq!(document["safetyMarginTokens"], 64);
+    assert_eq!(document["maxToolOutputBytes"], 16384);
+    assert_eq!(document["maxToolRounds"], 16);
+
+    let malformed = temp.path().join("malformed.json");
+    fs::write(&malformed, "{not json").expect("write malformed");
+    let malformed_c = c_string(malformed.to_str().expect("path utf8"));
+    let (status, config, error) = config_load_call(app_dir.as_ptr(), malformed_c.as_ptr(), 1);
+    assert_eq!(status, LIBHARNESS_STATUS_CONFIG);
+    assert!(config.is_none());
+    let error = error.expect("error JSON");
+    assert_eq!(error["error"]["status"], LIBHARNESS_STATUS_CONFIG);
+    assert_eq!(error["error"]["code"], "config");
+    assert!(
+        error["error"]["message"]
+            .as_str()
+            .expect("message")
+            .contains("invalid config")
+    );
+
+    let secret = "config-secret-token";
+    let invalid = temp.path().join("invalid.json");
+    fs::write(
+        &invalid,
+        json!({"baseUrl": "not-a-url", "apiToken": secret}).to_string(),
+    )
+    .expect("write invalid");
+    let invalid_c = c_string(invalid.to_str().expect("path utf8"));
+    let (status, config, error) = config_load_call(app_dir.as_ptr(), invalid_c.as_ptr(), 1);
+    assert_eq!(status, LIBHARNESS_STATUS_CONFIG);
+    assert!(config.is_none());
+    let error = error.expect("error JSON");
+    assert_eq!(error["error"]["status"], LIBHARNESS_STATUS_CONFIG);
+    assert!(!error.to_string().contains(secret));
+    assert_eq!(
+        fs::read_to_string(&malformed).expect("malformed unchanged"),
+        "{not json"
+    );
+}
+
+#[test]
+fn config_load_missing_file_fails_on_non_tty_without_writing() {
+    assert!(!std::io::stdin().is_terminal(), "tests expect non-TTY stdin");
+    let temp = TempDir::new("config-missing");
+    let missing = temp.path().join("nested").join("config.json");
+    let missing_c = c_string(missing.to_str().expect("path utf8"));
+    let app_dir = c_string("hue-lights");
+
+    let (status, config, error) = config_load_call(app_dir.as_ptr(), missing_c.as_ptr(), 0);
+    assert_eq!(status, LIBHARNESS_STATUS_CONFIG);
+    assert!(config.is_none());
+    let error = error.expect("error JSON");
+    assert!(
+        error["error"]["message"]
+            .as_str()
+            .expect("message")
+            .contains("read config")
+    );
+    assert!(!missing.exists());
+
+    let (status, config, error) = config_load_call(app_dir.as_ptr(), missing_c.as_ptr(), 1);
+    assert_eq!(status, LIBHARNESS_STATUS_CONFIG);
+    assert!(config.is_none());
+    let error = error.expect("error JSON");
+    let message = error["error"]["message"].as_str().expect("message");
+    assert!(message.contains("does not exist"));
+    assert!(message.contains("not a terminal"));
+    assert!(!missing.exists());
+    assert!(!missing.parent().expect("parent").exists());
+}
+
+#[test]
+fn config_load_rejects_null_and_empty_arguments() {
+    let temp = TempDir::new("config-args");
+    let valid_path = temp.path().join("config.json");
+    fs::write(&valid_path, r#"{"baseUrl":"https://example.com/v1"}"#).expect("write");
+    let valid_path_c = c_string(valid_path.to_str().expect("path utf8"));
+    let app_dir = c_string("hue-lights");
+
+    let mut config: *mut c_char = ptr::null_mut();
+    let mut error: *mut c_char = ptr::null_mut();
+    let status = unsafe {
+        libharness_config_load(ptr::null(), valid_path_c.as_ptr(), 0, &mut config, &mut error)
+    };
+    assert_eq!(status, LIBHARNESS_STATUS_INVALID_ARGUMENT);
+    assert!(config.is_null());
+    let document = take_json(error);
+    assert_eq!(document["error"]["code"], "invalid_argument");
+
+    let empty_app = c_string("");
+    let mut config: *mut c_char = ptr::null_mut();
+    let mut error: *mut c_char = ptr::null_mut();
+    let status = unsafe {
+        libharness_config_load(
+            empty_app.as_ptr(),
+            valid_path_c.as_ptr(),
+            0,
+            &mut config,
+            &mut error,
+        )
+    };
+    assert_eq!(status, LIBHARNESS_STATUS_INVALID_ARGUMENT);
+    assert!(config.is_null());
+    take_json(error);
+
+    let mut error: *mut c_char = ptr::null_mut();
+    let status = unsafe {
+        libharness_config_load(
+            app_dir.as_ptr(),
+            valid_path_c.as_ptr(),
+            0,
+            ptr::null_mut(),
+            &mut error,
+        )
+    };
+    assert_eq!(status, LIBHARNESS_STATUS_INVALID_ARGUMENT);
+    let document = take_json(error);
+    assert_eq!(document["error"]["code"], "invalid_argument");
+    assert_eq!(document["error"]["message"], "out_config_json must not be null");
+
+    let empty_path = c_string("");
+    let (status, config, error) = config_load_call(app_dir.as_ptr(), empty_path.as_ptr(), 1);
+    assert_eq!(status, LIBHARNESS_STATUS_CONFIG);
+    assert!(config.is_none());
+    let error = error.expect("error JSON");
+    assert!(
+        error["error"]["message"]
+            .as_str()
+            .expect("message")
+            .contains("override")
+    );
+}
+
+#[test]
+fn build_info_returns_generated_version_and_commit() {
+    let pointer = libharness_build_info();
+    assert!(!pointer.is_null());
+    let document = take_json(pointer);
+    assert_eq!(document["version"], build_info::VERSION);
+    assert_eq!(document["commit"], build_info::COMMIT);
+    let version = document["version"].as_str().expect("version string");
+    let commit = document["commit"].as_str().expect("commit string");
+    assert!(!version.is_empty());
+    assert_eq!(commit.len(), 40);
+    assert!(
+        commit
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    );
+    if version == "0.0.0" {
+        assert_eq!(commit, "0000000000000000000000000000000000000000");
+    }
+}
+
+#[test]
+fn initial_context_is_sent_after_system_prompt_before_history() {
+    let (base_url, captured) = spawn_server(vec![ResponseSpec::sse(text_events("hello", "stop"))]);
+    let config_text = config_json(&base_url, "secret-token");
+    let tools_text = "[]";
+    let config_c = c_string(&config_text);
+    let tools_c = c_string(tools_text);
+    let initial_c = c_string("startup snapshot");
+    let mut options = options_with(config_c.as_ptr(), tools_c.as_ptr());
+    options.initial_context = initial_c.as_ptr();
+    let mut agent: *mut LibharnessAgent = ptr::null_mut();
+    let mut error: *mut c_char = ptr::null_mut();
+    let status = unsafe { libharness_agent_new(&options, &mut agent, &mut error) };
+    assert_eq!(status, LIBHARNESS_STATUS_OK);
+    assert!(!agent.is_null());
+    assert!(error.is_null());
+
+    let (status, report, error) = run_turn_json(agent, "hi");
+    assert_eq!(status, LIBHARNESS_STATUS_OK);
+    assert!(error.is_none());
+    assert_eq!(report.expect("report JSON")["content"], "hello");
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 1);
+    let messages = requests[0].json()["messages"]
+        .as_array()
+        .expect("messages")
+        .clone();
+    assert_eq!(messages.len(), 3);
+    assert_eq!(messages[0]["role"], "system");
+    assert_eq!(messages[0]["content"], "You are a test assistant.");
+    assert_eq!(messages[1]["role"], "user");
+    assert_eq!(messages[1]["content"], "startup snapshot");
+    assert_eq!(messages[2]["role"], "user");
+    assert_eq!(messages[2]["content"], "hi");
+    drop(requests);
+
+    unsafe { libharness_agent_free(agent) };
+}
+
+#[test]
+fn initial_context_null_or_empty_is_ignored() {
+    for initial in [None, Some("")] {
+        let (base_url, captured) =
+            spawn_server(vec![ResponseSpec::sse(text_events("hello", "stop"))]);
+        let config_text = config_json(&base_url, "secret-token");
+        let tools_text = "[]";
+        let config_c = c_string(&config_text);
+        let tools_c = c_string(tools_text);
+        let initial_c = initial.map(c_string);
+        let mut options = options_with(config_c.as_ptr(), tools_c.as_ptr());
+        if let Some(initial_c) = &initial_c {
+            options.initial_context = initial_c.as_ptr();
+        }
+        let mut agent: *mut LibharnessAgent = ptr::null_mut();
+        let mut error: *mut c_char = ptr::null_mut();
+        let status = unsafe { libharness_agent_new(&options, &mut agent, &mut error) };
+        assert_eq!(status, LIBHARNESS_STATUS_OK);
+        assert!(!agent.is_null());
+        assert!(error.is_null());
+
+        let (status, report, error) = run_turn_json(agent, "hi");
+        assert_eq!(status, LIBHARNESS_STATUS_OK);
+        assert!(error.is_none());
+        assert_eq!(report.expect("report JSON")["content"], "hello");
+        let requests = captured.lock().expect("captured lock");
+        let messages = requests[0].json()["messages"]
+            .as_array()
+            .expect("messages")
+            .clone();
+        assert_eq!(messages.len(), 2);
+        assert_eq!(messages[0]["role"], "system");
+        assert_eq!(messages[1]["role"], "user");
+        assert_eq!(messages[1]["content"], "hi");
+        drop(requests);
+
+        unsafe { libharness_agent_free(agent) };
+    }
+}
+
+#[test]
+fn initial_context_malformed_utf8_is_rejected_without_secret_leakage() {
+    let secret = "super-secret-token";
+    let config_text = config_json("http://127.0.0.1:1", secret);
+    let config_c = c_string(&config_text);
+    let tools_c = c_string("[]");
+    let invalid = CString::new(vec![0xffu8]).expect("invalid utf8 CString");
+    let mut options = options_with(config_c.as_ptr(), tools_c.as_ptr());
+    options.initial_context = invalid.as_ptr();
+    let mut agent: *mut LibharnessAgent = ptr::null_mut();
+    let mut error: *mut c_char = ptr::null_mut();
+    let status = unsafe { libharness_agent_new(&options, &mut agent, &mut error) };
+    assert_eq!(status, LIBHARNESS_STATUS_INVALID_ARGUMENT);
+    assert!(agent.is_null());
+    let document = take_json(error);
+    assert_eq!(document["error"]["code"], "invalid_argument");
+    assert!(
+        document["error"]["message"]
+            .as_str()
+            .expect("message")
+            .contains("options.initial_context")
+    );
+    assert!(!document.to_string().contains(secret));
+}
+
+#[test]
+fn initial_context_overflow_fails_creation_before_any_turn() {
+    let secret = "super-secret-token";
+    let config_text = json!({
+        "apiToken": secret,
+        "baseUrl": "http://127.0.0.1:1/v1",
+        "model": "test-model",
+        "contextWindowTokens": 200,
+        "reservedOutputTokens": 20,
+        "safetyMarginTokens": 1,
+        "maxToolOutputBytes": 16384,
+        "maxToolRounds": 4
+    })
+    .to_string();
+    let initial_text = "x".repeat(1000);
+    let config_c = c_string(&config_text);
+    let tools_c = c_string("[]");
+    let initial_c = c_string(&initial_text);
+    let mut options = options_with(config_c.as_ptr(), tools_c.as_ptr());
+    options.initial_context = initial_c.as_ptr();
+    let mut agent: *mut LibharnessAgent = ptr::null_mut();
+    let mut error: *mut c_char = ptr::null_mut();
+    let status = unsafe { libharness_agent_new(&options, &mut agent, &mut error) };
+    assert_eq!(status, LIBHARNESS_STATUS_CONFIG);
+    assert!(agent.is_null());
+    let document = take_json(error);
+    assert_eq!(document["error"]["status"], LIBHARNESS_STATUS_CONFIG);
+    assert_eq!(document["error"]["code"], "config");
+    let message = document["error"]["message"].as_str().expect("message");
+    assert!(message.contains("initial context requires"));
+    assert!(!message.contains(&initial_text));
+    assert!(!document.to_string().contains(secret));
 }

@@ -103,23 +103,41 @@ this pattern.
 
 `//core/framework:libharness` builds the static archive `libharness.a` from `src/c_api.rs` for C
 callers; `core/framework/include/libharness.h` is the matching exported header. The C ABI exposes
-`libharness_agent_new`, `libharness_agent_run_turn`, `libharness_agent_free`, and
-`libharness_string_free` with opaque agent handles and `extern "C"` callbacks for the tool executor,
-observer, and optional policy.
+`libharness_agent_new`, `libharness_agent_run_turn`, `libharness_config_load`,
+`libharness_build_info`, `libharness_agent_free`, and `libharness_string_free` with opaque agent
+handles and `extern "C"` callbacks for the tool executor, observer, and optional policy.
 
-- Creation options carry config JSON, tool definition JSON, the callbacks, and opaque `user_data`.
-  `config_json` uses the shared `CommonConfig` schema. `tools_json` is a JSON array of OpenAI-style
-  `{"type": "function", "function": {...}}` definitions with unique names; a non-empty array
-  requires a tool executor. `null` config, tools, or out pointers return structured error JSON when
-  an error out pointer is supplied.
+- Creation options carry config JSON, tool definition JSON, the callbacks, opaque `user_data`, and
+  an optional `initial_context` string. `config_json` uses the shared `CommonConfig` schema.
+  `tools_json` is a JSON array of OpenAI-style `{"type": "function", "function": {...}}` definitions
+  with unique names; a non-empty array requires a tool executor. `null` config, tools, or out
+  pointers return structured error JSON when an error out pointer is supplied. `initial_context`
+  must be valid UTF-8 when non-null; `null` or an empty string means no initial context.
+- `initial_context` is sent on every model request as a separate user-role message after the system
+  prompt and before conversation history. It is included in prompt-token accounting and is the first
+  context dropped by pruning before any older conversation turn. It is never stored as a
+  conversation/REPL user turn. Creation fails with structured non-secret error JSON when the initial
+  context plus system prompt and tool definitions cannot fit the configured prompt budget.
+- `libharness_config_load(app_dir, config_path, bootstrap, out_config_json, out_error_json)` loads,
+  validates, and optionally bootstraps the shared `CommonConfig` through the same framework behavior
+  as the Rust API. `app_dir` must be non-null and non-empty. A non-null `config_path` is the explicit
+  override; `null` resolves `$XDG_CONFIG_HOME/<app_dir>/config.json` then
+  `$HOME/.config/<app_dir>/config.json`. A non-zero `bootstrap` allows interactive TTY bootstrap
+  (prompting for optional `apiToken` and `baseUrl`, validating before the atomic `0600` write); zero
+  loads an existing file only. Missing files on non-TTY stdin fail without prompting or writing, and
+  invalid configs fail without writing. Success returns the config JSON; failures return structured
+  error JSON with status `LIBHARNESS_STATUS_CONFIG` or `LIBHARNESS_STATUS_INVALID_ARGUMENT` and no
+  token values.
+- `libharness_build_info()` returns an owned JSON string `{"version":"...","commit":"..."}` generated
+  through `//rules:build_info.bzl`; unstamped builds report `0.0.0` and a 40-zero placeholder commit,
+  and release stamping propagates the validated tag version and commit.
 - A `null` policy allows every call, a `null` observer drops events, and `null` tool output or an
   error flag becomes a tool error result. Callback panics are contained: executor panics become tool
   error results, policy panics deny the call, and observer panics are ignored.
-- Every returned string, including report and error JSON, is owned by the library and must be
-  released with `libharness_string_free`; null is accepted by the free functions. Agent handles are
-  released with `libharness_agent_free`. Callback-returned tool strings are copied before the
-  callback returns. Error JSON never includes the configured `apiToken`.
-- Build info is generated through `//rules:build_info.bzl` and embedded at compile time.
+- Every returned string, including config JSON, build info, report and error JSON, is owned by the
+  library and must be released with `libharness_string_free`; null is accepted by the free functions.
+  Agent handles are released with `libharness_agent_free`. Callback-returned tool strings are copied
+  before the callback returns. Error JSON never includes the configured `apiToken`.
 
 ## Configuration and budgets
 
@@ -136,8 +154,9 @@ observer, and optional policy.
   zero `max_tokens`, empty reasoning effort, and empty `ToolChoice::Function` names.
 - `TemplateOptions` holds `enable_thinking`, `drop_thinking`, `reasoning_effort`, and
   `add_generation_prompt` (default `true`). Exact accounting requires `add_generation_prompt = true`.
-  `AgentConfig::new(endpoint, model)` defaults template options and empty `system_prompt`; use
-  `with_system_prompt`. When both model and template set `reasoning_effort`, they must match.
+  `AgentConfig::new(endpoint, model)` defaults template options and empty `system_prompt` and
+  `initial_context`; use `with_system_prompt` and `with_initial_context`. When both model and
+  template set `reasoning_effort`, they must match.
 - `config_file` owns the shared JSON config file surface: common fields `apiToken`, `baseUrl`,
   `model`, `systemPrompt`, `contextWindowTokens`, `reservedOutputTokens`, `safetyMarginTokens`,
   `maxToolOutputBytes`, and `maxToolRounds` with camelCase keys, strict unknown-field rejection
@@ -177,8 +196,11 @@ be greater than zero).
 `Agent::run_turn(user_content)` runs `request -> stream/assemble -> append assistant -> execute tools
 -> repeat` until a response has no tool calls. For each model request it:
 
-1. Projects context from authoritative history (`ContextManager::project`) and emits
-   `Observer::on_context_pruned`.
+1. Projects context from authoritative history (`ContextManager::project_with_initial_context`) and
+   emits `Observer::on_context_pruned`. A non-empty `AgentConfig::initial_context` is sent as a
+   separate user-role message after the system prompt and before history, is counted in prompt
+   tokens, and is the first context dropped when pruning is needed before any older turn. Creation
+   rejects an initial context that cannot fit with the system prompt and tool definitions.
 2. Builds `/chat/completions` JSON (system prompt, projected messages, registered tool definitions,
    `stream: true`, `stream_options.include_usage: true`, explicit model options) and headers
    (`Authorization: Bearer ...` only when `api_token` is non-empty, `Content-Type`, `User-Agent`,

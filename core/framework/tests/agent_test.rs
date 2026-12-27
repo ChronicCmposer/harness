@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use example_plugin::{ExamplePlugin, HostState};
 use framework::{
-    Agent, AgentConfig, AgentError, AssistantMessage, CancellationToken, ContextBudget,
+    Agent, AgentConfig, AgentError, AssistantMessage, CancellationToken, ChatMessage, ContextBudget,
     ContextPruning, ConversationHistory, EndpointConfig, HttpStatusClass, ModelOptions, Observer,
     PendingToolCall, PromptInput, PromptTokenCounter, TemplateOptions, TokenCounter, Tool, ToolCall,
     ToolDecision, ToolDefinition, ToolPolicy, ToolRegistry, ToolResult, TurnMetadata,
@@ -390,6 +390,58 @@ fn count_history_tokens(
         template: TemplateOptions::default(),
     };
     counter.count_prompt_tokens(&input).expect("prompt tokens")
+}
+
+#[test]
+fn initial_context_is_sent_before_history_and_not_stored_as_turn() {
+    let (base, captured) = spawn_server(vec![ResponseSpec::sse(text_events("hello", "stop"))]);
+    let config = config_for(&base, "deepseek-v4.1-flash", "You are helpful.")
+        .with_initial_context("startup context");
+    let mut agent = Agent::builder(config, generous_budget())
+        .with_policy(ScriptedPolicy::new(Vec::new(), event_log()))
+        .build()
+        .expect("build agent");
+    let report = agent.run_turn("hi").expect("turn");
+    assert_eq!(report.outcome.message.content, "hello");
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 1);
+    let messages = requests[0].json()["messages"]
+        .as_array()
+        .expect("messages")
+        .clone();
+    assert_eq!(messages.len(), 3);
+    assert_eq!(messages[0]["role"], "system");
+    assert_eq!(messages[0]["content"], "You are helpful.");
+    assert_eq!(messages[1]["role"], "user");
+    assert_eq!(messages[1]["content"], "startup context");
+    assert_eq!(messages[2]["role"], "user");
+    assert_eq!(messages[2]["content"], "hi");
+    drop(requests);
+    assert_eq!(agent.history().turn_count(), 1);
+    assert_eq!(agent.history().turns()[0].user_content(), "hi");
+    assert!(agent.history().messages().iter().all(|message| match message {
+        ChatMessage::User { content } => content != "startup context",
+        _ => true,
+    }));
+}
+
+#[test]
+fn initial_context_overflow_fails_build_with_config_error() {
+    let initial_text = "x".repeat(10_000);
+    let config = config_for("http://127.0.0.1:1", "unknown-model", "")
+        .with_initial_context(initial_text.clone());
+    let budget = ContextBudget::new(200, 20).with_safety_margin_tokens(1);
+    let error = Agent::builder(config, budget)
+        .with_policy(ScriptedPolicy::new(Vec::new(), event_log()))
+        .build()
+        .expect_err("initial context overflow rejected");
+    match error {
+        AgentError::Config { message } => {
+            assert!(message.contains("initial context requires"));
+            assert!(!message.contains(&initial_text));
+        }
+        other => panic!("expected config error, got {other:?}"),
+    }
 }
 
 #[test]

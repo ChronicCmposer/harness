@@ -162,6 +162,19 @@ impl AgentBuilder {
                 .map_err(AgentError::from)?;
         let context_manager = ContextManager::new(self.budget.clone(), prompt_counter)
             .map_err(AgentError::from)?;
+        let tool_definitions = collect_tool_definitions(&self.registry);
+        let system_prompt = (!self.config.system_prompt.is_empty())
+            .then_some(self.config.system_prompt.as_str());
+        let initial_context = (!self.config.initial_context.is_empty())
+            .then_some(self.config.initial_context.as_str());
+        context_manager
+            .validate_initial_context(
+                system_prompt,
+                initial_context,
+                &tool_definitions,
+                &self.config.template,
+            )
+            .map_err(|error| AgentError::config(error.to_string()))?;
         let client = HttpClient::new()?;
         let policy = self
             .policy
@@ -169,7 +182,6 @@ impl AgentBuilder {
         let observer = self
             .observer
             .unwrap_or_else(|| Box::new(NoopObserver));
-        let tool_definitions = collect_tool_definitions(&self.registry);
         Ok(Agent {
             config: self.config,
             client,
@@ -304,6 +316,8 @@ impl Agent {
         self.history.append_user(user_content)?;
         let system_prompt = (!self.config.system_prompt.is_empty())
             .then(|| self.config.system_prompt.clone());
+        let initial_context = (!self.config.initial_context.is_empty())
+            .then(|| self.config.initial_context.clone());
         let mut model_requests = 0usize;
         let mut tool_rounds = 0usize;
         let mut tool_calls_handled = 0usize;
@@ -312,9 +326,10 @@ impl Agent {
             if self.cancellation.is_cancelled() {
                 return Err(AgentError::cancelled());
             }
-            let projection = self.context_manager.project(
+            let projection = self.context_manager.project_with_initial_context(
                 &self.history,
                 system_prompt.as_deref(),
+                initial_context.as_deref(),
                 &self.tool_definitions,
                 &self.config.template,
             )?;

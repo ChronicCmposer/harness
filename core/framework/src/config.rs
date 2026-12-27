@@ -217,6 +217,7 @@ pub struct AgentConfig {
     pub model: ModelOptions,
     pub template: TemplateOptions,
     pub system_prompt: String,
+    pub initial_context: String,
 }
 
 impl AgentConfig {
@@ -226,11 +227,17 @@ impl AgentConfig {
             model,
             template: TemplateOptions::default(),
             system_prompt: String::new(),
+            initial_context: String::new(),
         }
     }
 
     pub fn with_system_prompt(mut self, system_prompt: impl Into<String>) -> Self {
         self.system_prompt = system_prompt.into();
+        self
+    }
+
+    pub fn with_initial_context(mut self, initial_context: impl Into<String>) -> Self {
+        self.initial_context = initial_context.into();
         self
     }
 

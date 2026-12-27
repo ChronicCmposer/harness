@@ -25,3 +25,7 @@ Verification note (not a code defect): the full phase command `bazel test //core
 - Evidence: `//core/framework:c_api_test` `secret_values_are_redacted_from_error_json` passes a tool definition whose unknown field key is the configured `apiToken` and asserts the structured error JSON does not contain the token; `create_agent` redacts tool-definition parse and registration errors with `config.api_token`.
 - Description: During implementation review, tool-definition validation errors were not passed through the configured-token redaction path used for config, agent-build, and runtime errors.
 - Resolution or next step: Fixed in `core/framework/src/c_api.rs` by wrapping `parse_tools` errors with `redact_secret`; regression coverage added in `core/framework/tests/c_api_test.rs`.
+
+## Phase H3 — Config/bootstrap, build-info, and initial-context C exports — 2026-12-27
+
+No defects found. Checked contract/ABI stability, structured error secrecy/token redaction, no file writes on invalid or non-TTY missing-config paths, initial-context message ordering/pruning/accounting and creation-time overflow errors, build-info unstamped defaults and stamp propagation, exported staticlib symbols, comment-free sources, ownership/modes (`999:992`, files `0660`), `git diff --check`, framework tests, lints, and libpython link guard.
