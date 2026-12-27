@@ -1336,7 +1336,7 @@ fn editor_persists_history_across_prompts_and_wires_ctrl_keys() {
     let errors = String::from_utf8_lossy(&errors.borrow()).into_owned();
     assert_eq!(
         errors,
-        "harness-cli: input cancelled (press Ctrl+C again to exit)\n"
+        "input cancelled (press Ctrl+C again to exit)\n"
     );
 
     let (outcome, state, _) = run_editor(
@@ -1373,7 +1373,7 @@ fn editor_ctrl_c_cancels_line_with_notice_and_resets_armed_state() {
     let errors_text = String::from_utf8_lossy(&errors.borrow()).into_owned();
     assert_eq!(
         errors_text,
-        "harness-cli: input cancelled (press Ctrl+C again to exit)\n"
+        "input cancelled (press Ctrl+C again to exit)\n"
     );
     let output = String::from_utf8_lossy(&state.borrow().output).into_owned();
     assert!(output.contains("[I]> "));
@@ -1388,7 +1388,7 @@ fn editor_ctrl_c_cancels_line_with_notice_and_resets_armed_state() {
     let errors = String::from_utf8_lossy(&errors.borrow()).into_owned();
     assert_eq!(
         errors,
-        "harness-cli: input cancelled (press Ctrl+C again to exit)\nharness-cli: input cancelled (press Ctrl+C again to exit)\n"
+        "input cancelled (press Ctrl+C again to exit)\ninput cancelled (press Ctrl+C again to exit)\n"
     );
 
     let (terminal, state) = FakeTerminal::new(
@@ -1413,6 +1413,33 @@ fn editor_ctrl_c_cancels_line_with_notice_and_resets_armed_state() {
     let errors = String::from_utf8_lossy(&errors.borrow()).into_owned();
     assert_eq!(
         errors,
-        "harness-cli: input cancelled (press Ctrl+C again to exit)\nharness-cli: input cancelled (press Ctrl+C again to exit)\n"
+        "input cancelled (press Ctrl+C again to exit)\ninput cancelled (press Ctrl+C again to exit)\n"
+    );
+}
+
+#[test]
+fn editor_ctrl_c_notice_uses_configured_program_label() {
+    let (terminal, _state) = FakeTerminal::new(
+        vec![
+            Step::Bytes(b"draft\x03".to_vec()),
+            Step::Bytes(b"next\r".to_vec()),
+        ],
+        40,
+    );
+    let errors = Rc::new(RefCell::new(Vec::new()));
+    let mut editor = Editor::with_error_writer(
+        terminal,
+        theme(false),
+        Box::new(SharedBuffer {
+            data: errors.clone(),
+        }),
+    )
+    .with_program_label("hue-harness");
+    let token = CancellationToken::new();
+    assert_eq!(editor.read_line(&token), ReadOutcome::Line("next".to_owned()));
+    let errors_text = String::from_utf8_lossy(&errors.borrow()).into_owned();
+    assert_eq!(
+        errors_text,
+        "hue-harness: input cancelled (press Ctrl+C again to exit)\n"
     );
 }

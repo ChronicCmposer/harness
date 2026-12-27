@@ -27,7 +27,6 @@ rust_library(
     },
     deps = [
         "//core/framework:framework_core",
-        "//core/framework:framework_session",
         "//core/tools/python_eval:config",
         "//third_party/serde:serde",
         "//third_party/serde_json:serde_json",
@@ -37,18 +36,17 @@ rust_library(
 rust_library(
     name = "harness_cli_session",
     srcs = [
-        "src/session.rs",
-        "src/session_lib.rs",
+        "src/host.rs",
+        "src/host_lib.rs",
     ],
     crate_name = "harness_cli_session",
-    crate_root = "src/session_lib.rs",
+    crate_root = "src/host_lib.rs",
     edition = "2024",
     deps = [
         ":harness_cli_core",
         "//core/framework:framework",
         "//core/framework:framework_session",
         "//core/tools/python_eval:python_eval",
-        "//third_party/libc:libc",
         "//third_party/serde_json:serde_json",
     ],
 )
@@ -112,7 +110,6 @@ rust_test(
     edition = "2024",
     deps = [
         ":harness_cli_lib",
-        "//core/framework:framework",
         "//core/framework:framework_session",
         "//third_party/serde_json:serde_json",
     ],

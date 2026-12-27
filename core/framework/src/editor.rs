@@ -19,7 +19,13 @@ pub enum EditorAction {
     Notice(String),
 }
 
-const INTERRUPT_NOTICE: &str = "harness-cli: input cancelled (press Ctrl+C again to exit)";
+fn interrupt_notice(program_label: &str) -> String {
+    if program_label.is_empty() {
+        "input cancelled (press Ctrl+C again to exit)".to_owned()
+    } else {
+        format!("{program_label}: input cancelled (press Ctrl+C again to exit)")
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VisualKind {
@@ -3048,6 +3054,7 @@ pub struct Editor<T: Terminal> {
     core: EditorCore,
     decoder: KeyDecoder,
     error_writer: Box<dyn Write>,
+    interrupt_notice: String,
     last_cursor_row: Option<usize>,
     last_frame: Option<Frame>,
 }
@@ -3068,9 +3075,15 @@ impl<T: Terminal> Editor<T> {
             core: EditorCore::new(),
             decoder: KeyDecoder::new(),
             error_writer,
+            interrupt_notice: interrupt_notice(""),
             last_cursor_row: None,
             last_frame: None,
         }
+    }
+
+    pub fn with_program_label(mut self, program_label: &str) -> Self {
+        self.interrupt_notice = interrupt_notice(program_label);
+        self
     }
 
     pub fn terminal_mut(&mut self) -> &mut T {
@@ -3175,7 +3188,7 @@ impl<T: Terminal> Editor<T> {
                 Ok(Some(LoopExit::Submit(text)))
             }
             EditorAction::Interrupted => {
-                self.error_writer.write_all(INTERRUPT_NOTICE.as_bytes())?;
+                self.error_writer.write_all(self.interrupt_notice.as_bytes())?;
                 self.error_writer.write_all(b"\n")?;
                 self.error_writer.flush()?;
                 self.redraw()?;

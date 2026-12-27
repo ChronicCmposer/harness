@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use framework_core::config_file::{self, CommonConfig};
-use framework_session::theme::ColorSettings;
+use framework_core::ColorSettings;
 use python_eval_config::PythonEvalConfig;
 use serde::ser::{Serialize, SerializeStruct, Serializer};
 
@@ -146,6 +146,24 @@ impl Config {
             thinking: self.thinking_text_color.clone(),
             tool_call: self.tool_call_color.clone(),
             agent_response: self.agent_response_color.clone(),
+        }
+    }
+
+    pub fn common_config(&self) -> CommonConfig {
+        CommonConfig {
+            api_token: self.api_token.clone(),
+            base_url: self.base_url.clone(),
+            model: self.model.clone(),
+            system_prompt: self.system_prompt.clone(),
+            context_window_tokens: self.context_window_tokens,
+            reserved_output_tokens: self.reserved_output_tokens,
+            safety_margin_tokens: self.safety_margin_tokens,
+            max_tool_output_bytes: self.max_tool_output_bytes,
+            max_tool_rounds: self.max_tool_rounds,
+            text_color: self.text_color.clone(),
+            thinking_text_color: self.thinking_text_color.clone(),
+            tool_call_color: self.tool_call_color.clone(),
+            agent_response_color: self.agent_response_color.clone(),
         }
     }
 

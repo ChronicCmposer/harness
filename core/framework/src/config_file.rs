@@ -10,6 +10,25 @@ use serde_json::{Map, Value};
 use crate::config::{EndpointConfig, ModelOptions};
 use crate::error::AgentError;
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ColorSettings {
+    pub text: String,
+    pub thinking: String,
+    pub tool_call: String,
+    pub agent_response: String,
+}
+
+impl ColorSettings {
+    pub fn from_common_config(config: &CommonConfig) -> Self {
+        Self {
+            text: config.text_color.clone(),
+            thinking: config.thinking_text_color.clone(),
+            tool_call: config.tool_call_color.clone(),
+            agent_response: config.agent_response_color.clone(),
+        }
+    }
+}
+
 pub const CONFIG_FILE_NAME: &str = "config.json";
 pub const DEFAULT_MODEL: &str = "minicpm5-2b";
 pub const DEFAULT_CONTEXT_WINDOW_TOKENS: usize = 131_072;

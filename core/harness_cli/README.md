@@ -6,8 +6,8 @@
 `build_info`), loads an XDG JSON config with interactive bootstrap, renders
 StreamServer-style themed sections and stats with the shared
 `//core/framework:framework_session` theme, renderer, stats, input, key
-decoding, raw-mode editor, and shutdown/signal modules, and provides a
-raw-mode multiline Vim-style editor on a TTY.
+decoding, raw-mode editor, shutdown/signal, and shared session runtime modules,
+and provides a raw-mode multiline Vim-style editor on a TTY.
 
 ## Config file
 
@@ -115,10 +115,11 @@ usage: harness-cli [--help | --version | --config <path>]
 - Theme construction, `#RRGGBB` color parsing, xterm-256 quantization, ANSI/plain
   section rendering, tool-call/result lines, and stats formatting come from the
   shared `//core/framework:framework_session` crate (`theme`, `render`, `stats`,
-  `input`, `keys`, `editor`, `signal`).
-  `Theme::from_config` reads the shared `CommonConfig` color values; this host
-  builds `ColorSettings` from its validated config through
-  `Config::color_settings` and calls `Theme::from_settings`.
+  `input`, `keys`, `editor`, `signal`, `session`).
+  This host maps its validated config to the shared `CommonConfig` through
+  `Config::common_config` and calls `framework_session::session::run_session`
+  (or `run_session_process_io` for the binary); the shared runtime builds the
+  theme from `CommonConfig` with `Theme::from_config`.
 - Colors are `#RRGGBB` and are quantized to the nearest xterm-256 color.
 - ANSI color output is emitted only when stdout is a TTY. Non-TTY stdout is
   plain text so piped/logged transcripts stay clean.
@@ -287,8 +288,8 @@ Exactly two tools are exposed to the model; the policy is allow-all and
   returns `{"version":"<version>","commit":"<commit>","configPath":"<absolute path>"}`
   for sessions that loaded or bootstrapped a config file from disk, where
   `configPath` is the resolved absolute canonical filesystem path of that
-  `config.json`. In-process callers that construct a session without a
-  filesystem config path (`Session::new`, `run_session`) receive only
+  `config.json`. In-process callers that pass no config path to
+  `harness_cli::host::run_host_session` receive only
   `{"version":"<version>","commit":"<commit>"}` with `configPath` omitted
   deterministically and no environment or filesystem path discovery. Tool
   parameters and error behavior are unchanged; `parallel_safe` is `false`.
@@ -301,13 +302,16 @@ head+tail elision.
 - `//core/harness_cli:harness_cli_core` contains the non-session modules
   (`cli`, `config`) and build provenance.
   It depends on `//core/framework:framework_core`,
-  `//core/framework:framework_session`, `//core/tools/python_eval:config`,
-  `serde`, and `serde_json`; it does not link `python_eval`/libpython
-  or the full framework transport/tokenizer.
-- `//core/harness_cli:harness_cli_session` contains the session runtime and
-  depends on `:harness_cli_core`, `//core/framework:framework`,
-  `//core/framework:framework_session`, full
-  `//core/tools/python_eval:python_eval`, `libc`, and `serde_json`.
+  `//core/tools/python_eval:config`, `serde`, and `serde_json`; it does not
+  link `python_eval`/libpython, `framework_session`, or the full framework
+  transport/tokenizer.
+- `//core/harness_cli:harness_cli_session` contains the thin host wrapper
+  (`host::run_host_session`, `host::run_cli`): it maps `Config` to the shared
+  `CommonConfig`, registers the host `python_eval` and `build_info` tools with
+  the config path, passes the `harness-cli` program label, and calls the
+  `framework_session` session runtime. It depends on `:harness_cli_core`,
+  `//core/framework:framework`, `//core/framework:framework_session`, full
+  `//core/tools/python_eval:python_eval`, and `serde_json`.
 - `//core/harness_cli:harness_cli_lib` is the umbrella crate that re-exports the
   core modules, `framework_session`'s `editor`, `input`, `keys`, `render`,
   `signal`, `stats`, and `theme`, `session`,
@@ -318,17 +322,22 @@ Test targets are classified by their dependency closure:
 
 - **Light**: `cli_test` and `config_test` depend only on `:harness_cli_core`
   plus the direct lightweight crates their imports use (`framework_core`,
-  `framework_session`, `serde_json`, `libc`). None has a path to full
-  `framework`, `curl_native`, OpenSSL, `python_eval`, `cpython_native`, or
-  `libpython`. The moved theme, renderer, stats, input, key-decoder, editor,
-  Vim, and signal tests are framework targets (`//core/framework:theme_test`,
+  `serde_json`). None has a path to `framework_session`, full `framework`,
+  `curl_native`, OpenSSL, `python_eval`, `cpython_native`, or `libpython`.
+  The moved theme, renderer, stats, input, key-decoder, editor, Vim, signal,
+  and generic session tests are framework targets (`//core/framework:theme_test`,
   `//core/framework:render_test`, `//core/framework:stats_test`,
   `//core/framework:input_test`, `//core/framework:keys_test`,
-  `//core/framework:editor_test`, `//core/framework:vim_test`, and
-  `//core/framework:signal_test`) with the same lightweight closure.
-- **Session-heavy**: `session_test` runs in-process session coverage,
-  including the editor/e2e scenarios, and links the umbrella crate, full
-  framework, and real `python_eval`.
+  `//core/framework:editor_test`, `//core/framework:vim_test`,
+  `//core/framework:signal_test`, and `//core/framework:session_test`);
+  `framework_session` now links full `framework` for the native session
+  runtime, so those targets have no libpython path but do reach full framework.
+- **Host-heavy**: `session_test` covers host-specific behavior (Python and
+  `build_info` tool registration, config integration, `Config` validation,
+  `harness-cli` program label, and the thin host wrapper) and links the
+  umbrella crate, full framework, and real `python_eval`. Generic session
+  behavior lives in `//core/framework:session_test` with mock tools and
+  loopback SSE servers.
 - **Black-box**: `e2e_test` spawns the `harness_cli` binary through
   `HARNESS_CLI_BIN` with `data = [":harness_cli"]` and depends only on
   `:harness_cli_core` and `serde_json`. The `:harness_cli` data edge is a

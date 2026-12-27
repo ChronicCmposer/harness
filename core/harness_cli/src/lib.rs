@@ -1,6 +1,6 @@
-pub use framework_session::{editor, input, keys, render, signal, stats, theme};
+pub use framework_session::{editor, input, keys, render, session, signal, stats, theme};
 pub use harness_cli_core::{COMMIT, VERSION, config};
-pub use harness_cli_session::session;
+pub use harness_cli_session::host;
 
 pub mod cli {
     use std::io::Write;
@@ -17,7 +17,7 @@ pub mod cli {
     }
 
     fn run_session(path: Option<&Path>) -> u8 {
-        crate::session::run_cli(path)
+        crate::host::run_cli(path)
     }
 }
 

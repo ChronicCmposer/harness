@@ -2,24 +2,7 @@ use std::process::Command;
 
 use framework_core::CommonConfig;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ColorSettings {
-    pub text: String,
-    pub thinking: String,
-    pub tool_call: String,
-    pub agent_response: String,
-}
-
-impl ColorSettings {
-    pub fn from_common_config(config: &CommonConfig) -> Self {
-        Self {
-            text: config.text_color.clone(),
-            thinking: config.thinking_text_color.clone(),
-            tool_call: config.tool_call_color.clone(),
-            agent_response: config.agent_response_color.clone(),
-        }
-    }
-}
+pub use framework_core::ColorSettings;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Color {

@@ -76,6 +76,7 @@ rust_library(
         "src/input.rs",
         "src/keys.rs",
         "src/render.rs",
+        "src/session.rs",
         "src/session_lib.rs",
         "src/signal.rs",
         "src/stats.rs",
@@ -85,6 +86,7 @@ rust_library(
     crate_root = "src/session_lib.rs",
     edition = "2024",
     deps = [
+        ":framework",
         ":framework_core",
         "//third_party/libc:libc",
         "//third_party/serde_json:serde_json",
@@ -269,6 +271,20 @@ rust_test(
         ":framework_core",
         ":framework_session",
         "//third_party/libc:libc",
+    ],
+)
+
+rust_test(
+    name = "session_test",
+    srcs = ["tests/session_test.rs"],
+    crate_name = "session_test",
+    crate_root = "tests/session_test.rs",
+    edition = "2024",
+    deps = [
+        ":framework",
+        ":framework_core",
+        ":framework_session",
+        "//third_party/serde_json:serde_json",
     ],
 )
 
