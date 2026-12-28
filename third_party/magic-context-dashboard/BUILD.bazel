@@ -1,0 +1,24 @@
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "magic-context-dashboard-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+exports_files(
+    glob([
+        "LICENSE",
+        "NOTICE",
+        "README.md",
+    ]),
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "tree",
+    actual = "@magic_context_dashboard//:tree",
+    visibility = ["//visibility:public"],
+)

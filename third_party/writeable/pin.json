@@ -1,0 +1,11 @@
+{
+  "name": "writeable",
+  "version": "0.6.3",
+  "upstream": "https://static.crates.io/crates/writeable/writeable-0.6.3.crate",
+  "sha256": "1ffae5123b2d3fc086436f8834ae3ab053a283cfac8fe0a0b8eaae044768a4c4",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "writeable-0.6.3.crate",
+  "source_only": true,
+  "strip_prefix": "writeable-0.6.3",
+  "license": "Unicode-3.0"
+}

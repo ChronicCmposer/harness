@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "mime-module-extension.bzl",
+])
+
+alias(
+    name = "mime",
+    actual = "@mime//:mime",
+)

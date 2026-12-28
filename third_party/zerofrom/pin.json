@@ -1,0 +1,11 @@
+{
+  "name": "zerofrom",
+  "version": "0.1.8",
+  "upstream": "https://static.crates.io/crates/zerofrom/zerofrom-0.1.8.crate",
+  "sha256": "0ec05a11813ea801ff6d75110ad09cd0824ddba17dfe17128ea0d5f68e6c5272",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "zerofrom-0.1.8.crate",
+  "source_only": true,
+  "strip_prefix": "zerofrom-0.1.8",
+  "license": "Unicode-3.0"
+}

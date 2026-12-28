@@ -1,0 +1,11 @@
+{
+  "name": "unicode_ident",
+  "version": "1.0.24",
+  "upstream": "https://static.crates.io/crates/unicode-ident/unicode-ident-1.0.24.crate",
+  "sha256": "e6e4313cd5fcd3dad5cafa179702e2b244f760991f45397d14d4ebf38247da75",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "unicode-ident-1.0.24.crate",
+  "source_only": true,
+  "strip_prefix": "unicode-ident-1.0.24",
+  "license": "(MIT OR Apache-2.0) AND Unicode-3.0"
+}

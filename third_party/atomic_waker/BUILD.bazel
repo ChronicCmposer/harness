@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "atomic_waker-module-extension.bzl",
+])
+
+alias(
+    name = "atomic_waker",
+    actual = "@atomic_waker//:atomic_waker",
+)

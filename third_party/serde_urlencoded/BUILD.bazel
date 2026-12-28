@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "serde_urlencoded-module-extension.bzl",
+])
+
+alias(
+    name = "serde_urlencoded",
+    actual = "@serde_urlencoded//:serde_urlencoded",
+)

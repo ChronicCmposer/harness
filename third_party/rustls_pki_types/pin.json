@@ -1,0 +1,11 @@
+{
+  "name": "rustls_pki_types",
+  "version": "1.14.1",
+  "upstream": "https://static.crates.io/crates/rustls-pki-types/rustls-pki-types-1.14.1.crate",
+  "sha256": "30a7197ae7eb376e574fe940d068c30fe0462554a3ddbe4eca7838e049c937a9",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "rustls-pki-types-1.14.1.crate",
+  "source_only": true,
+  "strip_prefix": "rustls-pki-types-1.14.1",
+  "license": "MIT OR Apache-2.0"
+}

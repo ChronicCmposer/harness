@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "rustix-module-extension.bzl",
+])
+
+alias(
+    name = "rustix",
+    actual = "@rustix//:rustix",
+)

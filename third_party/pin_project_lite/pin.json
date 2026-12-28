@@ -1,0 +1,11 @@
+{
+  "name": "pin_project_lite",
+  "version": "0.2.17",
+  "upstream": "https://static.crates.io/crates/pin-project-lite/pin-project-lite-0.2.17.crate",
+  "sha256": "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "pin-project-lite-0.2.17.crate",
+  "source_only": true,
+  "strip_prefix": "pin-project-lite-0.2.17",
+  "license": "Apache-2.0 OR MIT"
+}

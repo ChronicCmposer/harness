@@ -1,0 +1,11 @@
+{
+  "name": "want",
+  "version": "0.3.1",
+  "upstream": "https://static.crates.io/crates/want/want-0.3.1.crate",
+  "sha256": "bfa7760aed19e106de2c7c0b581b509f2f25d3dacaf737cb82ac61bc6d760b0e",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "want-0.3.1.crate",
+  "source_only": true,
+  "strip_prefix": "want-0.3.1",
+  "license": "MIT"
+}

@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "sync_wrapper-module-extension.bzl",
+])
+
+alias(
+    name = "sync_wrapper",
+    actual = "@sync_wrapper//:sync_wrapper",
+)

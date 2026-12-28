@@ -1,0 +1,11 @@
+{
+  "name": "icu_properties",
+  "version": "2.2.0",
+  "upstream": "https://static.crates.io/crates/icu_properties/icu_properties-2.2.0.crate",
+  "sha256": "bee3b67d0ea5c2cca5003417989af8996f8604e34fb9ddf96208a033901e70de",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "icu_properties-2.2.0.crate",
+  "source_only": true,
+  "strip_prefix": "icu_properties-2.2.0",
+  "license": "Unicode-3.0"
+}

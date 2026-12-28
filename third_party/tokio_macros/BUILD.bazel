@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "tokio_macros-module-extension.bzl",
+])
+
+alias(
+    name = "tokio_macros",
+    actual = "@tokio_macros//:tokio_macros",
+)

@@ -100,6 +100,481 @@ zmij = use_extension("//third_party/zmij:zmij-module-extension.bzl", "zmij")
 zmij.archive(name = "zmij")
 use_repo(zmij, "zmij")
 
+async_trait = use_extension("//third_party/async_trait:async_trait-module-extension.bzl", "async_trait")
+async_trait.archive(name = "async_trait")
+use_repo(async_trait, "async_trait")
+
+atomic_waker = use_extension("//third_party/atomic_waker:atomic_waker-module-extension.bzl", "atomic_waker")
+atomic_waker.archive(name = "atomic_waker")
+use_repo(atomic_waker, "atomic_waker")
+
+axum = use_extension("//third_party/axum:axum-module-extension.bzl", "axum")
+axum.archive(name = "axum")
+use_repo(axum, "axum")
+
+axum_core = use_extension("//third_party/axum_core:axum_core-module-extension.bzl", "axum_core")
+axum_core.archive(name = "axum_core")
+use_repo(axum_core, "axum_core")
+
+base64 = use_extension("//third_party/base64:base64-module-extension.bzl", "base64")
+base64.archive(name = "base64")
+use_repo(base64, "base64")
+
+bitflags = use_extension("//third_party/bitflags:bitflags-module-extension.bzl", "bitflags")
+bitflags.archive(name = "bitflags")
+use_repo(bitflags, "bitflags")
+
+block_buffer = use_extension("//third_party/block_buffer:block_buffer-module-extension.bzl", "block_buffer")
+block_buffer.archive(name = "block_buffer")
+use_repo(block_buffer, "block_buffer")
+
+bytes = use_extension("//third_party/bytes:bytes-module-extension.bzl", "bytes")
+bytes.archive(name = "bytes")
+use_repo(bytes, "bytes")
+
+chrono = use_extension("//third_party/chrono:chrono-module-extension.bzl", "chrono")
+chrono.archive(name = "chrono")
+use_repo(chrono, "chrono")
+
+cpufeatures = use_extension("//third_party/cpufeatures:cpufeatures-module-extension.bzl", "cpufeatures")
+cpufeatures.archive(name = "cpufeatures")
+use_repo(cpufeatures, "cpufeatures")
+
+crypto_common = use_extension("//third_party/crypto_common:crypto_common-module-extension.bzl", "crypto_common")
+crypto_common.archive(name = "crypto_common")
+use_repo(crypto_common, "crypto_common")
+
+digest = use_extension("//third_party/digest:digest-module-extension.bzl", "digest")
+digest.archive(name = "digest")
+use_repo(digest, "digest")
+
+dirs = use_extension("//third_party/dirs:dirs-module-extension.bzl", "dirs")
+dirs.archive(name = "dirs")
+use_repo(dirs, "dirs")
+
+dirs_sys = use_extension("//third_party/dirs_sys:dirs_sys-module-extension.bzl", "dirs_sys")
+dirs_sys.archive(name = "dirs_sys")
+use_repo(dirs_sys, "dirs_sys")
+
+displaydoc = use_extension("//third_party/displaydoc:displaydoc-module-extension.bzl", "displaydoc")
+displaydoc.archive(name = "displaydoc")
+use_repo(displaydoc, "displaydoc")
+
+errno = use_extension("//third_party/errno:errno-module-extension.bzl", "errno")
+errno.archive(name = "errno")
+use_repo(errno, "errno")
+
+fallible_iterator = use_extension("//third_party/fallible_iterator:fallible_iterator-module-extension.bzl", "fallible_iterator")
+fallible_iterator.archive(name = "fallible_iterator")
+use_repo(fallible_iterator, "fallible_iterator")
+
+fallible_streaming_iterator = use_extension("//third_party/fallible_streaming_iterator:fallible_streaming_iterator-module-extension.bzl", "fallible_streaming_iterator")
+fallible_streaming_iterator.archive(name = "fallible_streaming_iterator")
+use_repo(fallible_streaming_iterator, "fallible_streaming_iterator")
+
+fastrand = use_extension("//third_party/fastrand:fastrand-module-extension.bzl", "fastrand")
+fastrand.archive(name = "fastrand")
+use_repo(fastrand, "fastrand")
+
+foldhash = use_extension("//third_party/foldhash:foldhash-module-extension.bzl", "foldhash")
+foldhash.archive(name = "foldhash")
+use_repo(foldhash, "foldhash")
+
+foreign_types = use_extension("//third_party/foreign_types:foreign_types-module-extension.bzl", "foreign_types")
+foreign_types.archive(name = "foreign_types")
+use_repo(foreign_types, "foreign_types")
+
+foreign_types_shared = use_extension("//third_party/foreign_types_shared:foreign_types_shared-module-extension.bzl", "foreign_types_shared")
+foreign_types_shared.archive(name = "foreign_types_shared")
+use_repo(foreign_types_shared, "foreign_types_shared")
+
+form_urlencoded = use_extension("//third_party/form_urlencoded:form_urlencoded-module-extension.bzl", "form_urlencoded")
+form_urlencoded.archive(name = "form_urlencoded")
+use_repo(form_urlencoded, "form_urlencoded")
+
+futures_channel = use_extension("//third_party/futures_channel:futures_channel-module-extension.bzl", "futures_channel")
+futures_channel.archive(name = "futures_channel")
+use_repo(futures_channel, "futures_channel")
+
+futures_core = use_extension("//third_party/futures_core:futures_core-module-extension.bzl", "futures_core")
+futures_core.archive(name = "futures_core")
+use_repo(futures_core, "futures_core")
+
+futures_task = use_extension("//third_party/futures_task:futures_task-module-extension.bzl", "futures_task")
+futures_task.archive(name = "futures_task")
+use_repo(futures_task, "futures_task")
+
+futures_util = use_extension("//third_party/futures_util:futures_util-module-extension.bzl", "futures_util")
+futures_util.archive(name = "futures_util")
+use_repo(futures_util, "futures_util")
+
+generic_array = use_extension("//third_party/generic_array:generic_array-module-extension.bzl", "generic_array")
+generic_array.archive(name = "generic_array")
+use_repo(generic_array, "generic_array")
+
+getrandom = use_extension("//third_party/getrandom:getrandom-module-extension.bzl", "getrandom")
+getrandom.archive(name = "getrandom")
+use_repo(getrandom, "getrandom")
+
+getrandom_v0 = use_extension("//third_party/getrandom_v0:getrandom_v0-module-extension.bzl", "getrandom_v0")
+getrandom_v0.archive(name = "getrandom_v0")
+use_repo(getrandom_v0, "getrandom_v0")
+
+hashbrown = use_extension("//third_party/hashbrown:hashbrown-module-extension.bzl", "hashbrown")
+hashbrown.archive(name = "hashbrown")
+use_repo(hashbrown, "hashbrown")
+
+hashlink = use_extension("//third_party/hashlink:hashlink-module-extension.bzl", "hashlink")
+hashlink.archive(name = "hashlink")
+use_repo(hashlink, "hashlink")
+
+http = use_extension("//third_party/http:http-module-extension.bzl", "http")
+http.archive(name = "http")
+use_repo(http, "http")
+
+http_body = use_extension("//third_party/http_body:http_body-module-extension.bzl", "http_body")
+http_body.archive(name = "http_body")
+use_repo(http_body, "http_body")
+
+http_body_util = use_extension("//third_party/http_body_util:http_body_util-module-extension.bzl", "http_body_util")
+http_body_util.archive(name = "http_body_util")
+use_repo(http_body_util, "http_body_util")
+
+httparse = use_extension("//third_party/httparse:httparse-module-extension.bzl", "httparse")
+httparse.archive(name = "httparse")
+use_repo(httparse, "httparse")
+
+httpdate = use_extension("//third_party/httpdate:httpdate-module-extension.bzl", "httpdate")
+httpdate.archive(name = "httpdate")
+use_repo(httpdate, "httpdate")
+
+hyper = use_extension("//third_party/hyper:hyper-module-extension.bzl", "hyper")
+hyper.archive(name = "hyper")
+use_repo(hyper, "hyper")
+
+hyper_tls = use_extension("//third_party/hyper_tls:hyper_tls-module-extension.bzl", "hyper_tls")
+hyper_tls.archive(name = "hyper_tls")
+use_repo(hyper_tls, "hyper_tls")
+
+hyper_util = use_extension("//third_party/hyper_util:hyper_util-module-extension.bzl", "hyper_util")
+hyper_util.archive(name = "hyper_util")
+use_repo(hyper_util, "hyper_util")
+
+iana_time_zone = use_extension("//third_party/iana_time_zone:iana_time_zone-module-extension.bzl", "iana_time_zone")
+iana_time_zone.archive(name = "iana_time_zone")
+use_repo(iana_time_zone, "iana_time_zone")
+
+icu_collections = use_extension("//third_party/icu_collections:icu_collections-module-extension.bzl", "icu_collections")
+icu_collections.archive(name = "icu_collections")
+use_repo(icu_collections, "icu_collections")
+
+icu_locale_core = use_extension("//third_party/icu_locale_core:icu_locale_core-module-extension.bzl", "icu_locale_core")
+icu_locale_core.archive(name = "icu_locale_core")
+use_repo(icu_locale_core, "icu_locale_core")
+
+icu_normalizer = use_extension("//third_party/icu_normalizer:icu_normalizer-module-extension.bzl", "icu_normalizer")
+icu_normalizer.archive(name = "icu_normalizer")
+use_repo(icu_normalizer, "icu_normalizer")
+
+icu_normalizer_data = use_extension("//third_party/icu_normalizer_data:icu_normalizer_data-module-extension.bzl", "icu_normalizer_data")
+icu_normalizer_data.archive(name = "icu_normalizer_data")
+use_repo(icu_normalizer_data, "icu_normalizer_data")
+
+icu_properties = use_extension("//third_party/icu_properties:icu_properties-module-extension.bzl", "icu_properties")
+icu_properties.archive(name = "icu_properties")
+use_repo(icu_properties, "icu_properties")
+
+icu_properties_data = use_extension("//third_party/icu_properties_data:icu_properties_data-module-extension.bzl", "icu_properties_data")
+icu_properties_data.archive(name = "icu_properties_data")
+use_repo(icu_properties_data, "icu_properties_data")
+
+icu_provider = use_extension("//third_party/icu_provider:icu_provider-module-extension.bzl", "icu_provider")
+icu_provider.archive(name = "icu_provider")
+use_repo(icu_provider, "icu_provider")
+
+idna = use_extension("//third_party/idna:idna-module-extension.bzl", "idna")
+idna.archive(name = "idna")
+use_repo(idna, "idna")
+
+idna_adapter = use_extension("//third_party/idna_adapter:idna_adapter-module-extension.bzl", "idna_adapter")
+idna_adapter.archive(name = "idna_adapter")
+use_repo(idna_adapter, "idna_adapter")
+
+ipnet = use_extension("//third_party/ipnet:ipnet-module-extension.bzl", "ipnet")
+ipnet.archive(name = "ipnet")
+use_repo(ipnet, "ipnet")
+
+lazy_static = use_extension("//third_party/lazy_static:lazy_static-module-extension.bzl", "lazy_static")
+lazy_static.archive(name = "lazy_static")
+use_repo(lazy_static, "lazy_static")
+
+libsqlite3_sys = use_extension("//third_party/libsqlite3_sys:libsqlite3_sys-module-extension.bzl", "libsqlite3_sys")
+libsqlite3_sys.archive(name = "libsqlite3_sys")
+use_repo(libsqlite3_sys, "libsqlite3_sys")
+
+linux_raw_sys = use_extension("//third_party/linux_raw_sys:linux_raw_sys-module-extension.bzl", "linux_raw_sys")
+linux_raw_sys.archive(name = "linux_raw_sys")
+use_repo(linux_raw_sys, "linux_raw_sys")
+
+litemap = use_extension("//third_party/litemap:litemap-module-extension.bzl", "litemap")
+litemap.archive(name = "litemap")
+use_repo(litemap, "litemap")
+
+matchit = use_extension("//third_party/matchit:matchit-module-extension.bzl", "matchit")
+matchit.archive(name = "matchit")
+use_repo(matchit, "matchit")
+
+md5 = use_extension("//third_party/md5:md5-module-extension.bzl", "md5")
+md5.archive(name = "md5")
+use_repo(md5, "md5")
+
+mime = use_extension("//third_party/mime:mime-module-extension.bzl", "mime")
+mime.archive(name = "mime")
+use_repo(mime, "mime")
+
+mio = use_extension("//third_party/mio:mio-module-extension.bzl", "mio")
+mio.archive(name = "mio")
+use_repo(mio, "mio")
+
+native_tls = use_extension("//third_party/native_tls:native_tls-module-extension.bzl", "native_tls")
+native_tls.archive(name = "native_tls")
+use_repo(native_tls, "native_tls")
+
+num_traits = use_extension("//third_party/num_traits:num_traits-module-extension.bzl", "num_traits")
+num_traits.archive(name = "num_traits")
+use_repo(num_traits, "num_traits")
+
+once_cell = use_extension("//third_party/once_cell:once_cell-module-extension.bzl", "once_cell")
+once_cell.archive(name = "once_cell")
+use_repo(once_cell, "once_cell")
+
+openssl_macros = use_extension("//third_party/openssl_macros:openssl_macros-module-extension.bzl", "openssl_macros")
+openssl_macros.archive(name = "openssl_macros")
+use_repo(openssl_macros, "openssl_macros")
+
+openssl_probe = use_extension("//third_party/openssl_probe:openssl_probe-module-extension.bzl", "openssl_probe")
+openssl_probe.archive(name = "openssl_probe")
+use_repo(openssl_probe, "openssl_probe")
+
+openssl_rs = use_extension("//third_party/openssl_rs:openssl_rs-module-extension.bzl", "openssl_rs")
+openssl_rs.archive(name = "openssl_rs")
+use_repo(openssl_rs, "openssl_rs")
+
+openssl_sys = use_extension("//third_party/openssl_sys:openssl_sys-module-extension.bzl", "openssl_sys")
+openssl_sys.archive(name = "openssl_sys")
+use_repo(openssl_sys, "openssl_sys")
+
+option_ext = use_extension("//third_party/option_ext:option_ext-module-extension.bzl", "option_ext")
+option_ext.archive(name = "option_ext")
+use_repo(option_ext, "option_ext")
+
+percent_encoding = use_extension("//third_party/percent_encoding:percent_encoding-module-extension.bzl", "percent_encoding")
+percent_encoding.archive(name = "percent_encoding")
+use_repo(percent_encoding, "percent_encoding")
+
+pin_project_lite = use_extension("//third_party/pin_project_lite:pin_project_lite-module-extension.bzl", "pin_project_lite")
+pin_project_lite.archive(name = "pin_project_lite")
+use_repo(pin_project_lite, "pin_project_lite")
+
+potential_utf = use_extension("//third_party/potential_utf:potential_utf-module-extension.bzl", "potential_utf")
+potential_utf.archive(name = "potential_utf")
+use_repo(potential_utf, "potential_utf")
+
+proc_macro2 = use_extension("//third_party/proc_macro2:proc_macro2-module-extension.bzl", "proc_macro2")
+proc_macro2.archive(name = "proc_macro2")
+use_repo(proc_macro2, "proc_macro2")
+
+quote = use_extension("//third_party/quote:quote-module-extension.bzl", "quote")
+quote.archive(name = "quote")
+use_repo(quote, "quote")
+
+reqwest = use_extension("//third_party/reqwest:reqwest-module-extension.bzl", "reqwest")
+reqwest.archive(name = "reqwest")
+use_repo(reqwest, "reqwest")
+
+rusqlite = use_extension("//third_party/rusqlite:rusqlite-module-extension.bzl", "rusqlite")
+rusqlite.archive(name = "rusqlite")
+use_repo(rusqlite, "rusqlite")
+
+rustix = use_extension("//third_party/rustix:rustix-module-extension.bzl", "rustix")
+rustix.archive(name = "rustix")
+use_repo(rustix, "rustix")
+
+rustls_pki_types = use_extension("//third_party/rustls_pki_types:rustls_pki_types-module-extension.bzl", "rustls_pki_types")
+rustls_pki_types.archive(name = "rustls_pki_types")
+use_repo(rustls_pki_types, "rustls_pki_types")
+
+rustversion = use_extension("//third_party/rustversion:rustversion-module-extension.bzl", "rustversion")
+rustversion.archive(name = "rustversion")
+use_repo(rustversion, "rustversion")
+
+ryu = use_extension("//third_party/ryu:ryu-module-extension.bzl", "ryu")
+ryu.archive(name = "ryu")
+use_repo(ryu, "ryu")
+
+serde_derive = use_extension("//third_party/serde_derive:serde_derive-module-extension.bzl", "serde_derive")
+serde_derive.archive(name = "serde_derive")
+use_repo(serde_derive, "serde_derive")
+
+serde_path_to_error = use_extension("//third_party/serde_path_to_error:serde_path_to_error-module-extension.bzl", "serde_path_to_error")
+serde_path_to_error.archive(name = "serde_path_to_error")
+use_repo(serde_path_to_error, "serde_path_to_error")
+
+serde_urlencoded = use_extension("//third_party/serde_urlencoded:serde_urlencoded-module-extension.bzl", "serde_urlencoded")
+serde_urlencoded.archive(name = "serde_urlencoded")
+use_repo(serde_urlencoded, "serde_urlencoded")
+
+sha2 = use_extension("//third_party/sha2:sha2-module-extension.bzl", "sha2")
+sha2.archive(name = "sha2")
+use_repo(sha2, "sha2")
+
+signal_hook_registry = use_extension("//third_party/signal_hook_registry:signal_hook_registry-module-extension.bzl", "signal_hook_registry")
+signal_hook_registry.archive(name = "signal_hook_registry")
+use_repo(signal_hook_registry, "signal_hook_registry")
+
+slab = use_extension("//third_party/slab:slab-module-extension.bzl", "slab")
+slab.archive(name = "slab")
+use_repo(slab, "slab")
+
+smallvec = use_extension("//third_party/smallvec:smallvec-module-extension.bzl", "smallvec")
+smallvec.archive(name = "smallvec")
+use_repo(smallvec, "smallvec")
+
+socket2 = use_extension("//third_party/socket2:socket2-module-extension.bzl", "socket2")
+socket2.archive(name = "socket2")
+use_repo(socket2, "socket2")
+
+stable_deref_trait = use_extension("//third_party/stable_deref_trait:stable_deref_trait-module-extension.bzl", "stable_deref_trait")
+stable_deref_trait.archive(name = "stable_deref_trait")
+use_repo(stable_deref_trait, "stable_deref_trait")
+
+syn = use_extension("//third_party/syn:syn-module-extension.bzl", "syn")
+syn.archive(name = "syn")
+use_repo(syn, "syn")
+
+syn_v3 = use_extension("//third_party/syn_v3:syn_v3-module-extension.bzl", "syn_v3")
+syn_v3.archive(name = "syn_v3")
+use_repo(syn_v3, "syn_v3")
+
+sync_wrapper = use_extension("//third_party/sync_wrapper:sync_wrapper-module-extension.bzl", "sync_wrapper")
+sync_wrapper.archive(name = "sync_wrapper")
+use_repo(sync_wrapper, "sync_wrapper")
+
+synstructure = use_extension("//third_party/synstructure:synstructure-module-extension.bzl", "synstructure")
+synstructure.archive(name = "synstructure")
+use_repo(synstructure, "synstructure")
+
+tempfile = use_extension("//third_party/tempfile:tempfile-module-extension.bzl", "tempfile")
+tempfile.archive(name = "tempfile")
+use_repo(tempfile, "tempfile")
+
+tinystr = use_extension("//third_party/tinystr:tinystr-module-extension.bzl", "tinystr")
+tinystr.archive(name = "tinystr")
+use_repo(tinystr, "tinystr")
+
+tokio = use_extension("//third_party/tokio:tokio-module-extension.bzl", "tokio")
+tokio.archive(name = "tokio")
+use_repo(tokio, "tokio")
+
+tokio_macros = use_extension("//third_party/tokio_macros:tokio_macros-module-extension.bzl", "tokio_macros")
+tokio_macros.archive(name = "tokio_macros")
+use_repo(tokio_macros, "tokio_macros")
+
+tokio_native_tls = use_extension("//third_party/tokio_native_tls:tokio_native_tls-module-extension.bzl", "tokio_native_tls")
+tokio_native_tls.archive(name = "tokio_native_tls")
+use_repo(tokio_native_tls, "tokio_native_tls")
+
+tower = use_extension("//third_party/tower:tower-module-extension.bzl", "tower")
+tower.archive(name = "tower")
+use_repo(tower, "tower")
+
+tower_http = use_extension("//third_party/tower_http:tower_http-module-extension.bzl", "tower_http")
+tower_http.archive(name = "tower_http")
+use_repo(tower_http, "tower_http")
+
+tower_layer = use_extension("//third_party/tower_layer:tower_layer-module-extension.bzl", "tower_layer")
+tower_layer.archive(name = "tower_layer")
+use_repo(tower_layer, "tower_layer")
+
+tower_service = use_extension("//third_party/tower_service:tower_service-module-extension.bzl", "tower_service")
+tower_service.archive(name = "tower_service")
+use_repo(tower_service, "tower_service")
+
+tracing = use_extension("//third_party/tracing:tracing-module-extension.bzl", "tracing")
+tracing.archive(name = "tracing")
+use_repo(tracing, "tracing")
+
+tracing_core = use_extension("//third_party/tracing_core:tracing_core-module-extension.bzl", "tracing_core")
+tracing_core.archive(name = "tracing_core")
+use_repo(tracing_core, "tracing_core")
+
+try_lock = use_extension("//third_party/try_lock:try_lock-module-extension.bzl", "try_lock")
+try_lock.archive(name = "try_lock")
+use_repo(try_lock, "try_lock")
+
+typenum = use_extension("//third_party/typenum:typenum-module-extension.bzl", "typenum")
+typenum.archive(name = "typenum")
+use_repo(typenum, "typenum")
+
+unicode_ident = use_extension("//third_party/unicode_ident:unicode_ident-module-extension.bzl", "unicode_ident")
+unicode_ident.archive(name = "unicode_ident")
+use_repo(unicode_ident, "unicode_ident")
+
+url = use_extension("//third_party/url:url-module-extension.bzl", "url")
+url.archive(name = "url")
+use_repo(url, "url")
+
+utf8_iter = use_extension("//third_party/utf8_iter:utf8_iter-module-extension.bzl", "utf8_iter")
+utf8_iter.archive(name = "utf8_iter")
+use_repo(utf8_iter, "utf8_iter")
+
+want = use_extension("//third_party/want:want-module-extension.bzl", "want")
+want.archive(name = "want")
+use_repo(want, "want")
+
+writeable = use_extension("//third_party/writeable:writeable-module-extension.bzl", "writeable")
+writeable.archive(name = "writeable")
+use_repo(writeable, "writeable")
+
+yoke = use_extension("//third_party/yoke:yoke-module-extension.bzl", "yoke")
+yoke.archive(name = "yoke")
+use_repo(yoke, "yoke")
+
+yoke_derive = use_extension("//third_party/yoke_derive:yoke_derive-module-extension.bzl", "yoke_derive")
+yoke_derive.archive(name = "yoke_derive")
+use_repo(yoke_derive, "yoke_derive")
+
+zerofrom = use_extension("//third_party/zerofrom:zerofrom-module-extension.bzl", "zerofrom")
+zerofrom.archive(name = "zerofrom")
+use_repo(zerofrom, "zerofrom")
+
+zerofrom_derive = use_extension("//third_party/zerofrom_derive:zerofrom_derive-module-extension.bzl", "zerofrom_derive")
+zerofrom_derive.archive(name = "zerofrom_derive")
+use_repo(zerofrom_derive, "zerofrom_derive")
+
+zeroize = use_extension("//third_party/zeroize:zeroize-module-extension.bzl", "zeroize")
+zeroize.archive(name = "zeroize")
+use_repo(zeroize, "zeroize")
+
+zerotrie = use_extension("//third_party/zerotrie:zerotrie-module-extension.bzl", "zerotrie")
+zerotrie.archive(name = "zerotrie")
+use_repo(zerotrie, "zerotrie")
+
+zerovec = use_extension("//third_party/zerovec:zerovec-module-extension.bzl", "zerovec")
+zerovec.archive(name = "zerovec")
+use_repo(zerovec, "zerovec")
+
+zerovec_derive = use_extension("//third_party/zerovec_derive:zerovec_derive-module-extension.bzl", "zerovec_derive")
+zerovec_derive.archive(name = "zerovec_derive")
+use_repo(zerovec_derive, "zerovec_derive")
+
+magic_context_dashboard = use_extension(
+    "//third_party/magic-context-dashboard:magic-context-dashboard-module-extension.bzl",
+    "magic_context_dashboard",
+)
+magic_context_dashboard.archive(name = "magic_context_dashboard")
+use_repo(magic_context_dashboard, "magic_context_dashboard")
+
 linters = use_extension("//third_party/linters:linters-module-extension.bzl", "linters")
 linters.archive(name = "linters_c_aarch64", pin = "//third_party/linters:pin_c_aarch64.json")
 linters.archive(name = "linters_c_x86_64", pin = "//third_party/linters:pin_c_x86_64.json")

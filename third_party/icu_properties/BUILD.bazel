@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "icu_properties-module-extension.bzl",
+])
+
+alias(
+    name = "icu_properties",
+    actual = "@icu_properties//:icu_properties",
+)

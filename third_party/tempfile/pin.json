@@ -1,0 +1,11 @@
+{
+  "name": "tempfile",
+  "version": "3.27.0",
+  "upstream": "https://static.crates.io/crates/tempfile/tempfile-3.27.0.crate",
+  "sha256": "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "tempfile-3.27.0.crate",
+  "source_only": true,
+  "strip_prefix": "tempfile-3.27.0",
+  "license": "MIT OR Apache-2.0"
+}

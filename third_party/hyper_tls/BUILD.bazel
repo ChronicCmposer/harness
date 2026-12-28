@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "hyper_tls-module-extension.bzl",
+])
+
+alias(
+    name = "hyper_tls",
+    actual = "@hyper_tls//:hyper_tls",
+)

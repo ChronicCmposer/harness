@@ -1,0 +1,11 @@
+{
+  "name": "mio",
+  "version": "1.2.1",
+  "upstream": "https://static.crates.io/crates/mio/mio-1.2.1.crate",
+  "sha256": "02bd0af71c67b473010cbbc60715ee815645a4dc942899111f494b4b737d6fda",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "mio-1.2.1.crate",
+  "source_only": true,
+  "strip_prefix": "mio-1.2.1",
+  "license": "MIT"
+}

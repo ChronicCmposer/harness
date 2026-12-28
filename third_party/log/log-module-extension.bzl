@@ -92,7 +92,7 @@ rust_library(
     crate_root = "src/lib.rs",
     edition = "2021",
     rustc_flags = [
-        '--check-cfg=cfg(feature,values("kv","kv_serde","kv_std","kv_sval","kv_unstable","kv_unstable_serde","kv_unstable_std","kv_unstable_sval","max_level_debug","max_level_error","max_level_info","max_level_off","max_level_trace","max_level_warn","release_max_level_debug","release_max_level_error","release_max_level_info","release_max_level_off","release_max_level_trace","release_max_level_warn","std"))',
+        '--check-cfg=cfg(feature,values("kv","kv_serde","kv_std","kv_sval","kv_unstable","kv_unstable_serde","kv_unstable_std","kv_unstable_sval","max_level_debug","max_level_error","max_level_info","max_level_off","max_level_trace","max_level_warn","release_max_level_debug","release_max_level_error","release_max_level_info","release_max_level_off","release_max_level_trace","release_max_level_warn","serde","std"))',
     ],
     version = "%s",
 )

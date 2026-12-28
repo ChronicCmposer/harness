@@ -1,0 +1,11 @@
+{
+  "name": "serde_path_to_error",
+  "version": "0.1.20",
+  "upstream": "https://static.crates.io/crates/serde_path_to_error/serde_path_to_error-0.1.20.crate",
+  "sha256": "10a9ff822e371bb5403e391ecd83e182e0e77ba7f6fe0160b795797109d1b457",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "serde_path_to_error-0.1.20.crate",
+  "source_only": true,
+  "strip_prefix": "serde_path_to_error-0.1.20",
+  "license": "MIT OR Apache-2.0"
+}

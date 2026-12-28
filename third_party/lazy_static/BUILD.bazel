@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "lazy_static-module-extension.bzl",
+])
+
+alias(
+    name = "lazy_static",
+    actual = "@lazy_static//:lazy_static",
+)

@@ -1,11 +1,11 @@
 {
   "name": "libc",
-  "version": "0.2.177",
-  "upstream": "https://static.crates.io/crates/libc/libc-0.2.177.crate",
-  "sha256": "2874a2af47a2325c2001a6e6fad9b16a53b802102b528163885171cf92b15976",
+  "version": "0.2.186",
+  "upstream": "https://static.crates.io/crates/libc/libc-0.2.186.crate",
+  "sha256": "68ab91017fe16c622486840e4c83c9a37afeff978bd239b5293d61ece587de66",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "libc-0.2.177.crate",
+  "asset": "libc-0.2.186.crate",
   "source_only": true,
-  "strip_prefix": "libc-0.2.177",
+  "strip_prefix": "libc-0.2.186",
   "license": "MIT OR Apache-2.0"
 }

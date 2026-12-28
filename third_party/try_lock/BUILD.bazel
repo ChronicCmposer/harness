@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "try_lock-module-extension.bzl",
+])
+
+alias(
+    name = "try_lock",
+    actual = "@try_lock//:try_lock",
+)

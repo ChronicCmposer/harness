@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "fallible_streaming_iterator-module-extension.bzl",
+])
+
+alias(
+    name = "fallible_streaming_iterator",
+    actual = "@fallible_streaming_iterator//:fallible_streaming_iterator",
+)

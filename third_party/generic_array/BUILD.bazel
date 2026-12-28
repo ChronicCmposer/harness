@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "generic_array-module-extension.bzl",
+])
+
+alias(
+    name = "generic_array",
+    actual = "@generic_array//:generic_array",
+)

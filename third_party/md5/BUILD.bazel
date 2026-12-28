@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "md5-module-extension.bzl",
+])
+
+alias(
+    name = "md5",
+    actual = "@md5//:md5",
+)

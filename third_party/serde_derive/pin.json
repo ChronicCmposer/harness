@@ -1,0 +1,11 @@
+{
+  "name": "serde_derive",
+  "version": "1.0.230",
+  "upstream": "https://static.crates.io/crates/serde_derive/serde_derive-1.0.230.crate",
+  "sha256": "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "serde_derive-1.0.230.crate",
+  "source_only": true,
+  "strip_prefix": "serde_derive-1.0.230",
+  "license": "MIT OR Apache-2.0"
+}

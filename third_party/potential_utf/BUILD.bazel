@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "potential_utf-module-extension.bzl",
+])
+
+alias(
+    name = "potential_utf",
+    actual = "@potential_utf//:potential_utf",
+)

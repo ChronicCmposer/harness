@@ -1,0 +1,11 @@
+{
+  "name": "httparse",
+  "version": "1.10.1",
+  "upstream": "https://static.crates.io/crates/httparse/httparse-1.10.1.crate",
+  "sha256": "6dbf3de79e51f3d586ab4cb9d5c3e2c14aa28ed23d180cf89b4df0454a69cc87",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "httparse-1.10.1.crate",
+  "source_only": true,
+  "strip_prefix": "httparse-1.10.1",
+  "license": "MIT OR Apache-2.0"
+}

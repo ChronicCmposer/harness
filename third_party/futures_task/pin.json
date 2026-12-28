@@ -1,0 +1,11 @@
+{
+  "name": "futures_task",
+  "version": "0.3.32",
+  "upstream": "https://static.crates.io/crates/futures-task/futures-task-0.3.32.crate",
+  "sha256": "037711b3d59c33004d3856fbdc83b99d4ff37a24768fa1be9ce3538a1cde4393",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "futures-task-0.3.32.crate",
+  "source_only": true,
+  "strip_prefix": "futures-task-0.3.32",
+  "license": "MIT OR Apache-2.0"
+}

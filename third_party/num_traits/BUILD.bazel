@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "num_traits-module-extension.bzl",
+])
+
+alias(
+    name = "num_traits",
+    actual = "@num_traits//:num_traits",
+)

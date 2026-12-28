@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "tinystr-module-extension.bzl",
+])
+
+alias(
+    name = "tinystr",
+    actual = "@tinystr//:tinystr",
+)

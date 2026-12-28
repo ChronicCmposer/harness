@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "zerotrie-module-extension.bzl",
+])
+
+alias(
+    name = "zerotrie",
+    actual = "@zerotrie//:zerotrie",
+)

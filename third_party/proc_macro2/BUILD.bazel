@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "proc_macro2-module-extension.bzl",
+])
+
+alias(
+    name = "proc_macro2",
+    actual = "@proc_macro2//:proc_macro2",
+)

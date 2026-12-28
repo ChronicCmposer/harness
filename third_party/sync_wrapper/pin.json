@@ -1,0 +1,11 @@
+{
+  "name": "sync_wrapper",
+  "version": "1.0.2",
+  "upstream": "https://static.crates.io/crates/sync_wrapper/sync_wrapper-1.0.2.crate",
+  "sha256": "0bf256ce5efdfa370213c1dabab5935a12e49f2c58d15e9eac2870d3b4f27263",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "sync_wrapper-1.0.2.crate",
+  "source_only": true,
+  "strip_prefix": "sync_wrapper-1.0.2",
+  "license": "Apache-2.0"
+}

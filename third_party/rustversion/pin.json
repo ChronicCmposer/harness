@@ -1,0 +1,11 @@
+{
+  "name": "rustversion",
+  "version": "1.0.22",
+  "upstream": "https://static.crates.io/crates/rustversion/rustversion-1.0.22.crate",
+  "sha256": "b39cdef0fa800fc44525c84ccb54a029961a8215f9619753635a9c0d2538d46d",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "rustversion-1.0.22.crate",
+  "source_only": true,
+  "strip_prefix": "rustversion-1.0.22",
+  "license": "MIT OR Apache-2.0"
+}

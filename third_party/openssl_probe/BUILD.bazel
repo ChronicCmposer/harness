@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "openssl_probe-module-extension.bzl",
+])
+
+alias(
+    name = "openssl_probe",
+    actual = "@openssl_probe//:openssl_probe",
+)

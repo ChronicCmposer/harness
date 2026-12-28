@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "sha2-module-extension.bzl",
+])
+
+alias(
+    name = "sha2",
+    actual = "@sha2//:sha2",
+)

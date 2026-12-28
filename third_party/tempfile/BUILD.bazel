@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "tempfile-module-extension.bzl",
+])
+
+alias(
+    name = "tempfile",
+    actual = "@tempfile//:tempfile",
+)

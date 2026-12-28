@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "form_urlencoded-module-extension.bzl",
+])
+
+alias(
+    name = "form_urlencoded",
+    actual = "@form_urlencoded//:form_urlencoded",
+)

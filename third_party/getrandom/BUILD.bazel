@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "getrandom-module-extension.bzl",
+])
+
+alias(
+    name = "getrandom",
+    actual = "@getrandom//:getrandom",
+)

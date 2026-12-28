@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "writeable-module-extension.bzl",
+])
+
+alias(
+    name = "writeable",
+    actual = "@writeable//:writeable",
+)

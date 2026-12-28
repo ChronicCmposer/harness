@@ -1,0 +1,11 @@
+{
+  "name": "signal_hook_registry",
+  "version": "1.4.8",
+  "upstream": "https://static.crates.io/crates/signal-hook-registry/signal-hook-registry-1.4.8.crate",
+  "sha256": "c4db69cba1110affc0e9f7bcd48bbf87b3f4fc7c61fc9155afd4c469eb3d6c1b",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "signal-hook-registry-1.4.8.crate",
+  "source_only": true,
+  "strip_prefix": "signal-hook-registry-1.4.8",
+  "license": "MIT OR Apache-2.0"
+}

@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "async_trait-module-extension.bzl",
+])
+
+alias(
+    name = "async_trait",
+    actual = "@async_trait//:async_trait",
+)

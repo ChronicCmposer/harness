@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "http_body-module-extension.bzl",
+])
+
+alias(
+    name = "http_body",
+    actual = "@http_body//:http_body",
+)

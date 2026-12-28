@@ -1,0 +1,11 @@
+{
+  "name": "openssl_rs",
+  "version": "0.10.81",
+  "upstream": "https://static.crates.io/crates/openssl/openssl-0.10.81.crate",
+  "sha256": "77823a27f0babb03091cb9ed9ef80af3b39dbc82f97e8fa530374b7dafd87a45",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "openssl-0.10.81.crate",
+  "source_only": true,
+  "strip_prefix": "openssl-0.10.81",
+  "license": "Apache-2.0"
+}

@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "slab-module-extension.bzl",
+])
+
+alias(
+    name = "slab",
+    actual = "@slab//:slab",
+)

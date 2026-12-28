@@ -1,0 +1,11 @@
+{
+  "name": "futures_core",
+  "version": "0.3.32",
+  "upstream": "https://static.crates.io/crates/futures-core/futures-core-0.3.32.crate",
+  "sha256": "7e3450815272ef58cec6d564423f6e755e25379b217b0bc688e295ba24df6b1d",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "futures-core-0.3.32.crate",
+  "source_only": true,
+  "strip_prefix": "futures-core-0.3.32",
+  "license": "MIT OR Apache-2.0"
+}

@@ -1,0 +1,11 @@
+{
+  "name": "fallible_iterator",
+  "version": "0.3.0",
+  "upstream": "https://static.crates.io/crates/fallible-iterator/fallible-iterator-0.3.0.crate",
+  "sha256": "2acce4a10f12dc2fb14a218589d4f1f62ef011b2d0cc4b3cb1bba8e94da14649",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "fallible-iterator-0.3.0.crate",
+  "source_only": true,
+  "strip_prefix": "fallible-iterator-0.3.0",
+  "license": "MIT/Apache-2.0"
+}

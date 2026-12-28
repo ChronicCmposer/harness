@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "axum_core-module-extension.bzl",
+])
+
+alias(
+    name = "axum_core",
+    actual = "@axum_core//:axum_core",
+)

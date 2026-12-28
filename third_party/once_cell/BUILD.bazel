@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "once_cell-module-extension.bzl",
+])
+
+alias(
+    name = "once_cell",
+    actual = "@once_cell//:once_cell",
+)

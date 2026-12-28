@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "socket2-module-extension.bzl",
+])
+
+alias(
+    name = "socket2",
+    actual = "@socket2//:socket2",
+)

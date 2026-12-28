@@ -1,0 +1,11 @@
+{
+  "name": "tinystr",
+  "version": "0.8.3",
+  "upstream": "https://static.crates.io/crates/tinystr/tinystr-0.8.3.crate",
+  "sha256": "c8323304221c2a851516f22236c5722a72eaa19749016521d6dff0824447d96d",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "tinystr-0.8.3.crate",
+  "source_only": true,
+  "strip_prefix": "tinystr-0.8.3",
+  "license": "Unicode-3.0"
+}

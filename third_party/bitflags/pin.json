@@ -1,0 +1,11 @@
+{
+  "name": "bitflags",
+  "version": "2.13.0",
+  "upstream": "https://static.crates.io/crates/bitflags/bitflags-2.13.0.crate",
+  "sha256": "b4388bee8683e3d04af747c73422af53102d2bd24d9eadb6cbc100baef4b43f8",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "bitflags-2.13.0.crate",
+  "source_only": true,
+  "strip_prefix": "bitflags-2.13.0",
+  "license": "MIT OR Apache-2.0"
+}

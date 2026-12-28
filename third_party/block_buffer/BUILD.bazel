@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "block_buffer-module-extension.bzl",
+])
+
+alias(
+    name = "block_buffer",
+    actual = "@block_buffer//:block_buffer",
+)

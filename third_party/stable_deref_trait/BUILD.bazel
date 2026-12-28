@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "stable_deref_trait-module-extension.bzl",
+])
+
+alias(
+    name = "stable_deref_trait",
+    actual = "@stable_deref_trait//:stable_deref_trait",
+)

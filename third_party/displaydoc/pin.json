@@ -1,0 +1,11 @@
+{
+  "name": "displaydoc",
+  "version": "0.2.6",
+  "upstream": "https://static.crates.io/crates/displaydoc/displaydoc-0.2.6.crate",
+  "sha256": "1ac70aa55017e108007fbaf5aa0f54b021c98f92ff8af59d42eda9da96e3dd4f",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "displaydoc-0.2.6.crate",
+  "source_only": true,
+  "strip_prefix": "displaydoc-0.2.6",
+  "license": "MIT OR Apache-2.0"
+}

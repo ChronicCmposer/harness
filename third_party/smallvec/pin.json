@@ -1,0 +1,11 @@
+{
+  "name": "smallvec",
+  "version": "1.15.2",
+  "upstream": "https://static.crates.io/crates/smallvec/smallvec-1.15.2.crate",
+  "sha256": "8ed6a63f02c8539c91a8685a86f4099661ba3da017932f6ebbea6de3f0fa7c90",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "smallvec-1.15.2.crate",
+  "source_only": true,
+  "strip_prefix": "smallvec-1.15.2",
+  "license": "MIT OR Apache-2.0"
+}

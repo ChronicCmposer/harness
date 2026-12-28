@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "tracing_core-module-extension.bzl",
+])
+
+alias(
+    name = "tracing_core",
+    actual = "@tracing_core//:tracing_core",
+)

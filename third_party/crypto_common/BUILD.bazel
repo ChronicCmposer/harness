@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "crypto_common-module-extension.bzl",
+])
+
+alias(
+    name = "crypto_common",
+    actual = "@crypto_common//:crypto_common",
+)

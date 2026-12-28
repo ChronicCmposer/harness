@@ -1,0 +1,11 @@
+{
+  "name": "syn",
+  "version": "2.0.118",
+  "upstream": "https://static.crates.io/crates/syn/syn-2.0.118.crate",
+  "sha256": "1b9ae57f904213ebb649ce6895b8a66c66f0203b9319718f69a5612a065b1422",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "syn-2.0.118.crate",
+  "source_only": true,
+  "strip_prefix": "syn-2.0.118",
+  "license": "MIT OR Apache-2.0"
+}

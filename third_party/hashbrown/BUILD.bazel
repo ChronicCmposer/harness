@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "hashbrown-module-extension.bzl",
+])
+
+alias(
+    name = "hashbrown",
+    actual = "@hashbrown//:hashbrown",
+)

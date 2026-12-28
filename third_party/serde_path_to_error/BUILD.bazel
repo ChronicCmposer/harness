@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "serde_path_to_error-module-extension.bzl",
+])
+
+alias(
+    name = "serde_path_to_error",
+    actual = "@serde_path_to_error//:serde_path_to_error",
+)

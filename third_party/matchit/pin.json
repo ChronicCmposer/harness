@@ -1,0 +1,11 @@
+{
+  "name": "matchit",
+  "version": "0.7.3",
+  "upstream": "https://static.crates.io/crates/matchit/matchit-0.7.3.crate",
+  "sha256": "0e7465ac9959cc2b1404e8e2367b43684a6d13790fe23056cc8c6c5a6b7bcb94",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "matchit-0.7.3.crate",
+  "source_only": true,
+  "strip_prefix": "matchit-0.7.3",
+  "license": "MIT AND BSD-3-Clause"
+}

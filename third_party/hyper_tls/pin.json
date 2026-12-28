@@ -1,0 +1,11 @@
+{
+  "name": "hyper_tls",
+  "version": "0.6.0",
+  "upstream": "https://static.crates.io/crates/hyper-tls/hyper-tls-0.6.0.crate",
+  "sha256": "70206fc6890eaca9fde8a0bf71caa2ddfc9fe045ac9e5c70df101a7dbde866e0",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "hyper-tls-0.6.0.crate",
+  "source_only": true,
+  "strip_prefix": "hyper-tls-0.6.0",
+  "license": "MIT/Apache-2.0"
+}

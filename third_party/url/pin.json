@@ -1,0 +1,11 @@
+{
+  "name": "url",
+  "version": "2.5.8",
+  "upstream": "https://static.crates.io/crates/url/url-2.5.8.crate",
+  "sha256": "ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "url-2.5.8.crate",
+  "source_only": true,
+  "strip_prefix": "url-2.5.8",
+  "license": "MIT OR Apache-2.0"
+}

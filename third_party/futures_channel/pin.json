@@ -1,0 +1,11 @@
+{
+  "name": "futures_channel",
+  "version": "0.3.32",
+  "upstream": "https://static.crates.io/crates/futures-channel/futures-channel-0.3.32.crate",
+  "sha256": "07bbe89c50d7a535e539b8c17bc0b49bdb77747034daa8087407d655f3f7cc1d",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "futures-channel-0.3.32.crate",
+  "source_only": true,
+  "strip_prefix": "futures-channel-0.3.32",
+  "license": "MIT OR Apache-2.0"
+}

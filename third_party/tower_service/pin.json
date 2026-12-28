@@ -1,0 +1,11 @@
+{
+  "name": "tower_service",
+  "version": "0.3.3",
+  "upstream": "https://static.crates.io/crates/tower-service/tower-service-0.3.3.crate",
+  "sha256": "8df9b6e13f2d32c91b9bd719c00d1958837bc7dec474d94952798cc8e69eeec3",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "tower-service-0.3.3.crate",
+  "source_only": true,
+  "strip_prefix": "tower-service-0.3.3",
+  "license": "MIT"
+}

@@ -1,0 +1,11 @@
+{
+  "name": "option_ext",
+  "version": "0.2.0",
+  "upstream": "https://static.crates.io/crates/option-ext/option-ext-0.2.0.crate",
+  "sha256": "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "option-ext-0.2.0.crate",
+  "source_only": true,
+  "strip_prefix": "option-ext-0.2.0",
+  "license": "MPL-2.0"
+}

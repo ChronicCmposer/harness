@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "futures_channel-module-extension.bzl",
+])
+
+alias(
+    name = "futures_channel",
+    actual = "@futures_channel//:futures_channel",
+)

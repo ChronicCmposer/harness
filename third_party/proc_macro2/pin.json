@@ -1,0 +1,11 @@
+{
+  "name": "proc_macro2",
+  "version": "1.0.106",
+  "upstream": "https://static.crates.io/crates/proc-macro2/proc-macro2-1.0.106.crate",
+  "sha256": "8fd00f0bb2e90d81d1044c2b32617f68fcb9fa3bb7640c23e9c748e53fb30934",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "proc-macro2-1.0.106.crate",
+  "source_only": true,
+  "strip_prefix": "proc-macro2-1.0.106",
+  "license": "MIT OR Apache-2.0"
+}

@@ -12,8 +12,11 @@ v0.5.1 npm tarball and native linux-arm64 relay/MCP binary. The `bubblewrap`
 package pins the test-only Debian bookworm arm64 bubblewrap packages and
 shared-library closure used by `//tools/bwrap`. The earlier source build is preserved under
 `third_party/opencode/source_build/` with `manual` targets; `bun` pins the Bun
-execution toolchain used by that preserved source build. See each package's
-`README.md` and `NOTICE` for provenance, verification, and update steps.
+execution toolchain used by that preserved source build. The
+`magic-context-dashboard` package pins the Magic Context repository commit
+`599f095d31bf8d38c479057794337db349852652` as a source-only archive for the
+serve-only dashboard build. See each package's `README.md` and `NOTICE` for
+provenance, verification, and update steps.
 
 ## Verification
 
@@ -21,12 +24,12 @@ execution toolchain used by that preserved source build. See each package's
 third-party subpackage's `pin.json`, `BUILD.bazel`, and
 `*-module-extension.bzl` contract.
 
-The Rust crates (`adler2`, `aho_corasick`, `cfg_if`, `crc32fast`, `filetime`,
-`flate2`, `itoa`, `libc`, `log`, `memchr`, `miniz_oxide`, `regex`,
-`regex_automata`, `regex_syntax`, `serde`, `serde_core`, `serde_json`, `tar`,
-`zmij`) follow the same per-package contract: `third_party/<crate>/pin.json`
+The Rust crates (`adler2`, `aho_corasick`, `async_trait`, `atomic_waker`, `axum`, `axum_core`, `base64`, `bitflags`, `block_buffer`, `bytes`, `cfg_if`, `chrono`, `cpufeatures`, `crc32fast`, `crypto_common`, `digest`, `dirs`, `dirs_sys`, `displaydoc`, `errno`, `fallible_iterator`, `fallible_streaming_iterator`, `fastrand`, `filetime`, `flate2`, `foldhash`, `foreign_types`, `foreign_types_shared`, `form_urlencoded`, `futures_channel`, `futures_core`, `futures_task`, `futures_util`, `generic_array`, `getrandom`, `getrandom_v0`, `hashbrown`, `hashlink`, `http`, `http_body`, `http_body_util`, `httparse`, `httpdate`, `hyper`, `hyper_tls`, `hyper_util`, `iana_time_zone`, `icu_collections`, `icu_locale_core`, `icu_normalizer`, `icu_normalizer_data`, `icu_properties`, `icu_properties_data`, `icu_provider`, `idna`, `idna_adapter`, `ipnet`, `itoa`, `lazy_static`, `libc`, `libsqlite3_sys`, `linux_raw_sys`, `litemap`, `log`, `matchit`, `md5`, `memchr`, `mime`, `miniz_oxide`, `mio`, `native_tls`, `num_traits`, `once_cell`, `openssl_macros`, `openssl_probe`, `openssl_rs`, `openssl_sys`, `option_ext`, `percent_encoding`, `pin_project_lite`, `potential_utf`, `proc_macro2`, `quote`, `regex`, `regex_automata`, `regex_syntax`, `reqwest`, `rusqlite`, `rustix`, `rustls_pki_types`, `rustversion`, `ryu`, `serde`, `serde_core`, `serde_derive`, `serde_json`, `serde_path_to_error`, `serde_urlencoded`, `sha2`, `signal_hook_registry`, `slab`, `smallvec`, `socket2`, `stable_deref_trait`, `syn`, `syn_v3`, `sync_wrapper`, `synstructure`, `tar`, `tempfile`, `tinystr`, `tokio`, `tokio_macros`, `tokio_native_tls`, `tower`, `tower_http`, `tower_layer`, `tower_service`, `tracing`, `tracing_core`, `try_lock`, `typenum`, `unicode_ident`, `url`, `utf8_iter`, `want`, `writeable`, `yoke`, `yoke_derive`, `zerofrom`, `zerofrom_derive`, `zeroize`, `zerotrie`, `zerovec`, `zerovec_derive`, `zmij`)
+follow the same per-package contract: `third_party/<crate>/pin.json`
 pins the crates.io `.crate` archive as a `source_only` download, the matching
 `<crate>-module-extension.bzl` fetches it and generates the crate's BUILD from
 that pin, and `BUILD.bazel` exports both plus a public `@<crate>//:<crate>`
-alias. The serde crates also keep their source `patches/` and `overlays/`
-beside the pin and apply them when the extension renders the BUILD.
+alias. Shared crates keep one pin across Harness and the dashboard (newer
+semver-compatible version wins). The serde, rustversion, and libsqlite3_sys
+pins also keep their source `patches/` and `overlays/` beside the pin and apply
+them when the extension renders the BUILD.

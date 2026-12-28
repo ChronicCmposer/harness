@@ -1,0 +1,11 @@
+{
+  "name": "sha2",
+  "version": "0.10.9",
+  "upstream": "https://static.crates.io/crates/sha2/sha2-0.10.9.crate",
+  "sha256": "a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "sha2-0.10.9.crate",
+  "source_only": true,
+  "strip_prefix": "sha2-0.10.9",
+  "license": "MIT OR Apache-2.0"
+}

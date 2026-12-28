@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "hyper-module-extension.bzl",
+])
+
+alias(
+    name = "hyper",
+    actual = "@hyper//:hyper",
+)

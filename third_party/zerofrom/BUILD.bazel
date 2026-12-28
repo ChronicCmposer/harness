@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "zerofrom-module-extension.bzl",
+])
+
+alias(
+    name = "zerofrom",
+    actual = "@zerofrom//:zerofrom",
+)

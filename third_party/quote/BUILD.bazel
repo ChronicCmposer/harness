@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "quote-module-extension.bzl",
+])
+
+alias(
+    name = "quote",
+    actual = "@quote//:quote",
+)

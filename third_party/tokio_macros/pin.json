@@ -1,0 +1,11 @@
+{
+  "name": "tokio_macros",
+  "version": "2.7.0",
+  "upstream": "https://static.crates.io/crates/tokio-macros/tokio-macros-2.7.0.crate",
+  "sha256": "385a6cb71ab9ab790c5fe8d67f1645e6c450a7ce006a33de03daa956cf70a496",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "tokio-macros-2.7.0.crate",
+  "source_only": true,
+  "strip_prefix": "tokio-macros-2.7.0",
+  "license": "MIT"
+}

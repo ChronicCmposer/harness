@@ -1,0 +1,11 @@
+{
+  "name": "ipnet",
+  "version": "2.12.0",
+  "upstream": "https://static.crates.io/crates/ipnet/ipnet-2.12.0.crate",
+  "sha256": "d98f6fed1fde3f8c21bc40a1abb88dd75e67924f9cffc3ef95607bad8017f8e2",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "ipnet-2.12.0.crate",
+  "source_only": true,
+  "strip_prefix": "ipnet-2.12.0",
+  "license": "MIT OR Apache-2.0"
+}

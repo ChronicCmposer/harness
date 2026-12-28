@@ -1,0 +1,11 @@
+{
+  "name": "dirs",
+  "version": "5.0.1",
+  "upstream": "https://static.crates.io/crates/dirs/dirs-5.0.1.crate",
+  "sha256": "44c45a9d03d6676652bcb5e724c7e988de1acad23a711b5217ab9cbecbec2225",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "dirs-5.0.1.crate",
+  "source_only": true,
+  "strip_prefix": "dirs-5.0.1",
+  "license": "MIT OR Apache-2.0"
+}

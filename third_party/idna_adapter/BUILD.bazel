@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "idna_adapter-module-extension.bzl",
+])
+
+alias(
+    name = "idna_adapter",
+    actual = "@idna_adapter//:idna_adapter",
+)

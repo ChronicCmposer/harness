@@ -1,0 +1,11 @@
+{
+  "name": "yoke_derive",
+  "version": "0.8.2",
+  "upstream": "https://static.crates.io/crates/yoke-derive/yoke-derive-0.8.2.crate",
+  "sha256": "de844c262c8848816172cef550288e7dc6c7b7814b4ee56b3e1553f275f1858e",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "yoke-derive-0.8.2.crate",
+  "source_only": true,
+  "strip_prefix": "yoke-derive-0.8.2",
+  "license": "Unicode-3.0"
+}

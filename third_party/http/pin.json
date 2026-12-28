@@ -1,0 +1,11 @@
+{
+  "name": "http",
+  "version": "1.4.2",
+  "upstream": "https://static.crates.io/crates/http/http-1.4.2.crate",
+  "sha256": "6970f50e31d6fc17d3fa27329444bfa74e196cf62e95052a3f6fee181dba6425",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "http-1.4.2.crate",
+  "source_only": true,
+  "strip_prefix": "http-1.4.2",
+  "license": "MIT OR Apache-2.0"
+}

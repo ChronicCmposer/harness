@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "synstructure-module-extension.bzl",
+])
+
+alias(
+    name = "synstructure",
+    actual = "@synstructure//:synstructure",
+)

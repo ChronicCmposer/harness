@@ -1,0 +1,11 @@
+{
+  "name": "base64",
+  "version": "0.22.1",
+  "upstream": "https://static.crates.io/crates/base64/base64-0.22.1.crate",
+  "sha256": "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "base64-0.22.1.crate",
+  "source_only": true,
+  "strip_prefix": "base64-0.22.1",
+  "license": "MIT OR Apache-2.0"
+}

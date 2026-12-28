@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "native_tls-module-extension.bzl",
+])
+
+alias(
+    name = "native_tls",
+    actual = "@native_tls//:native_tls",
+)

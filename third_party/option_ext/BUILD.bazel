@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "option_ext-module-extension.bzl",
+])
+
+alias(
+    name = "option_ext",
+    actual = "@option_ext//:option_ext",
+)

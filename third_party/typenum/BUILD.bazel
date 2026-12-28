@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "typenum-module-extension.bzl",
+])
+
+alias(
+    name = "typenum",
+    actual = "@typenum//:typenum",
+)

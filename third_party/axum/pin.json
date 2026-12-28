@@ -1,0 +1,11 @@
+{
+  "name": "axum",
+  "version": "0.7.9",
+  "upstream": "https://static.crates.io/crates/axum/axum-0.7.9.crate",
+  "sha256": "edca88bc138befd0323b20752846e6587272d3b03b0343c8ea28a6f819e6e71f",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "axum-0.7.9.crate",
+  "source_only": true,
+  "strip_prefix": "axum-0.7.9",
+  "license": "MIT"
+}

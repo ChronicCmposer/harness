@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "zerovec_derive-module-extension.bzl",
+])
+
+alias(
+    name = "zerovec_derive",
+    actual = "@zerovec_derive//:zerovec_derive",
+)

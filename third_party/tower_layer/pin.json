@@ -1,0 +1,11 @@
+{
+  "name": "tower_layer",
+  "version": "0.3.3",
+  "upstream": "https://static.crates.io/crates/tower-layer/tower-layer-0.3.3.crate",
+  "sha256": "121c2a6cda46980bb0fcd1647ffaf6cd3fc79a013de288782836f6df9c48780e",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "tower-layer-0.3.3.crate",
+  "source_only": true,
+  "strip_prefix": "tower-layer-0.3.3",
+  "license": "MIT"
+}

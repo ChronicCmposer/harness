@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "bitflags-module-extension.bzl",
+])
+
+alias(
+    name = "bitflags",
+    actual = "@bitflags//:bitflags",
+)

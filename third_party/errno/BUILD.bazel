@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "errno-module-extension.bzl",
+])
+
+alias(
+    name = "errno",
+    actual = "@errno//:errno",
+)

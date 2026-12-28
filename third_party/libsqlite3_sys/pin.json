@@ -1,0 +1,11 @@
+{
+  "name": "libsqlite3_sys",
+  "version": "0.40.0",
+  "upstream": "https://static.crates.io/crates/libsqlite3-sys/libsqlite3-sys-0.40.0.crate",
+  "sha256": "b06e69070b7e12262b0cd90832f0a7396f142a2b330181255562decf9f0c6215",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "libsqlite3-sys-0.40.0.crate",
+  "source_only": true,
+  "strip_prefix": "libsqlite3-sys-0.40.0",
+  "license": "MIT"
+}

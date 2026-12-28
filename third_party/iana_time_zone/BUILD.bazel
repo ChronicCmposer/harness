@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "iana_time_zone-module-extension.bzl",
+])
+
+alias(
+    name = "iana_time_zone",
+    actual = "@iana_time_zone//:iana_time_zone",
+)

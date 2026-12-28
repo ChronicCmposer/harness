@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "openssl_rs-module-extension.bzl",
+])
+
+alias(
+    name = "openssl_rs",
+    actual = "@openssl_rs//:openssl_rs",
+)

@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "yoke_derive-module-extension.bzl",
+])
+
+alias(
+    name = "yoke_derive",
+    actual = "@yoke_derive//:yoke_derive",
+)

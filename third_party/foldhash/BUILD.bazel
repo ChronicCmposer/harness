@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "foldhash-module-extension.bzl",
+])
+
+alias(
+    name = "foldhash",
+    actual = "@foldhash//:foldhash",
+)

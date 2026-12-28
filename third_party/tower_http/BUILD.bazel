@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "tower_http-module-extension.bzl",
+])
+
+alias(
+    name = "tower_http",
+    actual = "@tower_http//:tower_http",
+)

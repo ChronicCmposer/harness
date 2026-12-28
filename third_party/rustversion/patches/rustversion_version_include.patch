@@ -1,0 +1,11 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -214,7 +214,7 @@
+ use proc_macro::TokenStream;
+ 
+ #[cfg(not(host_os = "windows"))]
+-const RUSTVERSION: Version = include!(concat!(env!("OUT_DIR"), "/version.expr"));
++const RUSTVERSION: Version = include!("version_build.rs");
+ 
+ #[cfg(host_os = "windows")]
+ const RUSTVERSION: Version = include!(concat!(env!("OUT_DIR"), "\\version.expr"));

@@ -1,0 +1,12 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "libsqlite3_sys-module-extension.bzl",
+    "patches/libsqlite3_sys_bindgen_include.patch",
+])
+
+alias(
+    name = "libsqlite3_sys",
+    actual = "@libsqlite3_sys//:libsqlite3_sys",
+)

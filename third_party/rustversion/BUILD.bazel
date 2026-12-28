@@ -1,0 +1,13 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "rustversion-module-extension.bzl",
+    "patches/rustversion_version_include.patch",
+    "overlays/version_build.rs",
+])
+
+alias(
+    name = "rustversion",
+    actual = "@rustversion//:rustversion",
+)

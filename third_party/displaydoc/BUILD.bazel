@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "displaydoc-module-extension.bzl",
+])
+
+alias(
+    name = "displaydoc",
+    actual = "@displaydoc//:displaydoc",
+)

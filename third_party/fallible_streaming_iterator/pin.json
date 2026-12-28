@@ -1,0 +1,11 @@
+{
+  "name": "fallible_streaming_iterator",
+  "version": "0.1.9",
+  "upstream": "https://static.crates.io/crates/fallible-streaming-iterator/fallible-streaming-iterator-0.1.9.crate",
+  "sha256": "7360491ce676a36bf9bb3c56c1aa791658183a54d2744120f27285738d90465a",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "fallible-streaming-iterator-0.1.9.crate",
+  "source_only": true,
+  "strip_prefix": "fallible-streaming-iterator-0.1.9",
+  "license": "MIT/Apache-2.0"
+}

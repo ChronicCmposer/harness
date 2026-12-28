@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "mio-module-extension.bzl",
+])
+
+alias(
+    name = "mio",
+    actual = "@mio//:mio",
+)

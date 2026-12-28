@@ -1,0 +1,11 @@
+{
+  "name": "native_tls",
+  "version": "0.2.18",
+  "upstream": "https://static.crates.io/crates/native-tls/native-tls-0.2.18.crate",
+  "sha256": "465500e14ea162429d264d44189adc38b199b62b1c21eea9f69e4b73cb03bbf2",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "native-tls-0.2.18.crate",
+  "source_only": true,
+  "strip_prefix": "native-tls-0.2.18",
+  "license": "MIT OR Apache-2.0"
+}

@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "foreign_types_shared-module-extension.bzl",
+])
+
+alias(
+    name = "foreign_types_shared",
+    actual = "@foreign_types_shared//:foreign_types_shared",
+)

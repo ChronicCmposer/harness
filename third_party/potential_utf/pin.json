@@ -1,0 +1,11 @@
+{
+  "name": "potential_utf",
+  "version": "0.1.5",
+  "upstream": "https://static.crates.io/crates/potential_utf/potential_utf-0.1.5.crate",
+  "sha256": "0103b1cef7ec0cf76490e969665504990193874ea05c85ff9bab8b911d0a0564",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "potential_utf-0.1.5.crate",
+  "source_only": true,
+  "strip_prefix": "potential_utf-0.1.5",
+  "license": "Unicode-3.0"
+}

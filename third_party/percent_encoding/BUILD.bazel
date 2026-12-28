@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "percent_encoding-module-extension.bzl",
+])
+
+alias(
+    name = "percent_encoding",
+    actual = "@percent_encoding//:percent_encoding",
+)

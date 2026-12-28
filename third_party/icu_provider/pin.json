@@ -1,0 +1,11 @@
+{
+  "name": "icu_provider",
+  "version": "2.2.0",
+  "upstream": "https://static.crates.io/crates/icu_provider/icu_provider-2.2.0.crate",
+  "sha256": "139c4cf31c8b5f33d7e199446eff9c1e02decfc2f0eec2c8d71f65befa45b421",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "icu_provider-2.2.0.crate",
+  "source_only": true,
+  "strip_prefix": "icu_provider-2.2.0",
+  "license": "Unicode-3.0"
+}

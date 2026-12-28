@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "syn_v3-module-extension.bzl",
+])
+
+alias(
+    name = "syn_v3",
+    actual = "@syn_v3//:syn_v3",
+)

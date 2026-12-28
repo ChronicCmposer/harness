@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "futures_task-module-extension.bzl",
+])
+
+alias(
+    name = "futures_task",
+    actual = "@futures_task//:futures_task",
+)

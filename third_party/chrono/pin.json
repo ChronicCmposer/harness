@@ -1,0 +1,11 @@
+{
+  "name": "chrono",
+  "version": "0.4.45",
+  "upstream": "https://static.crates.io/crates/chrono/chrono-0.4.45.crate",
+  "sha256": "1aa79e62e7697b8e29b513a68abacf485adcd1fe8284a4316c5ae868e6633327",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "chrono-0.4.45.crate",
+  "source_only": true,
+  "strip_prefix": "chrono-0.4.45",
+  "license": "MIT OR Apache-2.0"
+}

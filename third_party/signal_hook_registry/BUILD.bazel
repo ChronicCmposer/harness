@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "signal_hook_registry-module-extension.bzl",
+])
+
+alias(
+    name = "signal_hook_registry",
+    actual = "@signal_hook_registry//:signal_hook_registry",
+)

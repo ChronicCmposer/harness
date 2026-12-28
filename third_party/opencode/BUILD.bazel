@@ -1,3 +1,5 @@
+load("@rules_rs//rs:rust_binary.bzl", "rust_binary")
+load("@rules_rs//rs:rust_test.bzl", "rust_test")
 load(":opencode-platform.bzl", "unsupported_platform")
 
 package(default_visibility = ["//third_party:__pkg__"])
@@ -37,4 +39,24 @@ alias(
     }),
     tags = ["manual"],
     visibility = ["//visibility:public"],
+)
+
+rust_binary(
+    name = "opencode_cli_shim",
+    srcs = ["opencode-cli-shim.rs"],
+    crate_name = "opencode_cli_shim",
+    crate_root = "opencode-cli-shim.rs",
+    edition = "2024",
+    visibility = ["//visibility:public"],
+    deps = ["//third_party/serde_json:serde_json"],
+)
+
+rust_test(
+    name = "opencode_cli_shim_test",
+    srcs = ["opencode-cli-shim.rs"],
+    crate_name = "opencode_cli_shim_test",
+    crate_root = "opencode-cli-shim.rs",
+    edition = "2024",
+    visibility = ["//visibility:public"],
+    deps = ["//third_party/serde_json:serde_json"],
 )

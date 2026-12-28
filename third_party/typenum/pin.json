@@ -1,0 +1,11 @@
+{
+  "name": "typenum",
+  "version": "1.20.1",
+  "upstream": "https://static.crates.io/crates/typenum/typenum-1.20.1.crate",
+  "sha256": "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "typenum-1.20.1.crate",
+  "source_only": true,
+  "strip_prefix": "typenum-1.20.1",
+  "license": "MIT OR Apache-2.0"
+}

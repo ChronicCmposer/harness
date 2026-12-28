@@ -106,7 +106,11 @@ package(default_visibility = ["//visibility:public"])
 rust_library(
     name = "serde",
     srcs = glob(["src/**/*.rs"]),
-    crate_features = ["std"],
+    crate_features = [
+        "std",
+        "derive",
+        "serde_derive",
+    ],
     crate_name = "serde",
     crate_root = "src/lib.rs",
     edition = "2021",
@@ -127,6 +131,7 @@ rust_library(
     version = "%s",
     deps = [
         "@serde_core//:serde_core",
+        "@serde_derive//:serde_derive",
     ],
 )
 """ % (version,)

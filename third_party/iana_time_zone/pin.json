@@ -1,0 +1,11 @@
+{
+  "name": "iana_time_zone",
+  "version": "0.1.65",
+  "upstream": "https://static.crates.io/crates/iana-time-zone/iana-time-zone-0.1.65.crate",
+  "sha256": "e31bc9ad994ba00e440a8aa5c9ef0ec67d5cb5e5cb0cc7f8b744a35b389cc470",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "iana-time-zone-0.1.65.crate",
+  "source_only": true,
+  "strip_prefix": "iana-time-zone-0.1.65",
+  "license": "MIT OR Apache-2.0"
+}

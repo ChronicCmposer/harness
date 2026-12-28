@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "tokio_native_tls-module-extension.bzl",
+])
+
+alias(
+    name = "tokio_native_tls",
+    actual = "@tokio_native_tls//:tokio_native_tls",
+)

@@ -1,0 +1,11 @@
+{
+  "name": "linux_raw_sys",
+  "version": "0.12.1",
+  "upstream": "https://static.crates.io/crates/linux-raw-sys/linux-raw-sys-0.12.1.crate",
+  "sha256": "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "linux-raw-sys-0.12.1.crate",
+  "source_only": true,
+  "strip_prefix": "linux-raw-sys-0.12.1",
+  "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT"
+}

@@ -1,0 +1,11 @@
+{
+  "name": "num_traits",
+  "version": "0.2.19",
+  "upstream": "https://static.crates.io/crates/num-traits/num-traits-0.2.19.crate",
+  "sha256": "071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "num-traits-0.2.19.crate",
+  "source_only": true,
+  "strip_prefix": "num-traits-0.2.19",
+  "license": "MIT OR Apache-2.0"
+}

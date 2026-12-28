@@ -1,0 +1,11 @@
+{
+  "name": "tokio_native_tls",
+  "version": "0.3.1",
+  "upstream": "https://static.crates.io/crates/tokio-native-tls/tokio-native-tls-0.3.1.crate",
+  "sha256": "bbae76ab933c85776efabc971569dd6119c580d8f5d448769dec1764bf796ef2",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "tokio-native-tls-0.3.1.crate",
+  "source_only": true,
+  "strip_prefix": "tokio-native-tls-0.3.1",
+  "license": "MIT"
+}
