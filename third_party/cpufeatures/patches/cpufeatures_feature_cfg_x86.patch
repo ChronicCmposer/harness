@@ -1,0 +1,11 @@
+--- a/src/x86.rs
++++ b/src/x86.rs
+@@ -3,7 +3,7 @@
+ //! Portable, `no_std`-friendly implementation that relies on the x86 `CPUID`
+ //! instruction for feature detection.
+ 
+-include!(concat!(env!("OUT_DIR"), "/feature_cfg.rs"));
++include!("feature_cfg.rs");
+ 
+ /// Use features enabled at compile time or detect them at runtime.
+ #[macro_export]

@@ -248,6 +248,10 @@ httpdate = use_extension("//third_party/httpdate:httpdate-module-extension.bzl",
 httpdate.archive(name = "httpdate")
 use_repo(httpdate, "httpdate")
 
+hybrid_array = use_extension("//third_party/hybrid_array:hybrid_array-module-extension.bzl", "hybrid_array")
+hybrid_array.archive(name = "hybrid_array")
+use_repo(hybrid_array, "hybrid_array")
+
 hyper = use_extension("//third_party/hyper:hyper-module-extension.bzl", "hyper")
 hyper.archive(name = "hyper")
 use_repo(hyper, "hyper")

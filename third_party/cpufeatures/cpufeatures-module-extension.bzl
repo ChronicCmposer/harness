@@ -86,7 +86,7 @@ rust_library(
     srcs = glob(["src/**/*.rs"]),
     compile_data = glob(["**"], exclude = ["src/**/*.rs", "BUILD.bazel"]),
     crate_name = "cpufeatures",
-    edition = "2018",
+    edition = "2024",
     rustc_flags = [
         "--cap-lints=allow",
         "--check-cfg=cfg(test)",
@@ -94,9 +94,9 @@ rust_library(
     deps = [
         "@libc//:libc",
     ],
-    version = "0.2.17",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _cpufeatures_archive_impl(ctx):
     pin = _parse_pin(ctx)
@@ -108,6 +108,9 @@ def _cpufeatures_archive_impl(ctx):
         stripPrefix = pin["strip_prefix"],
         type = "tar.gz",
     )
+    ctx.patch(Label("//third_party/cpufeatures:patches/cpufeatures_feature_cfg_aarch64.patch"), strip = 1)
+    ctx.patch(Label("//third_party/cpufeatures:patches/cpufeatures_feature_cfg_x86.patch"), strip = 1)
+    ctx.file("src/feature_cfg.rs", ctx.read(Label("//third_party/cpufeatures:overlays/feature_cfg.rs")))
     ctx.file("BUILD.bazel", _render_build_file(version))
 _cpufeatures_archive = repository_rule(
     implementation = _cpufeatures_archive_impl,

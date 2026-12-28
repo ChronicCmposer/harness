@@ -86,17 +86,18 @@ rust_library(
     srcs = glob(["src/**/*.rs"]),
     compile_data = glob(["**"], exclude = ["src/**/*.rs", "BUILD.bazel"]),
     crate_name = "block_buffer",
-    edition = "2018",
+    edition = "2024",
     rustc_flags = [
         "--cap-lints=allow",
+        '--check-cfg=cfg(feature, values("zeroize"))',
         "--check-cfg=cfg(test)",
     ],
     deps = [
-        "@generic_array//:generic_array",
+        "@hybrid_array//:hybrid_array",
     ],
-    version = "0.10.4",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _block_buffer_archive_impl(ctx):
     pin = _parse_pin(ctx)

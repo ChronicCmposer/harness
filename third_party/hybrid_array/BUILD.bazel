@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "hybrid_array-module-extension.bzl",
+])
+
+alias(
+    name = "hybrid_array",
+    actual = "@hybrid_array//:hybrid_array",
+)

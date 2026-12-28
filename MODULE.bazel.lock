@@ -450,7 +450,7 @@
     },
     "//third_party/block_buffer:block_buffer-module-extension.bzl%block_buffer": {
       "general": {
-        "bzlTransitiveDigest": "u0qWkSyXBqv/mPaZwyswGLSSOk6HQWzTNII2WawIwVs=",
+        "bzlTransitiveDigest": "cFw1j+KESKkdxkIcfi8r3IvvDDXFIMbou6P6GWyOMHM=",
         "usagesDigest": "U5SzD5YtZgZfL9rb0/L40YbQG4W+K2rVYLjVV6d/PnM=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -602,7 +602,7 @@
     },
     "//third_party/cpufeatures:cpufeatures-module-extension.bzl%cpufeatures": {
       "general": {
-        "bzlTransitiveDigest": "2g0THjeP4nKF4Xg2MKppm9HbSBcaudoCrcby1KtaD1U=",
+        "bzlTransitiveDigest": "pFDdVllS4/N4ef/Tl1JjojGlwN7QTsqdWVw8IhJZUIw=",
         "usagesDigest": "neY9oJnOsnJdsuyc+X6pzXKzrzxf+AcUARBySREQZKk=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -647,7 +647,7 @@
     },
     "//third_party/crypto_common:crypto_common-module-extension.bzl%crypto_common": {
       "general": {
-        "bzlTransitiveDigest": "H8qg1ZwX7qtQMXmmBPipmfyLUP58nOBEQIPKPOjeIF0=",
+        "bzlTransitiveDigest": "JK4+4+XRqTZwQfkXb4/ebqk3CNrOfXKzpJ7ncqncpj4=",
         "usagesDigest": "jS9Rl3REz/TxLnPRJRxKN6t8fxZLAPB7njIYYAOfQto=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -708,7 +708,7 @@
     },
     "//third_party/digest:digest-module-extension.bzl%digest": {
       "general": {
-        "bzlTransitiveDigest": "0U6iRbwW7dTVqVhD3KMUJgoFvNv3m4iVhmcyC8B/7dg=",
+        "bzlTransitiveDigest": "nqeUc8d/XEvbfo2Ju6YbLGmjlsQW+f18Jw7xeSfycGU=",
         "usagesDigest": "4CNSca90p6COjS1NLCxJVXjR9YeZkOFAYf6WjeVfaZc=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -1024,7 +1024,7 @@
     },
     "//third_party/generic_array:generic_array-module-extension.bzl%generic_array": {
       "general": {
-        "bzlTransitiveDigest": "m7XMKD6thxh9uEzIE/WEwVwXINZxybclEe1lg8oRNec=",
+        "bzlTransitiveDigest": "9MTMqM9A4/r+c9BJnf4llJcXNLA1kRYMA5go7Z7B1Ko=",
         "usagesDigest": "2XiFhRlWWoGAYYo0jMSYfACgZnh9c1BnkhTC8cW2kHE=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -1228,6 +1228,21 @@
             "repoRuleId": "@@//third_party/httpdate:httpdate-module-extension.bzl%_httpdate_archive",
             "attributes": {
               "pin": "@@//third_party/httpdate:pin.json"
+            }
+          }
+        }
+      }
+    },
+    "//third_party/hybrid_array:hybrid_array-module-extension.bzl%hybrid_array": {
+      "general": {
+        "bzlTransitiveDigest": "xE9jgiohxlnXZrWtGfZE2v+CwHVWo8/CQIOC1Fh61iM=",
+        "usagesDigest": "BlpWFW4t0PxVqcJJDKAdWntkp/fFHMEKh/3tTdJz12I=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "hybrid_array": {
+            "repoRuleId": "@@//third_party/hybrid_array:hybrid_array-module-extension.bzl%_hybrid_array_archive",
+            "attributes": {
+              "pin": "@@//third_party/hybrid_array:pin.json"
             }
           }
         }
@@ -1614,7 +1629,7 @@
     },
     "//third_party/magic-context-dashboard:magic-context-dashboard-module-extension.bzl%magic_context_dashboard": {
       "general": {
-        "bzlTransitiveDigest": "c0hRKgKI07PWivhj3O/Z6/oEEUliOf+jWpzFxXizopc=",
+        "bzlTransitiveDigest": "MEGfH4yty+hZ/tcI8ujSaSCJ7jUq/ZEp3PYTlH/UuzM=",
         "usagesDigest": "QMbHi6xgEtOYwkPb+50QTbui2ZIPHQ2GXi8hWJ0YvF8=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -2287,7 +2302,7 @@
     },
     "//third_party/sha2:sha2-module-extension.bzl%sha2": {
       "general": {
-        "bzlTransitiveDigest": "tlXsNnrS6ZVo+tEJm6eqzQ4QJFXt5gpwLjLlVrGVHmE=",
+        "bzlTransitiveDigest": "QbZadr7bMiZ1bDhAzXJXH79JI4BEM+mDMEoF6LqNdD4=",
         "usagesDigest": "Si6A7PbZDLKjZk0Od46ogy4zKT7OhuEgUoYdWW+d/bk=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -2662,7 +2677,7 @@
     },
     "//third_party/typenum:typenum-module-extension.bzl%typenum": {
       "general": {
-        "bzlTransitiveDigest": "DUPjmbJJReDfCfNXoCFMKLblI1M2R/0wd06D9OjvT9w=",
+        "bzlTransitiveDigest": "YdvqyiHThq4mEb0UrUOi8SzPT0dZ0IzGeY42GeTmL0s=",
         "usagesDigest": "1CZA0GrhW1bU2roKv25mFuRXVU1lRSlMZVOwHF9rNJM=",
         "recordedInputs": [],
         "generatedRepoSpecs": {

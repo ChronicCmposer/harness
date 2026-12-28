@@ -1,11 +1,11 @@
 {
   "name": "cpufeatures",
-  "version": "0.2.17",
-  "upstream": "https://static.crates.io/crates/cpufeatures/cpufeatures-0.2.17.crate",
-  "sha256": "59ed5838eebb26a2bb2e58f6d5b5316989ae9d08bab10e0e6d103e656d1b0280",
+  "version": "0.3.2",
+  "upstream": "https://static.crates.io/crates/cpufeatures/cpufeatures-0.3.2.crate",
+  "sha256": "792875f53bfca91efff5671af88fdc4e2522c9f2252002f23045316c3aaaba4f",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "cpufeatures-0.2.17.crate",
+  "asset": "cpufeatures-0.3.2.crate",
   "source_only": true,
-  "strip_prefix": "cpufeatures-0.2.17",
+  "strip_prefix": "cpufeatures-0.3.2",
   "license": "MIT OR Apache-2.0"
 }

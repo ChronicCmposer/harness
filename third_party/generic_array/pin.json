@@ -1,11 +1,11 @@
 {
   "name": "generic_array",
-  "version": "0.14.7",
-  "upstream": "https://static.crates.io/crates/generic-array/generic-array-0.14.7.crate",
-  "sha256": "85649ca51fd72272d7821adaf274ad91c288277713d9c18820d8499a7ff69e9a",
+  "version": "1.4.5",
+  "upstream": "https://static.crates.io/crates/generic-array/generic-array-1.4.5.crate",
+  "sha256": "337d46834ee672ab3e48caca2cb0c78cc174fb12b3a68d0d88f99a0519a5e36e",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "generic-array-0.14.7.crate",
+  "asset": "generic-array-1.4.5.crate",
   "source_only": true,
-  "strip_prefix": "generic-array-0.14.7",
+  "strip_prefix": "generic-array-1.4.5",
   "license": "MIT"
 }

@@ -1,0 +1,11 @@
+{
+  "name": "hybrid_array",
+  "version": "0.4.16",
+  "upstream": "https://static.crates.io/crates/hybrid-array/hybrid-array-0.4.16.crate",
+  "sha256": "bddab54b28b8a2c2c8b5c976a5a325b3f166910cf5b0f64f0a415e9317072a89",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "hybrid-array-0.4.16.crate",
+  "source_only": true,
+  "strip_prefix": "hybrid-array-0.4.16",
+  "license": "MIT OR Apache-2.0"
+}
