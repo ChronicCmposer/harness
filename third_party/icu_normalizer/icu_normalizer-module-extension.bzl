@@ -87,7 +87,7 @@ rust_library(
     compile_data = glob(["**"], exclude = ["src/**/*.rs", "BUILD.bazel"]),
     crate_features = ["compiled_data"],
     crate_name = "icu_normalizer",
-    edition = "2021",
+    edition = "2024",
     rustc_flags = [
         "--cap-lints=allow",
         '--check-cfg=cfg(feature, values("compiled_data","datagen","default","harfbuzz_traits","icu_properties","serde","utf16_iter","utf8_iter","write16"))',
@@ -100,7 +100,7 @@ rust_library(
         "@smallvec//:smallvec",
         "@zerovec//:zerovec",
     ],
-    version = "2.2.0",
+    version = "2.4.0",
 )
 """
 

@@ -1,11 +1,11 @@
 {
   "name": "icu_normalizer",
-  "version": "2.2.0",
-  "upstream": "https://static.crates.io/crates/icu_normalizer/icu_normalizer-2.2.0.crate",
-  "sha256": "c56e5ee99d6e3d33bd91c5d85458b6005a22140021cc324cea84dd0e72cff3b4",
+  "version": "2.4.0",
+  "upstream": "https://static.crates.io/crates/icu_normalizer/icu_normalizer-2.4.0.crate",
+  "sha256": "404a3b8c486f205c87fe7f23ab6894d84a4ad76d6e4671ae1981ba7def87c599",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "icu_normalizer-2.2.0.crate",
+  "asset": "icu_normalizer-2.4.0.crate",
   "source_only": true,
-  "strip_prefix": "icu_normalizer-2.2.0",
+  "strip_prefix": "icu_normalizer-2.4.0",
   "license": "Unicode-3.0"
 }

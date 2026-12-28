@@ -87,7 +87,7 @@ rust_library(
     compile_data = glob(["**"], exclude = ["src/**/*.rs", "BUILD.bazel"]),
     crate_features = ["baked"],
     crate_name = "icu_provider",
-    edition = "2021",
+    edition = "2024",
     rustc_flags = [
         "--cap-lints=allow",
         '--check-cfg=cfg(feature, values("alloc","baked","deserialize_bincode_1","deserialize_json","deserialize_postcard_1","export","logging","serde","std","sync","zerotrie"))',
@@ -102,7 +102,7 @@ rust_library(
         "@zerotrie//:zerotrie",
         "@zerovec//:zerovec",
     ],
-    version = "2.2.0",
+    version = "2.4.0",
 )
 """
 

@@ -528,6 +528,10 @@ utf8_iter = use_extension("//third_party/utf8_iter:utf8_iter-module-extension.bz
 utf8_iter.archive(name = "utf8_iter")
 use_repo(utf8_iter, "utf8_iter")
 
+utf_types = use_extension("//third_party/utf_types:utf_types-module-extension.bzl", "utf_types")
+utf_types.archive(name = "utf_types")
+use_repo(utf_types, "utf_types")
+
 want = use_extension("//third_party/want:want-module-extension.bzl", "want")
 want.archive(name = "want")
 use_repo(want, "want")

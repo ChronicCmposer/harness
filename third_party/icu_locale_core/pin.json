@@ -1,11 +1,11 @@
 {
   "name": "icu_locale_core",
-  "version": "2.2.0",
-  "upstream": "https://static.crates.io/crates/icu_locale_core/icu_locale_core-2.2.0.crate",
-  "sha256": "92219b62b3e2b4d88ac5119f8904c10f8f61bf7e95b640d25ba3075e6cac2c29",
+  "version": "2.4.0",
+  "upstream": "https://static.crates.io/crates/icu_locale_core/icu_locale_core-2.4.0.crate",
+  "sha256": "25d29b57c17c6528d0dc4c2141cfa2d08200465acb537a3909c8b9b8a4a984c0",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "icu_locale_core-2.2.0.crate",
+  "asset": "icu_locale_core-2.4.0.crate",
   "source_only": true,
-  "strip_prefix": "icu_locale_core-2.2.0",
+  "strip_prefix": "icu_locale_core-2.4.0",
   "license": "Unicode-3.0"
 }

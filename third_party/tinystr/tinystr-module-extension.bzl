@@ -97,7 +97,7 @@ rust_library(
         "@displaydoc//:displaydoc",
         "@zerovec//:zerovec",
     ],
-    version = "0.8.3",
+    version = "0.8.5",
 )
 """
 

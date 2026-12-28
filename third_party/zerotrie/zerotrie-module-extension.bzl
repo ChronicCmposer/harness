@@ -98,7 +98,7 @@ rust_library(
         "@yoke//:yoke",
         "@zerofrom//:zerofrom",
     ],
-    version = "0.2.4",
+    version = "0.2.5",
 )
 """
 

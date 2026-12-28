@@ -98,7 +98,7 @@ rust_library(
         "@zerofrom//:zerofrom",
         "@zerovec_derive//:zerovec_derive",
     ],
-    version = "0.11.6",
+    version = "0.11.9",
 )
 """
 

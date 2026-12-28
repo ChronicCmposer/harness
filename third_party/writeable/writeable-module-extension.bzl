@@ -92,7 +92,7 @@ rust_library(
         '--check-cfg=cfg(feature, values("alloc","default","either"))',
         "--check-cfg=cfg(test)",
     ],
-    version = "0.6.3",
+    version = "0.6.4",
 )
 """
 

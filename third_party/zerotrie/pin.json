@@ -1,11 +1,11 @@
 {
   "name": "zerotrie",
-  "version": "0.2.4",
-  "upstream": "https://static.crates.io/crates/zerotrie/zerotrie-0.2.4.crate",
-  "sha256": "0f9152d31db0792fa83f70fb2f83148effb5c1f5b8c7686c3459e361d9bc20bf",
+  "version": "0.2.5",
+  "upstream": "https://static.crates.io/crates/zerotrie/zerotrie-0.2.5.crate",
+  "sha256": "4ea269c3bd32f0a32c321907a2ae912ba6f4649bb0fc764a15627e99a7095a3f",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "zerotrie-0.2.4.crate",
+  "asset": "zerotrie-0.2.5.crate",
   "source_only": true,
-  "strip_prefix": "zerotrie-0.2.4",
+  "strip_prefix": "zerotrie-0.2.5",
   "license": "Unicode-3.0"
 }

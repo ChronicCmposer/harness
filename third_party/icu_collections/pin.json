@@ -1,11 +1,11 @@
 {
   "name": "icu_collections",
-  "version": "2.2.0",
-  "upstream": "https://static.crates.io/crates/icu_collections/icu_collections-2.2.0.crate",
-  "sha256": "2984d1cd16c883d7935b9e07e44071dca8d917fd52ecc02c04d5fa0b5a3f191c",
+  "version": "2.4.0",
+  "upstream": "https://static.crates.io/crates/icu_collections/icu_collections-2.4.0.crate",
+  "sha256": "fe090a42a0d3140fed8c63263ed1fecc02422cb2f4bfe55cd8de2de1b8e105dd",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "icu_collections-2.2.0.crate",
+  "asset": "icu_collections-2.4.0.crate",
   "source_only": true,
-  "strip_prefix": "icu_collections-2.2.0",
+  "strip_prefix": "icu_collections-2.4.0",
   "license": "Unicode-3.0"
 }
