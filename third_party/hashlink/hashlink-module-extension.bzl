@@ -95,9 +95,9 @@ rust_library(
     deps = [
         "@hashbrown//:hashbrown",
     ],
-    version = "0.12.2",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _hashlink_archive_impl(ctx):
     pin = _parse_pin(ctx)

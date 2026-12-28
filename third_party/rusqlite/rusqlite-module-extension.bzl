@@ -90,7 +90,7 @@ rust_library(
     edition = "2024",
     rustc_flags = [
         "--cap-lints=allow",
-        '--check-cfg=cfg(feature, values("array","backup","blob","buildtime_bindgen","bundled","bundled-full","bundled-sqlcipher","bundled-sqlcipher-vendored-openssl","bundled-windows","cache","codec","collation","column_decltype","column_metadata","csvtab","default","extra_check","fallible_uint","ffi-sqlite-wasm-rs","functions","hashlink","hooks","i128_blob","in_gecko","limits","load_extension","loadable_extension","modern-full","modern_sqlite","pointer","preupdate_hook","serialize","series","session","sqlcipher","trace","unlock_notify","vtab","wal","wasm32-wasi-vfs","window","with-asan"))',
+        '--check-cfg=cfg(feature, values("array","backup","blob","buildtime_bindgen","bundled","bundled-full","bundled-sqlcipher","bundled-sqlcipher-vendored-openssl","bundled-windows","cache","chrono","codec","collation","column_decltype","column_metadata","csv","csvtab","default","extra_check","fallible_uint","ffi-sqlite-wasm-rs","functions","hashlink","hooks","i128_blob","in_gecko","jiff","limits","load_extension","loadable_extension","modern-full","modern_sqlite","pointer","preupdate_hook","rusqlite-macros","serde_json","serialize","series","session","sqlcipher","sqlite-wasm-rs","time","trace","unlock_notify","url","uuid","vtab","wal","wasm-bindgen","wasm32-wasi-vfs","window","with-asan"))',
         "--check-cfg=cfg(test)",
     ],
     deps = [
@@ -101,9 +101,9 @@ rust_library(
         "@libsqlite3_sys//:libsqlite3_sys",
         "@smallvec//:smallvec",
     ],
-    version = "0.43.0",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _rusqlite_archive_impl(ctx):
     pin = _parse_pin(ctx)

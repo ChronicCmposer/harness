@@ -1145,7 +1145,7 @@
     },
     "//third_party/hashlink:hashlink-module-extension.bzl%hashlink": {
       "general": {
-        "bzlTransitiveDigest": "jhgQkZBQLIjmIiI0S/WQef5YWTGpWT1V9Q0sLS/MR1c=",
+        "bzlTransitiveDigest": "gXBTTG+EritEItbh3gEy+gUuT/Af05Gg08DT+f0X5/U=",
         "usagesDigest": "BTSwfzWMk9ZebDS9teY+ev2d8tRCw0RYkbVBpFBgxCE=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -1521,7 +1521,7 @@
     },
     "//third_party/libsqlite3_sys:libsqlite3_sys-module-extension.bzl%libsqlite3_sys": {
       "general": {
-        "bzlTransitiveDigest": "TqyStMmdAPItOBa0bdOxhNY0QF3VDQiRGr7K4/SnyRE=",
+        "bzlTransitiveDigest": "1EQeHgCYHr+2KhlTTFG8O+Pq4a2RXgzentL3knnDOzY=",
         "usagesDigest": "YgWkv63iwbefaRzXYnn1ov1g9hkVMvsXNwtV1u1ywgM=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -2137,7 +2137,7 @@
     },
     "//third_party/rusqlite:rusqlite-module-extension.bzl%rusqlite": {
       "general": {
-        "bzlTransitiveDigest": "p/+xAkPnfyHoEqWe1Z4JSNPCq/LVioypN88EcFx8HQU=",
+        "bzlTransitiveDigest": "NOp40LGa15N3peg8T5xYgmAekw+zZsFyDEER7pShjuo=",
         "usagesDigest": "mal0BKlR4De/e+Ye1RyJe9Ut7autvP/b7zBHvDFmpRo=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
