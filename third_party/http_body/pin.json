@@ -1,11 +1,11 @@
 {
   "name": "http_body",
-  "version": "1.0.1",
-  "upstream": "https://static.crates.io/crates/http-body/http-body-1.0.1.crate",
-  "sha256": "1efedce1fb8e6913f23e0c92de8e62cd5b772a67e7b3946df930a62566c93184",
+  "version": "1.1.0",
+  "upstream": "https://static.crates.io/crates/http-body/http-body-1.1.0.crate",
+  "sha256": "ca2a8f2913ee65f60facd6a5905613afaa448497a0230cc41ce022d93290bc2c",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "http-body-1.0.1.crate",
+  "asset": "http-body-1.1.0.crate",
   "source_only": true,
-  "strip_prefix": "http-body-1.0.1",
+  "strip_prefix": "http-body-1.1.0",
   "license": "MIT"
 }

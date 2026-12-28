@@ -1,11 +1,11 @@
 {
   "name": "hyper",
-  "version": "1.10.1",
-  "upstream": "https://static.crates.io/crates/hyper/hyper-1.10.1.crate",
-  "sha256": "55281c53a1894c864990125767da440a4e630446785086f52523b20033b74498",
+  "version": "1.13.1",
+  "upstream": "https://static.crates.io/crates/hyper/hyper-1.13.1.crate",
+  "sha256": "0b4103e2402359816f712c8d94e2258d6a1af36030e67bdec27448b22526eb0c",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "hyper-1.10.1.crate",
+  "asset": "hyper-1.13.1.crate",
   "source_only": true,
-  "strip_prefix": "hyper-1.10.1",
+  "strip_prefix": "hyper-1.13.1",
   "license": "MIT"
 }
