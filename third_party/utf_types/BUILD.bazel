@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "utf_types-module-extension.bzl",
+])
+
+alias(
+    name = "utf_types",
+    actual = "@utf_types//:utf_types",
+)

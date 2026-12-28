@@ -1,0 +1,11 @@
+{
+  "name": "utf_types",
+  "version": "1.0.0",
+  "upstream": "https://static.crates.io/crates/utf_types/utf_types-1.0.0.crate",
+  "sha256": "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "utf_types-1.0.0.crate",
+  "source_only": true,
+  "strip_prefix": "utf_types-1.0.0",
+  "license": "Apache-2.0 OR MIT"
+}

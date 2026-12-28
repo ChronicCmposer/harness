@@ -92,7 +92,7 @@ rust_library(
         '--check-cfg=cfg(feature, values("alloc","databake","default","serde","testing","yoke"))',
         "--check-cfg=cfg(test)",
     ],
-    version = "0.8.2",
+    version = "0.8.3",
 )
 """
 

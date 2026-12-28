@@ -86,7 +86,7 @@ rust_library(
     srcs = glob(["src/**/*.rs"]),
     compile_data = glob(["**"], exclude = ["src/**/*.rs", "BUILD.bazel"]),
     crate_name = "icu_collections",
-    edition = "2021",
+    edition = "2024",
     rustc_flags = [
         "--cap-lints=allow",
         '--check-cfg=cfg(feature, values("alloc","databake","serde"))',
@@ -100,7 +100,7 @@ rust_library(
         "@zerofrom//:zerofrom",
         "@zerovec//:zerovec",
     ],
-    version = "2.2.0",
+    version = "2.4.0",
 )
 """
 

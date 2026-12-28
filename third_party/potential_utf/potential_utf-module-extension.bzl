@@ -96,7 +96,7 @@ rust_library(
     deps = [
         "@zerovec//:zerovec",
     ],
-    version = "0.1.5",
+    version = "0.1.6",
 )
 """
 

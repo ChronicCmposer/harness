@@ -87,13 +87,14 @@ rust_library(
     compile_data = glob(["**"], exclude = ["src/**/*.rs", "BUILD.bazel"]),
     crate_features = ["compiled_data"],
     crate_name = "icu_properties",
-    edition = "2021",
+    edition = "2024",
     rustc_flags = [
         "--cap-lints=allow",
-        '--check-cfg=cfg(feature, values("alloc","compiled_data","datagen","default","harfbuzz_traits","serde","unicode_bidi"))',
+        '--check-cfg=cfg(feature, values("alloc","compiled_data","datagen","default","harfbuzz_traits","log","serde","unicode_bidi","unstable"))',
         "--check-cfg=cfg(test)",
     ],
     deps = [
+        "@displaydoc//:displaydoc",
         "@icu_collections//:icu_collections",
         "@icu_locale_core//:icu_locale_core",
         "@icu_properties_data//:icu_properties_data",
@@ -101,7 +102,7 @@ rust_library(
         "@zerotrie//:zerotrie",
         "@zerovec//:zerovec",
     ],
-    version = "2.2.0",
+    version = "2.4.0",
 )
 """
 

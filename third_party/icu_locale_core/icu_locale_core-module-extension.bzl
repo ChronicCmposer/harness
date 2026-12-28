@@ -87,7 +87,7 @@ rust_library(
     compile_data = glob(["**"], exclude = ["src/**/*.rs", "BUILD.bazel"]),
     crate_features = ["zerovec"],
     crate_name = "icu_locale_core",
-    edition = "2021",
+    edition = "2024",
     rustc_flags = [
         "--cap-lints=allow",
         '--check-cfg=cfg(feature, values("alloc","databake","serde","zerovec"))',
@@ -100,7 +100,7 @@ rust_library(
         "@writeable//:writeable",
         "@zerovec//:zerovec",
     ],
-    version = "2.2.0",
+    version = "2.4.0",
 )
 """
 
