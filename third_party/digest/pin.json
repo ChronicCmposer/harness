@@ -1,11 +1,11 @@
 {
   "name": "digest",
-  "version": "0.10.7",
-  "upstream": "https://static.crates.io/crates/digest/digest-0.10.7.crate",
-  "sha256": "9ed9a281f7bc9b7576e61468ba615a66a5c8cfdff42420a70aa82701a3b1e292",
+  "version": "0.11.3",
+  "upstream": "https://static.crates.io/crates/digest/digest-0.11.3.crate",
+  "sha256": "f1dd6dbb5841937940781866fa1281a1ff7bd3bf827091440879f9994983d5c2",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "digest-0.10.7.crate",
+  "asset": "digest-0.11.3.crate",
   "source_only": true,
-  "strip_prefix": "digest-0.10.7",
+  "strip_prefix": "digest-0.11.3",
   "license": "MIT OR Apache-2.0"
 }

@@ -61,6 +61,7 @@ def _dashboard_serve_impl(ctx):
     ctx.patch(ctx.attr.commands_patch, strip = 1)
     ctx.patch(ctx.attr.config_patch, strip = 1)
     ctx.patch(ctx.attr.serve_patch, strip = 1)
+    ctx.patch(ctx.attr.sha2_patch, strip = 1)
     ctx.file("packages/dashboard/src-tauri/src/main.rs", ctx.read(ctx.attr.main))
     ctx.file("BUILD.bazel", _render_serve_build_file())
 
@@ -85,6 +86,10 @@ _dashboard_serve = repository_rule(
         ),
         "serve_patch": attr.label(
             default = Label("//third_party/magic-context-dashboard:patches/serve_mod.patch"),
+            allow_single_file = True,
+        ),
+        "sha2_patch": attr.label(
+            default = Label("//third_party/magic-context-dashboard:patches/sha2_digest.patch"),
             allow_single_file = True,
         ),
     },

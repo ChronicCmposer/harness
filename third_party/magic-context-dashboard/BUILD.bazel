@@ -15,6 +15,7 @@ exports_files(
         "patches/commands.patch",
         "patches/config.patch",
         "patches/serve_mod.patch",
+        "patches/sha2_digest.patch",
         "pin.json",
     ],
     visibility = ["//third_party:__pkg__"],

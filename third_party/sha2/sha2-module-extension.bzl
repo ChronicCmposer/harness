@@ -85,12 +85,16 @@ rust_library(
     name = "sha2",
     srcs = glob(["src/**/*.rs"]),
     compile_data = glob(["**"], exclude = ["src/**/*.rs", "BUILD.bazel"]),
-    crate_features = ["std"],
     crate_name = "sha2",
-    edition = "2018",
+    edition = "2024",
     rustc_flags = [
         "--cap-lints=allow",
-        '--check-cfg=cfg(feature, values("asm","asm-aarch64","compress","default","force-soft","force-soft-compact","loongarch64_asm","oid","std"))',
+        '--check-cfg=cfg(feature, values("alloc","default","oid","zeroize"))',
+        '--check-cfg=cfg(sha2_backend, values("soft","riscv-zknh"))',
+        '--check-cfg=cfg(sha2_256_backend, values("aarch64-sha2","soft","riscv-zknh","x86-sha"))',
+        '--check-cfg=cfg(sha2_512_backend, values("aarch64-sha3","soft","riscv-zknh","x86-avx2"))',
+        '--check-cfg=cfg(sha2_backend_soft, values("compact"))',
+        '--check-cfg=cfg(sha2_backend_riscv_zknh, values("compact"))',
         "--check-cfg=cfg(test)",
     ],
     deps = [
@@ -98,9 +102,9 @@ rust_library(
         "@cpufeatures//:cpufeatures",
         "@digest//:digest",
     ],
-    version = "0.10.9",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _sha2_archive_impl(ctx):
     pin = _parse_pin(ctx)

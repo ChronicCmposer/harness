@@ -1,0 +1,11 @@
+--- a/src/aarch64.rs
++++ b/src/aarch64.rs
+@@ -4,7 +4,7 @@
+ //! unprivileged userspace code, so this implementation relies on OS-specific
+ //! APIs for feature detection.
+ 
+-include!(concat!(env!("OUT_DIR"), "/feature_cfg.rs"));
++include!("feature_cfg.rs");
+ 
+ // Use features enabled at compile time or detect them at runtime.
+ #[macro_export]

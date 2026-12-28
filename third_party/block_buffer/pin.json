@@ -1,11 +1,11 @@
 {
   "name": "block_buffer",
-  "version": "0.10.4",
-  "upstream": "https://static.crates.io/crates/block-buffer/block-buffer-0.10.4.crate",
-  "sha256": "3078c7629b62d3f0439517fa394996acacc5cbc91c5a20d8c658e77abd503a71",
+  "version": "0.12.3",
+  "upstream": "https://static.crates.io/crates/block-buffer/block-buffer-0.12.3.crate",
+  "sha256": "43e7eabd7bc4da18c621ff9b7b3c6709f373bc4894616cdc37a72d4cf98b5e88",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "block-buffer-0.10.4.crate",
+  "asset": "block-buffer-0.12.3.crate",
   "source_only": true,
-  "strip_prefix": "block-buffer-0.10.4",
+  "strip_prefix": "block-buffer-0.12.3",
   "license": "MIT OR Apache-2.0"
 }

@@ -85,22 +85,20 @@ rust_library(
     name = "generic_array",
     srcs = glob(["src/**/*.rs"]),
     compile_data = glob(["**"], exclude = ["src/**/*.rs", "BUILD.bazel"]),
-    crate_features = ["more_lengths"],
     crate_name = "generic_array",
-    edition = "2015",
+    edition = "2021",
     rustc_flags = [
         "--cap-lints=allow",
-        '--check-cfg=cfg(feature, values("more_lengths"))',
+        '--check-cfg=cfg(feature, values("alloc","arbitrary","as_slice","bitvec","bytemuck","bytecheck-0_8","compat-0_14","const-default","faster-hex","hybrid-array-0_4","internals","rkyv-0_8","rkyv-0_8-full","serde","subtle","zeroize"))',
         "--check-cfg=cfg(test)",
-        "--cfg",
-        "relaxed_coherence",
     ],
     deps = [
+        "@rustversion//:rustversion",
         "@typenum//:typenum",
     ],
-    version = "0.14.7",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _generic_array_archive_impl(ctx):
     pin = _parse_pin(ctx)

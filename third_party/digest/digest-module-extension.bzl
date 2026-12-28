@@ -85,21 +85,24 @@ rust_library(
     name = "digest",
     srcs = glob(["src/**/*.rs"]),
     compile_data = glob(["**"], exclude = ["src/**/*.rs", "BUILD.bazel"]),
-    crate_features = ["alloc", "block-buffer", "core-api", "std"],
+    crate_features = ["block-api"],
     crate_name = "digest",
-    edition = "2018",
+    edition = "2024",
     rustc_flags = [
         "--cap-lints=allow",
-        '--check-cfg=cfg(feature, values("alloc","block-buffer","core-api","default","dev","mac","oid","rand_core","std"))',
+        '--check-cfg=cfg(feature, values("alloc","blobby","block-api","default","dev","getrandom","mac","oid","rand_core","zeroize"))',
         "--check-cfg=cfg(test)",
     ],
     deps = [
         "@block_buffer//:block_buffer",
         "@crypto_common//:crypto_common",
     ],
-    version = "0.10.7",
+    aliases = {
+        "@crypto_common//:crypto_common": "common",
+    },
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _digest_archive_impl(ctx):
     pin = _parse_pin(ctx)

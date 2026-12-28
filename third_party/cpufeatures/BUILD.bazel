@@ -3,6 +3,9 @@ package(default_visibility = ["//visibility:public"])
 exports_files([
     "pin.json",
     "cpufeatures-module-extension.bzl",
+    "patches/cpufeatures_feature_cfg_aarch64.patch",
+    "patches/cpufeatures_feature_cfg_x86.patch",
+    "overlays/feature_cfg.rs",
 ])
 
 alias(

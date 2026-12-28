@@ -85,6 +85,7 @@ rust_library(
     name = "typenum",
     srcs = glob(["src/**/*.rs"]),
     compile_data = glob(["**"], exclude = ["src/**/*.rs", "BUILD.bazel"]),
+    crate_features = ["const-generics"],
     crate_name = "typenum",
     edition = "2018",
     rustc_flags = [
@@ -92,9 +93,9 @@ rust_library(
         '--check-cfg=cfg(feature, values("const-generics","i128","scale_info","strict"))',
         "--check-cfg=cfg(test)",
     ],
-    version = "1.20.1",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _typenum_archive_impl(ctx):
     pin = _parse_pin(ctx)

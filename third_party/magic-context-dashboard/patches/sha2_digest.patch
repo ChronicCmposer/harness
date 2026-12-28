@@ -1,0 +1,11 @@
+--- a/packages/dashboard/src-tauri/src/config.rs
++++ b/packages/dashboard/src-tauri/src/config.rs
+@@ -343,7 +343,7 @@ fn config_lock_key(path: &Path) -> String {
+     use sha2::{Digest, Sha256};
+ 
+     let digest = Sha256::digest(path.to_string_lossy().to_lowercase().as_bytes());
+-    format!("{digest:x}")
++    digest.iter().map(|byte| format!("{byte:02x}")).collect()
+ }
+ 
+ /// The longest time that a save waits for a different dashboard process to end

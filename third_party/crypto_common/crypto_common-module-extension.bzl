@@ -85,21 +85,19 @@ rust_library(
     name = "crypto_common",
     srcs = glob(["src/**/*.rs"]),
     compile_data = glob(["**"], exclude = ["src/**/*.rs", "BUILD.bazel"]),
-    crate_features = ["std"],
     crate_name = "crypto_common",
-    edition = "2018",
+    edition = "2024",
     rustc_flags = [
         "--cap-lints=allow",
-        '--check-cfg=cfg(feature, values("getrandom","std"))',
+        '--check-cfg=cfg(feature, values("getrandom","rand_core","zeroize"))',
         "--check-cfg=cfg(test)",
     ],
     deps = [
-        "@generic_array//:generic_array",
-        "@typenum//:typenum",
+        "@hybrid_array//:hybrid_array",
     ],
-    version = "0.1.7",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _crypto_common_archive_impl(ctx):
     pin = _parse_pin(ctx)
