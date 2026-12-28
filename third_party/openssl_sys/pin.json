@@ -1,11 +1,11 @@
 {
   "name": "openssl_sys",
-  "version": "0.9.117",
-  "upstream": "https://static.crates.io/crates/openssl-sys/openssl-sys-0.9.117.crate",
-  "sha256": "b47e7e6bb2c38cd930d25a23b40fa52e068c10e85f3e03a7f5ba5aaca5713695",
+  "version": "0.9.119",
+  "upstream": "https://static.crates.io/crates/openssl-sys/openssl-sys-0.9.119.crate",
+  "sha256": "22848cd05d6e4ca75458b03a9723dfec6c9d8827032e53a0d1dc32f2a6e06608",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "openssl-sys-0.9.117.crate",
+  "asset": "openssl-sys-0.9.119.crate",
   "source_only": true,
-  "strip_prefix": "openssl-sys-0.9.117",
+  "strip_prefix": "openssl-sys-0.9.119",
   "license": "MIT"
 }

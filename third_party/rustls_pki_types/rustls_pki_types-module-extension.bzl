@@ -96,9 +96,9 @@ rust_library(
     deps = [
         "@zeroize//:zeroize",
     ],
-    version = "1.14.1",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _rustls_pki_types_archive_impl(ctx):
     pin = _parse_pin(ctx)
