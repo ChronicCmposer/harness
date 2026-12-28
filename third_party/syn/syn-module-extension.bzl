@@ -98,7 +98,7 @@ rust_library(
         "@quote//:quote",
         "@unicode_ident//:unicode_ident",
     ],
-    version = "2.0.118",
+    version = "3.0.12",
 )
 """
 

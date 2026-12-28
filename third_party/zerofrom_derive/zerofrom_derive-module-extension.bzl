@@ -94,10 +94,10 @@ rust_proc_macro(
     deps = [
         "@proc_macro2//:proc_macro2",
         "@quote//:quote",
-        "@syn//:syn",
+        "@syn_v3//:syn_v3",
         "@synstructure//:synstructure",
     ],
-    version = "0.1.7",
+    version = "0.1.8",
 )
 """
 

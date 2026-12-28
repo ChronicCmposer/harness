@@ -96,9 +96,9 @@ rust_library(
     deps = [
         "@proc_macro2//:proc_macro2",
         "@quote//:quote",
-        "@syn//:syn",
+        "@syn_v3//:syn_v3",
     ],
-    version = "0.13.2",
+    version = "0.14.0",
 )
 """
 
