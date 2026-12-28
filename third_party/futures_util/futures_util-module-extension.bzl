@@ -90,7 +90,7 @@ rust_library(
     edition = "2018",
     rustc_flags = [
         "--cap-lints=allow",
-        '--check-cfg=cfg(feature, values("alloc","async-await","async-await-macro","bilock","cfg-target-has-atomic","channel","compat","default","io","io-compat","portable-atomic","sink","slab","std","unstable","write-all-vectored"))',
+        '--check-cfg=cfg(feature, values("alloc","async-await","async-await-macro","bilock","cfg-target-has-atomic","channel","compat","default","io","io-compat","portable-atomic","portable-atomic-alloc","sink","slab","std","unstable","write-all-vectored"))',
         "--check-cfg=cfg(test)",
     ],
     deps = [
@@ -99,9 +99,9 @@ rust_library(
         "@pin_project_lite//:pin_project_lite",
         "@slab//:slab",
     ],
-    version = "0.3.32",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _futures_util_archive_impl(ctx):
     pin = _parse_pin(ctx)

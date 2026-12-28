@@ -96,9 +96,9 @@ rust_library(
     deps = [
         "@futures_core//:futures_core",
     ],
-    version = "0.3.32",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _futures_channel_archive_impl(ctx):
     pin = _parse_pin(ctx)
