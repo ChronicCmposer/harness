@@ -1,0 +1,8 @@
+--- a/packages/dashboard/src-tauri/src/config.rs
++++ b/packages/dashboard/src-tauri/src/config.rs
+@@ -906 +905,0 @@
+-#[tauri::command(async)]
+@@ -912 +910,0 @@
+-#[tauri::command(async)]
+@@ -918 +915,0 @@
+-#[tauri::command]

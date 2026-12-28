@@ -60,6 +60,7 @@ this repository.
 | Image | Tag | Deployment archive entry | Source target |
 | --- | --- | --- | --- |
 | OpenCode | `harness/opencode:latest` | `opencode-container.tar` | `//core:opencode_image_tar_file` |
+| Magic Context dashboard | `harness/dashboard:latest` | `dashboard-container.tar` | `//core:dashboard_image_tar_file` |
 
 The image is a linux/arm64 scratch rootfs image with no `USER` directive, so
 the container runs as root (uid 0, gid 0).
@@ -69,9 +70,11 @@ The OpenCode deployment archive
 `plugins/index.json`, the five plugin archives, `config/direnv/direnv.toml`,
 `config/cortexkit/magic-context.jsonc`, the V2 config/agent/MCP bundle, the
 skills runtime tree and shared Playwright client package, `bin/nativelink`,
-`bin/nativelink-worker-entrypoint`, `nativelink/config.json5`, both
-systemd units, and `BUILD-INFO.txt`. The
-DeepSeek archive remains unchanged.
+`bin/nativelink-worker-entrypoint`, `nativelink/config.json5`, the three
+systemd units (`harness-dashboard.service`, `harness-nativelink.service`,
+`harness-opencode.service`), both container image tarballs
+(`opencode-container.tar` and `dashboard-container.tar`), and
+`BUILD-INFO.txt`. The DeepSeek archive remains unchanged.
 
 ### OpenCode image layout and mounts
 
@@ -142,9 +145,60 @@ DeepSeek archive remains unchanged.
   forwards `OPENCODE_DISABLE_AUTOUPDATE=1`,
   `OPENCODE_EXPERIMENTAL_CODE_MODE=1`,
   `OPENCODE_PASSWORD_FILE=/run/opencode-password`, `NATIVELINK_HOST=127.0.0.1`,
-  `NATIVELINK_PORT=50051`, and `NATIVELINK_SCHEME=grpc`; it starts after and
-  wants `harness-nativelink.service`. The unit no longer sets or forwards
+  `NATIVELINK_PORT=50051`, `NATIVELINK_SCHEME=grpc`, and
+  `MAGIC_CONTEXT_LOG_PATH=/state/logs/magic-context.log`; it starts after and
+  wants `harness-nativelink.service`. The unit creates
+  `/var/lib/opencode/state/logs` before start, so the Magic Context log lives at
+  host path `/var/lib/opencode/state/logs/magic-context.log` (in-container
+  `/state/logs/magic-context.log`). The unit no longer sets or forwards
   `OPENCODE_AUTH`. `ctr run` uses `--net-host`.
+
+### Magic Context dashboard image and service
+
+- `//core:dashboard_image` is a linux/arm64 scratch OCI image tagged
+  `harness/dashboard:latest` with no `USER` directive, so it runs as root
+  (uid 0, gid 0). It contains `/bin/dashboard` (serve-only Rust build),
+  `/bin/opencode-cli-shim` with `/bin/opencode -> /bin/opencode-cli-shim`, CA
+  certificates, `/etc/passwd`, `/etc/group`, and empty directories `/cache`,
+  `/config`, `/data`, `/root`, `/root/dev`, `/run`, `/state`, and `/tmp`; there
+  is no shell. Its entrypoint is `["/bin/dashboard"]` with default command
+  `--serve --host 127.0.0.1 9077`.
+- Image environment: `HOME=/root`,
+  `PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`,
+  `MAGIC_CONTEXT_STORAGE_DIR=/data`,
+  `MAGIC_CONTEXT_LOG_PATH=/state/logs/magic-context.log`,
+  `XDG_DATA_HOME=/data`, `XDG_STATE_HOME=/state`, `XDG_CACHE_HOME=/cache`, and
+  `XDG_CONFIG_HOME=/config`.
+- `systemd/harness-dashboard.service` runs `ctr run --rm --net-host` as
+  `harness-dashboard`, starting after `network-online.target`,
+  `containerd.service`, and `harness-opencode.service`. It bind-mounts
+  `/var/lib/opencode/data` → `/data`, `/var/lib/opencode/config` → `/config`,
+  `/var/lib/opencode/dev` → `/root/dev`, and `/var/lib/opencode/state` →
+  `/state` (all read-write rbind), plus the decrypted
+  `${CREDENTIALS_DIRECTORY}/opencode-password` single file read-only at
+  `/run/opencode-password`. It loads the encrypted `opencode-password`
+  credential, passes `OPENCODE_PASSWORD_FILE=/run/opencode-password`, and sets
+  `UnsetEnvironment=SHELL`; no plaintext password environment variable is
+  present and auth is not disabled. The unit also sets
+  `DASHBOARD_PORT=9077` and `MAGIC_CONTEXT_LOG_PATH`, and its `ExecStartPre`
+  creates the host directories.
+- The dashboard reads the stable bearer token from
+  `/data/dashboard-token` (`MAGIC_CONTEXT_STORAGE_DIR=/data`), provided by the
+  `dashboard` deploy check at host path
+  `/var/lib/opencode/data/dashboard-token`. Open it as
+  `https://<dashboard-host>/#token=<token>`; the SPA keeps the token in memory
+  and strips it from the address bar. If the file is missing or invalid at
+  runtime, the server falls back to a fresh per-process random token.
+- The dashboard server rejects non-loopback `Host` values and requires a
+  same-origin `Origin`; it must be reached through the reverse proxy on
+  `127.0.0.1:9077`. Configure the proxy's `routes` map with
+  `"<dashboard-host>": "http://127.0.0.1:9077"`: the proxy routes by incoming
+  `Host`, rewrites `Host` to the upstream, and rewrites a same-origin `Origin`
+  to the target scheme/host. The dashboard hostname must also have a DNS record
+  pointing at the proxy and be included as a DNS SAN in the proxy's TLS server
+  certificate; missing SAN/DNS causes browser TLS failures. The SPA uses
+  root-absolute `/assets/...` and `/api/invoke` paths, so serve it at the root
+  path. No opencode-proxy source changes are made by this repository.
 
 ### NativeLink host service
 
@@ -157,7 +211,9 @@ wrapper `core/nativelink_worker_entrypoint.c`; it applies nice `+10` with
 their descendants inherit the positive nice value while the server stays at
 its default priority. `systemd/harness-nativelink.service` runs
 `/usr/local/bin/nativelink /etc/nativelink/config.json5` on the host with
-`StateDirectory=nativelink`, `Restart=always`, and `OOMPolicy=continue`. It
+`StateDirectory=nativelink`, `RequiresMountsFor=/var/lib/nativelink`,
+`Restart=always`, and `OOMPolicy=continue`. The cache and work paths under
+`/var/lib/nativelink` are meant to be on a separate disk mounted there. It
 listens only on
 `127.0.0.1:50051` for CAS/AC/execution/capabilities/bytestream (instances ``
 and `main`) and `127.0.0.1:50061` for worker API/admin/health; CAS and AC
@@ -166,8 +222,9 @@ data and work directories live under `/var/lib/nativelink`.
 ### systemd units and operator takeover
 
 Staged by `deploy` into `--systemd-dir` (default `/etc/systemd/system`):
-`harness-nativelink.service` and `harness-opencode.service`. The OpenCode
-container unit uses the `ctr` container name fixed to `harness-opencode` with
+`harness-dashboard.service`, `harness-nativelink.service`, and
+`harness-opencode.service`. The OpenCode and dashboard container units use
+fixed `ctr` container names (`harness-opencode` and `harness-dashboard`) with
 pre-start cleanup and `Restart=always`. `harness-opencode.service` loads the
 encrypted `opencode-env` credential
 via
@@ -175,7 +232,10 @@ via
 and the encrypted stable password via
 `LoadCredentialEncrypted=opencode-password:/etc/opencode/credentials/opencode-password.cred`.
 Only the decrypted password file is bind-mounted into the container, read-only
-at `/run/opencode-password`.
+at `/run/opencode-password`. `harness-dashboard.service` loads the same
+encrypted `opencode-password` credential and bind-mounts that same single file
+read-only at `/run/opencode-password`, passing
+`OPENCODE_PASSWORD_FILE=/run/opencode-password`.
 
 `deploy` never invokes `systemctl`. After staging it prints operator guidance
 for only the units staged in that run:
@@ -183,7 +243,7 @@ for only the units staged in that run:
 ```text
 ==== operator guidance: systemd units ====
 deploy does not run systemctl; load the unit files, enable, and restart the staged units with:
-  sudo systemctl daemon-reload && sudo systemctl enable harness-nativelink.service harness-opencode.service && sudo systemctl restart harness-nativelink.service harness-opencode.service
+  sudo systemctl daemon-reload && sudo systemctl enable harness-dashboard.service harness-nativelink.service harness-opencode.service && sudo systemctl restart harness-dashboard.service harness-nativelink.service harness-opencode.service
 ```
 
 Restart applies the staged units, imported images, config, and credentials to
@@ -255,6 +315,20 @@ stop/disable the old unit before enabling the Harness units.
   are not a security boundary; any host-local process can reach the server
   with full agent/tool access, so restrict host access at the OS/network
   layer.
+- Stable dashboard token: the `dashboard` deploy check manages
+  `<data-dir>/dashboard-token` (default
+  `/var/lib/opencode/data/dashboard-token`, mounted at in-container
+  `/data/dashboard-token`). A missing file is created from 32 OS-CSPRNG bytes
+  encoded as 64 lowercase hex characters and set to mode `0600` (root-owned
+  when run as root). An existing file is preserved unchanged when it is a
+  regular file owned by the running user, mode exactly `0600`, with trimmed
+  contents of 32–512 URL-safe characters (`A-Z`, `a-z`, `0-9`, `-`, `.`, `_`,
+  `~`). Symlinks, non-regular files, wrong ownership or mode, oversized files,
+  and malformed contents fail the check without replacing the file. The token
+  is never written to the repository, deployment archive, unit files, logs, or
+  operator output. Restart `harness-dashboard.service` after deploy creates the
+  token so the server reads it; the token travels in the URL fragment
+  (`#token=<token>`), never a query parameter.
 - Rotation requires a service restart: after `deploy --rotate-password`, run
   `systemctl restart harness-opencode.service` (with `systemctl daemon-reload`
   first if the unit changed) so systemd decrypts the new credential and the
@@ -348,14 +422,15 @@ stop/disable the old unit before enabling the Harness units.
 | --- | --- | --- |
 | `brave-search` | `BRAVE_API_KEY` is set and non-empty in the deploy environment | Reports `BRAVE_API_KEY is not set` |
 | `containerd` | `containerd --version` >= `2.1.9` and `ctr --version` produces output | Reports detected/required version or missing binary |
-| `images` | `opencode-container.tar` is a regular file in the deployment root; `ctr images import <archive>` (600s timeout); then resolve the stored normalized reference from `ctr images ls -q` and create/verify the literal short alias with `ctr images tag --local --skip-reference-check --force` (portable `ctr images tag --force` fallback) | Reports missing/non-file archive, archive path, command, exit status, and captured stdout/stderr (or spawn/timeout reason); reports missing stored ref, tag failure, or missing literal short alias after verification |
+| `dashboard` | Validates or creates `<data-dir>/dashboard-token` as a regular, owner-only `0600` file with 32–512 URL-safe characters (64 lowercase hex when created); preserves a valid existing file; never replaces an invalid file and never logs the token | Reports the token path and failed validation reason (symlink, non-regular, ownership, permissions, malformed/short/long/oversized contents) |
+| `images` | Both `opencode-container.tar` and `dashboard-container.tar` are regular files in the deployment root; `ctr images import <archive>` for each (600s timeout); then resolve each stored normalized reference from `ctr images ls -q` and create/verify the literal short alias (`harness/opencode:latest` and `harness/dashboard:latest`) with `ctr images tag --local --skip-reference-check --force` (portable `ctr images tag --force` fallback) | Reports missing/non-file archive, archive path, command, exit status, and captured stdout/stderr (or spawn/timeout reason); reports missing stored ref, tag failure, or missing literal short alias after verification |
 
 ## Verification commands
 
 ```sh
 bazel build //:harness_opencode_arm64_deployment //:harness_deepseek_arm64_deployment //deploy:deploy
 bazel test //deploy:deploy_test --nocache_test_results
-bazel test //core:opencode_mount_test //core:opencode_image_test //core:opencode_deployment_auth_test --nocache_test_results
+bazel test //core:opencode_mount_test //core:opencode_image_test //core:opencode_deployment_auth_test //core:dashboard_image_test --nocache_test_results
 bazel test //third_party/brave-search-mcp:runtime_test //third_party:third_party_verification --nocache_test_results
 bazel test //tools/lint/starlark:no_comments //tools/lint:no_sh --nocache_test_results
 tar -tzf bazel-bin/harness-opencode-arm64-deployment.tar.gz
@@ -393,7 +468,12 @@ git diff --check
   across scratch roots (matching upstream behavior).
 - Deploy preflight needs a real containerd/`ctr` on the host for the image
   check; unit tests use fake shims and never require real containerd. Deploy
-  imports `opencode-container.tar` itself in the `images` check.
+  imports both `opencode-container.tar` and `dashboard-container.tar` in the
+  `images` check.
+- The reverse-proxy route, DNS record, and TLS certificate SAN for the
+  dashboard hostname are operator host configuration; this repository
+  documents the contract (including the `routes` map entry) but does not modify
+  the opencode-proxy source tree or host proxy state.
 - Real host preflight/startup, host `opencode.db`/auth seeding, and the final
   release commit/tag/push/publish belong to the operator/final phase; this
   document and the repository do not run them.

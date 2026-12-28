@@ -50,6 +50,6 @@ toolchain(
 
 bun_version_smoke(
     name = "bun_version_smoke",
-    expected_version = "1.4.4",
+    expected_version = "1.4.5",
     visibility = ["//visibility:public"],
 )

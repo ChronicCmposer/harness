@@ -6,6 +6,7 @@ pub struct Cli {
     pub deployment_root: PathBuf,
     pub plugin_dir: PathBuf,
     pub config_dir: PathBuf,
+    pub data_dir: PathBuf,
     pub systemd_dir: PathBuf,
     pub bin_dir: PathBuf,
     pub nativelink_dir: PathBuf,
@@ -19,6 +20,7 @@ pub struct Cli {
 
 const DEFAULT_PLUGIN_DIR: &str = "/var/lib/opencode/plugins";
 const DEFAULT_CONFIG_DIR: &str = "/var/lib/opencode/config";
+const DEFAULT_DATA_DIR: &str = "/var/lib/opencode/data";
 const DEFAULT_SYSTEMD_DIR: &str = "/etc/systemd/system";
 const DEFAULT_BIN_DIR: &str = "/usr/local/bin";
 const DEFAULT_NATIVELINK_DIR: &str = "/etc/nativelink";
@@ -33,6 +35,7 @@ Options:
   --deployment-root <PATH>   Deployment root (default: directory of the running binary, then cwd)
   --plugin-dir <PATH>        Plugin directory (default: /var/lib/opencode/plugins)
   --config-dir <PATH>        Config directory (default: /var/lib/opencode/config)
+  --data-dir <PATH>          Host data directory (default: /var/lib/opencode/data)
   --systemd-dir <PATH>       Systemd unit directory (default: /etc/systemd/system)
   --bin-dir <PATH>           Binary install directory (default: /usr/local/bin)
   --nativelink-dir <PATH>    NativeLink config directory (default: /etc/nativelink)
@@ -78,6 +81,7 @@ impl Cli {
         let mut deployment_root: Option<PathBuf> = None;
         let mut plugin_dir: Option<PathBuf> = None;
         let mut config_dir: Option<PathBuf> = None;
+        let mut data_dir: Option<PathBuf> = None;
         let mut systemd_dir: Option<PathBuf> = None;
         let mut bin_dir: Option<PathBuf> = None;
         let mut nativelink_dir: Option<PathBuf> = None;
@@ -110,6 +114,9 @@ impl Cli {
                 }
                 "--config-dir" => {
                     config_dir = Some(PathBuf::from(value_for("--config-dir")?));
+                }
+                "--data-dir" => {
+                    data_dir = Some(PathBuf::from(value_for("--data-dir")?));
                 }
                 "--systemd-dir" => {
                     systemd_dir = Some(PathBuf::from(value_for("--systemd-dir")?));
@@ -160,6 +167,7 @@ impl Cli {
         };
         let plugin_dir = plugin_dir.unwrap_or_else(|| PathBuf::from(DEFAULT_PLUGIN_DIR));
         let config_dir = config_dir.unwrap_or_else(|| PathBuf::from(DEFAULT_CONFIG_DIR));
+        let data_dir = data_dir.unwrap_or_else(|| PathBuf::from(DEFAULT_DATA_DIR));
         let systemd_dir = systemd_dir.unwrap_or_else(|| PathBuf::from(DEFAULT_SYSTEMD_DIR));
         let bin_dir = bin_dir.unwrap_or_else(|| PathBuf::from(DEFAULT_BIN_DIR));
         let nativelink_dir = nativelink_dir.unwrap_or_else(|| PathBuf::from(DEFAULT_NATIVELINK_DIR));
@@ -190,6 +198,7 @@ impl Cli {
             deployment_root,
             plugin_dir,
             config_dir,
+            data_dir,
             systemd_dir,
             bin_dir,
             nativelink_dir,
@@ -240,6 +249,7 @@ mod tests {
         assert_eq!(cli.deployment_root, PathBuf::from("/tmp/deploy-root"));
         assert_eq!(cli.plugin_dir, PathBuf::from(DEFAULT_PLUGIN_DIR));
         assert_eq!(cli.config_dir, PathBuf::from(DEFAULT_CONFIG_DIR));
+        assert_eq!(cli.data_dir, PathBuf::from(DEFAULT_DATA_DIR));
         assert_eq!(cli.systemd_dir, PathBuf::from(DEFAULT_SYSTEMD_DIR));
         assert_eq!(cli.bin_dir, PathBuf::from(DEFAULT_BIN_DIR));
         assert_eq!(cli.nativelink_dir, PathBuf::from(DEFAULT_NATIVELINK_DIR));
@@ -265,6 +275,8 @@ mod tests {
                 "--plugin-dir",
                 "/srv/plugins",
                 "--config-dir=/srv/config",
+                "--data-dir",
+                "/srv/data",
                 "--systemd-dir",
                 "/srv/systemd",
                 "--bin-dir=/srv/bin",
@@ -287,6 +299,7 @@ mod tests {
         assert_eq!(cli.deployment_root, PathBuf::from("/srv/deploy"));
         assert_eq!(cli.plugin_dir, PathBuf::from("/srv/plugins"));
         assert_eq!(cli.config_dir, PathBuf::from("/srv/config"));
+        assert_eq!(cli.data_dir, PathBuf::from("/srv/data"));
         assert_eq!(cli.systemd_dir, PathBuf::from("/srv/systemd"));
         assert_eq!(cli.bin_dir, PathBuf::from("/srv/bin"));
         assert_eq!(cli.nativelink_dir, PathBuf::from("/srv/nativelink"));

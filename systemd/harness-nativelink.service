@@ -2,6 +2,8 @@
 Description=Harness NativeLink build cache and remote execution server
 After=network-online.target
 Wants=network-online.target
+# Cache and work paths under /var/lib/nativelink live on the separate cache disk.
+RequiresMountsFor=/var/lib/nativelink
 
 [Service]
 Type=simple

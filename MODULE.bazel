@@ -573,7 +573,14 @@ magic_context_dashboard = use_extension(
     "magic_context_dashboard",
 )
 magic_context_dashboard.archive(name = "magic_context_dashboard")
-use_repo(magic_context_dashboard, "magic_context_dashboard")
+magic_context_dashboard.npm(name = "magic_context_dashboard_npm")
+magic_context_dashboard.serve(name = "magic_context_dashboard_serve")
+use_repo(
+    magic_context_dashboard,
+    "magic_context_dashboard",
+    "magic_context_dashboard_npm",
+    "magic_context_dashboard_serve",
+)
 
 linters = use_extension("//third_party/linters:linters-module-extension.bzl", "linters")
 linters.archive(name = "linters_c_aarch64", pin = "//third_party/linters:pin_c_aarch64.json")

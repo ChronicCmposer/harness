@@ -1,8 +1,20 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
+load("@rules_rs//rs:rust_binary.bzl", "rust_binary")
+load("@rules_rs//rs:rust_library.bzl", "rust_library")
+load("@rules_rs//rs:rust_test.bzl", "rust_test")
+load(":frontend_build.bzl", "frontend_build", "frontend_output")
+
 package(default_visibility = ["//third_party:__pkg__"])
 
 exports_files(
     [
         "magic-context-dashboard-module-extension.bzl",
+        "npm.lock.json",
+        "overlay/main.rs",
+        "patches/commands.patch",
+        "patches/config.patch",
+        "patches/serve_mod.patch",
         "pin.json",
     ],
     visibility = ["//third_party:__pkg__"],
@@ -21,4 +33,163 @@ alias(
     name = "tree",
     actual = "@magic_context_dashboard//:tree",
     visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "frontend_source",
+    actual = "@magic_context_dashboard//:frontend_source",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "frontend_tarballs",
+    actual = "@magic_context_dashboard_npm//:npm_tarballs",
+    visibility = ["//visibility:public"],
+)
+
+frontend_build(
+    name = "frontend_build",
+    manifest = ":npm.lock.json",
+    source = ":frontend_source",
+    tarballs = ":frontend_tarballs",
+    visibility = ["//visibility:public"],
+)
+
+frontend_output(
+    name = "frontend_dist",
+    build = ":frontend_build",
+    output = "dist",
+    visibility = ["//visibility:public"],
+)
+
+frontend_output(
+    name = "frontend_assets_rs",
+    build = ":frontend_build",
+    output = "assets_rs",
+    visibility = ["//visibility:public"],
+)
+
+go_library(
+    name = "frontend_tool_lib",
+    srcs = ["dashboard_frontend.go"],
+    importpath = "harness/third_party/magic-context-dashboard",
+    visibility = ["//visibility:private"],
+)
+
+go_binary(
+    name = "frontend_tool",
+    embed = [":frontend_tool_lib"],
+    pure = "on",
+    visibility = ["//visibility:public"],
+)
+
+go_test(
+    name = "frontend_tool_test",
+    size = "small",
+    srcs = glob(["*_test.go"]),
+    data = [
+        "npm.lock.json",
+        ":frontend_dist",
+        ":frontend_assets_rs",
+    ],
+    embed = [":frontend_tool_lib"],
+    pure = "on",
+)
+
+rust_test(
+    name = "frontend_assets_test",
+    srcs = ["frontend_assets_test.rs"],
+    compile_data = [
+        ":frontend_assets_rs",
+        ":frontend_dist",
+    ],
+    crate_name = "frontend_assets_test",
+    crate_root = "frontend_assets_test.rs",
+    edition = "2024",
+    rustc_env = {
+        "DASHBOARD_FRONTEND_ASSETS_RS": "$(execpath :frontend_assets_rs)",
+    },
+)
+
+cc_library(
+    name = "sqlite3_native",
+    deps = ["@libsqlite3_sys//:sqlite3_native"],
+    linkstatic = True,
+    visibility = ["//visibility:public"],
+)
+
+rust_library(
+    name = "dashboard_lib",
+    srcs = ["@magic_context_dashboard_serve//:lib_srcs"],
+    compile_data = [
+        ":frontend_assets_rs",
+        ":frontend_dist",
+    ],
+    crate_name = "magic_context_dashboard_lib",
+    crate_root = "@magic_context_dashboard_serve//:packages/dashboard/src-tauri/src/lib.rs",
+    edition = "2021",
+    link_deps = [
+        ":sqlite3_native",
+        "//third_party/openssl:openssl",
+    ],
+    rustc_env = {
+        "DASHBOARD_FRONTEND_ASSETS_RS": "$(execpath :frontend_assets_rs)",
+    },
+    version = "0.21.8",
+    deps = [
+        "//third_party/axum:axum",
+        "//third_party/chrono:chrono",
+        "//third_party/dirs:dirs",
+        "//third_party/getrandom:getrandom",
+        "//third_party/lazy_static:lazy_static",
+        "//third_party/libc:libc",
+        "//third_party/md5:md5",
+        "//third_party/regex:regex",
+        "//third_party/reqwest:reqwest",
+        "//third_party/rusqlite:rusqlite",
+        "//third_party/serde:serde",
+        "//third_party/serde_json:serde_json",
+        "//third_party/sha2:sha2",
+        "//third_party/tokio:tokio",
+    ],
+)
+
+rust_binary(
+    name = "dashboard",
+    srcs = ["@magic_context_dashboard_serve//:packages/dashboard/src-tauri/src/main.rs"],
+    crate_name = "magic_context_dashboard",
+    crate_root = "@magic_context_dashboard_serve//:packages/dashboard/src-tauri/src/main.rs",
+    edition = "2021",
+    link_deps = [
+        ":sqlite3_native",
+        "//third_party/openssl:openssl",
+    ],
+    version = "0.21.8",
+    visibility = ["//visibility:public"],
+    deps = [":dashboard_lib"],
+)
+
+rust_test(
+    name = "dashboard_test",
+    srcs = ["dashboard_test.rs"],
+    crate_name = "dashboard_test",
+    crate_root = "dashboard_test.rs",
+    data = [":dashboard"],
+    edition = "2024",
+    env = {
+        "DASHBOARD_BIN": "$(rootpath :dashboard)",
+    },
+    link_deps = [
+        ":sqlite3_native",
+        "//third_party/openssl:openssl",
+    ],
+    deps = [
+        ":dashboard_lib",
+        "//third_party/axum:axum",
+        "//third_party/rusqlite:rusqlite",
+        "//third_party/serde_json:serde_json",
+        "//third_party/tempfile:tempfile",
+        "//third_party/tokio:tokio",
+        "//third_party/tower:tower",
+    ],
 )

@@ -45,6 +45,15 @@ third_party_verify_all(
         "rustversion": {"extra_srcs": ["patches/rustversion_version_include.patch", "overlays/version_build.rs"]},
         "libsqlite3_sys": {"extra_srcs": ["patches/libsqlite3_sys_bindgen_include.patch"]},
         "llvm-strip": {"skip": True},
+        "magic-context-dashboard": {
+            "extra_srcs": [
+                "npm.lock.json",
+                "overlay/main.rs",
+                "patches/commands.patch",
+                "patches/config.patch",
+                "patches/serve_mod.patch",
+            ],
+        },
     },
 )
 

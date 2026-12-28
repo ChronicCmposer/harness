@@ -1506,7 +1506,7 @@
     },
     "//third_party/libsqlite3_sys:libsqlite3_sys-module-extension.bzl%libsqlite3_sys": {
       "general": {
-        "bzlTransitiveDigest": "baBz2D/l/pFCIO3joPvcOYeLOsNyOcNHwfagsfuDoTM=",
+        "bzlTransitiveDigest": "TqyStMmdAPItOBa0bdOxhNY0QF3VDQiRGr7K4/SnyRE=",
         "usagesDigest": "YgWkv63iwbefaRzXYnn1ov1g9hkVMvsXNwtV1u1ywgM=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -1614,12 +1614,24 @@
     },
     "//third_party/magic-context-dashboard:magic-context-dashboard-module-extension.bzl%magic_context_dashboard": {
       "general": {
-        "bzlTransitiveDigest": "zhnPhnEDMnvjbHlHqhQJYW6De4K67COKKXafirtYDC8=",
-        "usagesDigest": "u+FgJFMusfleqCO/HqX+fINDRPR4ekYms1Iu7fO5g7s=",
+        "bzlTransitiveDigest": "c0hRKgKI07PWivhj3O/Z6/oEEUliOf+jWpzFxXizopc=",
+        "usagesDigest": "QMbHi6xgEtOYwkPb+50QTbui2ZIPHQ2GXi8hWJ0YvF8=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
           "magic_context_dashboard": {
             "repoRuleId": "@@//third_party/magic-context-dashboard:magic-context-dashboard-module-extension.bzl%_magic_context_dashboard_archive",
+            "attributes": {
+              "pin": "@@//third_party/magic-context-dashboard:pin.json"
+            }
+          },
+          "magic_context_dashboard_npm": {
+            "repoRuleId": "@@//third_party/magic-context-dashboard:magic-context-dashboard-npm.bzl%_dashboard_npm",
+            "attributes": {
+              "npm_manifest": "@@//third_party/magic-context-dashboard:npm.lock.json"
+            }
+          },
+          "magic_context_dashboard_serve": {
+            "repoRuleId": "@@//third_party/magic-context-dashboard:magic-context-dashboard-serve.bzl%_dashboard_serve",
             "attributes": {
               "pin": "@@//third_party/magic-context-dashboard:pin.json"
             }

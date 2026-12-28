@@ -43,9 +43,11 @@ pkg_tar(
         "//agents:maximal": "config/opencode/agents/maximal.md",
         "//core:philosophy.md": "config/opencode/philosophy.md",
         "//third_party/brave-search-mcp:bundle": "config/opencode/mcp/brave-search/index.js",
+        "//systemd:harness-dashboard.service": "systemd/harness-dashboard.service",
         "//systemd:harness-nativelink.service": "systemd/harness-nativelink.service",
         "//systemd:harness-opencode.service": "systemd/harness-opencode.service",
         "//core:opencode_image_tar_file": "opencode-container.tar",
+        "//core:dashboard_image_tar_file": "dashboard-container.tar",
     },
     mode = "0644",
     modes = {

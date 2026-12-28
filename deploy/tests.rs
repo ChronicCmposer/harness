@@ -6,6 +6,8 @@ pub mod cli;
 pub mod containerd_check;
 #[path = "credentials.rs"]
 pub mod credentials;
+#[path = "dashboard.rs"]
+pub mod dashboard;
 #[path = "image_import.rs"]
 pub mod image_import;
 #[path = "index.rs"]

@@ -499,6 +499,7 @@ mod tests {
             deployment_root: root.to_path_buf(),
             plugin_dir: root.join("out-plugins"),
             config_dir: root.join("out-config"),
+            data_dir: root.join("out-data"),
             systemd_dir: root.join("out-systemd"),
             bin_dir: root.join("out-bin"),
             nativelink_dir: root.join("out-nativelink"),
@@ -645,6 +646,7 @@ mod tests {
             root.clone(),
             root.join("plugins"),
             root.join("config"),
+            root.join("data"),
         );
         let ok = [&CHECK_OK];
         assert!(run_checks(&ok, &context, &logger).is_ok());

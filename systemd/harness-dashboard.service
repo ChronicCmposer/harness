@@ -1,0 +1,33 @@
+[Unit]
+Description=Harness Magic Context dashboard (containerd)
+After=network-online.target containerd.service harness-opencode.service
+Wants=network-online.target
+Requires=containerd.service
+
+[Service]
+Type=simple
+Environment=DASHBOARD_IMAGE=harness/dashboard:latest
+Environment=DASHBOARD_PORT=9077
+Environment=MAGIC_CONTEXT_LOG_PATH=/state/logs/magic-context.log
+Environment=OPENCODE_PASSWORD_FILE=/run/opencode-password
+UnsetEnvironment=SHELL
+LoadCredentialEncrypted=opencode-password:/etc/opencode/credentials/opencode-password.cred
+ExecStartPre=-/usr/bin/ctr task kill harness-dashboard
+ExecStartPre=-/usr/bin/ctr task rm harness-dashboard
+ExecStartPre=-/usr/bin/ctr container rm harness-dashboard
+ExecStartPre=/bin/mkdir -p /var/lib/opencode/config /var/lib/opencode/data /var/lib/opencode/dev /var/lib/opencode/state /var/lib/opencode/state/logs
+ExecStart=/usr/bin/ctr run --rm --net-host \
+  --env OPENCODE_PASSWORD_FILE=${OPENCODE_PASSWORD_FILE} \
+  --env MAGIC_CONTEXT_LOG_PATH=${MAGIC_CONTEXT_LOG_PATH} \
+  --mount type=bind,src=${CREDENTIALS_DIRECTORY}/opencode-password,dst=/run/opencode-password,options=rbind:ro \
+  --mount type=bind,src=/var/lib/opencode/data,dst=/data,options=rbind \
+  --mount type=bind,src=/var/lib/opencode/config,dst=/config,options=rbind \
+  --mount type=bind,src=/var/lib/opencode/dev,dst=/root/dev,options=rbind \
+  --mount type=bind,src=/var/lib/opencode/state,dst=/state,options=rbind \
+  ${DASHBOARD_IMAGE} harness-dashboard \
+  /bin/dashboard --serve --host 127.0.0.1 ${DASHBOARD_PORT}
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

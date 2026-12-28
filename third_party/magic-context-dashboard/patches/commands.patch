@@ -1,0 +1,145 @@
+--- a/packages/dashboard/src-tauri/src/commands.rs
++++ b/packages/dashboard/src-tauri/src/commands.rs
+@@ -14 +14 @@
+-use tauri::State;
++pub type State<'a, T> = &'a T;
+@@ -25 +24,0 @@
+-#[tauri::command(async)]
+@@ -32 +30,0 @@
+-#[tauri::command(async)]
+@@ -61 +58,0 @@
+-#[tauri::command(async)]
+@@ -85 +81,0 @@
+-#[tauri::command(async)]
+@@ -95 +90,0 @@
+-#[tauri::command(async)]
+@@ -105 +99,0 @@
+-#[tauri::command(async)]
+@@ -115 +108,0 @@
+-#[tauri::command(async)]
+@@ -122 +114,0 @@
+-#[tauri::command(async)]
+@@ -131 +122,0 @@
+-#[tauri::command(async)]
+@@ -140 +130,0 @@
+-#[tauri::command(async)]
+@@ -147 +136,0 @@
+-#[tauri::command(async)]
+@@ -158 +146,0 @@
+-#[tauri::command(async)]
+@@ -165 +152,0 @@
+-#[tauri::command(async)]
+@@ -189 +175,0 @@
+-#[tauri::command(async)]
+@@ -200 +185,0 @@
+-#[tauri::command(async)]
+@@ -211 +195,0 @@
+-#[tauri::command(async)]
+@@ -222 +205,0 @@
+-#[tauri::command(async)]
+@@ -229 +211,0 @@
+-#[tauri::command(async)]
+@@ -240 +221,0 @@
+-#[tauri::command(async)]
+@@ -252 +232,0 @@
+-#[tauri::command(async)]
+@@ -259 +238,0 @@
+-#[tauri::command(async)]
+@@ -264 +242,0 @@
+-#[tauri::command(async)]
+@@ -269 +246,0 @@
+-#[tauri::command(async)]
+@@ -285 +261,0 @@
+-#[tauri::command(async)]
+@@ -298 +273,0 @@
+-#[tauri::command(async)]
+@@ -314 +288,0 @@
+-#[tauri::command(async)]
+@@ -323 +296,0 @@
+-#[tauri::command(async)]
+@@ -333 +305,0 @@
+-#[tauri::command(async)]
+@@ -343 +314,0 @@
+-#[tauri::command(async)]
+@@ -348 +318,0 @@
+-#[tauri::command(async)]
+@@ -357 +326,0 @@
+-#[tauri::command(async)]
+@@ -364 +332,0 @@
+-#[tauri::command(async)]
+@@ -374 +341,0 @@
+-#[tauri::command(async)]
+@@ -384 +350,0 @@
+-#[tauri::command(async)]
+@@ -394 +359,0 @@
+-#[tauri::command(async)]
+@@ -404 +368,0 @@
+-#[tauri::command(async)]
+@@ -416 +379,0 @@
+-#[tauri::command(async)]
+@@ -424 +386,0 @@
+-#[tauri::command(async)]
+@@ -436 +397,0 @@
+-#[tauri::command(async)]
+@@ -444 +404,0 @@
+-#[tauri::command(async)]
+@@ -452 +411,0 @@
+-#[tauri::command(async)]
+@@ -462 +420,0 @@
+-#[tauri::command(async)]
+@@ -474 +431,0 @@
+-#[tauri::command(async)]
+@@ -483 +439,0 @@
+-#[tauri::command(async)]
+@@ -490 +445,0 @@
+-#[tauri::command(async)]
+@@ -497 +451,0 @@
+-#[tauri::command(async)]
+@@ -508 +461,0 @@
+-#[tauri::command(async)]
+@@ -520 +472,0 @@
+-#[tauri::command(async)]
+@@ -528 +479,0 @@
+-#[tauri::command(async)]
+@@ -534 +484,0 @@
+-#[tauri::command(async)]
+@@ -541 +490,0 @@
+-#[tauri::command(async)]
+@@ -552 +500,0 @@
+-#[tauri::command(async)]
+@@ -560 +507,0 @@
+-#[tauri::command(async)]
+@@ -577 +523,0 @@
+-#[tauri::command(async)]
+@@ -592 +537,0 @@
+-#[tauri::command(async)]
+@@ -601 +545,0 @@
+-#[tauri::command(async)]
+@@ -612 +555,0 @@
+-#[tauri::command(async)]
+@@ -1249 +1191,0 @@
+-#[tauri::command]
+@@ -1915 +1856,0 @@
+-#[tauri::command]
+@@ -1970 +1910,0 @@
+-#[tauri::command]
+@@ -2312 +2251,0 @@
+-#[tauri::command]
+@@ -2336 +2274,0 @@
+-#[tauri::command(async)]
+@@ -2346 +2283,0 @@
+-#[tauri::command(async)]
+@@ -2355 +2291,0 @@
+-#[tauri::command(async)]
+@@ -2362 +2297,0 @@
+-#[tauri::command(async)]
+@@ -2369 +2303,0 @@
+-#[tauri::command(async)]
+@@ -2376 +2309,0 @@
+-#[tauri::command(async)]
+@@ -2387 +2319,0 @@
+-#[tauri::command(async)]
+@@ -2394 +2325,0 @@
+-#[tauri::command(async)]
+@@ -2403 +2333,0 @@
+-#[tauri::command(async)]

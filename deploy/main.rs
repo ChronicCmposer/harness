@@ -31,6 +31,7 @@ fn run(cli: &Cli, logger: &Logger) -> Result<(), String> {
         cli.deployment_root.clone(),
         cli.plugin_dir.clone(),
         cli.config_dir.clone(),
+        cli.data_dir.clone(),
     );
     log_debug!(
         logger,

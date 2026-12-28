@@ -10,14 +10,21 @@ pub struct DeployContext {
     deployment_root: PathBuf,
     plugin_dir: PathBuf,
     config_dir: PathBuf,
+    data_dir: PathBuf,
 }
 
 impl DeployContext {
-    pub fn new(deployment_root: PathBuf, plugin_dir: PathBuf, config_dir: PathBuf) -> Self {
+    pub fn new(
+        deployment_root: PathBuf,
+        plugin_dir: PathBuf,
+        config_dir: PathBuf,
+        data_dir: PathBuf,
+    ) -> Self {
         Self {
             deployment_root,
             plugin_dir,
             config_dir,
+            data_dir,
         }
     }
 
@@ -31,6 +38,10 @@ impl DeployContext {
 
     pub fn config_dir(&self) -> &Path {
         &self.config_dir
+    }
+
+    pub fn data_dir(&self) -> &Path {
+        &self.data_dir
     }
 }
 

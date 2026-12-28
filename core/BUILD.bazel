@@ -313,6 +313,7 @@ go_test(
         "$(rootpath //third_party/brave-search-mcp:bundle)",
         "$(rootpath //systemd:harness-opencode.service)",
         "$(rootpath //systemd:harness-nativelink.service)",
+        "$(rootpath //systemd:harness-dashboard.service)",
         "$(rootpath //third_party/nativelink:nativelink)",
         "$(rootpath //deploy/nativelink:config.json5)",
         "$(rootpath :nativelink_worker_entrypoint)",
@@ -338,6 +339,7 @@ go_test(
         "//deploy/nativelink:config.json5",
         ":browse_config.json",
         ":nativelink_worker_entrypoint",
+        "//systemd:harness-dashboard.service",
         "//systemd:harness-nativelink.service",
         "//systemd:harness-opencode.service",
         "//third_party/brave-search-mcp:bundle",
@@ -348,6 +350,28 @@ go_test(
     ],
     size = "medium",
     tags = ["local", "no-sandbox"],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
+)
+
+go_test(
+    name = "dashboard_image_test",
+    srcs = [
+        "dashboard_image_test.go",
+        "opencode_image_test_helpers.go",
+    ],
+    pure = "on",
+    args = [
+        "$(rootpath :dashboard_rootfs)",
+        "$(rootpath :dashboard_image)",
+    ],
+    data = [
+        ":dashboard_image",
+        ":dashboard_rootfs",
+    ],
+    size = "medium",
     target_compatible_with = [
         "@platforms//os:linux",
         "@platforms//cpu:aarch64",
@@ -419,6 +443,46 @@ pkg_tar(
     },
 )
 
+pkg_tar(
+    name = "dashboard_rootfs",
+    empty_dirs = [
+        "cache",
+        "config",
+        "data",
+        "root",
+        "root/dev",
+        "run",
+        "state",
+        "tmp",
+    ],
+    extension = "tar.gz",
+    files = {
+        "//third_party/ca-certificates:ca-certificates.crt": "etc/ssl/certs/ca-certificates.crt",
+        "//third_party/magic-context-dashboard:dashboard": "bin/dashboard",
+        "//third_party/opencode:opencode_cli_shim": "bin/opencode-cli-shim",
+        ":dashboard_group": "etc/group",
+        ":dashboard_passwd": "etc/passwd",
+    },
+    mode = "0555",
+    modes = {
+        "cache": "0755",
+        "config": "0755",
+        "data": "0755",
+        "etc/group": "0644",
+        "etc/passwd": "0644",
+        "etc/ssl/certs/ca-certificates.crt": "0644",
+        "root": "0755",
+        "root/dev": "0755",
+        "run": "0755",
+        "state": "0755",
+        "tmp": "01777",
+    },
+    symlinks = {
+        "bin/opencode": "/bin/opencode-cli-shim",
+        "etc/ssl/cert.pem": "/etc/ssl/certs/ca-certificates.crt",
+    },
+)
+
 oci_image(
     name = "opencode_image",
     architecture = "arm64",
@@ -457,6 +521,30 @@ oci_image(
     tars = [":harness_rootfs"],
 )
 
+oci_image(
+    name = "dashboard_image",
+    architecture = "arm64",
+    cmd = [
+        "--serve",
+        "--host",
+        "127.0.0.1",
+        "9077",
+    ],
+    env = {
+        "HOME": "/root",
+        "MAGIC_CONTEXT_LOG_PATH": "/state/logs/magic-context.log",
+        "MAGIC_CONTEXT_STORAGE_DIR": "/data",
+        "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        "XDG_CACHE_HOME": "/cache",
+        "XDG_CONFIG_HOME": "/config",
+        "XDG_DATA_HOME": "/data",
+        "XDG_STATE_HOME": "/state",
+    },
+    entrypoint = ["/bin/dashboard"],
+    os = "linux",
+    tars = [":dashboard_rootfs"],
+)
+
 oci_load(
     name = "opencode_tarball",
     image = ":opencode_image",
@@ -467,6 +555,12 @@ oci_load(
     name = "harness_tarball",
     image = ":harness_image",
     repo_tags = ["harness/deepseek-harness:latest"],
+)
+
+oci_load(
+    name = "dashboard_tarball",
+    image = ":dashboard_image",
+    repo_tags = ["harness/dashboard:latest"],
 )
 
 filegroup(
@@ -481,3 +575,8 @@ filegroup(
     output_group = "tarball",
 )
 
+filegroup(
+    name = "dashboard_image_tar_file",
+    srcs = [":dashboard_tarball"],
+    output_group = "tarball",
+)

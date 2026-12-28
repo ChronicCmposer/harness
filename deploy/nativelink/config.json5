@@ -1,3 +1,5 @@
+// Cache and work paths live on the dedicated NativeLink disk mounted at
+// /var/lib/nativelink; systemd/harness-nativelink.service requires that mount.
 {
   stores: [
     {

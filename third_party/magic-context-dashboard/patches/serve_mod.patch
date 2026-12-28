@@ -1,0 +1,106 @@
+--- a/packages/dashboard/src-tauri/src/serve/mod.rs
++++ b/packages/dashboard/src-tauri/src/serve/mod.rs
+@@ -2 +2 @@
+-mod token_file;
++pub mod token_file;
+@@ -3,0 +4,4 @@
++mod dashboard_assets {
++    include!(env!("DASHBOARD_FRONTEND_ASSETS_RS"));
++}
++
+@@ -16 +19,0 @@
+-use rust_embed::RustEmbed;
+@@ -57,3 +59,0 @@
+-#[derive(RustEmbed)]
+-#[folder = "../dist"]
+-struct Assets;
+@@ -203,7 +202,0 @@
+-        |url| {
+-            if has_gui_display() {
+-                if let Err(err) = open::that(url) {
+-                    eprintln!("Could not open the browser automatically: {err}");
+-                }
+-            }
+-        },
+@@ -342 +335 @@
+-    match Assets::get(&key) {
++    match dashboard_assets::get(&key) {
+@@ -345,2 +338,2 @@
+-            mime_for_path(&key),
+-            asset.data.into_owned(),
++            asset.content_type,
++            asset.data.to_vec(),
+@@ -370 +363 @@
+-    match Assets::get("index.html") {
++    match dashboard_assets::get("index.html") {
+@@ -373,2 +366,2 @@
+-            "text/html; charset=utf-8",
+-            asset.data.into_owned(),
++            asset.content_type,
++            asset.data.to_vec(),
+@@ -571,7 +563,0 @@
+-/// Tells the user how to open the dashboard. With a stable token (`stable_path`
+-/// set) only the address and the file are written and `launch` is never
+-/// called: the token outlives the process, so it must not reach stdout (a
+-/// service's stdout lands in journald or `docker logs`) nor the browser
+-/// launcher (its argv is readable by other local users). With a per-process
+-/// token the full URL is written and handed to `launch`. Separate from
+-/// `run_async` so a test covers exactly what startup prints.
+@@ -584 +569,0 @@
+-    launch: impl FnOnce(&str),
+@@ -589,2 +573,0 @@
+-                // The URL is the only way in for a stable token, so a lost write
+-                // must not be silent.
+@@ -598 +580,0 @@
+-            launch(url);
+@@ -650,17 +631,0 @@
+-fn mime_for_path(path: &str) -> &'static str {
+-    match path.rsplit('.').next().unwrap_or_default() {
+-        "html" => "text/html; charset=utf-8",
+-        "js" | "mjs" => "text/javascript; charset=utf-8",
+-        "css" => "text/css; charset=utf-8",
+-        "json" => "application/json; charset=utf-8",
+-        "svg" => "image/svg+xml",
+-        "png" => "image/png",
+-        "jpg" | "jpeg" => "image/jpeg",
+-        "gif" => "image/gif",
+-        "webp" => "image/webp",
+-        "ico" => "image/x-icon",
+-        "wasm" => "application/wasm",
+-        "txt" => "text/plain; charset=utf-8",
+-        _ => "application/octet-stream",
+-    }
+-}
+@@ -668,15 +632,0 @@
+-#[cfg(any(target_os = "macos", target_os = "windows"))]
+-fn has_gui_display() -> bool {
+-    true
+-}
+-
+-#[cfg(all(unix, not(target_os = "macos")))]
+-fn has_gui_display() -> bool {
+-    std::env::var_os("DISPLAY").is_some() || std::env::var_os("WAYLAND_DISPLAY").is_some()
+-}
+-
+-#[cfg(not(any(unix, target_os = "windows")))]
+-fn has_gui_display() -> bool {
+-    false
+-}
+-
+@@ -893 +842,0 @@
+-        let mut launched = false;
+@@ -900 +848,0 @@
+-            |_| launched = true,
+@@ -905 +852,0 @@
+-        assert!(!launched, "the browser launcher was called");
+@@ -909 +856 @@
+-    fn startup_with_a_random_token_prints_and_launches_the_url() {
++    fn startup_with_a_random_token_prints_the_url() {
+@@ -912,4 +859 @@
+-        let mut launched = None;
+-        announce_launch(DEFAULT_HOST, 9077, &url, None, &mut out, |u| {
+-            launched = Some(u.to_string())
+-        });
++        announce_launch(DEFAULT_HOST, 9077, &url, None, &mut out);
+@@ -917 +860,0 @@
+-        assert_eq!(launched.as_deref(), Some(url.as_str()));

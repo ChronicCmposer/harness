@@ -5,7 +5,12 @@ use std::time::Duration;
 
 pub const OPENCODE_ARCHIVE: &str = "opencode-container.tar";
 pub const OPENCODE_IMAGE: &str = "harness/opencode:latest";
-pub const IMPORT_IMAGES: [(&str, &str); 1] = [(OPENCODE_ARCHIVE, OPENCODE_IMAGE)];
+pub const DASHBOARD_ARCHIVE: &str = "dashboard-container.tar";
+pub const DASHBOARD_IMAGE: &str = "harness/dashboard:latest";
+pub const IMPORT_IMAGES: [(&str, &str); 2] = [
+    (OPENCODE_ARCHIVE, OPENCODE_IMAGE),
+    (DASHBOARD_ARCHIVE, DASHBOARD_IMAGE),
+];
 pub const DEFAULT_IMPORT_TIMEOUT: Duration = Duration::from_secs(600);
 const TAG_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -225,6 +230,7 @@ mod tests {
 
     fn write_archives(root: &Path) {
         std::fs::write(root.join(OPENCODE_ARCHIVE), b"opencode").unwrap();
+        std::fs::write(root.join(DASHBOARD_ARCHIVE), b"dashboard").unwrap();
     }
 
     fn importer(shim: &Path) -> ImageImporter {
@@ -251,6 +257,7 @@ mod tests {
                  fi\n\
                  if [ \"$1\" = images ] && [ \"$2\" = ls ]; then\n\
                    printf 'docker.io/harness/opencode:latest\\n'\n\
+                   printf 'docker.io/harness/dashboard:latest\\n'\n\
                    [ -f '{state}' ] && cat '{state}'\n\
                    exit 0\n\
                  fi\n\
@@ -278,9 +285,15 @@ mod tests {
                     root.join(OPENCODE_ARCHIVE).display()
                 ),
                 "images tag --local --skip-reference-check --force docker.io/harness/opencode:latest harness/opencode:latest".to_string(),
+                format!(
+                    "images import {}",
+                    root.join(DASHBOARD_ARCHIVE).display()
+                ),
+                "images tag --local --skip-reference-check --force docker.io/harness/dashboard:latest harness/dashboard:latest".to_string(),
             ]
         );
         assert!(root.join(OPENCODE_ARCHIVE).is_absolute());
+        assert!(root.join(DASHBOARD_ARCHIVE).is_absolute());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -306,6 +319,32 @@ mod tests {
         assert!(error.contains("missing container image archive"), "{error}");
         assert!(error.contains(&missing.display().to_string()), "{error}");
         assert!(!marker.exists(), "ctr ran despite a missing archive");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn missing_dashboard_archive_fails_before_invoking_ctr() {
+        let dir = temp_dir("missing-dashboard");
+        let root = dir.join("deployment");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join(OPENCODE_ARCHIVE), b"opencode").unwrap();
+        let marker = dir.join("ctr-ran");
+        let shim = write_shim(
+            &dir,
+            &format!(
+                "#!/bin/sh\n\
+                 touch '{}'\n\
+                 exit 0\n",
+                marker.display()
+            ),
+        );
+
+        let error = importer(&shim).run(&root).unwrap_err();
+
+        let missing = root.join(DASHBOARD_ARCHIVE);
+        assert!(error.contains("missing container image archive"), "{error}");
+        assert!(error.contains(&missing.display().to_string()), "{error}");
+        assert!(!marker.exists(), "ctr ran despite a missing dashboard archive");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -412,6 +451,7 @@ mod tests {
                  fi\n\
                  if [ \"$1\" = images ] && [ \"$2\" = ls ]; then\n\
                    printf 'docker.io/harness/opencode:latest\\n'\n\
+                   printf 'docker.io/harness/dashboard:latest\\n'\n\
                    [ -f '{state}' ] && cat '{state}'\n\
                    exit 0\n\
                  fi\n\
@@ -440,6 +480,18 @@ mod tests {
         assert!(
             recorded.contains(
                 "images tag --force docker.io/harness/opencode:latest harness/opencode:latest"
+            ),
+            "{recorded}"
+        );
+        assert!(
+            recorded.contains(
+                "images tag --local --skip-reference-check --force docker.io/harness/dashboard:latest harness/dashboard:latest"
+            ),
+            "{recorded}"
+        );
+        assert!(
+            recorded.contains(
+                "images tag --force docker.io/harness/dashboard:latest harness/dashboard:latest"
             ),
             "{recorded}"
         );

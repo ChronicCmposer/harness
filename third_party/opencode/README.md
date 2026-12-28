@@ -96,6 +96,17 @@ binding and `ctr run --net-host` are not a security boundary. See
 `deploy/README.md` and `docs/opencode-config-migration.md` for the complete
 operator contract.
 
+The Magic Context dashboard container reuses the same encrypted
+`opencode-password` credential: `systemd/harness-dashboard.service` mounts only
+`${CREDENTIALS_DIRECTORY}/opencode-password` read-only at
+`/run/opencode-password` and passes `OPENCODE_PASSWORD_FILE`. The dashboard
+image installs the static `/bin/opencode-cli-shim` from
+`third_party/opencode/opencode-cli-shim.rs` as `/bin/opencode-cli-shim` with a
+`/bin/opencode` symlink; it reads the password file and uses
+`OPENCODE_SERVER_URL` (default `http://127.0.0.1:4096`) for its limited
+`--version`, `models`, and `api model.list` commands. The OpenCode image does
+not install the shim.
+
 ## Bumping the pin
 
 Edit `pin.json` and update `version`, `upstream`, `sha256`, `asset`, `binary`,

@@ -8,12 +8,12 @@ A minimal Bazel 9 C++ project using bzlmod.
 | --- | --- |
 | `agents/` | OpenCode agent definitions (`minimal.md`, `maximal.md`) |
 | `tools/dot-opencode/` | Committed source for project-local OpenCode config, plugins, and skills (staged into git-ignored `.opencode/`, not packaged into images) |
-| `core/` | Core library, OpenCode image and rootfs builds, wrappers, and tests |
+| `core/` | Core library, OpenCode and dashboard image/rootfs builds, wrappers, and tests |
 | `deploy/` | Deployment staging binary, README, credentials/systemd staging, and release packaging |
 | `plugins/` | Plugin sources, per-plugin archives, and `plugins_index` |
 | `rules/` | Repo-local Bazel rules (`deploy_binary`, `plugin_index`, `publish`, `build_info`) |
 | `skills/` | Selected OpenCode skills and their runtime packaging |
-| `systemd/` | `harness-nativelink.service` and `harness-opencode.service` units |
+| `systemd/` | `harness-dashboard.service`, `harness-nativelink.service`, and `harness-opencode.service` units |
 | `third_party/` | Vendored source code and third-party integration points (including pinned `brave-search-mcp`, `playwright`, and `yt-dlp`) |
 | `tools/` | Developer scripts, plugin index, build info, and verification tooling |
 | `docs/` | Migration inventory (`opencode-config-migration.md`) and defect logs |
@@ -52,7 +52,7 @@ Targeted runtime checks:
 
 ```sh
 bazel test //deploy:deploy_test --nocache_test_results
-bazel test //core:opencode_mount_test //core:opencode_image_test --nocache_test_results
+bazel test //core:opencode_mount_test //core:opencode_image_test //core:dashboard_image_test --nocache_test_results
 bazel test //third_party/brave-search-mcp:runtime_test //third_party:third_party_verification --nocache_test_results
 ```
 

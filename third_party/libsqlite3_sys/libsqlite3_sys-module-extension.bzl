@@ -77,7 +77,8 @@ def _parse_pin(ctx):
     return pin
 
 def _render_build_file(version):
-    return """load("@rules_rs//rs:rust_library.bzl", "rust_library")
+    return """load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@rules_rs//rs:rust_library.bzl", "rust_library")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -99,6 +100,34 @@ rust_library(
 filegroup(
     name = "sqlite3_sources",
     srcs = ["sqlite3/sqlite3.c", "sqlite3/sqlite3.h", "sqlite3/sqlite3ext.h"],
+)
+
+cc_library(
+    name = "sqlite3_native",
+    srcs = [":sqlite3_sources"],
+    copts = [
+        "-w",
+        "-DSQLITE_CORE",
+        "-DSQLITE_DEFAULT_FOREIGN_KEYS=1",
+        "-DSQLITE_DEFAULT_MEMSTATUS=0",
+        "-DSQLITE_ENABLE_API_ARMOR",
+        "-DSQLITE_ENABLE_COLUMN_METADATA",
+        "-DSQLITE_ENABLE_DBSTAT_VTAB",
+        "-DSQLITE_ENABLE_FTS3",
+        "-DSQLITE_ENABLE_FTS3_PARENTHESIS",
+        "-DSQLITE_ENABLE_FTS5",
+        "-DSQLITE_ENABLE_JSON1",
+        "-DSQLITE_ENABLE_LOAD_EXTENSION=1",
+        "-DSQLITE_ENABLE_RTREE",
+        "-DSQLITE_ENABLE_STAT4",
+        "-DSQLITE_SOUNDEX",
+        "-DSQLITE_THREADSAFE=1",
+        "-DSQLITE_USE_URI",
+        "-DHAVE_USLEEP=1",
+        "-DHAVE_ISNAN",
+        "-D_POSIX_THREAD_SAFE_FUNCTIONS",
+    ],
+    linkstatic = True,
 )
 """
 

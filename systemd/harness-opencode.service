@@ -13,6 +13,7 @@ Environment=OPENCODE_EXPERIMENTAL_CODE_MODE=1
 Environment=NATIVELINK_HOST=127.0.0.1
 Environment=NATIVELINK_PORT=50051
 Environment=NATIVELINK_SCHEME=grpc
+Environment=MAGIC_CONTEXT_LOG_PATH=/state/logs/magic-context.log
 LoadCredentialEncrypted=opencode-env:/etc/opencode/credentials/opencode.env.cred
 LoadCredentialEncrypted=opencode-password:/etc/opencode/credentials/opencode-password.cred
 # ctr keeps the container/task names after a stop or crash; clear them
@@ -20,7 +21,7 @@ LoadCredentialEncrypted=opencode-password:/etc/opencode/credentials/opencode-pas
 ExecStartPre=-/usr/bin/ctr task kill harness-opencode
 ExecStartPre=-/usr/bin/ctr task rm harness-opencode
 ExecStartPre=-/usr/bin/ctr container rm harness-opencode
-ExecStartPre=/bin/mkdir -p /var/lib/opencode/config/opencode/plugins /var/lib/opencode/data /var/lib/opencode/state /var/lib/opencode/cache
+ExecStartPre=/bin/mkdir -p /var/lib/opencode/config/opencode/plugins /var/lib/opencode/data /var/lib/opencode/state /var/lib/opencode/state/logs /var/lib/opencode/cache
 # ctr positional arguments replace the image entrypoint, so name the image
 # and container explicitly. Writable XDG roots and the staged config/plugin
 # trees are bind-mounted from the host deploy state.
@@ -32,6 +33,7 @@ ExecStart=/usr/bin/ctr run --rm --net-host \
   --env NATIVELINK_HOST=${NATIVELINK_HOST} \
   --env NATIVELINK_PORT=${NATIVELINK_PORT} \
   --env NATIVELINK_SCHEME=${NATIVELINK_SCHEME} \
+  --env MAGIC_CONTEXT_LOG_PATH=${MAGIC_CONTEXT_LOG_PATH} \
   --mount type=bind,src=${CREDENTIALS_DIRECTORY}/opencode-password,dst=/run/opencode-password,options=rbind:ro \
   --mount type=bind,src=/var/lib/opencode/config,dst=/config,options=rbind \
   --mount type=bind,src=/var/lib/opencode/plugins,dst=/config/opencode/plugins,options=rbind \

@@ -7,6 +7,8 @@ external repository that exposes the untouched source tree as `tree` without
 building any upstream workstation features.
 """
 
+load(":magic-context-dashboard-npm.bzl", "dashboard_npm")
+load(":magic-context-dashboard-serve.bzl", "dashboard_serve")
 _PIN = Label("//third_party/magic-context-dashboard:pin.json")
 _HEX_DIGITS = "0123456789abcdef"
 
@@ -73,6 +75,22 @@ filegroup(
     name = "tree",
     srcs = glob(["**", ".*/**"], exclude = ["BUILD.bazel"], allow_empty = True),
 )
+
+filegroup(
+    name = "frontend_source",
+    srcs = glob(
+        [
+            "assets/magic-context.schema.json",
+            "bun.lock",
+            "packages/dashboard/**",
+            "packages/plugin/src/shared/prompt-surface-runtime.ts",
+            "packages/plugin/src/tools/light-descriptions.ts",
+            "packages/plugin/src/tools/*/tools.ts",
+            "packages/plugin/src/tools/*/constants.ts",
+        ],
+        allow_empty = False,
+    ),
+)
 """
 
 def _magic_context_dashboard_impl(ctx):
@@ -104,11 +122,33 @@ def _magic_context_dashboard_impl_extension(module_ctx):
                 name = tag.name,
                 pin = tag.pin,
             )
+        for tag in mod.tags.npm:
+            dashboard_npm(
+                name = tag.name,
+                npm_manifest = tag.npm_manifest,
+            )
+        for tag in mod.tags.serve:
+            dashboard_serve(
+                name = tag.name,
+                pin = tag.pin,
+            )
 
 magic_context_dashboard = module_extension(
     implementation = _magic_context_dashboard_impl_extension,
     tag_classes = {
         "archive": tag_class(
+            attrs = {
+                "name": attr.string(mandatory = True),
+                "pin": attr.label(default = _PIN, allow_single_file = True),
+            },
+        ),
+        "npm": tag_class(
+            attrs = {
+                "name": attr.string(mandatory = True),
+                "npm_manifest": attr.label(default = Label("//third_party/magic-context-dashboard:npm.lock.json"), allow_single_file = True),
+            },
+        ),
+        "serve": tag_class(
             attrs = {
                 "name": attr.string(mandatory = True),
                 "pin": attr.label(default = _PIN, allow_single_file = True),
