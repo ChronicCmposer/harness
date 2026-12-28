@@ -85,15 +85,15 @@ rust_library(
     name = "ipnet",
     srcs = glob(["src/**/*.rs"]),
     compile_data = glob(["**"], exclude = ["src/**/*.rs", "BUILD.bazel"]),
-    crate_features = ["std"],
+    crate_features = ["alloc", "std"],
     crate_name = "ipnet",
     edition = "2018",
     rustc_flags = [
         "--cap-lints=allow",
-        '--check-cfg=cfg(feature, values("default","heapless","json","schemars","schemars08","schemars1","ser_as_str","serde","std"))',
+        '--check-cfg=cfg(feature, values("alloc","default","heapless","json","schemars","schemars08","schemars1","ser_as_str","serde","std"))',
         "--check-cfg=cfg(test)",
     ],
-    version = "2.12.0",
+    version = "2.12.3",
 )
 """
 

@@ -91,7 +91,7 @@ rust_library(
         "--cap-lints=allow",
         "--check-cfg=cfg(test)",
     ],
-    version = "0.3.17",
+    version = "0.3.18",
 )
 """
 

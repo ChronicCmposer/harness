@@ -1,11 +1,11 @@
 {
   "name": "mime",
-  "version": "0.3.17",
-  "upstream": "https://static.crates.io/crates/mime/mime-0.3.17.crate",
-  "sha256": "6877bb514081ee2a7ff5ef9de3281f14a4dd4bceac4c09388074a6b5df8a139a",
+  "version": "0.3.18",
+  "upstream": "https://static.crates.io/crates/mime/mime-0.3.18.crate",
+  "sha256": "d5848f5a9e8117cf94f2f90faac24a87ff81600ff8628c1e3deaab572e76bfa1",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "mime-0.3.17.crate",
+  "asset": "mime-0.3.18.crate",
   "source_only": true,
-  "strip_prefix": "mime-0.3.17",
+  "strip_prefix": "mime-0.3.18",
   "license": "MIT OR Apache-2.0"
 }

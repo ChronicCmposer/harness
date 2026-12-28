@@ -87,13 +87,13 @@ rust_library(
     compile_data = glob(["**"], exclude = ["src/**/*.rs", "BUILD.bazel"]),
     crate_features = ["std"],
     crate_name = "md5",
-    edition = "2015",
+    edition = "2021",
     rustc_flags = [
         "--cap-lints=allow",
         '--check-cfg=cfg(feature, values("default","std"))',
         "--check-cfg=cfg(test)",
     ],
-    version = "0.7.0",
+    version = "0.8.1",
 )
 """
 

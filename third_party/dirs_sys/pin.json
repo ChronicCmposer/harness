@@ -1,11 +1,11 @@
 {
   "name": "dirs_sys",
-  "version": "0.4.1",
-  "upstream": "https://static.crates.io/crates/dirs-sys/dirs-sys-0.4.1.crate",
-  "sha256": "520f05a5cbd335fae5a99ff7a6ab8627577660ee5cfd6a94a6a929b52ff0321c",
+  "version": "0.5.0",
+  "upstream": "https://static.crates.io/crates/dirs-sys/dirs-sys-0.5.0.crate",
+  "sha256": "e01a3366d27ee9890022452ee61b2b63a67e6f13f58900b651ff5665f0bb1fab",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "dirs-sys-0.4.1.crate",
+  "asset": "dirs-sys-0.5.0.crate",
   "source_only": true,
-  "strip_prefix": "dirs-sys-0.4.1",
+  "strip_prefix": "dirs-sys-0.5.0",
   "license": "MIT OR Apache-2.0"
 }
