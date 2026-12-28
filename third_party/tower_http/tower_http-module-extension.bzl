@@ -90,7 +90,7 @@ rust_library(
     edition = "2018",
     rustc_flags = [
         "--cap-lints=allow",
-        '--check-cfg=cfg(feature, values("add-extension","async-compression","auth","catch-panic","compression-br","compression-deflate","compression-full","compression-gzip","compression-zstd","cors","decompression-br","decompression-deflate","decompression-full","decompression-gzip","decompression-zstd","default","follow-redirect","fs","full","futures-util","limit","map-request-body","map-response-body","metrics","normalize-path","on-early-drop","propagate-header","redirect","request-id","sensitive-headers","set-header","set-status","timeout","tokio","trace","util","validate-request"))',
+        '--check-cfg=cfg(feature, values("add-extension","auth","catch-panic","compression-br","compression-deflate","compression-full","compression-gzip","compression-zstd","cors","csrf","decompression-br","decompression-deflate","decompression-full","decompression-gzip","decompression-zstd","default","follow-redirect","fs","full","futures-util","limit","map-request-body","map-response-body","metrics","normalize-path","on-early-drop","propagate-header","redirect","request-id","sensitive-headers","set-header","set-status","timeout","trace","util","validate-request"))',
         "--check-cfg=cfg(test)",
     ],
     deps = [
@@ -99,15 +99,16 @@ rust_library(
         "@futures_util//:futures_util",
         "@http//:http",
         "@http_body//:http_body",
+        "@percent_encoding//:percent_encoding",
         "@pin_project_lite//:pin_project_lite",
         "@tower//:tower",
         "@tower_layer//:tower_layer",
         "@tower_service//:tower_service",
         "@url//:url",
     ],
-    version = "0.6.11",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _tower_http_archive_impl(ctx):
     pin = _parse_pin(ctx)

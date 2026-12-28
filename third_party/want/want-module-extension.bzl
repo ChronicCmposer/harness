@@ -94,9 +94,9 @@ rust_library(
     deps = [
         "@try_lock//:try_lock",
     ],
-    version = "0.3.1",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _want_archive_impl(ctx):
     pin = _parse_pin(ctx)

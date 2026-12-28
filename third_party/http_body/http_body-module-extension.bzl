@@ -95,9 +95,9 @@ rust_library(
         "@bytes//:bytes",
         "@http//:http",
     ],
-    version = "1.0.1",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _http_body_archive_impl(ctx):
     pin = _parse_pin(ctx)

@@ -90,7 +90,7 @@ rust_library(
     edition = "2021",
     rustc_flags = [
         "--cap-lints=allow",
-        '--check-cfg=cfg(feature, values("capi","client","default","ffi","full","http1","http2","nightly","server","tracing"))',
+        '--check-cfg=cfg(feature, values("__deny_warnings","capi","client","default","ffi","full","http1","http2","nightly","server","tracing"))',
         "--check-cfg=cfg(test)",
     ],
     deps = [
@@ -108,9 +108,9 @@ rust_library(
         "@tokio//:tokio",
         "@want//:want",
     ],
-    version = "1.10.1",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _hyper_archive_impl(ctx):
     pin = _parse_pin(ctx)
