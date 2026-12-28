@@ -14,6 +14,12 @@
 -#[derive(RustEmbed)]
 -#[folder = "../dist"]
 -struct Assets;
+@@ -154 +154 @@
+-        .route("/*path", any(api_not_found))
++        .route("/{*path}", any(api_not_found))
+@@ -165 +165 @@
+-        .route("/assets/*path", get(asset_handler))
++        .route("/assets/{*path}", get(asset_handler))
 @@ -203,7 +202,0 @@
 -        |url| {
 -            if has_gui_display() {

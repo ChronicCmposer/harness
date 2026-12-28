@@ -93,22 +93,20 @@ rust_library(
         "--check-cfg=cfg(test)",
     ],
     deps = [
-        "@async_trait//:async_trait",
         "@bytes//:bytes",
-        "@futures_util//:futures_util",
+        "@futures_core//:futures_core",
         "@http//:http",
         "@http_body//:http_body",
         "@http_body_util//:http_body_util",
         "@mime//:mime",
         "@pin_project_lite//:pin_project_lite",
-        "@rustversion//:rustversion",
         "@sync_wrapper//:sync_wrapper",
         "@tower_layer//:tower_layer",
         "@tower_service//:tower_service",
     ],
-    version = "0.4.5",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _axum_core_archive_impl(ctx):
     pin = _parse_pin(ctx)
