@@ -85,17 +85,17 @@ rust_library(
     name = "base64",
     srcs = glob(["src/**/*.rs"]),
     compile_data = glob(["**"], exclude = ["src/**/*.rs", "BUILD.bazel"]),
-    crate_features = ["alloc", "std"],
+    crate_features = ["alloc", "simd-unsafe", "std"],
     crate_name = "base64",
-    edition = "2018",
+    edition = "2021",
     rustc_flags = [
         "--cap-lints=allow",
-        '--check-cfg=cfg(feature, values("alloc","default","std"))',
+        '--check-cfg=cfg(feature, values("alloc","default","simd-unsafe","std"))',
         "--check-cfg=cfg(test)",
     ],
-    version = "0.22.1",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _base64_archive_impl(ctx):
     pin = _parse_pin(ctx)
