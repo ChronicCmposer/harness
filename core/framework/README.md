@@ -81,6 +81,18 @@ stable message ID; cancelled or failed turns leave the message pending and pause
 polling until a later user turn succeeds. Provider errors are redacted and end the session
 with exit code `1`, as do acknowledge errors.
 
+A provider can replace the 100 ms idle poll with an event-driven wait by implementing
+`bind_wake(&mut self, wake_fd: libc::c_int) -> Result<bool, String>` and returning `Ok(true)`.
+The session creates a nonblocking `WakePipe`, passes a duplicated write descriptor to the
+provider (closed by the session on rejection or bind failure), and includes the read
+descriptor in the editor and non-TTY stdin `poll` calls, which then wait with timeout `-1`
+instead of 100 ms. The host wakes the wait by writing one byte to the descriptor; the C
+option field is `libharness_session_options.external_message_wake`, receiving a `wake_fd`
+argument, and it requires `external_message_next` and `external_message_ack`. Graceful
+shutdown also writes to the descriptor once, and a wake checks cancellation before polling
+the provider. Providers that return `Ok(false)` or do not implement `bind_wake` keep the
+100 ms idle poll. A bind error is redacted and ends the session with exit code `1`.
+
 `Agent::run_synthetic_turn` records the message as a distinct `TurnInput::Synthetic` turn with
 `origin = "external"` and its source, kind, ID, and metadata. It renders into prompts as a
 user-role synthetic-event block, not a normal user instruction:

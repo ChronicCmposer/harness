@@ -1,7 +1,7 @@
 use std::io::{self, Write};
 
 use framework_core::CancellationToken;
-use crate::input::{IdlePollResult, LineInput, ReadOutcome};
+use crate::input::{IdlePollResult, LineInput, ReadOutcome, drain_wake_fd};
 use crate::keys::{
     BRACKETED_PASTE_OFF, BRACKETED_PASTE_ON, KITTY_POP, KITTY_PUSH, KeyDecoder, KeyEvent,
 };
@@ -2830,6 +2830,13 @@ pub fn finish_sequence(previous_cursor_row: usize, frame: &Frame) -> String {
     output
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PollReadiness {
+    Input,
+    Wake,
+    Timeout,
+}
+
 pub trait Terminal {
     fn enter(&mut self) -> io::Result<()>;
     fn leave(&mut self) -> io::Result<()>;
@@ -2837,6 +2844,18 @@ pub trait Terminal {
     fn flush(&mut self) -> io::Result<()>;
     fn width(&mut self) -> usize;
     fn poll(&mut self, timeout_ms: i32) -> io::Result<bool>;
+    fn poll_readiness(
+        &mut self,
+        timeout_ms: i32,
+        wake_fd: Option<libc::c_int>,
+    ) -> io::Result<PollReadiness> {
+        let _ = wake_fd;
+        Ok(if self.poll(timeout_ms)? {
+            PollReadiness::Input
+        } else {
+            PollReadiness::Timeout
+        })
+    }
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize>;
 }
 
@@ -3021,6 +3040,43 @@ impl<W: Write> Terminal for Tty<W> {
         }
     }
 
+    fn poll_readiness(
+        &mut self,
+        timeout_ms: i32,
+        wake_fd: Option<libc::c_int>,
+    ) -> io::Result<PollReadiness> {
+        loop {
+            let mut descriptors = [
+                libc::pollfd {
+                    fd: self.fd,
+                    events: libc::POLLIN,
+                    revents: 0,
+                },
+                libc::pollfd {
+                    fd: wake_fd.unwrap_or(-1),
+                    events: libc::POLLIN,
+                    revents: 0,
+                },
+            ];
+            let count = if wake_fd.is_some() { 2 } else { 1 };
+            let ready = unsafe { libc::poll(descriptors.as_mut_ptr(), count, timeout_ms) };
+            if ready < 0 {
+                let error = io::Error::last_os_error();
+                if error.kind() == io::ErrorKind::Interrupted {
+                    continue;
+                }
+                return Err(error);
+            }
+            if ready == 0 {
+                return Ok(PollReadiness::Timeout);
+            }
+            if descriptors[0].revents != 0 {
+                return Ok(PollReadiness::Input);
+            }
+            return Ok(PollReadiness::Wake);
+        }
+    }
+
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         loop {
             let read = unsafe { libc::read(self.fd, buf.as_mut_ptr().cast(), buf.len()) };
@@ -3102,13 +3158,14 @@ impl<T: Terminal> Editor<T> {
     }
 
     pub fn read_line(&mut self, shutdown: &CancellationToken) -> ReadOutcome {
-        self.read_line_with_idle(shutdown, &mut || IdlePollResult::Continue)
+        self.read_line_with_idle(shutdown, &mut || IdlePollResult::Continue, None)
     }
 
     pub fn read_line_with_idle(
         &mut self,
         shutdown: &CancellationToken,
         poll: &mut dyn FnMut() -> IdlePollResult,
+        wake_fd: Option<libc::c_int>,
     ) -> ReadOutcome {
         if !self.interrupted {
             self.core.clear();
@@ -3124,7 +3181,7 @@ impl<T: Terminal> Editor<T> {
             return ReadOutcome::Error(format!("enter terminal raw mode: {error}"));
         }
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            self.run_loop(shutdown, poll)
+            self.run_loop(shutdown, poll, wake_fd)
         }));
         let leave_result = self.terminal.leave();
         match outcome {
@@ -3151,6 +3208,7 @@ impl<T: Terminal> Editor<T> {
         &mut self,
         shutdown: &CancellationToken,
         poll: &mut dyn FnMut() -> IdlePollResult,
+        wake_fd: Option<libc::c_int>,
     ) -> io::Result<LoopExit> {
         self.redraw()?;
         loop {
@@ -3162,31 +3220,55 @@ impl<T: Terminal> Editor<T> {
                 .decoder
                 .pending_timeout()
                 .map(|duration| duration.as_millis() as i32)
-                .unwrap_or(100);
-            let readable = self.terminal.poll(timeout_ms)?;
-            if !readable {
-                let keys = self.decoder.timeout();
-                for key in keys {
-                    if let Some(exit) = self.apply_key(key)? {
-                        return Ok(exit);
+                .unwrap_or(if wake_fd.is_some() { -1 } else { 100 });
+            let readiness = self.terminal.poll_readiness(timeout_ms, wake_fd)?;
+            match readiness {
+                PollReadiness::Wake => {
+                    if let Some(fd) = wake_fd {
+                        drain_wake_fd(fd);
                     }
-                }
-                if shutdown.is_cancelled() {
-                    self.finish()?;
-                    return Ok(LoopExit::Shutdown);
-                }
-                match poll() {
-                    IdlePollResult::Continue => {}
-                    IdlePollResult::ExternalMessage(event) => {
+                    if shutdown.is_cancelled() {
                         self.finish()?;
-                        return Ok(LoopExit::ExternalMessage(event));
+                        return Ok(LoopExit::Shutdown);
                     }
-                    IdlePollResult::Error(message) => {
-                        self.finish()?;
-                        return Err(io::Error::other(message));
+                    match poll() {
+                        IdlePollResult::Continue => {}
+                        IdlePollResult::ExternalMessage(event) => {
+                            self.finish()?;
+                            return Ok(LoopExit::ExternalMessage(event));
+                        }
+                        IdlePollResult::Error(message) => {
+                            self.finish()?;
+                            return Err(io::Error::other(message));
+                        }
                     }
+                    continue;
                 }
-                continue;
+                PollReadiness::Timeout => {
+                    let keys = self.decoder.timeout();
+                    for key in keys {
+                        if let Some(exit) = self.apply_key(key)? {
+                            return Ok(exit);
+                        }
+                    }
+                    if shutdown.is_cancelled() {
+                        self.finish()?;
+                        return Ok(LoopExit::Shutdown);
+                    }
+                    match poll() {
+                        IdlePollResult::Continue => {}
+                        IdlePollResult::ExternalMessage(event) => {
+                            self.finish()?;
+                            return Ok(LoopExit::ExternalMessage(event));
+                        }
+                        IdlePollResult::Error(message) => {
+                            self.finish()?;
+                            return Err(io::Error::other(message));
+                        }
+                    }
+                    continue;
+                }
+                PollReadiness::Input => {}
             }
             let mut buffer = [0u8; 256];
             let read = self.terminal.read(&mut buffer)?;
@@ -3294,8 +3376,9 @@ impl<T: Terminal> LineInput for Editor<T> {
         shutdown: &CancellationToken,
         _secret: bool,
         poll: &mut dyn FnMut() -> IdlePollResult,
+        wake_fd: Option<libc::c_int>,
     ) -> ReadOutcome {
-        Editor::read_line_with_idle(self, shutdown, poll)
+        Editor::read_line_with_idle(self, shutdown, poll, wake_fd)
     }
 
     fn clear_screen(&mut self) -> io::Result<()> {

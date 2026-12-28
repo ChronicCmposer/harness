@@ -72,7 +72,7 @@ fn shutdown_notice_uses_program_label() {
 fn monitor_cancels_token_for_graceful_and_force_requests() {
     let shutdown = Shutdown::new();
     let token = CancellationToken::new();
-    let mut monitor = ShutdownMonitor::start(shutdown.clone(), token.clone(), false);
+    let mut monitor = ShutdownMonitor::start(shutdown.clone(), token.clone(), false, None);
     assert!(!token.is_cancelled());
     assert_eq!(shutdown.trigger(), ShutdownState::ShuttingDown);
     assert!(wait_until(|| token.is_cancelled()));
@@ -82,7 +82,7 @@ fn monitor_cancels_token_for_graceful_and_force_requests() {
     let forced = Shutdown::new();
     let forced_token = CancellationToken::new();
     let mut forced_monitor =
-        ShutdownMonitor::start(forced.clone(), forced_token.clone(), false);
+        ShutdownMonitor::start(forced.clone(), forced_token.clone(), false, None);
     assert_eq!(forced.trigger(), ShutdownState::ShuttingDown);
     assert_eq!(forced.trigger(), ShutdownState::ForceExit);
     assert!(wait_until(|| {
@@ -99,6 +99,7 @@ fn monitor_stop_joins_worker_thread_idempotently() {
         Shutdown::new(),
         CancellationToken::new(),
         false,
+        None,
         move || worker_source.load(Ordering::SeqCst),
         || {},
         |_| {},
@@ -124,6 +125,7 @@ fn monitor_tracks_injected_signal_state_and_restores_terminal_before_forced_exit
         shutdown.clone(),
         token.clone(),
         true,
+        None,
         move || worker_source.load(Ordering::SeqCst),
         move || {
             worker_restored.fetch_add(1, Ordering::SeqCst);
@@ -167,6 +169,7 @@ fn monitor_promotes_preexisting_graceful_shutdown_to_forced_exit_on_signal() {
         shutdown.clone(),
         token.clone(),
         true,
+        None,
         move || worker_source.load(Ordering::SeqCst),
         move || {
             worker_restored.fetch_add(1, Ordering::SeqCst);
@@ -199,6 +202,7 @@ fn monitor_force_without_signal_watching_skips_terminal_restore_and_process_exit
         shutdown.clone(),
         token.clone(),
         false,
+        None,
         || FORCE,
         move || {
             worker_restored.fetch_add(1, Ordering::SeqCst);

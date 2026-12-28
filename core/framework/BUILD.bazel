@@ -245,6 +245,7 @@ rust_test(
         ":framework",
         ":framework_core",
         ":framework_session",
+        "//third_party/libc:libc",
         "//third_party/serde_json:serde_json",
     ],
 )
@@ -308,6 +309,7 @@ rust_test(
         ":framework",
         ":framework_core",
         ":framework_session",
+        "//third_party/libc:libc",
         "//third_party/serde_json:serde_json",
     ],
 )

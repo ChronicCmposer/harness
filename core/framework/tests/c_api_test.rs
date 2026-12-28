@@ -1531,6 +1531,8 @@ struct SessionTestState {
     panic_external_next: AtomicBool,
     panic_external_ack: AtomicBool,
     fail_external_ack: AtomicBool,
+    external_wake_fd: Mutex<Option<c_int>>,
+    panic_external_wake: AtomicBool,
 }
 
 impl SessionTestState {
@@ -1559,6 +1561,8 @@ impl SessionTestState {
             panic_external_next: AtomicBool::new(false),
             panic_external_ack: AtomicBool::new(false),
             fail_external_ack: AtomicBool::new(false),
+            external_wake_fd: Mutex::new(None),
+            panic_external_wake: AtomicBool::new(false),
         }
     }
 
@@ -1846,6 +1850,7 @@ fn session_options_with(
         config_path: ptr::null(),
         external_message_next: None,
         external_message_ack: None,
+        external_message_wake: None,
     }
 }
 
@@ -2734,6 +2739,7 @@ fn default_stdio_child_helper() {
         config_path: ptr::null(),
         external_message_next: None,
         external_message_ack: None,
+        external_message_wake: None,
     };
     let (status, exit_code, error) = run_session_call(&options);
     assert_eq!(status, LIBHARNESS_STATUS_OK, "{error:?}");
@@ -2796,6 +2802,17 @@ fn session_default_stdio_paths_work_through_child_helper() {
     assert!(stdout.contains("child repl ok"), "{stdout}");
     assert!(stdout.contains("[stats] summary"), "{stdout}");
     assert!(stdout.contains("turns=1"), "{stdout}");
+}
+
+unsafe extern "C-unwind" fn session_external_wake_callback(
+    user_data: *mut c_void,
+    wake_fd: c_int,
+) {
+    let state = unsafe { &*(user_data as *const SessionTestState) };
+    if state.panic_external_wake.load(Ordering::SeqCst) {
+        panic!("external message wake callback panic");
+    }
+    *session_lock(&state.external_wake_fd) = Some(wake_fd);
 }
 
 fn external_frame(id: &str, text: &str) -> String {
@@ -3072,4 +3089,74 @@ fn session_external_message_secrets_are_redacted_in_requests_and_output() {
     assert!(!body.contains(token), "{body}");
     assert!(body.contains("[REDACTED]"), "{body}");
     assert!(body.contains("synthetic_event"), "{body}");
+}
+
+#[test]
+fn session_external_message_wake_callback_receives_a_descriptor() {
+    let (base_url, _captured) =
+        spawn_server(vec![ResponseSpec::sse(text_events("handled", "stop"))]);
+    let config_text = config_json(&base_url, "secret-token");
+    let config_c = c_string(&config_text);
+    let tools_c = c_string("[]");
+    let program_c = c_string("external-test");
+    let io = session_io();
+    let state = Box::new(SessionTestState::new());
+    state.push_external_frame(&external_frame("evt-1", "job completed"));
+    let mut options =
+        external_session_options(config_c.as_ptr(), tools_c.as_ptr(), program_c.as_ptr());
+    options.io = &io;
+    options.user_data = session_user_data(&state);
+    options.external_message_wake = Some(session_external_wake_callback);
+    let (status, exit_code, error) = run_session_call(&options);
+    assert_eq!(status, LIBHARNESS_STATUS_OK, "{error:?}");
+    assert_eq!(exit_code, 0, "{error:?}");
+    assert!(error.is_none());
+    let fd = session_lock(&state.external_wake_fd).expect("wake descriptor");
+    assert!(fd >= 0, "wake descriptor {fd}");
+    assert_eq!(state.external_acks_snapshot(), vec!["evt-1"]);
+}
+
+#[test]
+fn session_external_message_wake_requires_message_callbacks() {
+    let config_text = config_json("http://127.0.0.1:1", "secret-token");
+    let config_c = c_string(&config_text);
+    let tools_c = c_string("[]");
+    let program_c = c_string("external-test");
+    let prompt_c = c_string("show");
+    let mut options = session_options_with(config_c.as_ptr(), tools_c.as_ptr());
+    options.program_label = program_c.as_ptr();
+    options.one_shot_prompt = prompt_c.as_ptr();
+    options.external_message_wake = Some(session_external_wake_callback);
+    let error = expect_session_error(&options, LIBHARNESS_STATUS_INVALID_ARGUMENT);
+    assert_eq!(error["error"]["code"], "invalid_argument");
+    let message = error["error"]["message"].as_str().expect("message");
+    assert!(message.contains("external_message_wake"), "{message}");
+    assert!(!error.to_string().contains("secret-token"));
+}
+
+#[test]
+fn session_external_message_wake_callback_panic_is_contained() {
+    let config_text = config_json("http://127.0.0.1:1", "secret-token");
+    let config_c = c_string(&config_text);
+    let tools_c = c_string("[]");
+    let program_c = c_string("external-test");
+    let io = session_io();
+    let state = Box::new(SessionTestState::new());
+    state.panic_external_wake.store(true, Ordering::SeqCst);
+    let mut options =
+        external_session_options(config_c.as_ptr(), tools_c.as_ptr(), program_c.as_ptr());
+    options.io = &io;
+    options.user_data = session_user_data(&state);
+    options.external_message_wake = Some(session_external_wake_callback);
+    let (status, exit_code, error) = run_session_call(&options);
+    assert_eq!(status, LIBHARNESS_STATUS_OK, "{error:?}");
+    assert_eq!(exit_code, 1, "{error:?}");
+    assert!(error.is_none());
+    assert!(
+        state
+            .stderr()
+            .contains("external message wake callback panicked"),
+        "{}",
+        state.stderr()
+    );
 }

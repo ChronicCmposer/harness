@@ -2115,6 +2115,9 @@ struct ProviderState {
     empty_polls: usize,
     next_error: Option<String>,
     ack_error: Option<String>,
+    wake_enabled: bool,
+    wake_error: Option<String>,
+    wake_bound: Option<libc::c_int>,
 }
 
 #[derive(Clone)]
@@ -2132,8 +2135,34 @@ impl TestProvider {
                 empty_polls: 0,
                 next_error: None,
                 ack_error: None,
+                wake_enabled: false,
+                wake_error: None,
+                wake_bound: None,
             })),
         }
+    }
+
+    fn with_wake(self) -> Self {
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .wake_enabled = true;
+        self
+    }
+
+    fn with_wake_error(self, message: &str) -> Self {
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .wake_error = Some(message.to_owned());
+        self
+    }
+
+    fn wake_bound(&self) -> Option<libc::c_int> {
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .wake_bound
     }
 
     fn with_empty_polls(self, count: usize) -> Self {
@@ -2187,6 +2216,21 @@ impl TestProvider {
 }
 
 impl ExternalMessageProvider for TestProvider {
+    fn bind_wake(&mut self, wake_fd: libc::c_int) -> Result<bool, String> {
+        let mut state = self
+            .state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(message) = state.wake_error.take() {
+            return Err(message);
+        }
+        if !state.wake_enabled {
+            return Ok(false);
+        }
+        state.wake_bound = Some(wake_fd);
+        Ok(true)
+    }
+
     fn next_message(&mut self) -> Result<Option<SyntheticEvent>, String> {
         let mut state = self
             .state
@@ -2236,13 +2280,19 @@ fn external_event(id: &str, text: &str) -> SyntheticEvent {
 
 struct IdlePromptingInput {
     line: Option<String>,
+    wake_fd: Option<libc::c_int>,
 }
 
 impl IdlePromptingInput {
     fn new(line: &str) -> Self {
         Self {
             line: Some(line.to_owned()),
+            wake_fd: None,
         }
+    }
+
+    fn wake_fd(&self) -> Option<libc::c_int> {
+        self.wake_fd
     }
 }
 
@@ -2263,7 +2313,9 @@ impl LineInput for IdlePromptingInput {
         shutdown: &framework_core::CancellationToken,
         secret: bool,
         poll: &mut dyn FnMut() -> IdlePollResult,
+        wake_fd: Option<libc::c_int>,
     ) -> ReadOutcome {
+        self.wake_fd = wake_fd;
         match poll() {
             IdlePollResult::Continue => self.read_line(shutdown, secret),
             IdlePollResult::ExternalMessage(event) => ReadOutcome::ExternalMessage(event),
@@ -2591,4 +2643,69 @@ fn external_message_delivers_through_editor_idle_poll() {
     let state = state.borrow();
     assert_eq!(state.entered, 2);
     assert_eq!(state.left, 2);
+}
+
+#[test]
+fn external_message_wake_descriptor_is_bound_and_passed_to_idle_input() {
+    let _guard = session_guard();
+    let (base, _captured) =
+        spawn_server(vec![ResponseSpec::sse(text_events("wake handled", "stop"))]);
+    let config = config_for(&base, "secret-token");
+    let provider = TestProvider::new(vec![external_event("evt-wake", "wake event")])
+        .with_wake()
+        .with_empty_polls(1);
+    let mut input = IdlePromptingInput::new("/exit");
+    let (code, out, err) = run_request(
+        request_for(&config).with_external_messages(provider.clone()),
+        &mut input,
+        SessionOptions::new(Shutdown::new()),
+    );
+    assert_eq!(code, 0);
+    assert!(err.is_empty(), "{err}");
+    assert!(out.contains("wake handled"), "{out}");
+    assert_eq!(provider.acked(), vec!["evt-wake"]);
+    assert!(provider.wake_bound().is_some_and(|fd| fd >= 0));
+    assert!(input.wake_fd().is_some_and(|fd| fd >= 0));
+}
+
+#[test]
+fn external_message_idle_input_keeps_polling_without_wake_binding() {
+    let _guard = session_guard();
+    let (base, _captured) =
+        spawn_server(vec![ResponseSpec::sse(text_events("poll handled", "stop"))]);
+    let config = config_for(&base, "secret-token");
+    let provider = TestProvider::new(vec![external_event("evt-poll", "poll event")])
+        .with_empty_polls(1);
+    let mut input = IdlePromptingInput::new("/exit");
+    let (code, out, err) = run_request(
+        request_for(&config).with_external_messages(provider.clone()),
+        &mut input,
+        SessionOptions::new(Shutdown::new()),
+    );
+    assert_eq!(code, 0);
+    assert!(err.is_empty(), "{err}");
+    assert!(out.contains("poll handled"), "{out}");
+    assert_eq!(provider.acked(), vec!["evt-poll"]);
+    assert!(provider.wake_bound().is_none());
+    assert!(input.wake_fd().is_none());
+}
+
+#[test]
+fn external_message_wake_binding_failure_redacts_and_exits_nonzero() {
+    let _guard = session_guard();
+    let (base, _captured) = spawn_server(Vec::new());
+    let config = config_for(&base, "secret-token");
+    let provider = TestProvider::new(Vec::new()).with_wake_error("host secret-token broke");
+    let mut input = MemoryInput::new("line\n");
+    let (code, _out, err) = run_request(
+        request_for(&config).with_external_messages(provider),
+        &mut input,
+        SessionOptions::new(Shutdown::new()),
+    );
+    assert_eq!(code, 1);
+    assert!(
+        err.contains(&format!("external message wake: host {REDACTED} broke")),
+        "{err}"
+    );
+    assert!(!err.contains("secret-token"), "{err}");
 }

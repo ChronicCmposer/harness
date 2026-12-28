@@ -15,7 +15,7 @@ use framework_core::{CancellationToken, CommonConfig};
 use serde_json::{Map, Value, json};
 
 use crate::editor::{Editor, Tty};
-use crate::input::{IdlePollResult, LineInput, ReadOutcome, StdinInput};
+use crate::input::{IdlePollResult, LineInput, ReadOutcome, StdinInput, WakePipe};
 use crate::redaction::{Redactor, StreamRedactor};
 use crate::render::{PromptMode, Renderer};
 use crate::signal::{Shutdown, ShutdownMonitor, ShutdownState, shutdown_notice};
@@ -90,6 +90,11 @@ pub trait ExternalMessageProvider {
     fn next_message(&mut self) -> Result<Option<SyntheticEvent>, String>;
 
     fn acknowledge(&mut self, message_id: &str) -> Result<(), String>;
+
+    fn bind_wake(&mut self, wake_fd: libc::c_int) -> Result<bool, String> {
+        let _ = wake_fd;
+        Ok(false)
+    }
 }
 
 pub struct SessionRequest {
@@ -473,6 +478,7 @@ struct Session<W: Write> {
     redactor: Redactor,
     external_messages: Option<Box<dyn ExternalMessageProvider>>,
     external_paused: bool,
+    wake: Option<WakePipe>,
 }
 
 impl<W: Write + 'static> Session<W> {
@@ -523,6 +529,7 @@ impl<W: Write + 'static> Session<W> {
             redactor,
             external_messages,
             external_paused: false,
+            wake: None,
         })
     }
 
@@ -552,6 +559,43 @@ impl<W: Write + 'static> Session<W> {
 
     fn run_turn(&mut self, content: impl Into<String>) -> Result<TurnReport, AgentError> {
         self.agent.run_turn(content)
+    }
+
+    fn bind_external_wake(&mut self) -> Result<(), String> {
+        let Some(provider) = self.external_messages.as_mut() else {
+            return Ok(());
+        };
+        let pipe = WakePipe::new()
+            .map_err(|error| format!("create external message wake pipe: {error}"))?;
+        let host_fd = pipe
+            .duplicate_write_fd()
+            .map_err(|error| format!("duplicate external message wake descriptor: {error}"))?;
+        match provider.bind_wake(host_fd) {
+            Ok(true) => {
+                self.wake = Some(pipe);
+                Ok(())
+            }
+            Ok(false) => {
+                unsafe {
+                    let _ = libc::close(host_fd);
+                }
+                Ok(())
+            }
+            Err(message) => {
+                unsafe {
+                    let _ = libc::close(host_fd);
+                }
+                Err(format!("external message wake: {message}"))
+            }
+        }
+    }
+
+    fn wake_read_fd(&self) -> Option<libc::c_int> {
+        self.wake.as_ref().map(WakePipe::read_fd)
+    }
+
+    fn wake_write_fd(&self) -> Option<libc::c_int> {
+        self.wake.as_ref().map(WakePipe::write_fd)
     }
 
     fn poll_external_message(&mut self) -> IdlePollResult {
@@ -888,6 +932,7 @@ where
                 break;
             }
         }
+        let wake_fd = session.wake_read_fd();
         let outcome = {
             let mut poll = || {
                 if options.shutdown.is_shutting_down() {
@@ -896,7 +941,7 @@ where
                     session.poll_external_message()
                 }
             };
-            input.read_line_with_idle(&cancellation, false, &mut poll)
+            input.read_line_with_idle(&cancellation, false, &mut poll, wake_fd)
         };
         if !input.renders_prompt() {
             let _ = session.end_section();
@@ -1162,11 +1207,23 @@ where
             return 1;
         }
     };
+    if let Err(message) = session.bind_external_wake() {
+        let _ = writeln!(
+            err,
+            "{}: {}",
+            redactor.redact(&program_label),
+            redactor.redact(&message)
+        );
+        let _ = err.flush();
+        return 1;
+    }
     let cancellation = session.cancellation_token().clone();
+    let wake_write_fd = session.wake_write_fd();
     let _monitor = ShutdownMonitor::start(
         options.shutdown.clone(),
         cancellation.clone(),
         options.live_signals,
+        wake_write_fd,
     );
     if let Some(prompt) = one_shot_prompt {
         return run_one_shot(

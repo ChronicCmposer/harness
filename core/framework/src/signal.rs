@@ -6,6 +6,8 @@ use std::time::Duration;
 
 use framework_core::CancellationToken;
 
+use crate::input::notify_wake_fd;
+
 pub const RUNNING: u8 = 0;
 pub const GRACEFUL: u8 = 1;
 pub const FORCE: u8 = 2;
@@ -209,11 +211,13 @@ impl ShutdownMonitor {
         shutdown: Shutdown,
         cancellation: CancellationToken,
         watch_signals: bool,
+        wake_fd: Option<libc::c_int>,
     ) -> Self {
         Self::start_with(
             shutdown,
             cancellation,
             watch_signals,
+            wake_fd,
             global_signal_state,
             crate::editor::restore_terminal_state,
             process_exit,
@@ -224,6 +228,7 @@ impl ShutdownMonitor {
         shutdown: Shutdown,
         cancellation: CancellationToken,
         watch_signals: bool,
+        wake_fd: Option<libc::c_int>,
         signal_state: S,
         restore_terminal: R,
         exit: X,
@@ -237,6 +242,7 @@ impl ShutdownMonitor {
         let stop_thread = Arc::clone(&stop);
         let handle = thread::spawn(move || {
             let mut last_signal = RUNNING;
+            let mut wake_sent = false;
             loop {
                 if stop_thread.load(Ordering::SeqCst) {
                     break;
@@ -258,6 +264,12 @@ impl ShutdownMonitor {
                 }
                 if shutdown.is_shutting_down() {
                     cancellation.cancel();
+                    if !wake_sent {
+                        wake_sent = true;
+                        if let Some(fd) = wake_fd {
+                            notify_wake_fd(fd);
+                        }
+                    }
                 }
                 if shutdown.force_exit_requested() {
                     if watch_signals {

@@ -14,8 +14,8 @@ use framework_session::render::PromptMode;
 use framework_session::theme::{Color, StyleRole, Theme};
 use serde_json::json;
 use framework_session::editor::{
-    Editor, EditorAction, EditorCore, EditorMode, Row, Terminal, Tty, finish_sequence, layout,
-    redraw_sequence, write_protocol_enter, write_protocol_leave,
+    Editor, EditorAction, EditorCore, EditorMode, PollReadiness, Row, Terminal, Tty,
+    finish_sequence, layout, redraw_sequence, write_protocol_enter, write_protocol_leave,
 };
 
 fn theme(ansi: bool) -> Theme {
@@ -256,6 +256,7 @@ fn protocol_sequences_push_and_pop_kitty_and_bracketed_paste() {
 enum Step {
     Bytes(Vec<u8>),
     Timeout,
+    Wake,
     Cancel(CancellationToken),
     Eof,
     Error(String),
@@ -343,6 +344,35 @@ impl Terminal for FakeTerminal {
         Ok(state.input.front().is_some())
     }
 
+    fn poll_readiness(
+        &mut self,
+        timeout_ms: i32,
+        _wake_fd: Option<libc::c_int>,
+    ) -> io::Result<PollReadiness> {
+        let mut state = self.state.borrow_mut();
+        state.poll_timeouts.push(timeout_ms);
+        if matches!(state.input.front(), Some(Step::Wake)) {
+            state.input.pop_front();
+            return Ok(PollReadiness::Wake);
+        }
+        if matches!(state.input.front(), Some(Step::Timeout)) {
+            state.input.pop_front();
+            return Ok(PollReadiness::Timeout);
+        }
+        if matches!(state.input.front(), Some(Step::Cancel(_))) {
+            let Some(Step::Cancel(token)) = state.input.pop_front() else {
+                unreachable!();
+            };
+            token.cancel();
+            return Ok(PollReadiness::Timeout);
+        }
+        Ok(if state.input.front().is_some() {
+            PollReadiness::Input
+        } else {
+            PollReadiness::Timeout
+        })
+    }
+
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let step = self.state.borrow_mut().input.pop_front().expect("read step");
         match step {
@@ -360,7 +390,7 @@ impl Terminal for FakeTerminal {
             Step::Eof => Ok(0),
             Step::Error(message) => Err(io::Error::other(message)),
             Step::Panic => panic!("fake read panic"),
-            Step::Timeout | Step::Cancel(_) => Ok(0),
+            Step::Timeout | Step::Wake | Step::Cancel(_) => Ok(0),
         }
     }
 }
@@ -655,7 +685,7 @@ fn editor_poll_delivers_external_message_after_timeout_and_preserves_draft() {
     let outcome = editor.read_line_with_idle(&token, &mut || {
         polls += 1;
         IdlePollResult::ExternalMessage(Box::new(event.clone()))
-    });
+    }, None);
     assert_eq!(
         outcome,
         ReadOutcome::ExternalMessage(Box::new(event.clone()))
@@ -670,7 +700,7 @@ fn editor_poll_delivers_external_message_after_timeout_and_preserves_draft() {
     let outcome = editor.read_line_with_idle(&token, &mut || {
         polls += 1;
         IdlePollResult::Continue
-    });
+    }, None);
     assert_eq!(outcome, ReadOutcome::Line("draft!".to_owned()));
     assert_eq!(polls, 1);
     let state = state.borrow();
@@ -688,7 +718,7 @@ fn editor_poll_reports_host_errors_and_shutdown() {
     let token = CancellationToken::new();
     let outcome = editor.read_line_with_idle(&token, &mut || {
         IdlePollResult::Error("host source failed".to_owned())
-    });
+    }, None);
     assert!(
         matches!(&outcome, ReadOutcome::Error(message) if message.contains("host source failed")),
         "unexpected outcome {outcome:?}"
@@ -706,9 +736,54 @@ fn editor_poll_reports_host_errors_and_shutdown() {
     let outcome = editor.read_line_with_idle(&token, &mut || {
         polls += 1;
         IdlePollResult::Continue
-    });
+    }, None);
     assert_eq!(outcome, ReadOutcome::Shutdown);
     assert_eq!(polls, 0);
     assert_eq!(state.borrow().entered, 1);
     assert_eq!(state.borrow().left, 1);
+}
+
+#[test]
+fn editor_wake_readiness_delivers_external_message_and_preserves_draft() {
+    let (terminal, state) = FakeTerminal::new(
+        vec![
+            Step::Bytes(b"draft".to_vec()),
+            Step::Wake,
+            Step::Bytes(b"!\r".to_vec()),
+        ],
+        20,
+    );
+    let mut editor = Editor::new(terminal, theme(false));
+    let token = CancellationToken::new();
+    let event = external_event("evt-wake", "woken");
+    let mut polls = 0usize;
+    let outcome = editor.read_line_with_idle(
+        &token,
+        &mut || {
+            polls += 1;
+            IdlePollResult::ExternalMessage(Box::new(event.clone()))
+        },
+        Some(-1),
+    );
+    assert_eq!(
+        outcome,
+        ReadOutcome::ExternalMessage(Box::new(event.clone()))
+    );
+    assert_eq!(polls, 1);
+    {
+        let state = state.borrow();
+        assert_eq!(state.entered, 1);
+        assert_eq!(state.left, 1);
+        assert_eq!(state.poll_timeouts, vec![-1, -1]);
+    }
+    let outcome = editor.read_line_with_idle(
+        &token,
+        &mut || {
+            polls += 1;
+            IdlePollResult::Continue
+        },
+        None,
+    );
+    assert_eq!(outcome, ReadOutcome::Line("draft!".to_owned()));
+    assert_eq!(polls, 1);
 }

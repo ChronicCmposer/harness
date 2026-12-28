@@ -3,6 +3,11 @@ use framework_core::CancellationToken;
 use framework_session::input::{
     IdlePollResult, LineInput, MemoryInput, ReadOutcome, StdinInput, decode_line,
 };
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
+use std::time::Duration;
+
 use serde_json::json;
 
 #[test]
@@ -135,7 +140,7 @@ fn memory_input_with_idle_keeps_lines_and_does_not_poll() {
     let outcome = input.read_line_with_idle(&token, false, &mut || {
         polls += 1;
         IdlePollResult::Continue
-    });
+    }, None);
     assert_eq!(outcome, ReadOutcome::Line("line".to_owned()));
     assert_eq!(polls, 0);
 }
@@ -150,7 +155,7 @@ fn stdin_idle_poll_delivers_external_message_without_stdin_data() {
     let outcome = input.read_line_with_idle(&token, false, &mut || {
         polls += 1;
         IdlePollResult::ExternalMessage(Box::new(event.clone()))
-    });
+    }, None);
     match outcome {
         ReadOutcome::ExternalMessage(delivered) => {
             assert_eq!(delivered.id(), "evt-1");
@@ -173,7 +178,7 @@ fn stdin_idle_poll_reports_host_errors() {
     let token = CancellationToken::new();
     let outcome = input.read_line_with_idle(&token, false, &mut || {
         IdlePollResult::Error("host source failed".to_owned())
-    });
+    }, None);
     assert_eq!(outcome, ReadOutcome::Error("host source failed".to_owned()));
     assert_eq!(unsafe { libc::close(read_fd) }, 0);
     assert_eq!(unsafe { libc::close(write_fd) }, 0);
@@ -189,9 +194,76 @@ fn stdin_idle_poll_skips_polling_when_shutdown_is_requested() {
     let outcome = input.read_line_with_idle(&token, false, &mut || {
         polls += 1;
         IdlePollResult::Continue
-    });
+    }, None);
     assert_eq!(outcome, ReadOutcome::Shutdown);
     assert_eq!(polls, 0);
     assert_eq!(unsafe { libc::close(read_fd) }, 0);
     assert_eq!(unsafe { libc::close(write_fd) }, 0);
+}
+
+#[test]
+fn stdin_idle_wait_blocks_without_polling_until_the_wake_descriptor_is_signaled() {
+    let (read_fd, write_fd) = open_pipe();
+    let (wake_read_fd, wake_write_fd) = open_pipe();
+    let mut input = StdinInput::with_fd(read_fd);
+    let token = CancellationToken::new();
+    let polls = Arc::new(AtomicUsize::new(0));
+    let polls_thread = Arc::clone(&polls);
+    let event = synthetic_event("job_fired", "evt-wake", "woken");
+    let handle = thread::spawn(move || {
+        let mut poll = || {
+            polls_thread.fetch_add(1, Ordering::SeqCst);
+            IdlePollResult::ExternalMessage(Box::new(event.clone()))
+        };
+        input.read_line_with_idle(&token, false, &mut poll, Some(wake_read_fd))
+    });
+    thread::sleep(Duration::from_millis(150));
+    assert_eq!(polls.load(Ordering::SeqCst), 0);
+    let byte = [1u8; 1];
+    assert_eq!(
+        unsafe { libc::write(wake_write_fd, byte.as_ptr().cast(), 1) },
+        1
+    );
+    let outcome = handle.join().expect("reader thread");
+    match outcome {
+        ReadOutcome::ExternalMessage(delivered) => assert_eq!(delivered.id(), "evt-wake"),
+        other => panic!("expected external message, got {other:?}"),
+    }
+    assert_eq!(polls.load(Ordering::SeqCst), 1);
+    assert_eq!(unsafe { libc::close(read_fd) }, 0);
+    assert_eq!(unsafe { libc::close(write_fd) }, 0);
+    assert_eq!(unsafe { libc::close(wake_read_fd) }, 0);
+    assert_eq!(unsafe { libc::close(wake_write_fd) }, 0);
+}
+
+#[test]
+fn stdin_idle_wait_returns_shutdown_when_woken_after_cancellation() {
+    let (read_fd, write_fd) = open_pipe();
+    let (wake_read_fd, wake_write_fd) = open_pipe();
+    let mut input = StdinInput::with_fd(read_fd);
+    let token = CancellationToken::new();
+    let token_thread = token.clone();
+    let polls = Arc::new(AtomicUsize::new(0));
+    let polls_thread = Arc::clone(&polls);
+    let handle = thread::spawn(move || {
+        let mut poll = || {
+            polls_thread.fetch_add(1, Ordering::SeqCst);
+            IdlePollResult::Continue
+        };
+        input.read_line_with_idle(&token_thread, false, &mut poll, Some(wake_read_fd))
+    });
+    thread::sleep(Duration::from_millis(50));
+    token.cancel();
+    let byte = [1u8; 1];
+    assert_eq!(
+        unsafe { libc::write(wake_write_fd, byte.as_ptr().cast(), 1) },
+        1
+    );
+    let outcome = handle.join().expect("reader thread");
+    assert_eq!(outcome, ReadOutcome::Shutdown);
+    assert_eq!(polls.load(Ordering::SeqCst), 0);
+    assert_eq!(unsafe { libc::close(read_fd) }, 0);
+    assert_eq!(unsafe { libc::close(write_fd) }, 0);
+    assert_eq!(unsafe { libc::close(wake_read_fd) }, 0);
+    assert_eq!(unsafe { libc::close(wake_write_fd) }, 0);
 }

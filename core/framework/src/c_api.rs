@@ -105,6 +105,10 @@ pub type ExternalMessageAckCallback = Option<
     unsafe extern "C-unwind" fn(user_data: *mut c_void, message_id: *const c_char) -> c_int,
 >;
 
+pub type ExternalMessageWakeCallback = Option<
+    unsafe extern "C-unwind" fn(user_data: *mut c_void, wake_fd: c_int),
+>;
+
 #[repr(C)]
 pub struct LibharnessSessionIo {
     pub read_line: LineReadCallback,
@@ -141,6 +145,7 @@ pub struct LibharnessSessionOptions {
     pub config_path: *const c_char,
     pub external_message_next: ExternalMessageNextCallback,
     pub external_message_ack: ExternalMessageAckCallback,
+    pub external_message_wake: ExternalMessageWakeCallback,
 }
 
 pub struct LibharnessAgent {
@@ -1068,10 +1073,23 @@ struct PreparedSessionRun {
 struct CallbackExternalMessages {
     next: ExternalMessageNextCallback,
     ack: ExternalMessageAckCallback,
+    wake: ExternalMessageWakeCallback,
     user_data: *mut c_void,
 }
 
 impl ExternalMessageProvider for CallbackExternalMessages {
+    fn bind_wake(&mut self, wake_fd: c_int) -> Result<bool, String> {
+        let Some(wake) = self.wake else {
+            return Ok(false);
+        };
+        match catch_unwind(AssertUnwindSafe(|| unsafe {
+            wake(self.user_data, wake_fd);
+        })) {
+            Ok(()) => Ok(true),
+            Err(_) => Err("external message wake callback panicked".to_owned()),
+        }
+    }
+
     fn next_message(&mut self) -> Result<Option<SyntheticEvent>, String> {
         let Some(next) = self.next else {
             return Ok(None);
@@ -1453,6 +1471,14 @@ fn prepare_session_run(
             ),
         ));
     }
+    if options.external_message_wake.is_some() && !external_messages_enabled {
+        return Err((
+            LIBHARNESS_STATUS_INVALID_ARGUMENT,
+            redactor.redact(
+                "options.external_message_wake requires options.external_message_next and options.external_message_ack",
+            ),
+        ));
+    }
     let observer_tee = options
         .observer_tee
         .map(|callback| CallbackObserverTee::new(callback, options.user_data));
@@ -1474,6 +1500,7 @@ fn prepare_session_run(
         request = request.with_external_messages(CallbackExternalMessages {
             next: options.external_message_next,
             ack: options.external_message_ack,
+            wake: options.external_message_wake,
             user_data: options.user_data,
         });
     }

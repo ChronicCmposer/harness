@@ -26,8 +26,9 @@ pub trait LineInput {
         shutdown: &CancellationToken,
         secret: bool,
         poll: &mut dyn FnMut() -> IdlePollResult,
+        wake_fd: Option<libc::c_int>,
     ) -> ReadOutcome {
-        let _ = poll;
+        let _ = (poll, wake_fd);
         self.read_line(shutdown, secret)
     }
 
@@ -38,6 +39,74 @@ pub trait LineInput {
     fn renders_prompt(&self) -> bool {
         false
     }
+}
+
+pub struct WakePipe {
+    read_fd: libc::c_int,
+    write_fd: libc::c_int,
+}
+
+impl WakePipe {
+    pub fn new() -> io::Result<Self> {
+        let mut fds = [0 as libc::c_int; 2];
+        let result = unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_CLOEXEC | libc::O_NONBLOCK) };
+        if result != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(Self {
+            read_fd: fds[0],
+            write_fd: fds[1],
+        })
+    }
+
+    pub fn read_fd(&self) -> libc::c_int {
+        self.read_fd
+    }
+
+    pub fn write_fd(&self) -> libc::c_int {
+        self.write_fd
+    }
+
+    pub fn duplicate_write_fd(&self) -> io::Result<libc::c_int> {
+        let fd = unsafe { libc::fcntl(self.write_fd, libc::F_DUPFD_CLOEXEC, 0) };
+        if fd < 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(fd)
+    }
+
+    pub fn notify(&self) {
+        notify_wake_fd(self.write_fd);
+    }
+
+    pub fn drain(&self) {
+        drain_wake_fd(self.read_fd);
+    }
+}
+
+impl Drop for WakePipe {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = libc::close(self.read_fd);
+            let _ = libc::close(self.write_fd);
+        }
+    }
+}
+
+pub fn notify_wake_fd(fd: libc::c_int) {
+    if fd < 0 {
+        return;
+    }
+    let byte = [1u8; 1];
+    let _ = unsafe { libc::write(fd, byte.as_ptr().cast(), 1) };
+}
+
+pub fn drain_wake_fd(fd: libc::c_int) {
+    if fd < 0 {
+        return;
+    }
+    let mut buffer = [0u8; 64];
+    let _ = unsafe { libc::read(fd, buffer.as_mut_ptr().cast(), buffer.len()) };
 }
 
 pub struct MemoryInput {
@@ -121,13 +190,14 @@ impl StdinInput {
     }
 
     fn read_plain(&mut self, shutdown: &CancellationToken) -> ReadOutcome {
-        self.read_plain_with_idle(shutdown, None)
+        self.read_plain_with_idle(shutdown, None, None)
     }
 
     fn read_plain_with_idle(
         &mut self,
         shutdown: &CancellationToken,
         mut poll: Option<&mut dyn FnMut() -> IdlePollResult>,
+        wake_fd: Option<libc::c_int>,
     ) -> ReadOutcome {
         loop {
             if let Some(position) = self.buffer.iter().position(|byte| *byte == b'\n') {
@@ -140,12 +210,22 @@ impl StdinInput {
             if self.fd < 0 {
                 return ReadOutcome::Error("read stdin: invalid file descriptor".to_owned());
             }
-            let mut descriptor = libc::pollfd {
-                fd: self.fd,
-                events: libc::POLLIN,
-                revents: 0,
-            };
-            let ready = unsafe { libc::poll(&mut descriptor, 1, 100) };
+            let wake_watch = poll.is_some().then_some(wake_fd).flatten();
+            let mut descriptors = [
+                libc::pollfd {
+                    fd: self.fd,
+                    events: libc::POLLIN,
+                    revents: 0,
+                },
+                libc::pollfd {
+                    fd: wake_watch.unwrap_or(-1),
+                    events: libc::POLLIN,
+                    revents: 0,
+                },
+            ];
+            let count = if wake_watch.is_some() { 2 } else { 1 };
+            let timeout_ms = if wake_watch.is_some() { -1 } else { 100 };
+            let ready = unsafe { libc::poll(descriptors.as_mut_ptr(), count, timeout_ms) };
             if ready < 0 {
                 let error = io::Error::last_os_error();
                 if error.kind() == io::ErrorKind::Interrupted {
@@ -165,8 +245,29 @@ impl StdinInput {
                 }
                 continue;
             }
-            if descriptor.revents & libc::POLLNVAL != 0 {
+            if count == 2 && descriptors[1].revents != 0 {
+                drain_wake_fd(descriptors[1].fd);
+                if shutdown.is_cancelled() {
+                    return ReadOutcome::Shutdown;
+                }
+                if let Some(poll) = poll.as_deref_mut() {
+                    match poll() {
+                        IdlePollResult::Continue => {}
+                        IdlePollResult::ExternalMessage(event) => {
+                            return ReadOutcome::ExternalMessage(event);
+                        }
+                        IdlePollResult::Error(message) => return ReadOutcome::Error(message),
+                    }
+                }
+                if descriptors[0].revents == 0 {
+                    continue;
+                }
+            }
+            if descriptors[0].revents & libc::POLLNVAL != 0 {
                 return ReadOutcome::Error("poll stdin: invalid file descriptor".to_owned());
+            }
+            if descriptors[0].revents == 0 {
+                continue;
             }
             let mut chunk = [0u8; 512];
             let read = unsafe { libc::read(self.fd, chunk.as_mut_ptr().cast(), chunk.len()) };
@@ -210,11 +311,12 @@ impl LineInput for StdinInput {
         shutdown: &CancellationToken,
         secret: bool,
         poll: &mut dyn FnMut() -> IdlePollResult,
+        wake_fd: Option<libc::c_int>,
     ) -> ReadOutcome {
         if secret && self.fd_is_tty() {
             self.read_secret(shutdown)
         } else {
-            self.read_plain_with_idle(shutdown, Some(poll))
+            self.read_plain_with_idle(shutdown, Some(poll), wake_fd)
         }
     }
 }
