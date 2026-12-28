@@ -3,6 +3,7 @@ package(default_visibility = ["//third_party:__pkg__"])
 exports_files(
     [
         "curl-module-extension.bzl",
+        "patches/curl_openssl4.patch",
         "pin.json",
     ],
     visibility = ["//third_party:__pkg__"],
