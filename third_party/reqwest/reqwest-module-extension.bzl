@@ -85,12 +85,13 @@ rust_library(
     name = "reqwest",
     srcs = glob(["src/**/*.rs"]),
     compile_data = glob(["**"], exclude = ["src/**/*.rs", "BUILD.bazel"]),
-    crate_features = ["__tls", "default-tls", "json", "native-tls"],
+    crate_features = ["__native-tls", "__tls", "json", "native-tls-no-alpn"],
     crate_name = "reqwest",
     edition = "2021",
     rustc_flags = [
         "--cap-lints=allow",
-        '--check-cfg=cfg(feature, values("__rustls","__rustls-ring","__tls","blocking","brotli","charset","cookies","default","default-tls","deflate","gzip","hickory-dns","http2","http3","json","macos-system-configuration","multipart","native-tls","native-tls-alpn","native-tls-vendored","rustls-tls","rustls-tls-manual-roots","rustls-tls-manual-roots-no-provider","rustls-tls-native-roots","rustls-tls-native-roots-no-provider","rustls-tls-no-provider","rustls-tls-webpki-roots","rustls-tls-webpki-roots-no-provider","socks","stream","system-proxy","trust-dns","zstd"))',
+        '--check-cfg=cfg(feature, values("__native-tls","__native-tls-alpn","__rustls","__rustls-aws-lc-rs","__tls","blocking","brotli","charset","cookies","default","default-tls","deflate","form","gzip","hickory-dns","http2","http3","json","multipart","native-tls","native-tls-no-alpn","native-tls-vendored","native-tls-vendored-no-alpn","query","rustls","rustls-no-provider","socks","stream","system-proxy","zstd"))',
+        "--check-cfg=cfg(reqwest_unstable)",
         "--check-cfg=cfg(test)",
     ],
     deps = [
@@ -110,7 +111,6 @@ rust_library(
         "@rustls_pki_types//:rustls_pki_types",
         "@serde//:serde",
         "@serde_json//:serde_json",
-        "@serde_urlencoded//:serde_urlencoded",
         "@sync_wrapper//:sync_wrapper",
         "@tokio//:tokio",
         "@tokio_native_tls//:tokio_native_tls",
@@ -122,9 +122,9 @@ rust_library(
     aliases = {
         "@native_tls//:native_tls": "native_tls_crate",
     },
-    version = "0.12.28",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _reqwest_archive_impl(ctx):
     pin = _parse_pin(ctx)
