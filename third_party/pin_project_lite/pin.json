@@ -1,11 +1,11 @@
 {
   "name": "pin_project_lite",
-  "version": "0.2.17",
-  "upstream": "https://static.crates.io/crates/pin-project-lite/pin-project-lite-0.2.17.crate",
-  "sha256": "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd",
+  "version": "0.2.19",
+  "upstream": "https://static.crates.io/crates/pin-project-lite/pin-project-lite-0.2.19.crate",
+  "sha256": "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "pin-project-lite-0.2.17.crate",
+  "asset": "pin-project-lite-0.2.19.crate",
   "source_only": true,
-  "strip_prefix": "pin-project-lite-0.2.17",
+  "strip_prefix": "pin-project-lite-0.2.19",
   "license": "Apache-2.0 OR MIT"
 }
