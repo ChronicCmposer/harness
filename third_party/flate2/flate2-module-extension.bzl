@@ -86,9 +86,17 @@ package(default_visibility = ["//visibility:public"])
 rust_library(
     name = "flate2",
     srcs = glob(["src/**/*.rs"]),
+    compile_data = glob(["**"], exclude = ["src/**/*.rs", "BUILD.bazel"]),
     crate_features = ["rust_backend", "any_impl", "miniz_oxide"],
     crate_name = "flate2",
     edition = "2018",
+    rustc_flags = [
+        "--cap-lints=allow",
+        '--check-cfg=cfg(feature, values("any_c_zlib","any_impl","any_zlib","cloudflare_zlib","default","document-features","libz-ng-sys","libz-sys","miniz-sys","miniz_oxide","runtime_detection","rust_backend","sirocco","zlib","zlib-default","zlib-ng","zlib-ng-compat","zlib-rs"))',
+        "--check-cfg=cfg(docsrs)",
+        "--check-cfg=cfg(flate2_unstable_nightly_alloc_io)",
+        "--check-cfg=cfg(test)",
+    ],
     version = "%s",
     deps = [
         "@crc32fast//:crc32fast",

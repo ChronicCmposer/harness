@@ -889,7 +889,7 @@
     },
     "//third_party/flate2:flate2-module-extension.bzl%flate2": {
       "general": {
-        "bzlTransitiveDigest": "xGhukMcSoApJdP+0zm07Bwvxq3390g/MCm5mIbEOanw=",
+        "bzlTransitiveDigest": "n9LUX8prkipkXIXG/PHVc204JigVs1TqUkOXt1Jd+mo=",
         "usagesDigest": "7W31x/Lhm9jGtqtxK6gtShrttOsvWAAXYTG8pcH81YI=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -1731,7 +1731,7 @@
     },
     "//third_party/miniz_oxide:miniz_oxide-module-extension.bzl%miniz_oxide": {
       "general": {
-        "bzlTransitiveDigest": "gAzWdMIJ/ZZCpAjO/zAClamrdAo93Xob6sdPL7f3fGM=",
+        "bzlTransitiveDigest": "2e2SxuZcMtKEoDd2GtQ28IcViGWe4e0SsUx3D5MR+CE=",
         "usagesDigest": "sOeyHrngENOqXyOyEv21hXti02CINfiFthiMYx3D4t8=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
