@@ -88,6 +88,12 @@ rust_library(
     crate_features = ["with-alloc"],
     crate_name = "miniz_oxide",
     edition = "2021",
+    rustc_flags = [
+        "--cap-lints=allow",
+        '--check-cfg=cfg(feature, values("alloc","block-boundary","core","default","rustc-dep-of-std","serde","simd","simd-adler32","std","with-alloc"))',
+        "--check-cfg=cfg(fuzzing)",
+        "--check-cfg=cfg(test)",
+    ],
     version = "%s",
     deps = ["@adler2//:adler2"],
 )
