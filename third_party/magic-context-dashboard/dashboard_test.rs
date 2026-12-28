@@ -167,6 +167,12 @@ async fn router_serves_embedded_spa_assets_with_content_types() {
     let missing = get(&app, "/assets/missing.js").await;
     assert_eq!(missing.status(), StatusCode::NOT_FOUND);
 
+    let nested_missing = get(&app, "/assets/nested/missing.js").await;
+    assert_eq!(nested_missing.status(), StatusCode::NOT_FOUND);
+
+    let api_wildcard = get(&app, "/api/unknown/path").await;
+    assert_eq!(api_wildcard.status(), StatusCode::UNAUTHORIZED);
+
     let fallback = get(&app, "/sessions").await;
     assert_eq!(fallback.status(), StatusCode::OK);
     assert_eq!(

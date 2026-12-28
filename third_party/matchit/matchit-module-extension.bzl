@@ -92,9 +92,9 @@ rust_library(
         '--check-cfg=cfg(feature, values("__test_helpers","default"))',
         "--check-cfg=cfg(test)",
     ],
-    version = "0.7.3",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _matchit_archive_impl(ctx):
     pin = _parse_pin(ctx)

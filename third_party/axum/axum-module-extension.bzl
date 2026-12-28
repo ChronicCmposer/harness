@@ -90,11 +90,10 @@ rust_library(
     edition = "2021",
     rustc_flags = [
         "--cap-lints=allow",
-        '--check-cfg=cfg(feature, values("__private_docs","default","form","http1","http2","json","macros","matched-path","multipart","original-uri","query","tokio","tower-log","tracing","ws"))',
+        '--check-cfg=cfg(feature, values("__private","__private_docs","default","form","http1","http2","json","macros","matched-path","multipart","original-uri","query","tokio","tower-log","tracing","ws"))',
         "--check-cfg=cfg(test)",
     ],
     deps = [
-        "@async_trait//:async_trait",
         "@axum_core//:axum_core",
         "@bytes//:bytes",
         "@futures_util//:futures_util",
@@ -109,8 +108,7 @@ rust_library(
         "@mime//:mime",
         "@percent_encoding//:percent_encoding",
         "@pin_project_lite//:pin_project_lite",
-        "@rustversion//:rustversion",
-        "@serde//:serde",
+        "@serde_core//:serde_core",
         "@serde_json//:serde_json",
         "@serde_path_to_error//:serde_path_to_error",
         "@sync_wrapper//:sync_wrapper",
@@ -119,9 +117,9 @@ rust_library(
         "@tower_layer//:tower_layer",
         "@tower_service//:tower_service",
     ],
-    version = "0.7.9",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _axum_archive_impl(ctx):
     pin = _parse_pin(ctx)
