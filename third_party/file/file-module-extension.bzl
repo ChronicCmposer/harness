@@ -107,7 +107,7 @@ _MAGIC_COPTS = [
 
 cc_library(
     name = "libmagic",
-    srcs = ['src/buffer.c', 'src/magic.c', 'src/apprentice.c', 'src/softmagic.c', 'src/ascmagic.c', 'src/encoding.c', 'src/compress.c', 'src/is_csv.c', 'src/is_json.c', 'src/is_simh.c', 'src/is_tar.c', 'src/readelf.c', 'src/print.c', 'src/fsmagic.c', 'src/funcs.c', 'src/apptype.c', 'src/der.c', 'src/cdf.c', 'src/cdf_time.c', 'src/readcdf.c', 'src/fmtcheck.c', 'src/strlcpy.c', 'src/strlcat.c'],
+    srcs = ['src/buffer.c', 'src/magic.c', 'src/apprentice.c', 'src/softmagic.c', 'src/ascmagic.c', 'src/encoding.c', 'src/compress.c', 'src/is_csv.c', 'src/is_json.c', 'src/is_simh.c', 'src/is_tar.c', 'src/readelf.c', 'src/print.c', 'src/fsmagic.c', 'src/funcs.c', 'src/apptype.c', 'src/der.c', 'src/cdf.c', 'src/cdf_time.c', 'src/readcdf.c', 'src/fmtcheck.c', 'src/strlcpy.c', 'src/strlcat.c', 'src/swap.c'],
     hdrs = glob([
         "src/*.h",
     ]) + ["config.h"],
@@ -121,7 +121,7 @@ cc_library(
 
 cc_binary(
     name = "file",
-    srcs = ['src/file.c', 'src/seccomp.c'],
+    srcs = ['src/file.c', 'src/seccomp.c', 'src/landlock.c'],
     includes = [
         ".",
         "src",
