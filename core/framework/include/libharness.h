@@ -63,6 +63,12 @@ typedef int (*libharness_is_tty_callback)(void *user_data);
 
 typedef int (*libharness_clear_screen_callback)(void *user_data);
 
+typedef const char *(*libharness_external_message_next_callback)(void *user_data);
+
+typedef int (*libharness_external_message_ack_callback)(
+    void *user_data,
+    const char *message_id);
+
 typedef struct libharness_session_io {
     libharness_line_read_callback read_line;
     libharness_output_write_callback write_output;
@@ -94,6 +100,8 @@ typedef struct libharness_session_options {
     const libharness_session_io *io;
     const char *build_info_json;
     const char *config_path;
+    libharness_external_message_next_callback external_message_next;
+    libharness_external_message_ack_callback external_message_ack;
 } libharness_session_options;
 
 libharness_status libharness_agent_new(

@@ -68,6 +68,10 @@ pub(crate) fn chat_message_to_json(message: &ChatMessage) -> Value {
             "role": "user",
             "content": content,
         }),
+        ChatMessage::SyntheticEvent { event } => json!({
+            "role": "user",
+            "content": event.rendered_content(),
+        }),
         ChatMessage::Assistant {
             content,
             reasoning_content,

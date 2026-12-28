@@ -12,14 +12,16 @@ use framework::config_file::{
 };
 use framework::{
     Agent, AgentConfig, AgentError, BuildInfo, BuildInfoTool, CancellationToken, ContextBudget,
-    ContextPruning, EndpointConfig, ModelOptions, Observer, PendingToolCall, Tool, ToolDecision,
-    ToolPolicy, ToolRegistry, ToolResult, TurnMetadata, TurnReport, UsageMetadata,
-    empty_parameters, redact_secret, validate_initial_context,
+    ContextPruning, EndpointConfig, MAX_SYNTHETIC_EVENT_FRAME_BYTES, ModelOptions, Observer,
+    PendingToolCall, SyntheticEvent, Tool, ToolDecision, ToolPolicy, ToolRegistry, ToolResult,
+    TurnMetadata, TurnReport, UsageMetadata, empty_parameters, redact_secret,
+    validate_initial_context,
 };
 use framework_session::input::{LineInput, ReadOutcome};
 use framework_session::redaction::Redactor;
 use framework_session::session::{
-    ObserverTee, SessionOptions, SessionRequest, run_session, run_session_process_io,
+    ExternalMessageProvider, ObserverTee, SessionOptions, SessionRequest, run_session,
+    run_session_process_io,
 };
 use framework_session::signal::{Shutdown, SignalHandlerRestore};
 use framework_session::theme::{self, ColorProbe, Theme};
@@ -95,6 +97,14 @@ pub type IsTtyCallback = Option<unsafe extern "C-unwind" fn(user_data: *mut c_vo
 
 pub type ClearScreenCallback = Option<unsafe extern "C-unwind" fn(user_data: *mut c_void) -> c_int>;
 
+pub type ExternalMessageNextCallback = Option<
+    unsafe extern "C-unwind" fn(user_data: *mut c_void) -> *const c_char,
+>;
+
+pub type ExternalMessageAckCallback = Option<
+    unsafe extern "C-unwind" fn(user_data: *mut c_void, message_id: *const c_char) -> c_int,
+>;
+
 #[repr(C)]
 pub struct LibharnessSessionIo {
     pub read_line: LineReadCallback,
@@ -129,6 +139,8 @@ pub struct LibharnessSessionOptions {
     pub io: *const LibharnessSessionIo,
     pub build_info_json: *const c_char,
     pub config_path: *const c_char,
+    pub external_message_next: ExternalMessageNextCallback,
+    pub external_message_ack: ExternalMessageAckCallback,
 }
 
 pub struct LibharnessAgent {
@@ -1053,6 +1065,54 @@ struct PreparedSessionRun {
     redactor: Redactor,
 }
 
+struct CallbackExternalMessages {
+    next: ExternalMessageNextCallback,
+    ack: ExternalMessageAckCallback,
+    user_data: *mut c_void,
+}
+
+impl ExternalMessageProvider for CallbackExternalMessages {
+    fn next_message(&mut self) -> Result<Option<SyntheticEvent>, String> {
+        let Some(next) = self.next else {
+            return Ok(None);
+        };
+        let pointer = match catch_unwind(AssertUnwindSafe(|| unsafe { next(self.user_data) })) {
+            Ok(pointer) => pointer,
+            Err(_) => return Err("external message callback panicked".to_owned()),
+        };
+        if pointer.is_null() {
+            return Ok(None);
+        }
+        let bytes = unsafe { CStr::from_ptr(pointer) }.to_bytes();
+        if bytes.len() > MAX_SYNTHETIC_EVENT_FRAME_BYTES {
+            return Err(format!(
+                "invalid external message frame: exceeds maximum size of {MAX_SYNTHETIC_EVENT_FRAME_BYTES} bytes"
+            ));
+        }
+        let text = std::str::from_utf8(bytes).map_err(|_| {
+            "invalid external message frame: not valid UTF-8".to_owned()
+        })?;
+        SyntheticEvent::parse_frame_json(text).map(Some)
+    }
+
+    fn acknowledge(&mut self, message_id: &str) -> Result<(), String> {
+        let Some(ack) = self.ack else {
+            return Ok(());
+        };
+        let id = CString::new(message_id)
+            .map_err(|_| "external message id contains NUL".to_owned())?;
+        match catch_unwind(AssertUnwindSafe(|| unsafe {
+            ack(self.user_data, id.as_ptr())
+        })) {
+            Ok(0) => Ok(()),
+            Ok(code) => Err(format!(
+                "external message acknowledge callback returned {code}"
+            )),
+            Err(_) => Err("external message acknowledge callback panicked".to_owned()),
+        }
+    }
+}
+
 struct CallbackInput {
     read_line: LineReadCallback,
     clear_screen: ClearScreenCallback,
@@ -1381,6 +1441,18 @@ fn prepare_session_run(
             clear_screen: io_ref.clear_screen,
         })
     };
+    let external_messages_enabled = options.external_message_next.is_some()
+        || options.external_message_ack.is_some();
+    if external_messages_enabled
+        && (options.external_message_next.is_none() || options.external_message_ack.is_none())
+    {
+        return Err((
+            LIBHARNESS_STATUS_INVALID_ARGUMENT,
+            redactor.redact(
+                "options.external_message_next and options.external_message_ack must be provided together",
+            ),
+        ));
+    }
     let observer_tee = options
         .observer_tee
         .map(|callback| CallbackObserverTee::new(callback, options.user_data));
@@ -1397,6 +1469,13 @@ fn prepare_session_run(
     request = request.with_redaction_secrets(secrets);
     if let Some(tee) = observer_tee {
         request = request.with_observer_tee(tee);
+    }
+    if external_messages_enabled {
+        request = request.with_external_messages(CallbackExternalMessages {
+            next: options.external_message_next,
+            ack: options.external_message_ack,
+            user_data: options.user_data,
+        });
     }
     Ok(PreparedSessionRun {
         request,

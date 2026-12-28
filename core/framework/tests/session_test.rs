@@ -8,17 +8,17 @@ use std::thread;
 use std::time::Duration;
 
 use framework::{
-    ChatMessage, PromptInput, PromptTokenCounter, Tool, ToolDefinition, ToolRegistry, ToolResult,
-    exact_prompt_counter_for_model, require_object,
+    ChatMessage, PromptInput, PromptTokenCounter, SyntheticEvent, Tool, ToolDefinition,
+    ToolRegistry, ToolResult, exact_prompt_counter_for_model, require_object,
 };
 use framework_core::CommonConfig;
 use framework_session::editor::{Editor, Terminal};
-use framework_session::input::{LineInput, MemoryInput, ReadOutcome};
+use framework_session::input::{IdlePollResult, LineInput, MemoryInput, ReadOutcome};
 use framework_session::redaction::REDACTED;
 use framework_session::session::{
     AllowAllPolicy, EVENT_CONTEXT_PRUNED, EVENT_REASONING, EVENT_TEXT,
-    EVENT_TOOL_CALL_FINISHED, EVENT_TOOL_CALL_STARTED, EVENT_TURN_FINISHED, ObserverTee,
-    SessionOptions, SessionRequest, run_session,
+    EVENT_TOOL_CALL_FINISHED, EVENT_TOOL_CALL_STARTED, EVENT_TURN_FINISHED,
+    ExternalMessageProvider, ObserverTee, SessionOptions, SessionRequest, run_session,
 };
 use framework_session::signal::{Shutdown, ShutdownState};
 use framework_session::theme::{ColorProbe, StyleRole, Theme};
@@ -527,6 +527,7 @@ fn count_prompt_tokens(
 enum InputStep {
     Bytes(Vec<u8>),
     Eof,
+    Timeout,
 }
 
 struct FakeState {
@@ -580,7 +581,12 @@ impl Terminal for FakeTerminal {
     }
 
     fn poll(&mut self, _timeout_ms: i32) -> io::Result<bool> {
-        Ok(!self.state.borrow().input.is_empty())
+        let mut state = self.state.borrow_mut();
+        if matches!(state.input.front(), Some(InputStep::Timeout)) {
+            state.input.pop_front();
+            return Ok(false);
+        }
+        Ok(!state.input.is_empty())
     }
 
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
@@ -598,6 +604,7 @@ impl Terminal for FakeTerminal {
                 Ok(count)
             }
             InputStep::Eof => Ok(0),
+            InputStep::Timeout => Ok(0),
         }
     }
 }
@@ -607,10 +614,20 @@ fn run_editor_session(
     bytes_per_turn: Vec<Vec<u8>>,
     options: SessionOptions,
 ) -> (u8, String, String, Rc<RefCell<FakeState>>) {
-    let theme =
-        Theme::from_config(&config, options.stdout_is_tty).expect("theme");
     let mut steps: Vec<InputStep> = bytes_per_turn.into_iter().map(InputStep::Bytes).collect();
     steps.push(InputStep::Eof);
+    let request = request_for(&config);
+    run_editor_session_request(config, request, steps, options)
+}
+
+fn run_editor_session_request(
+    config: CommonConfig,
+    request: SessionRequest,
+    steps: Vec<InputStep>,
+    options: SessionOptions,
+) -> (u8, String, String, Rc<RefCell<FakeState>>) {
+    let theme =
+        Theme::from_config(&config, options.stdout_is_tty).expect("theme");
     let (terminal, terminal_state) = FakeTerminal::new(steps, 40);
     let err_buffer = Arc::new(Mutex::new(Vec::new()));
     let editor_errors = SharedWriter {
@@ -625,13 +642,7 @@ fn run_editor_session(
     let mut err = SharedWriter {
         buffer: Arc::clone(&err_buffer),
     };
-    let code = run_session(
-        request_for(&config),
-        &mut editor,
-        writer,
-        &mut err,
-        options,
-    );
+    let code = run_session(request, &mut editor, writer, &mut err, options);
     let out = buffer
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -2095,4 +2106,489 @@ fn one_shot_write_error_reports_output_error_and_exits_nonzero() {
         String::from_utf8(err).expect("utf8 stderr"),
         "harness-cli: write output: disk full\n"
     );
+}
+
+struct ProviderState {
+    pending: VecDeque<SyntheticEvent>,
+    acked: Vec<String>,
+    next_calls: usize,
+    empty_polls: usize,
+    next_error: Option<String>,
+    ack_error: Option<String>,
+}
+
+#[derive(Clone)]
+struct TestProvider {
+    state: Arc<Mutex<ProviderState>>,
+}
+
+impl TestProvider {
+    fn new(events: Vec<SyntheticEvent>) -> Self {
+        Self {
+            state: Arc::new(Mutex::new(ProviderState {
+                pending: events.into(),
+                acked: Vec::new(),
+                next_calls: 0,
+                empty_polls: 0,
+                next_error: None,
+                ack_error: None,
+            })),
+        }
+    }
+
+    fn with_empty_polls(self, count: usize) -> Self {
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .empty_polls = count;
+        self
+    }
+
+    fn with_next_error(self, message: &str) -> Self {
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .next_error = Some(message.to_owned());
+        self
+    }
+
+    fn with_ack_error(self, message: &str) -> Self {
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .ack_error = Some(message.to_owned());
+        self
+    }
+
+    fn next_calls(&self) -> usize {
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .next_calls
+    }
+
+    fn acked(&self) -> Vec<String> {
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .acked
+            .clone()
+    }
+
+    fn pending_ids(&self) -> Vec<String> {
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .pending
+            .iter()
+            .map(|event| event.id().to_owned())
+            .collect()
+    }
+}
+
+impl ExternalMessageProvider for TestProvider {
+    fn next_message(&mut self) -> Result<Option<SyntheticEvent>, String> {
+        let mut state = self
+            .state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        state.next_calls += 1;
+        if state.empty_polls > 0 {
+            state.empty_polls -= 1;
+            return Ok(None);
+        }
+        if let Some(message) = state.next_error.take() {
+            return Err(message);
+        }
+        Ok(state.pending.front().cloned())
+    }
+
+    fn acknowledge(&mut self, message_id: &str) -> Result<(), String> {
+        let mut state = self
+            .state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(message) = state.ack_error.take() {
+            return Err(message);
+        }
+        state.acked.push(message_id.to_owned());
+        if state
+            .pending
+            .front()
+            .is_some_and(|event| event.id() == message_id)
+        {
+            state.pending.pop_front();
+        }
+        Ok(())
+    }
+}
+
+fn external_event(id: &str, text: &str) -> SyntheticEvent {
+    SyntheticEvent::new(
+        id,
+        "scheduler",
+        "job_fired",
+        text,
+        json!({"job_id": "job-1", "outcome": "fired"}),
+    )
+    .expect("external event")
+}
+
+struct IdlePromptingInput {
+    line: Option<String>,
+}
+
+impl IdlePromptingInput {
+    fn new(line: &str) -> Self {
+        Self {
+            line: Some(line.to_owned()),
+        }
+    }
+}
+
+impl LineInput for IdlePromptingInput {
+    fn read_line(
+        &mut self,
+        _shutdown: &framework_core::CancellationToken,
+        _secret: bool,
+    ) -> ReadOutcome {
+        match self.line.take() {
+            Some(line) => ReadOutcome::Line(line),
+            None => ReadOutcome::Eof,
+        }
+    }
+
+    fn read_line_with_idle(
+        &mut self,
+        shutdown: &framework_core::CancellationToken,
+        secret: bool,
+        poll: &mut dyn FnMut() -> IdlePollResult,
+    ) -> ReadOutcome {
+        match poll() {
+            IdlePollResult::Continue => self.read_line(shutdown, secret),
+            IdlePollResult::ExternalMessage(event) => ReadOutcome::ExternalMessage(event),
+            IdlePollResult::Error(message) => ReadOutcome::Error(message),
+        }
+    }
+
+    fn renders_prompt(&self) -> bool {
+        true
+    }
+}
+
+#[test]
+fn external_messages_deliver_one_per_turn_oldest_first_and_ack_on_success() {
+    let _guard = session_guard();
+    let (base, captured) = spawn_server(vec![
+        ResponseSpec::sse(text_events("first handled", "stop")),
+        ResponseSpec::sse(text_events("second handled", "stop")),
+    ]);
+    let config = config_for(&base, "secret-token");
+    let provider = TestProvider::new(vec![
+        external_event("evt-1", "first job completed"),
+        external_event("evt-2", "second job completed"),
+    ]);
+    let mut input = MemoryInput::new("");
+    let (code, out, err) = run_request(
+        request_for(&config).with_external_messages(provider.clone()),
+        &mut input,
+        SessionOptions::new(Shutdown::new()),
+    );
+    assert_eq!(code, 0);
+    assert!(err.is_empty(), "{err}");
+    assert!(out.contains("first handled"), "{out}");
+    assert!(out.contains("second handled"), "{out}");
+    assert_eq!(provider.acked(), vec!["evt-1", "evt-2"]);
+    assert!(provider.pending_ids().is_empty());
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 2);
+    let first = requests[0].json();
+    let first_messages = first["messages"].as_array().expect("first messages");
+    let first_content = first_messages
+        .last()
+        .and_then(|message| message["content"].as_str())
+        .expect("first content");
+    assert!(first_content.contains("evt-1"), "{first_content}");
+    assert!(first_content.contains("first job completed"), "{first_content}");
+    assert!(!first_content.contains("evt-2"), "{first_content}");
+    let second = requests[1].json();
+    let second_messages = second["messages"].as_array().expect("second messages");
+    let second_content = second_messages
+        .last()
+        .and_then(|message| message["content"].as_str())
+        .expect("second content");
+    assert!(second_content.contains("evt-2"), "{second_content}");
+    assert!(second_content.contains("second job completed"), "{second_content}");
+    assert!(second_messages.len() >= 2);
+}
+
+#[test]
+fn external_message_renders_synthetic_label_and_metadata() {
+    let _guard = session_guard();
+    let (base, captured) =
+        spawn_server(vec![ResponseSpec::sse(text_events("acknowledged", "stop"))]);
+    let config = config_for(&base, "secret-token");
+    let event = SyntheticEvent::new(
+        "evt-7",
+        "scheduler",
+        "job_fired",
+        "set living room lights",
+        json!({"job_id": "job-42", "nested": {"reason": "complete"}}),
+    )
+    .expect("event");
+    let provider = TestProvider::new(vec![event]);
+    let mut input = MemoryInput::new("");
+    let (code, out, err) = run_request(
+        request_for(&config).with_external_messages(provider.clone()),
+        &mut input,
+        SessionOptions::new(Shutdown::new()),
+    );
+    assert_eq!(code, 0);
+    assert!(err.is_empty(), "{err}");
+    assert!(out.contains("acknowledged"), "{out}");
+    assert_eq!(provider.acked(), vec!["evt-7"]);
+    let requests = captured.lock().expect("captured lock");
+    let body = requests[0].json();
+    let messages = body["messages"].as_array().expect("messages");
+    let message = messages.last().expect("message");
+    assert_eq!(message["role"], "user");
+    let content = message["content"].as_str().expect("content");
+    assert!(content.starts_with("[synthetic_event "), "{content}");
+    assert!(content.contains("origin=\"external\""), "{content}");
+    assert!(content.contains("source=\"scheduler\""), "{content}");
+    assert!(content.contains("kind=\"job_fired\""), "{content}");
+    assert!(content.contains("id=\"evt-7\""), "{content}");
+    assert!(content.contains("\"job_id\":\"job-42\""), "{content}");
+    assert!(content.contains("\"reason\":\"complete\""), "{content}");
+    assert!(content.contains("\nset living room lights\n[/synthetic_event]"), "{content}");
+}
+
+#[test]
+fn external_message_secrets_are_redacted_before_exposure() {
+    let _guard = session_guard();
+    let host_secret = "host-secret-value";
+    let token = "api-secret-token";
+    let (base, captured) =
+        spawn_server(vec![ResponseSpec::sse(text_events("done", "stop"))]);
+    let config = config_for(&base, token);
+    let event = SyntheticEvent::new(
+        "evt-host-secret-value",
+        "source-host-secret-value",
+        "kind-host-secret-value",
+        "payload host-secret-value and api-secret-token",
+        json!({"token": "host-secret-value", "nested": ["api-secret-token"]}),
+    )
+    .expect("event");
+    let provider = TestProvider::new(vec![event]);
+    let mut input = MemoryInput::new("");
+    let (code, out, err) = run_request(
+        request_for(&config)
+            .with_external_messages(provider.clone())
+            .with_redaction_secret(host_secret),
+        &mut input,
+        SessionOptions::new(Shutdown::new()),
+    );
+    assert_eq!(code, 0);
+    assert!(err.is_empty(), "{err}");
+    assert!(!out.contains(host_secret), "{out}");
+    assert!(!out.contains(token), "{out}");
+    assert_eq!(provider.acked(), vec!["evt-host-secret-value"]);
+    let requests = captured.lock().expect("captured lock");
+    let body = requests[0].json().to_string();
+    assert!(!body.contains(host_secret), "{body}");
+    assert!(!body.contains(token), "{body}");
+    assert!(body.contains(REDACTED), "{body}");
+    assert!(body.contains("synthetic_event"), "{body}");
+}
+
+#[test]
+fn external_message_failed_turn_stays_pending_and_retries_after_user_turn() {
+    let _guard = session_guard();
+    let (base, captured) = spawn_server(vec![
+        ResponseSpec::status("500 Internal Server Error", "first failure"),
+        ResponseSpec::sse(text_events("user turn recovered", "stop")),
+        ResponseSpec::sse(text_events("retry handled", "stop")),
+    ]);
+    let config = config_for(&base, "secret-token");
+    let provider = TestProvider::new(vec![external_event("evt-1", "retry me")]);
+    let mut input = MemoryInput::new("recover\n");
+    let (code, out, err) = run_request(
+        request_for(&config).with_external_messages(provider.clone()),
+        &mut input,
+        SessionOptions::new(Shutdown::new()),
+    );
+    assert_eq!(code, 0);
+    assert!(err.contains("HTTP 500"), "{err}");
+    assert!(out.contains("user turn recovered"), "{out}");
+    assert!(out.contains("retry handled"), "{out}");
+    assert_eq!(provider.acked(), vec!["evt-1"]);
+    assert!(provider.pending_ids().is_empty());
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 3);
+    let first = requests[0].json()["messages"].to_string();
+    assert!(first.contains("evt-1"), "{first}");
+    let second = requests[1].json()["messages"].to_string();
+    assert!(!second.contains("evt-1"), "{second}");
+    assert!(second.contains("recover"), "{second}");
+    let third = requests[2].json()["messages"].to_string();
+    assert!(third.contains("evt-1"), "{third}");
+    assert!(third.contains("recover"), "{third}");
+}
+
+#[test]
+fn external_message_ack_failure_exits_nonzero_without_retrying_turn() {
+    let _guard = session_guard();
+    let (base, captured) =
+        spawn_server(vec![ResponseSpec::sse(text_events("handled", "stop"))]);
+    let config = config_for(&base, "secret-token");
+    let provider = TestProvider::new(vec![external_event("evt-9", "ack fails")])
+        .with_ack_error("ack host-secret-value");
+    let mut input = MemoryInput::new("");
+    let (code, out, err) = run_request(
+        request_for(&config)
+            .with_external_messages(provider.clone())
+            .with_redaction_secret("host-secret-value"),
+        &mut input,
+        SessionOptions::new(Shutdown::new()),
+    );
+    assert_eq!(code, 1);
+    assert!(err.contains("acknowledge external message"), "{err}");
+    assert!(err.contains(REDACTED), "{err}");
+    assert!(!err.contains("host-secret-value"), "{err}");
+    assert!(out.contains("handled"), "{out}");
+    assert!(provider.acked().is_empty());
+    assert_eq!(provider.pending_ids(), vec!["evt-9"]);
+    assert_eq!(captured.lock().expect("captured lock").len(), 1);
+}
+
+#[test]
+fn external_message_provider_error_redacts_secret_and_exits_nonzero() {
+    let _guard = session_guard();
+    let (base, captured) = spawn_server(vec![]);
+    let config = config_for(&base, "secret-token");
+    let provider = TestProvider::new(vec![external_event("evt-1", "unused")])
+        .with_next_error("provider host-secret-value api-secret-token");
+    let mut input = MemoryInput::new("");
+    let (code, out, err) = run_request(
+        request_for(&config)
+            .with_external_messages(provider.clone())
+            .with_redaction_secret("host-secret-value"),
+        &mut input,
+        SessionOptions::new(Shutdown::new()),
+    );
+    assert_eq!(code, 1);
+    assert!(err.contains("external message"), "{err}");
+    assert!(err.contains(REDACTED), "{err}");
+    assert!(!err.contains("host-secret-value"), "{err}");
+    assert!(!err.contains("secret-token"), "{err}");
+    assert!(out.contains("[stats] summary"), "{out}");
+    assert!(provider.acked().is_empty());
+    assert!(captured.lock().expect("captured lock").is_empty());
+}
+
+#[test]
+fn external_message_one_shot_does_not_drain_provider() {
+    let _guard = session_guard();
+    let (base, captured) =
+        spawn_server(vec![ResponseSpec::sse(text_events("one shot response", "stop"))]);
+    let config = config_for(&base, "secret-token");
+    let provider = TestProvider::new(vec![external_event("evt-1", "do not drain")]);
+    let mut input = MemoryInput::new("");
+    let (code, out, err) = run_request(
+        one_shot_request(&config, "hello one shot")
+            .with_external_messages(provider.clone()),
+        &mut input,
+        SessionOptions::new(Shutdown::new()),
+    );
+    assert_eq!(code, 0);
+    assert!(err.is_empty(), "{err}");
+    assert!(out.contains("one shot response"), "{out}");
+    assert_eq!(provider.next_calls(), 0);
+    assert!(provider.acked().is_empty());
+    assert_eq!(provider.pending_ids(), vec!["evt-1"]);
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 1);
+    let body = requests[0].json()["messages"].to_string();
+    assert!(!body.contains("evt-1"), "{body}");
+    assert!(body.contains("hello one shot"), "{body}");
+}
+
+#[test]
+fn external_message_shutdown_skips_polling() {
+    let _guard = session_guard();
+    let (base, captured) = spawn_server(vec![]);
+    let config = config_for(&base, "secret-token");
+    let provider = TestProvider::new(vec![external_event("evt-1", "skipped")]);
+    let shutdown = Shutdown::new();
+    shutdown.trigger();
+    let mut input = MemoryInput::new("ignored\n");
+    let (code, out, err) = run_request(
+        request_for(&config).with_external_messages(provider.clone()),
+        &mut input,
+        SessionOptions::new(shutdown),
+    );
+    assert_eq!(code, 0);
+    assert!(err.is_empty(), "{err}");
+    assert_eq!(provider.next_calls(), 0);
+    assert!(provider.acked().is_empty());
+    assert!(captured.lock().expect("captured lock").is_empty());
+    assert!(out.contains("[stats] summary"), "{out}");
+}
+
+#[test]
+fn external_message_delivers_through_injected_idle_input_poll() {
+    let _guard = session_guard();
+    let (base, captured) =
+        spawn_server(vec![ResponseSpec::sse(text_events("idle handled", "stop"))]);
+    let config = config_for(&base, "secret-token");
+    let provider =
+        TestProvider::new(vec![external_event("evt-3", "idle event")]).with_empty_polls(1);
+    let mut input = IdlePromptingInput::new("/exit");
+    let (code, out, err) = run_request(
+        request_for(&config).with_external_messages(provider.clone()),
+        &mut input,
+        SessionOptions::new(Shutdown::new()),
+    );
+    assert_eq!(code, 0);
+    assert!(err.is_empty(), "{err}");
+    assert!(out.contains("idle handled"), "{out}");
+    assert_eq!(provider.acked(), vec!["evt-3"]);
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 1);
+    let body = requests[0].json()["messages"].to_string();
+    assert!(body.contains("evt-3"), "{body}");
+    assert!(!body.contains("/exit"), "{body}");
+}
+
+#[test]
+fn external_message_delivers_through_editor_idle_poll() {
+    let _guard = session_guard();
+    let (base, captured) =
+        spawn_server(vec![ResponseSpec::sse(text_events("editor idle handled", "stop"))]);
+    let config = config_for(&base, "secret-token");
+    let provider =
+        TestProvider::new(vec![external_event("evt-4", "editor idle event")]).with_empty_polls(1);
+    let request = request_for(&config).with_external_messages(provider.clone());
+    let steps = vec![
+        InputStep::Timeout,
+        InputStep::Bytes(b"/exit\r".to_vec()),
+        InputStep::Eof,
+    ];
+    let (code, out, err, state) = run_editor_session_request(
+        config,
+        request,
+        steps,
+        SessionOptions::new(Shutdown::new()),
+    );
+    assert_eq!(code, 0);
+    assert!(err.is_empty(), "{err}");
+    assert!(out.contains("editor idle handled"), "{out}");
+    assert_eq!(provider.acked(), vec!["evt-4"]);
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 1);
+    let body = requests[0].json()["messages"].to_string();
+    assert!(body.contains("evt-4"), "{body}");
+    let state = state.borrow();
+    assert_eq!(state.entered, 2);
+    assert_eq!(state.left, 2);
 }

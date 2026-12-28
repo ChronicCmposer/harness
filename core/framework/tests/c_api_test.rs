@@ -1525,6 +1525,12 @@ struct SessionTestState {
     panic_tool: AtomicBool,
     panic_policy: AtomicBool,
     panic_observer: AtomicBool,
+    external_frames: Mutex<VecDeque<String>>,
+    held_external: Mutex<Option<CString>>,
+    external_acks: Mutex<Vec<String>>,
+    panic_external_next: AtomicBool,
+    panic_external_ack: AtomicBool,
+    fail_external_ack: AtomicBool,
 }
 
 impl SessionTestState {
@@ -1547,6 +1553,12 @@ impl SessionTestState {
             panic_tool: AtomicBool::new(false),
             panic_policy: AtomicBool::new(false),
             panic_observer: AtomicBool::new(false),
+            external_frames: Mutex::new(VecDeque::new()),
+            held_external: Mutex::new(None),
+            external_acks: Mutex::new(Vec::new()),
+            panic_external_next: AtomicBool::new(false),
+            panic_external_ack: AtomicBool::new(false),
+            fail_external_ack: AtomicBool::new(false),
         }
     }
 
@@ -1587,6 +1599,14 @@ impl SessionTestState {
 
     fn tool_calls_snapshot(&self) -> Vec<(String, Value)> {
         session_lock(&self.tool_calls).clone()
+    }
+
+    fn push_external_frame(&self, frame: &str) {
+        session_lock(&self.external_frames).push_back(frame.to_owned());
+    }
+
+    fn external_acks_snapshot(&self) -> Vec<String> {
+        session_lock(&self.external_acks).clone()
     }
 }
 
@@ -1677,6 +1697,48 @@ unsafe extern "C-unwind" fn session_clear_screen_callback(user_data: *mut c_void
     }
     *session_lock(&state.clear_screen_calls) += 1;
     0
+}
+
+unsafe extern "C-unwind" fn session_external_next_callback(
+    user_data: *mut c_void,
+) -> *const c_char {
+    let state = unsafe { &*(user_data as *const SessionTestState) };
+    if state.panic_external_next.load(Ordering::SeqCst) {
+        panic!("external message next callback panic");
+    }
+    let frame = session_lock(&state.external_frames).pop_front();
+    match frame {
+        Some(frame) => {
+            let value = CString::new(frame).expect("external frame CString");
+            let pointer = value.as_ptr();
+            *session_lock(&state.held_external) = Some(value);
+            pointer
+        }
+        None => ptr::null(),
+    }
+}
+
+unsafe extern "C-unwind" fn session_external_ack_callback(
+    user_data: *mut c_void,
+    message_id: *const c_char,
+) -> c_int {
+    let state = unsafe { &*(user_data as *const SessionTestState) };
+    if state.panic_external_ack.load(Ordering::SeqCst) {
+        panic!("external message acknowledge callback panic");
+    }
+    if message_id.is_null() {
+        return 1;
+    }
+    let id = unsafe { CStr::from_ptr(message_id) }
+        .to_str()
+        .expect("external message id")
+        .to_owned();
+    session_lock(&state.external_acks).push(id);
+    if state.fail_external_ack.load(Ordering::SeqCst) {
+        1
+    } else {
+        0
+    }
 }
 
 unsafe extern "C-unwind" fn session_tool_executor(
@@ -1782,6 +1844,8 @@ fn session_options_with(
         io: ptr::null(),
         build_info_json: ptr::null(),
         config_path: ptr::null(),
+        external_message_next: None,
+        external_message_ack: None,
     }
 }
 
@@ -2668,6 +2732,8 @@ fn default_stdio_child_helper() {
         io: ptr::null(),
         build_info_json: ptr::null(),
         config_path: ptr::null(),
+        external_message_next: None,
+        external_message_ack: None,
     };
     let (status, exit_code, error) = run_session_call(&options);
     assert_eq!(status, LIBHARNESS_STATUS_OK, "{error:?}");
@@ -2730,4 +2796,280 @@ fn session_default_stdio_paths_work_through_child_helper() {
     assert!(stdout.contains("child repl ok"), "{stdout}");
     assert!(stdout.contains("[stats] summary"), "{stdout}");
     assert!(stdout.contains("turns=1"), "{stdout}");
+}
+
+fn external_frame(id: &str, text: &str) -> String {
+    json!({
+        "id": id,
+        "source": "scheduler",
+        "kind": "job_fired",
+        "text": text,
+        "metadata": {"job_id": "job-1", "outcome": "fired"}
+    })
+    .to_string()
+}
+
+fn external_session_options(
+    config_json: *const c_char,
+    tools_json: *const c_char,
+    program_label: *const c_char,
+) -> LibharnessSessionOptions {
+    let mut options = session_options_with(config_json, tools_json);
+    options.program_label = program_label;
+    options.external_message_next = Some(session_external_next_callback);
+    options.external_message_ack = Some(session_external_ack_callback);
+    options
+}
+
+#[test]
+fn session_external_message_callbacks_deliver_one_frame_and_acknowledge() {
+    let (base_url, captured) = spawn_server(vec![
+        ResponseSpec::sse(text_events("external handled", "stop")),
+        ResponseSpec::sse(text_events("line handled", "stop")),
+    ]);
+    let config_text = config_json(&base_url, "secret-token");
+    let config_c = c_string(&config_text);
+    let tools_c = c_string("[]");
+    let program_c = c_string("external-test");
+    let io = session_io();
+    let state = Box::new(SessionTestState::new());
+    state.push_external_frame(&external_frame("evt-1", "job completed"));
+    state.push_read(SessionRead::Line("next line".to_owned()));
+    let mut options =
+        external_session_options(config_c.as_ptr(), tools_c.as_ptr(), program_c.as_ptr());
+    options.io = &io;
+    options.user_data = session_user_data(&state);
+    let (status, exit_code, error) = run_session_call(&options);
+    assert_eq!(status, LIBHARNESS_STATUS_OK, "{error:?}");
+    assert_eq!(exit_code, 0, "{error:?}");
+    assert!(error.is_none());
+    let stdout = state.stdout();
+    assert!(stdout.contains("external handled"), "{stdout}");
+    assert!(stdout.contains("line handled"), "{stdout}");
+    assert!(state.stderr().is_empty(), "{}", state.stderr());
+    assert_eq!(state.external_acks_snapshot(), vec!["evt-1"]);
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 2);
+    let first_messages = requests[0].json()["messages"].as_array().expect("messages").clone();
+    let first_content = first_messages
+        .last()
+        .and_then(|message| message["content"].as_str())
+        .expect("first content");
+    assert!(first_content.starts_with("[synthetic_event "), "{first_content}");
+    assert!(first_content.contains("origin=\"external\""), "{first_content}");
+    assert!(first_content.contains("job_id"), "{first_content}");
+    assert!(first_content.contains("job completed"), "{first_content}");
+    let second_messages = requests[1].json()["messages"].to_string();
+    assert!(second_messages.contains("evt-1"), "{second_messages}");
+    assert!(second_messages.contains("next line"), "{second_messages}");
+}
+
+#[test]
+fn session_external_message_callbacks_must_be_provided_together() {
+    let config_text = config_json("http://127.0.0.1:1", "secret-token");
+    let config_c = c_string(&config_text);
+    let tools_c = c_string("[]");
+    let program_c = c_string("external-test");
+    let prompt_c = c_string("show");
+    for missing_next in [true, false] {
+        let mut options = session_options_with(config_c.as_ptr(), tools_c.as_ptr());
+        options.program_label = program_c.as_ptr();
+        options.one_shot_prompt = prompt_c.as_ptr();
+        if missing_next {
+            options.external_message_ack = Some(session_external_ack_callback);
+        } else {
+            options.external_message_next = Some(session_external_next_callback);
+        }
+        let error = expect_session_error(&options, LIBHARNESS_STATUS_INVALID_ARGUMENT);
+        assert_eq!(error["error"]["code"], "invalid_argument");
+        let message = error["error"]["message"].as_str().expect("message");
+        assert!(message.contains("external_message_next"), "{message}");
+        assert!(message.contains("external_message_ack"), "{message}");
+        assert!(message.contains("together"), "{message}");
+        assert!(!error.to_string().contains("secret-token"));
+    }
+}
+
+#[test]
+fn session_external_message_malformed_frames_fail_without_echoing_values() {
+    let config_text = config_json("http://127.0.0.1:1", "secret-token");
+    let config_c = c_string(&config_text);
+    let tools_c = c_string("[]");
+    let program_c = c_string("external-test");
+    let oversized = format!(
+        "{{\"id\":\"evt-1\",\"source\":\"scheduler\",\"kind\":\"job_fired\",\"text\":\"{}\",\"metadata\":{{}}}}",
+        "x".repeat(70_000)
+    );
+    let cases: Vec<(&str, &str)> = vec![
+        ("{not json secret-token-value", "malformed JSON"),
+        ("[\"secret-token-value\"]", "top-level value must be a JSON object"),
+        (
+            "{\"source\":\"scheduler\",\"kind\":\"job_fired\",\"text\":\"secret-token-value\",\"metadata\":{}}",
+            "`id` must be a non-empty string",
+        ),
+        (
+            "{\"id\":\"   \",\"source\":\"scheduler\",\"kind\":\"job_fired\",\"text\":\"t\",\"metadata\":{}}",
+            "`id` must be a non-empty string",
+        ),
+        (
+            "{\"id\":\"evt-1\",\"source\":\"scheduler\",\"kind\":\"job_fired\",\"text\":\"t\"}",
+            "`metadata` must be a JSON object",
+        ),
+        (
+            "{\"id\":\"evt-1\",\"source\":\"scheduler\",\"kind\":\"job_fired\",\"text\":\"t\",\"metadata\":[]}",
+            "`metadata` must be a JSON object",
+        ),
+        (
+            "{\"id\":\"evt-1\",\"source\":\"scheduler\",\"kind\":\"job_fired\",\"text\":\"t\",\"metadata\":{},\"extra\":\"secret-token-value\"}",
+            "unknown field",
+        ),
+        (oversized.as_str(), "exceeds maximum size"),
+    ];
+    for (frame, expected) in cases {
+        let io = session_io();
+        let state = Box::new(SessionTestState::new());
+        state.push_external_frame(frame);
+        let mut options =
+            external_session_options(config_c.as_ptr(), tools_c.as_ptr(), program_c.as_ptr());
+        options.io = &io;
+        options.user_data = session_user_data(&state);
+        let (status, exit_code, error) = run_session_call(&options);
+        assert_eq!(status, LIBHARNESS_STATUS_OK, "{error:?}");
+        assert_eq!(exit_code, 1, "{expected}: {error:?}");
+        assert!(error.is_none());
+        let stderr = state.stderr();
+        assert!(stderr.contains("invalid external message frame"), "{stderr}");
+        assert!(stderr.contains(expected), "{expected}: {stderr}");
+        assert!(!stderr.contains("secret-token"), "{stderr}");
+        assert!(!stderr.contains("secret-token-value"), "{stderr}");
+        assert!(!stderr.contains("xxxxxxx"), "{stderr}");
+        assert!(state.external_acks_snapshot().is_empty());
+    }
+}
+
+#[test]
+fn session_external_message_callback_panics_are_contained() {
+    let config_text = config_json("http://127.0.0.1:1", "secret-token");
+    let config_c = c_string(&config_text);
+    let tools_c = c_string("[]");
+    let program_c = c_string("external-test");
+    let io = session_io();
+    let state = Box::new(SessionTestState::new());
+    state.panic_external_next.store(true, Ordering::SeqCst);
+    let mut options =
+        external_session_options(config_c.as_ptr(), tools_c.as_ptr(), program_c.as_ptr());
+    options.io = &io;
+    options.user_data = session_user_data(&state);
+    let (status, exit_code, error) = run_session_call(&options);
+    assert_eq!(status, LIBHARNESS_STATUS_OK, "{error:?}");
+    assert_eq!(exit_code, 1, "{error:?}");
+    assert!(error.is_none());
+    assert!(
+        state.stderr().contains("external message callback panicked"),
+        "{}",
+        state.stderr()
+    );
+
+    let (base_url, _captured) =
+        spawn_server(vec![ResponseSpec::sse(text_events("handled", "stop"))]);
+    let config_text = config_json(&base_url, "secret-token");
+    let config_c = c_string(&config_text);
+    let program_c = c_string("external-test");
+    let state = Box::new(SessionTestState::new());
+    state.push_external_frame(&external_frame("evt-1", "job completed"));
+    state.panic_external_ack.store(true, Ordering::SeqCst);
+    let mut options =
+        external_session_options(config_c.as_ptr(), tools_c.as_ptr(), program_c.as_ptr());
+    options.io = &io;
+    options.user_data = session_user_data(&state);
+    let (status, exit_code, error) = run_session_call(&options);
+    assert_eq!(status, LIBHARNESS_STATUS_OK, "{error:?}");
+    assert_eq!(exit_code, 1, "{error:?}");
+    assert!(error.is_none());
+    assert!(
+        state
+            .stderr()
+            .contains("external message acknowledge callback panicked"),
+        "{}",
+        state.stderr()
+    );
+}
+
+#[test]
+fn session_external_message_ack_failure_exits_nonzero() {
+    let (base_url, captured) =
+        spawn_server(vec![ResponseSpec::sse(text_events("handled", "stop"))]);
+    let config_text = config_json(&base_url, "secret-token");
+    let config_c = c_string(&config_text);
+    let tools_c = c_string("[]");
+    let program_c = c_string("external-test");
+    let io = session_io();
+    let state = Box::new(SessionTestState::new());
+    state.push_external_frame(&external_frame("evt-1", "job completed"));
+    state.fail_external_ack.store(true, Ordering::SeqCst);
+    let mut options =
+        external_session_options(config_c.as_ptr(), tools_c.as_ptr(), program_c.as_ptr());
+    options.io = &io;
+    options.user_data = session_user_data(&state);
+    let (status, exit_code, error) = run_session_call(&options);
+    assert_eq!(status, LIBHARNESS_STATUS_OK, "{error:?}");
+    assert_eq!(exit_code, 1, "{error:?}");
+    assert!(error.is_none());
+    assert!(
+        state
+            .stderr()
+            .contains("external message acknowledge callback returned 1"),
+        "{}",
+        state.stderr()
+    );
+    assert_eq!(state.external_acks_snapshot(), vec!["evt-1"]);
+    assert_eq!(captured.lock().expect("captured lock").len(), 1);
+}
+
+#[test]
+fn session_external_message_secrets_are_redacted_in_requests_and_output() {
+    let (base_url, captured) =
+        spawn_server(vec![ResponseSpec::sse(text_events("handled", "stop"))]);
+    let token = "secret-token";
+    let host_secret = "host-secret-value";
+    let config_text = config_json(&base_url, token);
+    let config_c = c_string(&config_text);
+    let tools_c = c_string("[]");
+    let program_c = c_string("external-test");
+    let secrets_c = c_string(&json!([host_secret]).to_string());
+    let io = session_io();
+    let state = Box::new(SessionTestState::new());
+    let frame = json!({
+        "id": "evt-host-secret-value",
+        "source": "source-host-secret-value",
+        "kind": "kind-host-secret-value",
+        "text": "payload host-secret-value secret-token",
+        "metadata": {"token": "host-secret-value", "nested": ["secret-token"]}
+    })
+    .to_string();
+    state.push_external_frame(&frame);
+    let mut options =
+        external_session_options(config_c.as_ptr(), tools_c.as_ptr(), program_c.as_ptr());
+    options.io = &io;
+    options.user_data = session_user_data(&state);
+    options.redaction_secrets_json = secrets_c.as_ptr();
+    let (status, exit_code, error) = run_session_call(&options);
+    assert_eq!(status, LIBHARNESS_STATUS_OK, "{error:?}");
+    assert_eq!(exit_code, 0, "{error:?}");
+    assert!(error.is_none());
+    assert!(state.stdout().contains("handled"), "{}", state.stdout());
+    assert!(!state.stdout().contains(host_secret));
+    assert!(!state.stdout().contains(token));
+    assert!(state.stderr().is_empty(), "{}", state.stderr());
+    assert_eq!(
+        state.external_acks_snapshot(),
+        vec!["evt-host-secret-value"]
+    );
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 1);
+    let body = requests[0].json().to_string();
+    assert!(!body.contains(host_secret), "{body}");
+    assert!(!body.contains(token), "{body}");
+    assert!(body.contains("[REDACTED]"), "{body}");
+    assert!(body.contains("synthetic_event"), "{body}");
 }

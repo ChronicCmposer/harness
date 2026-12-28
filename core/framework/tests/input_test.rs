@@ -1,5 +1,9 @@
+use framework::SyntheticEvent;
 use framework_core::CancellationToken;
-use framework_session::input::{LineInput, MemoryInput, ReadOutcome, StdinInput, decode_line};
+use framework_session::input::{
+    IdlePollResult, LineInput, MemoryInput, ReadOutcome, StdinInput, decode_line,
+};
+use serde_json::json;
 
 #[test]
 fn decode_line_strips_lf_and_crlf_only() {
@@ -104,4 +108,90 @@ fn stdin_input_checks_shutdown_and_reports_errors() {
         ReadOutcome::Error(message) => assert!(message.contains("stdin"), "{message}"),
         other => panic!("expected error, got {other:?}"),
     }
+}
+
+fn open_pipe() -> (libc::c_int, libc::c_int) {
+    let mut fds = [0; 2];
+    assert_eq!(unsafe { libc::pipe(fds.as_mut_ptr()) }, 0);
+    (fds[0], fds[1])
+}
+
+fn synthetic_event(builder: &str, id: &str, text: &str) -> SyntheticEvent {
+    SyntheticEvent::new(
+        id,
+        "scheduler",
+        builder,
+        text,
+        json!({"job_id": "job-1", "outcome": "fired"}),
+    )
+    .expect("synthetic event")
+}
+
+#[test]
+fn memory_input_with_idle_keeps_lines_and_does_not_poll() {
+    let token = CancellationToken::new();
+    let mut input = MemoryInput::new("line\n");
+    let mut polls = 0usize;
+    let outcome = input.read_line_with_idle(&token, false, &mut || {
+        polls += 1;
+        IdlePollResult::Continue
+    });
+    assert_eq!(outcome, ReadOutcome::Line("line".to_owned()));
+    assert_eq!(polls, 0);
+}
+
+#[test]
+fn stdin_idle_poll_delivers_external_message_without_stdin_data() {
+    let (read_fd, write_fd) = open_pipe();
+    let mut input = StdinInput::with_fd(read_fd);
+    let token = CancellationToken::new();
+    let event = synthetic_event("job_fired", "evt-1", "job complete");
+    let mut polls = 0usize;
+    let outcome = input.read_line_with_idle(&token, false, &mut || {
+        polls += 1;
+        IdlePollResult::ExternalMessage(Box::new(event.clone()))
+    });
+    match outcome {
+        ReadOutcome::ExternalMessage(delivered) => {
+            assert_eq!(delivered.id(), "evt-1");
+            assert_eq!(delivered.source(), "scheduler");
+            assert_eq!(delivered.kind(), "job_fired");
+            assert_eq!(delivered.text(), "job complete");
+            assert!(delivered.metadata_json().contains("job-1"));
+        }
+        other => panic!("expected external message, got {other:?}"),
+    }
+    assert!(polls >= 1);
+    assert_eq!(unsafe { libc::close(read_fd) }, 0);
+    assert_eq!(unsafe { libc::close(write_fd) }, 0);
+}
+
+#[test]
+fn stdin_idle_poll_reports_host_errors() {
+    let (read_fd, write_fd) = open_pipe();
+    let mut input = StdinInput::with_fd(read_fd);
+    let token = CancellationToken::new();
+    let outcome = input.read_line_with_idle(&token, false, &mut || {
+        IdlePollResult::Error("host source failed".to_owned())
+    });
+    assert_eq!(outcome, ReadOutcome::Error("host source failed".to_owned()));
+    assert_eq!(unsafe { libc::close(read_fd) }, 0);
+    assert_eq!(unsafe { libc::close(write_fd) }, 0);
+}
+
+#[test]
+fn stdin_idle_poll_skips_polling_when_shutdown_is_requested() {
+    let (read_fd, write_fd) = open_pipe();
+    let mut input = StdinInput::with_fd(read_fd);
+    let token = CancellationToken::new();
+    token.cancel();
+    let mut polls = 0usize;
+    let outcome = input.read_line_with_idle(&token, false, &mut || {
+        polls += 1;
+        IdlePollResult::Continue
+    });
+    assert_eq!(outcome, ReadOutcome::Shutdown);
+    assert_eq!(polls, 0);
+    assert_eq!(unsafe { libc::close(read_fd) }, 0);
+    assert_eq!(unsafe { libc::close(write_fd) }, 0);
 }

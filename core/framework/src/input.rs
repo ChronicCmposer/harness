@@ -1,6 +1,7 @@
 use std::io;
 
 use framework_core::CancellationToken;
+pub use framework::SyntheticEvent;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReadOutcome {
@@ -8,10 +9,27 @@ pub enum ReadOutcome {
     Eof,
     Shutdown,
     Error(String),
+    ExternalMessage(Box<SyntheticEvent>),
+}
+
+pub enum IdlePollResult {
+    Continue,
+    ExternalMessage(Box<SyntheticEvent>),
+    Error(String),
 }
 
 pub trait LineInput {
     fn read_line(&mut self, shutdown: &CancellationToken, secret: bool) -> ReadOutcome;
+
+    fn read_line_with_idle(
+        &mut self,
+        shutdown: &CancellationToken,
+        secret: bool,
+        poll: &mut dyn FnMut() -> IdlePollResult,
+    ) -> ReadOutcome {
+        let _ = poll;
+        self.read_line(shutdown, secret)
+    }
 
     fn clear_screen(&mut self) -> io::Result<()> {
         Ok(())
@@ -103,6 +121,14 @@ impl StdinInput {
     }
 
     fn read_plain(&mut self, shutdown: &CancellationToken) -> ReadOutcome {
+        self.read_plain_with_idle(shutdown, None)
+    }
+
+    fn read_plain_with_idle(
+        &mut self,
+        shutdown: &CancellationToken,
+        mut poll: Option<&mut dyn FnMut() -> IdlePollResult>,
+    ) -> ReadOutcome {
         loop {
             if let Some(position) = self.buffer.iter().position(|byte| *byte == b'\n') {
                 let raw: Vec<u8> = self.buffer.drain(..=position).collect();
@@ -128,6 +154,15 @@ impl StdinInput {
                 return ReadOutcome::Error(format!("poll stdin: {error}"));
             }
             if ready == 0 {
+                if let Some(poll) = poll.as_deref_mut() {
+                    match poll() {
+                        IdlePollResult::Continue => {}
+                        IdlePollResult::ExternalMessage(event) => {
+                            return ReadOutcome::ExternalMessage(event);
+                        }
+                        IdlePollResult::Error(message) => return ReadOutcome::Error(message),
+                    }
+                }
                 continue;
             }
             if descriptor.revents & libc::POLLNVAL != 0 {
@@ -167,6 +202,19 @@ impl LineInput for StdinInput {
             self.read_secret(shutdown)
         } else {
             self.read_plain(shutdown)
+        }
+    }
+
+    fn read_line_with_idle(
+        &mut self,
+        shutdown: &CancellationToken,
+        secret: bool,
+        poll: &mut dyn FnMut() -> IdlePollResult,
+    ) -> ReadOutcome {
+        if secret && self.fd_is_tty() {
+            self.read_secret(shutdown)
+        } else {
+            self.read_plain_with_idle(shutdown, Some(poll))
         }
     }
 }

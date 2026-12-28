@@ -19,7 +19,8 @@ use crate::tokenizer::{
 use crate::tools::ToolRegistry;
 use crate::transport::HttpClient;
 use crate::types::{
-    ContextPruning, ToolCall, ToolDefinition, ToolResult, TurnOutcome, UsageMetadata,
+    ContextPruning, SyntheticEvent, ToolCall, ToolDefinition, ToolResult, TurnOutcome,
+    UsageMetadata,
 };
 use crate::wire::{ChatRequestInput, SESSION_HEADER, build_chat_request, build_headers, new_session_id};
 
@@ -227,6 +228,11 @@ impl AgentBuilder {
     }
 }
 
+enum TurnPrompt {
+    User(String),
+    Synthetic(SyntheticEvent),
+}
+
 pub struct Agent {
     config: AgentConfig,
     client: HttpClient,
@@ -322,11 +328,22 @@ impl Agent {
     }
 
     pub fn run_turn(&mut self, user_content: impl Into<String>) -> Result<TurnReport, AgentError> {
+        self.run_prompt(TurnPrompt::User(user_content.into()))
+    }
+
+    pub fn run_synthetic_turn(
+        &mut self,
+        event: SyntheticEvent,
+    ) -> Result<TurnReport, AgentError> {
+        self.run_prompt(TurnPrompt::Synthetic(event))
+    }
+
+    fn run_prompt(&mut self, prompt: TurnPrompt) -> Result<TurnReport, AgentError> {
         if self.cancellation.is_cancelled() {
             return Err(AgentError::cancelled());
         }
         let history_snapshot = self.history.clone();
-        match self.run_turn_inner(user_content.into()) {
+        match self.run_prompt_inner(prompt) {
             Ok(report) => {
                 self.completed_turns += 1;
                 Ok(report)
@@ -338,8 +355,11 @@ impl Agent {
         }
     }
 
-    fn run_turn_inner(&mut self, user_content: String) -> Result<TurnReport, AgentError> {
-        self.history.append_user(user_content)?;
+    fn run_prompt_inner(&mut self, prompt: TurnPrompt) -> Result<TurnReport, AgentError> {
+        match prompt {
+            TurnPrompt::User(content) => self.history.append_user(content)?,
+            TurnPrompt::Synthetic(event) => self.history.append_synthetic(event)?,
+        }
         let system_prompt = (!self.config.system_prompt.is_empty())
             .then(|| self.config.system_prompt.clone());
         let initial_context = (!self.config.initial_context.is_empty())

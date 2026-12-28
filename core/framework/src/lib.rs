@@ -29,11 +29,14 @@ pub use context::{ContextError, ContextManager, RequestProjection};
 pub use framework_core::{
     AgentConfig, AgentError, AssistantMessage, CHAT_COMPLETIONS_PATH, CancellationToken,
     ChatMessage, ChatRequestInput, ChatRequestSpec, ContextPruning, DEFAULT_CONNECT_TIMEOUT_MS,
-    DEFAULT_READ_TIMEOUT_MS, EndpointConfig, FunctionCall, HttpStatusClass, ModelOptions,
-    SESSION_HEADER, TemplateOptions, ToolCall, ToolChoice, ToolDefinition, ToolResult,
-    TransportKind, TurnMetadata, TurnOutcome, USER_AGENT, UsageMetadata, build_body,
-    build_chat_request, build_headers, join_url, new_session_id, redact_excerpt, redact_secret,
-    redact_secrets, strip_url_userinfo,
+    DEFAULT_READ_TIMEOUT_MS, EndpointConfig, FunctionCall, HttpStatusClass,
+    MAX_SYNTHETIC_EVENT_FRAME_BYTES, MAX_SYNTHETIC_EVENT_ID_BYTES,
+    MAX_SYNTHETIC_EVENT_KIND_BYTES, MAX_SYNTHETIC_EVENT_METADATA_BYTES,
+    MAX_SYNTHETIC_EVENT_SOURCE_BYTES, MAX_SYNTHETIC_EVENT_TEXT_BYTES, ModelOptions,
+    SESSION_HEADER, SYNTHETIC_EVENT_ORIGIN, SyntheticEvent, TemplateOptions, ToolCall,
+    ToolChoice, ToolDefinition, ToolResult, TransportKind, TurnMetadata, TurnOutcome, USER_AGENT,
+    UsageMetadata, build_body, build_chat_request, build_headers, join_url, new_session_id,
+    redact_excerpt, redact_secret, redact_secrets, strip_url_userinfo,
 };
 pub use history::{
     ConversationHistory, TOOL_OUTPUT_ELISION_MARKER, ToolResultEntry, Turn, TurnStep,

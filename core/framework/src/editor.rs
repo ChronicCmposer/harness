@@ -1,7 +1,7 @@
 use std::io::{self, Write};
 
 use framework_core::CancellationToken;
-use crate::input::{LineInput, ReadOutcome};
+use crate::input::{IdlePollResult, LineInput, ReadOutcome};
 use crate::keys::{
     BRACKETED_PASTE_OFF, BRACKETED_PASTE_ON, KITTY_POP, KITTY_PUSH, KeyDecoder, KeyEvent,
 };
@@ -3046,6 +3046,7 @@ enum LoopExit {
     Submit(String),
     Eof,
     Shutdown,
+    ExternalMessage(Box<framework::SyntheticEvent>),
 }
 
 pub struct Editor<T: Terminal> {
@@ -3057,6 +3058,7 @@ pub struct Editor<T: Terminal> {
     interrupt_notice: String,
     last_cursor_row: Option<usize>,
     last_frame: Option<Frame>,
+    interrupted: bool,
 }
 
 impl<T: Terminal> Editor<T> {
@@ -3078,6 +3080,7 @@ impl<T: Terminal> Editor<T> {
             interrupt_notice: interrupt_notice(""),
             last_cursor_row: None,
             last_frame: None,
+            interrupted: false,
         }
     }
 
@@ -3099,7 +3102,18 @@ impl<T: Terminal> Editor<T> {
     }
 
     pub fn read_line(&mut self, shutdown: &CancellationToken) -> ReadOutcome {
-        self.core.clear();
+        self.read_line_with_idle(shutdown, &mut || IdlePollResult::Continue)
+    }
+
+    pub fn read_line_with_idle(
+        &mut self,
+        shutdown: &CancellationToken,
+        poll: &mut dyn FnMut() -> IdlePollResult,
+    ) -> ReadOutcome {
+        if !self.interrupted {
+            self.core.clear();
+        }
+        self.interrupted = false;
         self.decoder.reset();
         self.last_cursor_row = None;
         self.last_frame = None;
@@ -3110,7 +3124,7 @@ impl<T: Terminal> Editor<T> {
             return ReadOutcome::Error(format!("enter terminal raw mode: {error}"));
         }
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            self.run_loop(shutdown)
+            self.run_loop(shutdown, poll)
         }));
         let leave_result = self.terminal.leave();
         match outcome {
@@ -3124,12 +3138,20 @@ impl<T: Terminal> Editor<T> {
                     Ok(LoopExit::Submit(text)) => ReadOutcome::Line(text),
                     Ok(LoopExit::Eof) => ReadOutcome::Eof,
                     Ok(LoopExit::Shutdown) => ReadOutcome::Shutdown,
+                    Ok(LoopExit::ExternalMessage(event)) => {
+                        self.interrupted = true;
+                        ReadOutcome::ExternalMessage(event)
+                    }
                 }
             }
         }
     }
 
-    fn run_loop(&mut self, shutdown: &CancellationToken) -> io::Result<LoopExit> {
+    fn run_loop(
+        &mut self,
+        shutdown: &CancellationToken,
+        poll: &mut dyn FnMut() -> IdlePollResult,
+    ) -> io::Result<LoopExit> {
         self.redraw()?;
         loop {
             if shutdown.is_cancelled() {
@@ -3147,6 +3169,21 @@ impl<T: Terminal> Editor<T> {
                 for key in keys {
                     if let Some(exit) = self.apply_key(key)? {
                         return Ok(exit);
+                    }
+                }
+                if shutdown.is_cancelled() {
+                    self.finish()?;
+                    return Ok(LoopExit::Shutdown);
+                }
+                match poll() {
+                    IdlePollResult::Continue => {}
+                    IdlePollResult::ExternalMessage(event) => {
+                        self.finish()?;
+                        return Ok(LoopExit::ExternalMessage(event));
+                    }
+                    IdlePollResult::Error(message) => {
+                        self.finish()?;
+                        return Err(io::Error::other(message));
                     }
                 }
                 continue;
@@ -3250,6 +3287,15 @@ impl<T: Terminal> Editor<T> {
 impl<T: Terminal> LineInput for Editor<T> {
     fn read_line(&mut self, shutdown: &CancellationToken, _secret: bool) -> ReadOutcome {
         Editor::read_line(self, shutdown)
+    }
+
+    fn read_line_with_idle(
+        &mut self,
+        shutdown: &CancellationToken,
+        _secret: bool,
+        poll: &mut dyn FnMut() -> IdlePollResult,
+    ) -> ReadOutcome {
+        Editor::read_line_with_idle(self, shutdown, poll)
     }
 
     fn clear_screen(&mut self) -> io::Result<()> {

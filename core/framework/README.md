@@ -50,7 +50,7 @@ shared native Rust session runtime and terminal presentation modules:
 | `editor` | Raw-mode multiline Vim-style `Editor`/`EditorCore` (Insert, Normal, Visual, Search), history, registers, undo/redo, prompt/layout rendering, terminal protocol enter/leave, screen clearing, `Tty`, `Terminal`, and terminal-state restore |
 | `signal` | `Shutdown` graceful-then-forced state machine, two-stage `SIGINT`/`SIGTERM` handler installation and global signal tracking, `ShutdownState`, `ShutdownMonitor` cancellation-token propagation and stop/join, terminal restoration and exit `130` on forced shutdown, program-label shutdown notices, and restorable `SignalHandlerRestore` installation for process-owning hosts |
 | `redaction` | `REDACTED` (`[REDACTED]`), `Redactor`, and `StreamRedactor`: automatic `apiToken` plus host-secret redaction, longest-first overlapping-secret matching, recursive JSON value redaction, and bounded streaming holdback for split deltas |
-| `session` | `SessionRequest` (shared `CommonConfig`, `ToolRegistry`, policy, initial context, program label, optional one-shot prompt, `redaction_secrets`, optional `observer_tee`, optional `build_info`), `ObserverTee` and C ABI-compatible `EVENT_*` event types, `SessionOptions`, `AllowAllPolicy`, `run_session`, `run_session_process_io`, and `select_input`; creates the agent internally and owns the observer, renderer, stats, REPL/one-shot loops, prompt and editor selection, shutdown notices, and exit codes |
+| `session` | `SessionRequest` (shared `CommonConfig`, `ToolRegistry`, policy, initial context, program label, optional one-shot prompt, `redaction_secrets`, optional `observer_tee`, optional `build_info`, optional `external_messages`), `ExternalMessageProvider`, `ObserverTee` and C ABI-compatible `EVENT_*` event types, `SessionOptions`, `AllowAllPolicy`, `run_session`, `run_session_process_io`, and `select_input`; creates the agent internally and owns the observer, renderer, stats, REPL/one-shot loops, prompt and editor selection, idle external-message polling, shutdown notices, and exit codes |
 
 It depends on `//core/framework:framework` (agent runtime, transport, tokenizers, tools),
 `//core/framework:framework_core` (shared `CommonConfig` and metadata types), `libc`, and
@@ -59,6 +59,39 @@ It depends on `//core/framework:framework` (agent runtime, transport, tokenizers
 `//core/framework:input_test`, `//core/framework:keys_test`, `//core/framework:editor_test`,
 `//core/framework:vim_test`, `//core/framework:signal_test`, `//core/framework:redaction_test`,
 and `//core/framework:session_test` (the last uses mock tools and loopback SSE servers).
+
+### External synthetic messages
+
+`SessionRequest::with_external_messages` installs a host `ExternalMessageProvider` with
+`next_message() -> Result<Option<SyntheticEvent>, String>` and
+`acknowledge(&mut self, message_id: &str) -> Result<(), String>`. A frame is a bounded
+`SyntheticEvent` parsed from JSON with required non-empty `id` (at most 256 bytes), `source`
+(at most 128), `kind` (at most 128), `text` (at most 32768), and object `metadata` (at most
+16384 bytes); the whole frame is at most 65536 bytes, control characters are rejected in
+identifier/source/kind fields, unknown fields fail, and errors are stable non-secret messages
+prefixed `invalid external message frame: `.
+
+The provider hooks into the REPL loop and the shared line inputs. `IdlePollResult` lets
+`LineInput::read_line_with_idle` poll at the existing ~100 ms editor and non-TTY waits, and
+the REPL also polls before prompting, so injected and TTY editors can deliver a pending frame
+without a user line. The session never polls during an active model turn, skips polling on
+shutdown, and does not drain frames in one-shot mode. One synthetic message runs per new model
+turn, oldest first in provider order. A successful turn calls `acknowledge` with the original
+stable message ID; cancelled or failed turns leave the message pending and pause external
+polling until a later user turn succeeds. Provider errors are redacted and end the session
+with exit code `1`, as do acknowledge errors.
+
+`Agent::run_synthetic_turn` records the message as a distinct `TurnInput::Synthetic` turn with
+`origin = "external"` and its source, kind, ID, and metadata. It renders into prompts as a
+user-role synthetic-event block, not a normal user instruction:
+
+`[synthetic_event origin="external" source="..." kind="..." id="..." metadata={...}]
+<text>
+[/synthetic_event]`
+
+The session redacts configured secrets from the ID, source, kind, text, and metadata before
+history or model exposure while acknowledgement still uses the original ID. Existing user,
+assistant, and tool rendering is unchanged.
 
 ### Shared build-info tool
 
@@ -275,6 +308,12 @@ or `LIBHARNESS_STATUS_RUNTIME`. Panics across the extern boundary are contained 
 - `config_path`: optional config file path emitted as `configPath` when non-empty (`null` or empty
   is omitted). Only the path is reported; config file contents (including `apiToken`) are never
   included.
+- `external_message_next` / `external_message_ack`: trailing optional callback pair for idle
+  synthetic messages. Both must be null or both non-null; mismatch fails setup with
+  `LIBHARNESS_STATUS_INVALID_ARGUMENT`. `next` returns a borrowed NUL-terminated UTF-8 JSON frame
+  or null; `ack` returns `0` after a successful synthetic turn. See
+  `core/framework/libharness/README.md` for the bounded frame shape, idle polling, acknowledgement,
+  redaction, and error contract.
 
 `libharness_session_io` callback contract:
 

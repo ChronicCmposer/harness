@@ -41,8 +41,10 @@ header). The header declares:
 - Turns: `libharness_agent_run_turn(agent, user_content, out_report_json,
   out_error_json)`.
 - Shared session runner: `libharness_session_run(options, out_exit_code,
-  out_error_json)` with `libharness_session_options` and the injected
-  `libharness_session_io` contract.
+  out_error_json)` with `libharness_session_options`, the injected
+  `libharness_session_io` contract, and the trailing optional
+  `external_message_next` / `external_message_ack` callback pair for idle
+  synthetic messages.
 - Configuration: `libharness_config_load(app_dir, config_path, bootstrap,
   out_config_json, out_error_json)` and path resolution
   `libharness_config_resolve_path(app_dir, config_path, out_path, out_error_json)`.
@@ -156,6 +158,48 @@ four color fields and budget limits.
   with a write error. Callback text/bytes remain valid until the next callback
   or session end. Callback panics are contained as input/tool/policy/observer
   errors.
+- `external_message_next` and `external_message_ack` are the trailing optional
+  idle external-message hook. Both must be `null` or both non-null; a mismatched
+  pair fails session setup with `LIBHARNESS_STATUS_INVALID_ARGUMENT` and a
+  non-secret error naming both fields. `external_message_next(user_data)`
+  returns either `null` when no message is pending or a borrowed NUL-terminated
+  UTF-8 JSON frame; the library parses and validates the frame before the next
+  callback. `external_message_ack(user_data, message_id)` returns `0` after a
+  completed synthetic turn and non-zero on failure; the library calls it only
+  after the model turn succeeds, with the original stable message ID, and
+  leaves the message pending for host retry on a failed or cancelled turn. Callback
+  panics are contained as non-secret runtime errors. Acknowledge the delivered
+  message by removing it in the ack callback; a non-zero ack result reports an
+  input error and exits the session with status `1`.
+- The external-message frame is a bounded JSON object with exactly required
+  fields: `id` (non-empty string, no control characters, at most 256 bytes),
+  `source` (non-empty, no control characters, at most 128 bytes), `kind`
+  (non-empty, no control characters, at most 128 bytes), `text` (non-empty
+  UTF-8 string, at most 32768 bytes), and `metadata` (JSON object whose
+  serialized size is at most 16384 bytes). The whole frame is at most 65536
+  bytes. Unknown fields, malformed JSON, wrong types, empty values, oversized
+  values, and invalid UTF-8 from the callback are rejected with stable
+  non-secret errors prefixed `invalid external message frame: ` and never echo
+  frame values.
+- The hook is idle-only and REPL-only. The session polls before prompting and
+  at the existing ~100 ms input waits for both the TTY editor and non-TTY or
+  injected line input, without requiring a user line. It never polls during an
+  active model turn and never drains frames in one-shot mode. One message is
+  delivered per new model turn, oldest first in host source order; after a
+  successful turn the ack callback runs and the next idle turn may deliver the
+  next message. Failed model turns keep the message pending and pause external
+  polling until a later user turn succeeds; a host error from the next callback
+  is reported as an input error and ends the session with status `1`. Shutdown
+  skips polling.
+- Synthetic frames become their own conversation turn with additive origin
+  metadata (`origin = "external"`), the host `source`, `kind`, stable `id`, and
+  `metadata`, rendered as a user-role prompt labeled explicitly as a synthetic
+  event, never as a normal user instruction:
+  `[synthetic_event origin="external" source="..." kind="..." id="..." metadata={...}]\n<text>\n[/synthetic_event]`.
+  Existing user, assistant, and tool rendering is unchanged. The session
+  redacts its configured secrets from the ID, source, kind, text, and metadata
+  before adding the turn to history or rendering it; the original ID is still
+  used for acknowledgement.
 
 Session setup (config, tools, program label, prompt, secrets, theme check,
 and initial-context validation) completes before the runtime starts, so setup

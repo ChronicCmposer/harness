@@ -29,6 +29,7 @@ impl PromptTokenCounter for FakePromptCounter {
             tokens += match message {
                 ChatMessage::System { content } => 1 + content.len(),
                 ChatMessage::User { content } => 2 + content.len(),
+                ChatMessage::SyntheticEvent { event } => 2 + event.text().len(),
                 ChatMessage::Assistant {
                     content,
                     reasoning_content,

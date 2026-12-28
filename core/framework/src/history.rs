@@ -1,6 +1,6 @@
 use crate::budget::DEFAULT_MAX_TOOL_OUTPUT_BYTES;
 use crate::context::ContextError;
-use crate::types::{AssistantMessage, ChatMessage};
+use crate::types::{AssistantMessage, ChatMessage, SyntheticEvent};
 
 pub const TOOL_OUTPUT_ELISION_MARKER: &str = "\n...<truncated>...\n";
 
@@ -56,18 +56,48 @@ impl TurnStep {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+enum TurnInput {
+    User(String),
+    Synthetic(SyntheticEvent),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Turn {
-    user_content: String,
+    input: TurnInput,
     steps: Vec<TurnStep>,
 }
 
 impl Turn {
     pub fn user_content(&self) -> &str {
-        &self.user_content
+        match &self.input {
+            TurnInput::User(content) => content,
+            TurnInput::Synthetic(event) => event.text(),
+        }
+    }
+
+    pub fn origin(&self) -> &'static str {
+        match &self.input {
+            TurnInput::User(_) => "user",
+            TurnInput::Synthetic(event) => event.origin(),
+        }
+    }
+
+    pub fn synthetic_event(&self) -> Option<&SyntheticEvent> {
+        match &self.input {
+            TurnInput::User(_) => None,
+            TurnInput::Synthetic(event) => Some(event),
+        }
+    }
+
+    pub fn is_synthetic(&self) -> bool {
+        matches!(self.input, TurnInput::Synthetic(_))
     }
 
     pub fn user_message(&self) -> ChatMessage {
-        ChatMessage::user(self.user_content.clone())
+        match &self.input {
+            TurnInput::User(content) => ChatMessage::user(content.clone()),
+            TurnInput::Synthetic(event) => ChatMessage::synthetic_event(event.clone()),
+        }
     }
 
     pub fn steps(&self) -> &[TurnStep] {
@@ -149,6 +179,14 @@ impl ConversationHistory {
     }
 
     pub fn append_user(&mut self, content: impl Into<String>) -> Result<(), ContextError> {
+        self.append_input(TurnInput::User(content.into()))
+    }
+
+    pub fn append_synthetic(&mut self, event: SyntheticEvent) -> Result<(), ContextError> {
+        self.append_input(TurnInput::Synthetic(event))
+    }
+
+    fn append_input(&mut self, input: TurnInput) -> Result<(), ContextError> {
         if let Some(turn) = self.turns.last() {
             let pending = last_pending_count(turn);
             if pending > 0 {
@@ -159,7 +197,7 @@ impl ConversationHistory {
             }
         }
         self.turns.push(Turn {
-            user_content: content.into(),
+            input,
             steps: Vec::new(),
         });
         Ok(())

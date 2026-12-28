@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use serde_json::Value;
 
 use crate::config::TemplateOptions;
@@ -85,7 +87,7 @@ impl MiniCpmRenderer {
 
 enum TemplateMessage<'a> {
     System(&'a str),
-    User(&'a str),
+    User(Cow<'a, str>),
     Assistant {
         content: Option<&'a str>,
         reasoning_content: Option<&'a str>,
@@ -132,7 +134,7 @@ impl PromptRenderer for MiniCpmRenderer {
                 TemplateMessage::System(_) => {}
                 TemplateMessage::User(content) => {
                     output.push_str("<|im_start|>user\n");
-                    output.push_str(content);
+                    output.push_str(content.as_ref());
                     output.push_str("<|im_end|>\n");
                 }
                 TemplateMessage::Assistant {
@@ -187,7 +189,12 @@ fn build_messages(input: &PromptInput) -> Result<Vec<TemplateMessage<'_>>, Promp
             ChatMessage::System { .. } => {
                 return Err(PromptError::unsupported_role(index, "system"));
             }
-            ChatMessage::User { content } => messages.push(TemplateMessage::User(content.as_str())),
+            ChatMessage::User { content } => {
+                messages.push(TemplateMessage::User(Cow::Borrowed(content.as_str())))
+            }
+            ChatMessage::SyntheticEvent { event } => {
+                messages.push(TemplateMessage::User(Cow::Owned(event.rendered_content())))
+            }
             ChatMessage::Assistant {
                 content,
                 reasoning_content,

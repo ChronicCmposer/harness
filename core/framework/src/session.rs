@@ -8,14 +8,14 @@ use std::time::{Duration, Instant};
 
 use framework::{
     Agent, AgentConfig, AgentError, BuildInfo, BuildInfoTool, ContextBudget, ContextPruning,
-    EndpointConfig, ModelOptions, Observer, PendingToolCall, ToolDecision, ToolPolicy, ToolRegistry,
-    ToolResult, TurnMetadata, TurnReport, UsageMetadata,
+    EndpointConfig, ModelOptions, Observer, PendingToolCall, SyntheticEvent, ToolDecision,
+    ToolPolicy, ToolRegistry, ToolResult, TurnMetadata, TurnReport, UsageMetadata,
 };
 use framework_core::{CancellationToken, CommonConfig};
 use serde_json::{Map, Value, json};
 
 use crate::editor::{Editor, Tty};
-use crate::input::{LineInput, ReadOutcome, StdinInput};
+use crate::input::{IdlePollResult, LineInput, ReadOutcome, StdinInput};
 use crate::redaction::{Redactor, StreamRedactor};
 use crate::render::{PromptMode, Renderer};
 use crate::signal::{Shutdown, ShutdownMonitor, ShutdownState, shutdown_notice};
@@ -86,6 +86,12 @@ where
     }
 }
 
+pub trait ExternalMessageProvider {
+    fn next_message(&mut self) -> Result<Option<SyntheticEvent>, String>;
+
+    fn acknowledge(&mut self, message_id: &str) -> Result<(), String>;
+}
+
 pub struct SessionRequest {
     pub config: CommonConfig,
     pub registry: ToolRegistry,
@@ -96,6 +102,7 @@ pub struct SessionRequest {
     pub redaction_secrets: Vec<String>,
     pub observer_tee: Option<Box<dyn ObserverTee>>,
     pub build_info: Option<BuildInfo>,
+    pub external_messages: Option<Box<dyn ExternalMessageProvider>>,
 }
 
 impl SessionRequest {
@@ -116,6 +123,7 @@ impl SessionRequest {
             redaction_secrets: Vec::new(),
             observer_tee: None,
             build_info: None,
+            external_messages: None,
         }
     }
 
@@ -146,6 +154,14 @@ impl SessionRequest {
 
     pub fn with_build_info(mut self, build_info: BuildInfo) -> Self {
         self.build_info = Some(build_info);
+        self
+    }
+
+    pub fn with_external_messages(
+        mut self,
+        provider: impl ExternalMessageProvider + 'static,
+    ) -> Self {
+        self.external_messages = Some(Box::new(provider));
         self
     }
 }
@@ -454,6 +470,9 @@ struct Session<W: Write> {
     agent: Agent,
     ui: Rc<RefCell<UiState<W>>>,
     cancellation: CancellationToken,
+    redactor: Redactor,
+    external_messages: Option<Box<dyn ExternalMessageProvider>>,
+    external_paused: bool,
 }
 
 impl<W: Write + 'static> Session<W> {
@@ -466,6 +485,7 @@ impl<W: Write + 'static> Session<W> {
         theme: Theme,
         redactor: Redactor,
         observer_tee: Option<Box<dyn ObserverTee>>,
+        external_messages: Option<Box<dyn ExternalMessageProvider>>,
     ) -> Result<Self, SessionError> {
         let endpoint = EndpointConfig::new(config.base_url.clone(), config.api_token.clone());
         let model = ModelOptions::new(config.model.clone());
@@ -500,6 +520,9 @@ impl<W: Write + 'static> Session<W> {
             agent,
             ui,
             cancellation,
+            redactor,
+            external_messages,
+            external_paused: false,
         })
     }
 
@@ -530,6 +553,81 @@ impl<W: Write + 'static> Session<W> {
     fn run_turn(&mut self, content: impl Into<String>) -> Result<TurnReport, AgentError> {
         self.agent.run_turn(content)
     }
+
+    fn poll_external_message(&mut self) -> IdlePollResult {
+        if self.external_paused || self.cancellation.is_cancelled() {
+            return IdlePollResult::Continue;
+        }
+        let result = match self.external_messages.as_mut() {
+            Some(provider) => provider.next_message(),
+            None => return IdlePollResult::Continue,
+        };
+        match result {
+            Ok(Some(event)) => IdlePollResult::ExternalMessage(Box::new(event)),
+            Ok(None) => IdlePollResult::Continue,
+            Err(message) => IdlePollResult::Error(format!(
+                "external message: {}",
+                self.redactor.redact(&message)
+            )),
+        }
+    }
+
+    fn run_external_turn(&mut self, event: SyntheticEvent) -> ExternalTurnResult {
+        let original_id = event.id().to_owned();
+        let redacted = match redact_synthetic_event(&self.redactor, &event) {
+            Ok(event) => event,
+            Err(message) => {
+                return ExternalTurnResult::Rejected(self.redactor.redact(&message));
+            }
+        };
+        match self.agent.run_synthetic_turn(redacted) {
+            Ok(_) => {
+                self.record_turn();
+                let result = match self.external_messages.as_mut() {
+                    Some(provider) => provider.acknowledge(&original_id),
+                    None => Ok(()),
+                };
+                match result {
+                    Ok(()) => ExternalTurnResult::Completed,
+                    Err(message) => ExternalTurnResult::AcknowledgeFailed(
+                        self.redactor.redact(&message),
+                    ),
+                }
+            }
+            Err(error) => ExternalTurnResult::Failed(error),
+        }
+    }
+
+    fn pause_external_polling(&mut self) {
+        self.external_paused = true;
+    }
+
+    fn resume_external_polling(&mut self) {
+        self.external_paused = false;
+    }
+}
+
+enum ExternalTurnResult {
+    Completed,
+    Failed(AgentError),
+    AcknowledgeFailed(String),
+    Rejected(String),
+}
+
+fn redact_synthetic_event(
+    redactor: &Redactor,
+    event: &SyntheticEvent,
+) -> Result<SyntheticEvent, String> {
+    let metadata: Value = serde_json::from_str(event.metadata_json())
+        .map_err(|_| "redact external message metadata: malformed JSON".to_owned())?;
+    let safe_metadata = redactor.redact_value(&metadata);
+    SyntheticEvent::new(
+        redactor.redact(event.id()),
+        redactor.redact(event.source()),
+        redactor.redact(event.kind()),
+        redactor.redact(event.text()),
+        safe_metadata,
+    )
 }
 
 struct PreparedSession {
@@ -542,6 +640,7 @@ struct PreparedSession {
     one_shot_prompt: Option<String>,
     redactor: Redactor,
     observer_tee: Option<Box<dyn ObserverTee>>,
+    external_messages: Option<Box<dyn ExternalMessageProvider>>,
     options: SessionOptions,
 }
 
@@ -588,6 +687,7 @@ fn prepare<E: Write>(
         redaction_secrets,
         observer_tee,
         build_info,
+        external_messages,
     } = request;
     let redactor = Redactor::for_session(&config.api_token, &redaction_secrets);
     if program_label.trim().is_empty() {
@@ -636,6 +736,7 @@ fn prepare<E: Write>(
         one_shot_prompt,
         redactor,
         observer_tee,
+        external_messages,
         options,
     })
 }
@@ -667,6 +768,64 @@ fn parse_repl_command(line: &str) -> Option<ReplCommand> {
     }
 }
 
+fn continue_after_external_turn<W, E>(
+    session: &mut Session<W>,
+    event: SyntheticEvent,
+    err: &mut E,
+    options: &SessionOptions,
+    program_label: &str,
+    redactor: &Redactor,
+    shutdown_notice_emitted: &mut bool,
+    exit_code: &mut u8,
+) -> bool
+where
+    W: Write + 'static,
+    E: Write,
+{
+    let result = session.run_external_turn(event);
+    let _ = session.end_section();
+    match result {
+        ExternalTurnResult::Completed => true,
+        ExternalTurnResult::Failed(error) => {
+            if error.is_cancelled() || options.shutdown.is_shutting_down() {
+                if error.is_cancelled() {
+                    options.shutdown.request_graceful();
+                }
+                write_shutdown_notice(
+                    err,
+                    shutdown_notice_emitted,
+                    &options.shutdown,
+                    program_label,
+                    redactor,
+                );
+                false
+            } else {
+                write_error_line(err, redactor, &format!("{program_label}: {error}"));
+                session.pause_external_polling();
+                true
+            }
+        }
+        ExternalTurnResult::AcknowledgeFailed(message) => {
+            write_error_line(
+                err,
+                redactor,
+                &format!("{program_label}: acknowledge external message: {message}"),
+            );
+            *exit_code = 1;
+            false
+        }
+        ExternalTurnResult::Rejected(message) => {
+            write_error_line(
+                err,
+                redactor,
+                &format!("{program_label}: external message: {message}"),
+            );
+            *exit_code = 1;
+            false
+        }
+    }
+}
+
 fn run_repl<R, W, E>(
     session: &mut Session<W>,
     input: &mut R,
@@ -695,6 +854,29 @@ where
             );
             break;
         }
+        match session.poll_external_message() {
+            IdlePollResult::Continue => {}
+            IdlePollResult::ExternalMessage(event) => {
+                if !continue_after_external_turn(
+                    session,
+                    *event,
+                    err,
+                    options,
+                    program_label,
+                    redactor,
+                    shutdown_notice_emitted,
+                    &mut exit_code,
+                ) {
+                    break;
+                }
+                continue;
+            }
+            IdlePollResult::Error(message) => {
+                write_error_line(err, redactor, &format!("{program_label}: {message}"));
+                exit_code = 1;
+                break;
+            }
+        }
         if !input.renders_prompt() {
             if let Err(error) = session.prompt(PromptMode::Insert) {
                 write_error_line(
@@ -706,11 +888,35 @@ where
                 break;
             }
         }
-        let outcome = input.read_line(&cancellation, false);
+        let outcome = {
+            let mut poll = || {
+                if options.shutdown.is_shutting_down() {
+                    IdlePollResult::Continue
+                } else {
+                    session.poll_external_message()
+                }
+            };
+            input.read_line_with_idle(&cancellation, false, &mut poll)
+        };
         if !input.renders_prompt() {
             let _ = session.end_section();
         }
         match outcome {
+            ReadOutcome::ExternalMessage(event) => {
+                if !continue_after_external_turn(
+                    session,
+                    *event,
+                    err,
+                    options,
+                    program_label,
+                    redactor,
+                    shutdown_notice_emitted,
+                    &mut exit_code,
+                ) {
+                    break;
+                }
+                continue;
+            }
             ReadOutcome::Line(line) => {
                 match parse_repl_command(&line) {
                     Some(ReplCommand::Exit) => {
@@ -739,6 +945,7 @@ where
                 match result {
                     Ok(_report) => {
                         session.record_turn();
+                        session.resume_external_polling();
                     }
                     Err(error) => {
                         if error.is_cancelled() || options.shutdown.is_shutting_down() {
@@ -929,6 +1136,7 @@ where
         one_shot_prompt,
         redactor,
         observer_tee,
+        external_messages,
         options,
     } = prepared;
     let session_start = Instant::now();
@@ -945,6 +1153,7 @@ where
         theme,
         redactor.clone(),
         observer_tee,
+        external_messages,
     ) {
         Ok(session) => session,
         Err(error) => {

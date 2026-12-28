@@ -78,6 +78,176 @@ pub struct AssistantMessage {
     pub tool_calls: Vec<ToolCall>,
 }
 
+pub const SYNTHETIC_EVENT_ORIGIN: &str = "external";
+pub const MAX_SYNTHETIC_EVENT_FRAME_BYTES: usize = 65_536;
+pub const MAX_SYNTHETIC_EVENT_ID_BYTES: usize = 256;
+pub const MAX_SYNTHETIC_EVENT_SOURCE_BYTES: usize = 128;
+pub const MAX_SYNTHETIC_EVENT_KIND_BYTES: usize = 128;
+pub const MAX_SYNTHETIC_EVENT_TEXT_BYTES: usize = 32_768;
+pub const MAX_SYNTHETIC_EVENT_METADATA_BYTES: usize = 16_384;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SyntheticEvent {
+    id: String,
+    source: String,
+    kind: String,
+    text: String,
+    metadata: String,
+}
+
+impl SyntheticEvent {
+    pub fn new(
+        id: impl Into<String>,
+        source: impl Into<String>,
+        kind: impl Into<String>,
+        text: impl Into<String>,
+        metadata: Value,
+    ) -> Result<Self, String> {
+        let id = validate_event_field("id", id.into(), MAX_SYNTHETIC_EVENT_ID_BYTES, true)?;
+        let source = validate_event_field(
+            "source",
+            source.into(),
+            MAX_SYNTHETIC_EVENT_SOURCE_BYTES,
+            true,
+        )?;
+        let kind = validate_event_field(
+            "kind",
+            kind.into(),
+            MAX_SYNTHETIC_EVENT_KIND_BYTES,
+            true,
+        )?;
+        let text = validate_event_field(
+            "text",
+            text.into(),
+            MAX_SYNTHETIC_EVENT_TEXT_BYTES,
+            false,
+        )?;
+        let metadata = validate_event_metadata(metadata)?;
+        Ok(Self {
+            id,
+            source,
+            kind,
+            text,
+            metadata,
+        })
+    }
+
+    pub fn parse_frame_json(frame: &str) -> Result<Self, String> {
+        if frame.len() > MAX_SYNTHETIC_EVENT_FRAME_BYTES {
+            return Err(format!(
+                "invalid external message frame: exceeds maximum size of {MAX_SYNTHETIC_EVENT_FRAME_BYTES} bytes"
+            ));
+        }
+        let value: Value = serde_json::from_str(frame).map_err(|_| {
+            "invalid external message frame: malformed JSON".to_owned()
+        })?;
+        let object = value.as_object().ok_or_else(|| {
+            "invalid external message frame: top-level value must be a JSON object".to_owned()
+        })?;
+        for key in object.keys() {
+            if !matches!(key.as_str(), "id" | "source" | "kind" | "text" | "metadata") {
+                return Err("invalid external message frame: unknown field".to_owned());
+            }
+        }
+        let id = required_event_string(object, "id")?;
+        let source = required_event_string(object, "source")?;
+        let kind = required_event_string(object, "kind")?;
+        let text = required_event_string(object, "text")?;
+        let metadata = object.get("metadata").cloned().ok_or_else(|| {
+            "invalid external message frame: `metadata` must be a JSON object".to_owned()
+        })?;
+        Self::new(id, source, kind, text, metadata)
+    }
+
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    pub fn source(&self) -> &str {
+        &self.source
+    }
+
+    pub fn kind(&self) -> &str {
+        &self.kind
+    }
+
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    pub fn metadata_json(&self) -> &str {
+        &self.metadata
+    }
+
+    pub fn origin(&self) -> &'static str {
+        SYNTHETIC_EVENT_ORIGIN
+    }
+
+    pub fn rendered_content(&self) -> String {
+        let quote = |value: &str| Value::String(value.to_owned()).to_string();
+        format!(
+            "[synthetic_event origin={} source={} kind={} id={} metadata={}]\n{}\n[/synthetic_event]",
+            quote(self.origin()),
+            quote(&self.source),
+            quote(&self.kind),
+            quote(&self.id),
+            self.metadata,
+            self.text
+        )
+    }
+}
+
+fn required_event_string(object: &serde_json::Map<String, Value>, field: &str) -> Result<String, String> {
+    object
+        .get(field)
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .ok_or_else(|| {
+            format!("invalid external message frame: `{field}` must be a non-empty string")
+        })
+}
+
+fn validate_event_field(
+    field: &str,
+    value: String,
+    max_bytes: usize,
+    reject_control: bool,
+) -> Result<String, String> {
+    if value.trim().is_empty() {
+        return Err(format!(
+            "invalid external message frame: `{field}` must be a non-empty string"
+        ));
+    }
+    if value.len() > max_bytes {
+        return Err(format!(
+            "invalid external message frame: `{field}` exceeds {max_bytes} bytes"
+        ));
+    }
+    if reject_control && value.chars().any(char::is_control) {
+        return Err(format!(
+            "invalid external message frame: `{field}` must not contain control characters"
+        ));
+    }
+    Ok(value)
+}
+
+fn validate_event_metadata(metadata: Value) -> Result<String, String> {
+    if !metadata.is_object() {
+        return Err(
+            "invalid external message frame: `metadata` must be a JSON object".to_owned(),
+        );
+    }
+    let serialized = serde_json::to_string(&metadata).map_err(|_| {
+        "invalid external message frame: `metadata` could not be serialized".to_owned()
+    })?;
+    if serialized.len() > MAX_SYNTHETIC_EVENT_METADATA_BYTES {
+        return Err(format!(
+            "invalid external message frame: `metadata` exceeds {MAX_SYNTHETIC_EVENT_METADATA_BYTES} bytes"
+        ));
+    }
+    Ok(serialized)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ChatMessage {
     System {
@@ -85,6 +255,9 @@ pub enum ChatMessage {
     },
     User {
         content: String,
+    },
+    SyntheticEvent {
+        event: SyntheticEvent,
     },
     Assistant {
         content: Option<String>,
@@ -108,6 +281,10 @@ impl ChatMessage {
         Self::User {
             content: content.into(),
         }
+    }
+
+    pub fn synthetic_event(event: SyntheticEvent) -> Self {
+        Self::SyntheticEvent { event }
     }
 
     pub fn assistant(

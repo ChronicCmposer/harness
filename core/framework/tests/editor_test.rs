@@ -4,13 +4,15 @@ use std::io;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 
+use framework::SyntheticEvent;
 use framework_core::CancellationToken;
-use framework_session::input::{LineInput, ReadOutcome};
+use framework_session::input::{IdlePollResult, LineInput, ReadOutcome};
 use framework_session::keys::{
     BRACKETED_PASTE_OFF, BRACKETED_PASTE_ON, KITTY_POP, KITTY_PUSH, KeyEvent,
 };
 use framework_session::render::PromptMode;
 use framework_session::theme::{Color, StyleRole, Theme};
+use serde_json::json;
 use framework_session::editor::{
     Editor, EditorAction, EditorCore, EditorMode, Row, Terminal, Tty, finish_sequence, layout,
     redraw_sequence, write_protocol_enter, write_protocol_leave,
@@ -623,4 +625,90 @@ fn editor_clear_screen_hook_writes_clear_and_redraws_current_frame() {
     LineInput::clear_screen(&mut editor).expect("clear screen");
     let output = String::from_utf8_lossy(&state.borrow().output).into_owned();
     assert_eq!(output, "\x1b[2J\x1b[H[I]> \r\x1b[5C");
+}
+
+fn external_event(id: &str, text: &str) -> SyntheticEvent {
+    SyntheticEvent::new(
+        id,
+        "scheduler",
+        "job_fired",
+        text,
+        json!({"job_id": "job-1"}),
+    )
+    .expect("external event")
+}
+
+#[test]
+fn editor_poll_delivers_external_message_after_timeout_and_preserves_draft() {
+    let (terminal, state) = FakeTerminal::new(
+        vec![
+            Step::Bytes(b"draft".to_vec()),
+            Step::Timeout,
+            Step::Bytes(b"!\r".to_vec()),
+        ],
+        20,
+    );
+    let mut editor = Editor::new(terminal, theme(false));
+    let token = CancellationToken::new();
+    let event = external_event("evt-1", "job done");
+    let mut polls = 0usize;
+    let outcome = editor.read_line_with_idle(&token, &mut || {
+        polls += 1;
+        IdlePollResult::ExternalMessage(Box::new(event.clone()))
+    });
+    assert_eq!(
+        outcome,
+        ReadOutcome::ExternalMessage(Box::new(event.clone()))
+    );
+    assert_eq!(polls, 1);
+    {
+        let state = state.borrow();
+        assert_eq!(state.entered, 1);
+        assert_eq!(state.left, 1);
+        assert_eq!(state.poll_timeouts.last(), Some(&100));
+    }
+    let outcome = editor.read_line_with_idle(&token, &mut || {
+        polls += 1;
+        IdlePollResult::Continue
+    });
+    assert_eq!(outcome, ReadOutcome::Line("draft!".to_owned()));
+    assert_eq!(polls, 1);
+    let state = state.borrow();
+    assert_eq!(state.entered, 2);
+    assert_eq!(state.left, 2);
+}
+
+#[test]
+fn editor_poll_reports_host_errors_and_shutdown() {
+    let (terminal, state) = FakeTerminal::new(
+        vec![Step::Timeout, Step::Bytes(b"ignored\r".to_vec())],
+        20,
+    );
+    let mut editor = Editor::new(terminal, theme(false));
+    let token = CancellationToken::new();
+    let outcome = editor.read_line_with_idle(&token, &mut || {
+        IdlePollResult::Error("host source failed".to_owned())
+    });
+    assert!(
+        matches!(&outcome, ReadOutcome::Error(message) if message.contains("host source failed")),
+        "unexpected outcome {outcome:?}"
+    );
+    assert_eq!(state.borrow().entered, 1);
+    assert_eq!(state.borrow().left, 1);
+
+    let token = CancellationToken::new();
+    let (terminal, state) = FakeTerminal::new(
+        vec![Step::Cancel(token.clone()), Step::Timeout],
+        20,
+    );
+    let mut editor = Editor::new(terminal, theme(false));
+    let mut polls = 0usize;
+    let outcome = editor.read_line_with_idle(&token, &mut || {
+        polls += 1;
+        IdlePollResult::Continue
+    });
+    assert_eq!(outcome, ReadOutcome::Shutdown);
+    assert_eq!(polls, 0);
+    assert_eq!(state.borrow().entered, 1);
+    assert_eq!(state.borrow().left, 1);
 }

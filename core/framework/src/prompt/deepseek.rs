@@ -302,6 +302,15 @@ fn build_messages(input: &PromptInput) -> Result<Vec<MergedMessage>, PromptError
                     _ => merged.push(MergedMessage::User { blocks: vec![block] }),
                 }
             }
+            ChatMessage::SyntheticEvent { event } => {
+                let content = event.rendered_content();
+                reject_image_placeholder(index, "content", &content)?;
+                let block = UserBlock::Text(content);
+                match merged.last_mut() {
+                    Some(MergedMessage::User { blocks }) => blocks.push(block),
+                    _ => merged.push(MergedMessage::User { blocks: vec![block] }),
+                }
+            }
             ChatMessage::Tool {
                 tool_call_id,
                 content,

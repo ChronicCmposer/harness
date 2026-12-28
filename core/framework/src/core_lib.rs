@@ -22,8 +22,11 @@ pub use error::{
     strip_url_userinfo,
 };
 pub use types::{
-    AssistantMessage, ChatMessage, ContextPruning, FunctionCall, ToolCall, ToolDefinition,
-    ToolResult, TurnMetadata, TurnOutcome, UsageMetadata,
+    AssistantMessage, ChatMessage, ContextPruning, FunctionCall, MAX_SYNTHETIC_EVENT_FRAME_BYTES,
+    MAX_SYNTHETIC_EVENT_ID_BYTES, MAX_SYNTHETIC_EVENT_KIND_BYTES,
+    MAX_SYNTHETIC_EVENT_METADATA_BYTES, MAX_SYNTHETIC_EVENT_SOURCE_BYTES,
+    MAX_SYNTHETIC_EVENT_TEXT_BYTES, SYNTHETIC_EVENT_ORIGIN, SyntheticEvent, ToolCall,
+    ToolDefinition, ToolResult, TurnMetadata, TurnOutcome, UsageMetadata,
 };
 pub use wire::{
     CHAT_COMPLETIONS_PATH, ChatRequestInput, ChatRequestSpec, SESSION_HEADER, USER_AGENT,
