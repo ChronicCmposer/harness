@@ -95,9 +95,9 @@ rust_library(
         "@errno//:errno",
         "@libc//:libc",
     ],
-    version = "1.4.8",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _signal_hook_registry_archive_impl(ctx):
     pin = _parse_pin(ctx)

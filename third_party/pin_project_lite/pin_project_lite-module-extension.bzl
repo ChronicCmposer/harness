@@ -91,9 +91,9 @@ rust_library(
         "--cap-lints=allow",
         "--check-cfg=cfg(test)",
     ],
-    version = "0.2.17",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _pin_project_lite_archive_impl(ctx):
     pin = _parse_pin(ctx)

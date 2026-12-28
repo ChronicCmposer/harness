@@ -96,9 +96,9 @@ rust_library(
     deps = [
         "@libc//:libc",
     ],
-    version = "0.6.4",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _socket2_archive_impl(ctx):
     pin = _parse_pin(ctx)

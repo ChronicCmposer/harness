@@ -96,9 +96,9 @@ rust_library(
     deps = [
         "@libc//:libc",
     ],
-    version = "0.3.14",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _errno_archive_impl(ctx):
     pin = _parse_pin(ctx)
