@@ -86,7 +86,7 @@ rust_proc_macro(
     srcs = glob(["src/**/*.rs"]),
     compile_data = glob(["**"], exclude = ["src/**/*.rs", "BUILD.bazel"]),
     crate_name = "openssl_macros",
-    edition = "2018",
+    edition = "2021",
     rustc_flags = [
         "--cap-lints=allow",
         "--check-cfg=cfg(test)",
@@ -94,9 +94,9 @@ rust_proc_macro(
     deps = [
         "@proc_macro2//:proc_macro2",
         "@quote//:quote",
-        "@syn//:syn",
+        "@syn_v3//:syn_v3",
     ],
-    version = "0.1.1",
+    version = "0.1.2",
 )
 """
 

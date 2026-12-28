@@ -1,11 +1,11 @@
 {
   "name": "openssl_macros",
-  "version": "0.1.1",
-  "upstream": "https://static.crates.io/crates/openssl-macros/openssl-macros-0.1.1.crate",
-  "sha256": "a948666b637a0f465e8564c73e89d4dde00d72d4d473cc972f390fc3dcee7d9c",
+  "version": "0.1.2",
+  "upstream": "https://static.crates.io/crates/openssl-macros/openssl-macros-0.1.2.crate",
+  "sha256": "69b95b14a57dba1226deefbd9a1199f14bd1e8fbe47f87166ce2af627c8f7842",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "openssl-macros-0.1.1.crate",
+  "asset": "openssl-macros-0.1.2.crate",
   "source_only": true,
-  "strip_prefix": "openssl-macros-0.1.1",
+  "strip_prefix": "openssl-macros-0.1.2",
   "license": "MIT/Apache-2.0"
 }
