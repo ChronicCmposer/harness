@@ -1039,7 +1039,7 @@
     },
     "//third_party/getrandom:getrandom-module-extension.bzl%getrandom": {
       "general": {
-        "bzlTransitiveDigest": "rGT+LYQsQSHqaGIctOwMAABYeKVnzg2Lj1JvLcf4rrc=",
+        "bzlTransitiveDigest": "5H7uE2H8ayzzK2v3gNbdxlAWGTOYJI7XrJV80I1gCpE=",
         "usagesDigest": "xDvHCopTLjjF2qWziHxZJOPsQfOmyw55cgobAUG5ds0=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -1054,7 +1054,7 @@
     },
     "//third_party/getrandom_v0:getrandom_v0-module-extension.bzl%getrandom_v0": {
       "general": {
-        "bzlTransitiveDigest": "d0vDTziXt8xoFl0Oxku7KLjq3jaFC8SztNhLXiitS1Y=",
+        "bzlTransitiveDigest": "PQY/6rP1GWYR0f4mys216PzNC8HGp/LbRV4URsqHaS8=",
         "usagesDigest": "ajR8U+LVdgM3vpUAFCiIgcs6eGbS2ctg6jd10IWECZA=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -1506,7 +1506,7 @@
     },
     "//third_party/libc:libc-module-extension.bzl%libc": {
       "general": {
-        "bzlTransitiveDigest": "6OvDa9+xOX5BI2ZGxbTiL0jLKcC7HhcoM7lXzAwnId0=",
+        "bzlTransitiveDigest": "3wPtqOWAg4InBNuVmuhIJQ6T6cmExgCDiuw7rn78wjo=",
         "usagesDigest": "eRCvV4AagvNab2sr+OdyRTW71L53/d+r4fIX0ljxfxo=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -1629,7 +1629,7 @@
     },
     "//third_party/magic-context-dashboard:magic-context-dashboard-module-extension.bzl%magic_context_dashboard": {
       "general": {
-        "bzlTransitiveDigest": "MEGfH4yty+hZ/tcI8ujSaSCJ7jUq/ZEp3PYTlH/UuzM=",
+        "bzlTransitiveDigest": "HtphkCOYhCkw5YG5DgE1dOpywqxjJBvvsVy0xnY4GEY=",
         "usagesDigest": "QMbHi6xgEtOYwkPb+50QTbui2ZIPHQ2GXi8hWJ0YvF8=",
         "recordedInputs": [],
         "generatedRepoSpecs": {

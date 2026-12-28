@@ -1,0 +1,11 @@
+--- a/packages/dashboard/src-tauri/src/db.rs
++++ b/packages/dashboard/src-tauri/src/db.rs
+@@ -768,7 +768,7 @@
+         return Ok(());
+     }
+     let mut bytes = [0u8; 16];
+-    getrandom::getrandom(&mut bytes).map_err(|error| {
++    getrandom::fill(&mut bytes).map_err(|error| {
+         rusqlite::Error::ToSqlConversionFailure(Box::new(std::io::Error::other(error.to_string())))
+     })?;
+     bytes[6] = (bytes[6] & 0x0f) | 0x40;

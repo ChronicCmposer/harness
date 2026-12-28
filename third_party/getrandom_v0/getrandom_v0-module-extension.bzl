@@ -86,19 +86,25 @@ rust_library(
     srcs = glob(["src/**/*.rs"]),
     compile_data = glob(["**"], exclude = ["src/**/*.rs", "BUILD.bazel"]),
     crate_name = "getrandom",
-    edition = "2021",
+    edition = "2024",
     rustc_flags = [
         "--cap-lints=allow",
-        '--check-cfg=cfg(feature, values("std","wasm_js"))',
+        '--check-cfg=cfg(getrandom_backend,values("custom","efi_rng","rdrand","rndr","linux_getrandom","linux_raw","windows_legacy","unsupported","extern_impl"))',
+        "--check-cfg=cfg(getrandom_msan)",
+        "--check-cfg=cfg(getrandom_test_linux_fallback)",
+        "--check-cfg=cfg(getrandom_test_linux_without_fallback)",
+        "--check-cfg=cfg(getrandom_test_netbsd_fallback)",
+        '--check-cfg=cfg(target_os,values("cygwin","motor","qnx"))',
+        '--check-cfg=cfg(feature,values("std","sys_rng","wasm_js"))',
         "--check-cfg=cfg(test)",
     ],
     deps = [
         "@cfg_if//:cfg_if",
         "@libc//:libc",
     ],
-    version = "0.3.4",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _getrandom_v0_archive_impl(ctx):
     pin = _parse_pin(ctx)
