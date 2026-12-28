@@ -1,11 +1,11 @@
 {
   "name": "tower_http",
-  "version": "0.6.11",
-  "upstream": "https://static.crates.io/crates/tower-http/tower-http-0.6.11.crate",
-  "sha256": "4cfcf7e2740e6fc6d4d688b4ef00650406bb94adf4731e43c096c3a19fe40840",
+  "version": "0.7.1",
+  "upstream": "https://static.crates.io/crates/tower-http/tower-http-0.7.1.crate",
+  "sha256": "08a05a66a4fdd61cbbe0a1d755ffe0ca6aba159dd4820936a0ff8a8278245b9c",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "tower-http-0.6.11.crate",
+  "asset": "tower-http-0.7.1.crate",
   "source_only": true,
-  "strip_prefix": "tower-http-0.6.11",
+  "strip_prefix": "tower-http-0.7.1",
   "license": "MIT"
 }

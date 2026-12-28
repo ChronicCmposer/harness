@@ -96,9 +96,9 @@ rust_library(
     deps = [
         "@futures_core//:futures_core",
     ],
-    version = "1.0.2",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _sync_wrapper_archive_impl(ctx):
     pin = _parse_pin(ctx)

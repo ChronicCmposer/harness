@@ -98,9 +98,9 @@ rust_library(
         "@idna//:idna",
         "@percent_encoding//:percent_encoding",
     ],
-    version = "2.5.8",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _url_archive_impl(ctx):
     pin = _parse_pin(ctx)

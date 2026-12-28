@@ -99,9 +99,9 @@ rust_library(
         "@http_body//:http_body",
         "@pin_project_lite//:pin_project_lite",
     ],
-    version = "0.1.3",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _http_body_util_archive_impl(ctx):
     pin = _parse_pin(ctx)

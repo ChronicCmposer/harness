@@ -87,10 +87,10 @@ rust_library(
     compile_data = glob(["**"], exclude = ["src/**/*.rs", "BUILD.bazel"]),
     crate_features = ["client", "client-legacy", "client-proxy", "http1", "server", "service", "tokio"],
     crate_name = "hyper_util",
-    edition = "2021",
+    edition = "2024",
     rustc_flags = [
         "--cap-lints=allow",
-        '--check-cfg=cfg(feature, values("__internal_happy_eyeballs_tests","client","client-legacy","client-pool","client-proxy","client-proxy-system","default","full","http1","http2","server","server-auto","server-graceful","service","tokio","tracing"))',
+        '--check-cfg=cfg(feature, values("client","client-legacy","client-pool","client-proxy","client-proxy-system","default","full","http1","http2","rt-tracing-exec-force","server","server-auto","server-graceful","service","tokio","tracing"))',
         "--check-cfg=cfg(test)",
     ],
     deps = [
@@ -100,19 +100,21 @@ rust_library(
         "@futures_util//:futures_util",
         "@http//:http",
         "@http_body//:http_body",
+        "@httparse//:httparse",
         "@hyper//:hyper",
         "@ipnet//:ipnet",
         "@libc//:libc",
         "@percent_encoding//:percent_encoding",
         "@pin_project_lite//:pin_project_lite",
         "@socket2//:socket2",
+        "@sync_wrapper//:sync_wrapper",
         "@tokio//:tokio",
         "@tower_service//:tower_service",
         "@tracing//:tracing",
     ],
-    version = "0.1.20",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _hyper_util_archive_impl(ctx):
     pin = _parse_pin(ctx)

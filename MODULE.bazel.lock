@@ -542,7 +542,7 @@
     },
     "//third_party/bytes:bytes-module-extension.bzl%bytes": {
       "general": {
-        "bzlTransitiveDigest": "+fp7aF8PoI7yEi5FDa5bMIVviTgOZcN68nIcaoWBK58=",
+        "bzlTransitiveDigest": "h7eU/erzNH3fhfvHFaXKA2NLn844cPTsI5eqGmK9n50=",
         "usagesDigest": "2xehW8TFufw+9GNgV291RS+ngTiRetP+LCGZZh6McjU=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -1160,7 +1160,7 @@
     },
     "//third_party/http:http-module-extension.bzl%http": {
       "general": {
-        "bzlTransitiveDigest": "bHDocjGKONEz9YXmuvw5bv21ylx+A3ogOUVjBiaV3Qo=",
+        "bzlTransitiveDigest": "U24++i7cKqiG3lJOnTK8AORd/yNcZEgeTAUknKD8adc=",
         "usagesDigest": "HeH0NWbvGJCPVdtMUcve1cfIm32ZmWVz1YnSJ2oUKQc=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -1175,7 +1175,7 @@
     },
     "//third_party/http_body:http_body-module-extension.bzl%http_body": {
       "general": {
-        "bzlTransitiveDigest": "CU5FKx6TJQqePbC0v9AcJCGR+MsBHlmgNTBcR8pyBUQ=",
+        "bzlTransitiveDigest": "xrXOfcBdzB23uRGxjC5uGAHVsS5IB9WT0clOhTGlsTU=",
         "usagesDigest": "/XEHPtVwuwRRjXFdJeu1hl7ZS/4YwNKfMEezC6VzYhQ=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -1190,7 +1190,7 @@
     },
     "//third_party/http_body_util:http_body_util-module-extension.bzl%http_body_util": {
       "general": {
-        "bzlTransitiveDigest": "5yPC++uG12vxVA7sotkzmeRf7MwMhr+AFtKgsLP7jcA=",
+        "bzlTransitiveDigest": "q90FOnbHJjt5rMSQebXIjhXssJj68lk26B9ivE8/Gd4=",
         "usagesDigest": "c88RjBrYQEJQ06m6qTT7QaUdLYYYITPr3pClINAhLFw=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -1250,7 +1250,7 @@
     },
     "//third_party/hyper:hyper-module-extension.bzl%hyper": {
       "general": {
-        "bzlTransitiveDigest": "tWWZKZ26d2XTmX/L/bmwjClfBVdrlO5KwGu1ZKsR8Vw=",
+        "bzlTransitiveDigest": "WjYgfm9NmTNTKt86vBbSAbKo/pVk4HUnjRqDFccx8/E=",
         "usagesDigest": "BntV/tvqubhgyOEgqIS4dfuhxef54ix0oZNCWrA1q/Y=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -1280,7 +1280,7 @@
     },
     "//third_party/hyper_util:hyper_util-module-extension.bzl%hyper_util": {
       "general": {
-        "bzlTransitiveDigest": "QlBKwohJcAutxaz64ZzsFNezO7lZ7uwLr7jXehgRx2Y=",
+        "bzlTransitiveDigest": "N4RNG8TWd+DEv6n0FW8wvlgSxBOOmpTmcuPn4SzBhd0=",
         "usagesDigest": "6Qyy+/XxDBW4HVIxSeukEGMbbNUMj2mHFihr+ASVQww=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -2437,7 +2437,7 @@
     },
     "//third_party/sync_wrapper:sync_wrapper-module-extension.bzl%sync_wrapper": {
       "general": {
-        "bzlTransitiveDigest": "UZGacUspu8RQVG720JF9RX4pW6BVUwdq0r1twoX7VRI=",
+        "bzlTransitiveDigest": "CNN9TxlG5DRMIBX6psha4IDID4GKZAb64HaH9295hVg=",
         "usagesDigest": "L0pCKLaGRkDn3HKWZkjsQWc3s99YG0QIY51lpfWNtMA=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -2587,7 +2587,7 @@
     },
     "//third_party/tower_http:tower_http-module-extension.bzl%tower_http": {
       "general": {
-        "bzlTransitiveDigest": "5ImcfLiNS/dDTcrj+2O96SZVb8s1pDdx6DKBk+97mtM=",
+        "bzlTransitiveDigest": "wz7NxTdR+YK9pt7qZSqAVxSXo5/GhUdE0rWzQUcCoZ8=",
         "usagesDigest": "DYh5bqzj30sfAZ/Mxn1v9iAEaUbdqkEH+UhERAwtIMQ=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -2707,7 +2707,7 @@
     },
     "//third_party/url:url-module-extension.bzl%url": {
       "general": {
-        "bzlTransitiveDigest": "lkbajZV8aNCyGWB7QtMzpEjOuKF18uU1NeMNByEgy4A=",
+        "bzlTransitiveDigest": "xb/F8TWp/c2DMZoTPDKa5WJg4E6wPboW/CJzffIE5UY=",
         "usagesDigest": "P0IpaTd+l1lhabOqj+8lipdzeVKoxZ087OdNbIBUcsw=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -2752,7 +2752,7 @@
     },
     "//third_party/want:want-module-extension.bzl%want": {
       "general": {
-        "bzlTransitiveDigest": "Fr1/u90IT9a/wx4qcLVI06L1i3TLrjYcUkzfR9fJUxQ=",
+        "bzlTransitiveDigest": "4x+2kg2PyCcADkehNTTIpe7dnm5Yyf7xPDDUUDo+6UY=",
         "usagesDigest": "hZYBiAT12sv+2AsSbmwdEu2DMxJBRyz0YBRN89dIFmM=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
