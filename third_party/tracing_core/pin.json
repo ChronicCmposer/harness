@@ -1,11 +1,11 @@
 {
   "name": "tracing_core",
-  "version": "0.1.36",
-  "upstream": "https://static.crates.io/crates/tracing-core/tracing-core-0.1.36.crate",
-  "sha256": "db97caf9d906fbde555dd62fa95ddba9eecfd14cb388e4f491a66d74cd5fb79a",
+  "version": "0.1.37",
+  "upstream": "https://static.crates.io/crates/tracing-core/tracing-core-0.1.37.crate",
+  "sha256": "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "tracing-core-0.1.36.crate",
+  "asset": "tracing-core-0.1.37.crate",
   "source_only": true,
-  "strip_prefix": "tracing-core-0.1.36",
+  "strip_prefix": "tracing-core-0.1.37",
   "license": "MIT"
 }

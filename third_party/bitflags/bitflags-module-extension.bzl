@@ -93,7 +93,7 @@ rust_library(
         '--check-cfg=cfg(feature, values("example_generated","serde","std"))',
         "--check-cfg=cfg(test)",
     ],
-    version = "2.13.0",
+    version = "2.13.2",
 )
 """
 

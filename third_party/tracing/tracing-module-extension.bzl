@@ -97,7 +97,7 @@ rust_library(
         "@pin_project_lite//:pin_project_lite",
         "@tracing_core//:tracing_core",
     ],
-    version = "0.1.44",
+    version = "0.1.45",
 )
 """
 
