@@ -1,11 +1,11 @@
 {
   "name": "crc32fast",
-  "version": "1.5.0",
-  "upstream": "https://static.crates.io/crates/crc32fast/crc32fast-1.5.0.crate",
-  "sha256": "9481c1c90cbf2ac953f07c8d4a58aa3945c425b7185c9154d67a65e4230da511",
+  "version": "1.5.6",
+  "upstream": "https://static.crates.io/crates/crc32fast/crc32fast-1.5.6.crate",
+  "sha256": "fd9ae8fcb3ea71b0b26338b4ffb13006bb175de8fd07921089a906ce7e5e6945",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "crc32fast-1.5.0.crate",
+  "asset": "crc32fast-1.5.6.crate",
   "source_only": true,
-  "strip_prefix": "crc32fast-1.5.0",
+  "strip_prefix": "crc32fast-1.5.6",
   "license": "MIT OR Apache-2.0"
 }

@@ -1,11 +1,11 @@
 {
   "name": "fastrand",
-  "version": "2.4.1",
-  "upstream": "https://static.crates.io/crates/fastrand/fastrand-2.4.1.crate",
-  "sha256": "9f1f227452a390804cdb637b74a86990f2a7d7ba4b7d5693aac9b4dd6defd8d6",
+  "version": "2.5.0",
+  "upstream": "https://static.crates.io/crates/fastrand/fastrand-2.5.0.crate",
+  "sha256": "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "fastrand-2.4.1.crate",
+  "asset": "fastrand-2.5.0.crate",
   "source_only": true,
-  "strip_prefix": "fastrand-2.4.1",
+  "strip_prefix": "fastrand-2.5.0",
   "license": "Apache-2.0 OR MIT"
 }

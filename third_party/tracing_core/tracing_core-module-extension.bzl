@@ -93,10 +93,7 @@ rust_library(
         '--check-cfg=cfg(feature, values("default","once_cell","std"))',
         "--check-cfg=cfg(test)",
     ],
-    deps = [
-        "@once_cell//:once_cell",
-    ],
-    version = "0.1.36",
+    version = "0.1.37",
 )
 """
 

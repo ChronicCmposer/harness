@@ -1,11 +1,11 @@
 {
   "name": "rustix",
-  "version": "1.1.4",
-  "upstream": "https://static.crates.io/crates/rustix/rustix-1.1.4.crate",
-  "sha256": "b6fe4565b9518b83ef4f91bb47ce29620ca828bd32cb7e408f0062e9930ba190",
+  "version": "1.1.7",
+  "upstream": "https://static.crates.io/crates/rustix/rustix-1.1.7.crate",
+  "sha256": "78fc28619c8989d5a51b5e9d2aa50debdfbb0ede0659b117f31a1bf800072f51",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "rustix-1.1.4.crate",
+  "asset": "rustix-1.1.7.crate",
   "source_only": true,
-  "strip_prefix": "rustix-1.1.4",
+  "strip_prefix": "rustix-1.1.7",
   "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT"
 }

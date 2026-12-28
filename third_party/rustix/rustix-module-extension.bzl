@@ -93,8 +93,6 @@ rust_library(
         '--check-cfg=cfg(feature, values("all-apis","alloc","default","event","fs","io_uring","linux_4_11","linux_5_1","linux_5_11","linux_latest","mm","mount","net","param","pipe","process","pty","rand","runtime","rustc-dep-of-std","shm","std","stdio","system","termios","thread","time","try_close","use-explicitly-provided-auxv","use-libc","use-libc-auxv"))',
         "--check-cfg=cfg(test)",
         "--cfg",
-        "static_assertions",
-        "--cfg",
         "lower_upper_exp_for_non_zero",
         "--cfg",
         "rustc_diagnostics",
@@ -111,7 +109,7 @@ rust_library(
         "@bitflags//:bitflags",
         "@linux_raw_sys//:linux_raw_sys",
     ],
-    version = "1.1.4",
+    version = "1.1.7",
 )
 """
 
