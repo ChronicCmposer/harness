@@ -1,11 +1,11 @@
 {
   "name": "zeroize",
-  "version": "1.9.0",
-  "upstream": "https://static.crates.io/crates/zeroize/zeroize-1.9.0.crate",
-  "sha256": "e13c156562582aa81c60cb29407084cdb54c4164760106ab78e6c5b0858cf64e",
+  "version": "1.9.2",
+  "upstream": "https://static.crates.io/crates/zeroize/zeroize-1.9.2.crate",
+  "sha256": "85ccff8a4805aba1eaa4cd4afcd49f7557dd2cf5fd79ffc37f8959466effc5aa",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "zeroize-1.9.0.crate",
+  "asset": "zeroize-1.9.2.crate",
   "source_only": true,
-  "strip_prefix": "zeroize-1.9.0",
+  "strip_prefix": "zeroize-1.9.2",
   "license": "Apache-2.0 OR MIT"
 }

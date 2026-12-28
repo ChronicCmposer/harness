@@ -133,9 +133,9 @@ rust_library(
     aliases = {
         "@openssl_sys//:openssl_sys": "ffi",
     },
-    version = "0.10.81",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _openssl_rs_archive_impl(ctx):
     pin = _parse_pin(ctx)
