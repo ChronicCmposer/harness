@@ -102,7 +102,7 @@ rust_library(
     deps = [
         "@unicode_ident//:unicode_ident",
     ],
-    version = "1.0.106",
+    version = "1.0.113",
 )
 """
 

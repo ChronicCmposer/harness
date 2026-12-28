@@ -96,7 +96,7 @@ rust_library(
     deps = [
         "@proc_macro2//:proc_macro2",
     ],
-    version = "1.0.46",
+    version = "1.0.47",
 )
 """
 

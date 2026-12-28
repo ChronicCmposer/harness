@@ -91,7 +91,7 @@ rust_proc_macro(
         "--cap-lints=allow",
         "--check-cfg=cfg(test)",
     ],
-    version = "1.0.22",
+    version = "1.0.23",
 )
 """
 

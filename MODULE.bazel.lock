@@ -2032,7 +2032,7 @@
     },
     "//third_party/proc_macro2:proc_macro2-module-extension.bzl%proc_macro2": {
       "general": {
-        "bzlTransitiveDigest": "STge2GlrCtj7i9Pitp38+dlMs1ePWAws/pwFwI5Xn4s=",
+        "bzlTransitiveDigest": "8VyEGAD3Hu0wN1h3zb5LwPGFGNJpUrnUEn0fvXIofw4=",
         "usagesDigest": "ZweaSJXLf/Qzi31M8OV5uiMNFOvZn6mVogOJQZBfXz8=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -2047,7 +2047,7 @@
     },
     "//third_party/quote:quote-module-extension.bzl%quote": {
       "general": {
-        "bzlTransitiveDigest": "9KRbb8jPhHk3zU2GNXd9/Q6zXsyfbizpVn/ghWuMjnE=",
+        "bzlTransitiveDigest": "GLQamvn7liNzUYTKYW5vnu3FyxTc+sbWE0cE8zvTLqo=",
         "usagesDigest": "6h1JiXHNjcyvEB3wYH4elr7kW/3T834rLCqt7m+jHIs=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -2167,7 +2167,7 @@
     },
     "//third_party/rustversion:rustversion-module-extension.bzl%rustversion": {
       "general": {
-        "bzlTransitiveDigest": "UraXBaV0Llz3O7Lqxu9gxgAWNytEb1a0qguAWYhmc+s=",
+        "bzlTransitiveDigest": "zMOcXMvBsQto/+H9jQI/opfALnnSZGFCEhn78sIG+yo=",
         "usagesDigest": "8uDXuIgqRhbablSmGnHeoElnXQynMDGbQMyzoJV/Lhs=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -2407,7 +2407,7 @@
     },
     "//third_party/syn_v3:syn_v3-module-extension.bzl%syn_v3": {
       "general": {
-        "bzlTransitiveDigest": "xgrz9Fc1Nird7wlhyaKmtmBIfMpHZ+bowSjNkTWli+A=",
+        "bzlTransitiveDigest": "nVQzbHvpBlyvh+8T0pNr7x3VlCIh3Rfv3kor6VGHfQ4=",
         "usagesDigest": "4OcItz2F+RWk4KnVyWBBGCYzXp/nPlqZYCxLpRdplzs=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -2677,7 +2677,7 @@
     },
     "//third_party/unicode_ident:unicode_ident-module-extension.bzl%unicode_ident": {
       "general": {
-        "bzlTransitiveDigest": "VKAvnY0ZIizyvkhyjdRqAy7N2ONRuxB7g5NaIPP/548=",
+        "bzlTransitiveDigest": "etVuaeYTY/w4E/i1IKY2OQwE9ilLypmPX0EbuGv9BHo=",
         "usagesDigest": "7j8UFyn5fbBDAmtZmwgh4P58xw5sribQEuWOernEbBU=",
         "recordedInputs": [],
         "generatedRepoSpecs": {

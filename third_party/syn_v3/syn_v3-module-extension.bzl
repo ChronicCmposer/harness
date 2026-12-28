@@ -85,7 +85,7 @@ rust_library(
     name = "syn_v3",
     srcs = glob(["src/**/*.rs"]),
     compile_data = glob(["**"], exclude = ["src/**/*.rs", "BUILD.bazel"]),
-    crate_features = ["clone-impls", "derive", "parsing", "printing", "proc-macro"],
+    crate_features = ["clone-impls", "derive", "extra-traits", "fold", "full", "parsing", "printing", "proc-macro", "visit", "visit-mut"],
     crate_name = "syn",
     edition = "2021",
     rustc_flags = [
@@ -98,7 +98,7 @@ rust_library(
         "@quote//:quote",
         "@unicode_ident//:unicode_ident",
     ],
-    version = "3.0.6",
+    version = "3.0.12",
 )
 """
 

@@ -1,11 +1,11 @@
 {
   "name": "syn_v3",
-  "version": "3.0.6",
-  "upstream": "https://static.crates.io/crates/syn/syn-3.0.6.crate",
-  "sha256": "8593e8e72159ed2257d083c7a454a85cbf854f37a0966d8d483aff8c8a3ebcee",
+  "version": "3.0.12",
+  "upstream": "https://static.crates.io/crates/syn/syn-3.0.12.crate",
+  "sha256": "b72eeaa69e2cd64084ba427a92c2838858189ee7942021345e2e5cedf20f3ae5",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "syn-3.0.6.crate",
+  "asset": "syn-3.0.12.crate",
   "source_only": true,
-  "strip_prefix": "syn-3.0.6",
+  "strip_prefix": "syn-3.0.12",
   "license": "MIT OR Apache-2.0"
 }
