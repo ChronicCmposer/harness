@@ -1,11 +1,11 @@
 {
   "name": "hashlink",
-  "version": "0.12.2",
-  "upstream": "https://static.crates.io/crates/hashlink/hashlink-0.12.2.crate",
-  "sha256": "a596f1b20ed2cc5ecac41a164aaebc7258057060f06c0cf7a2ba3991ee7990fb",
+  "version": "0.12.3",
+  "upstream": "https://static.crates.io/crates/hashlink/hashlink-0.12.3.crate",
+  "sha256": "8fe4badf6aa94b0c8888a01da97c6c5b5757556ca683880f3bc77ff3ca3d2aae",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "hashlink-0.12.2.crate",
+  "asset": "hashlink-0.12.3.crate",
   "source_only": true,
-  "strip_prefix": "hashlink-0.12.2",
+  "strip_prefix": "hashlink-0.12.3",
   "license": "MIT OR Apache-2.0"
 }

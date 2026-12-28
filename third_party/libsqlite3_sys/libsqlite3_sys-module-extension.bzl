@@ -91,10 +91,10 @@ rust_library(
     edition = "2024",
     rustc_flags = [
         "--cap-lints=allow",
-        '--check-cfg=cfg(feature, values("buildtime_bindgen","bundled","bundled-sqlcipher","bundled-sqlcipher-vendored-openssl","bundled-windows","bundled_bindings","column_metadata","default","in_gecko","loadable_extension","min_sqlite_version_3_45_3","preupdate_hook","session","sqlcipher","unlock_notify","wasm32-wasi-vfs","with-asan"))',
+        '--check-cfg=cfg(feature, values("bindgen","buildtime_bindgen","bundled","bundled-sqlcipher","bundled-sqlcipher-vendored-openssl","bundled-wasm","bundled-windows","bundled_bindings","cc","column_metadata","default","in_gecko","loadable_extension","min_sqlite_version_3_45_3","openssl-sys","pkg-config","prettyplease","preupdate_hook","quote","session","sqlcipher","syn","unlock_notify","vcpkg","wasm-bindgen","wasm32-wasi-vfs","with-asan"))',
         "--check-cfg=cfg(test)",
     ],
-    version = "0.40.0",
+    version = "%s",
 )
 
 filegroup(
@@ -129,7 +129,7 @@ cc_library(
     ],
     linkstatic = True,
 )
-"""
+""" % (version,)
 
 def _libsqlite3_sys_archive_impl(ctx):
     pin = _parse_pin(ctx)

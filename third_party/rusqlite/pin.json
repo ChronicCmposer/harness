@@ -1,11 +1,11 @@
 {
   "name": "rusqlite",
-  "version": "0.43.0",
-  "upstream": "https://static.crates.io/crates/rusqlite/rusqlite-0.43.0.crate",
-  "sha256": "f172c4812a19b26d1c23cdb0070e69db335503dfa378b910eb857386e5b8beba",
+  "version": "0.44.0",
+  "upstream": "https://static.crates.io/crates/rusqlite/rusqlite-0.44.0.crate",
+  "sha256": "18c59678a9392184cbb205d0b162dd5a96950101ed44679c7afbe676dd6e2cb9",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "rusqlite-0.43.0.crate",
+  "asset": "rusqlite-0.44.0.crate",
   "source_only": true,
-  "strip_prefix": "rusqlite-0.43.0",
+  "strip_prefix": "rusqlite-0.44.0",
   "license": "MIT"
 }
