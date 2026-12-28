@@ -90,6 +90,8 @@ rust_library(
     rustc_flags = [
         "--cap-lints=allow",
         '--check-cfg=cfg(feature, values("aws-lc","aws-lc-fips","unstable_boringssl","vendored"))',
+        "--check-cfg=cfg(ossl400)",
+        "--check-cfg=cfg(ossl410)",
         "--check-cfg=cfg(test)",
         "--cfg",
         "openssl",
@@ -133,9 +135,9 @@ rust_library(
     deps = [
         "@libc//:libc",
     ],
-    version = "0.9.117",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _openssl_sys_archive_impl(ctx):
     pin = _parse_pin(ctx)

@@ -91,9 +91,9 @@ rust_library(
         "--cap-lints=allow",
         "--check-cfg=cfg(test)",
     ],
-    version = "0.2.1",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _openssl_probe_archive_impl(ctx):
     pin = _parse_pin(ctx)
