@@ -8,7 +8,7 @@
             content_path: "/var/lib/nativelink/data/content_path-cas",
             temp_path: "/var/lib/nativelink/data/tmp_path-cas",
             eviction_policy: {
-              max_bytes: 20000000000,
+              max_bytes: 51539607552,
             },
           },
         },
@@ -23,7 +23,7 @@
         content_path: "/var/lib/nativelink/data/content_path-ac",
         temp_path: "/var/lib/nativelink/data/tmp_path-ac",
         eviction_policy: {
-          max_bytes: 1000000000,
+          max_bytes: 8589934592,
         },
       },
     },

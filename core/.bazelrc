@@ -9,3 +9,6 @@ startup --digest_function=sha256
 
 # Keep remote failures visible instead of silently rebuilding locally.
 build --noremote_local_fallback
+
+# Download only outputs needed locally for build and test targets.
+build --remote_download_outputs=minimal

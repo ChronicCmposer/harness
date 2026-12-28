@@ -376,8 +376,8 @@ The service listens only on loopback: `127.0.0.1:50051` serves CAS, AC,
 execution, capabilities, and bytestream for the default and `main` instance
 names, while `127.0.0.1:50061` serves the worker API, admin, and health
 endpoints. Stores and work directories live under `/var/lib/nativelink`
-(CAS fast filesystem store capped at 20 GB, AC filesystem store capped at
-1 GB, slow CAS store no-op, work directory
+(CAS fast filesystem store capped at 48 GiB (48 * 2^30 bytes), AC filesystem store
+capped at 8 GiB (2^33 bytes), slow CAS store no-op, work directory
 `/var/lib/nativelink/work`). `systemd/harness-opencode.service` starts after
 and wants `harness-nativelink.service` and supplies the matching
 `NATIVELINK_HOST`/`NATIVELINK_PORT`/`NATIVELINK_SCHEME` values; the
