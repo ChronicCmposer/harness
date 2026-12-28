@@ -98,7 +98,7 @@ rust_library(
         "@num_traits//:num_traits",
         "@serde//:serde",
     ],
-    version = "0.4.45",
+    version = "0.4.46",
 )
 """
 

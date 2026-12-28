@@ -1,11 +1,11 @@
 {
   "name": "hashbrown",
-  "version": "0.17.1",
-  "upstream": "https://static.crates.io/crates/hashbrown/hashbrown-0.17.1.crate",
-  "sha256": "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a",
+  "version": "0.17.2",
+  "upstream": "https://static.crates.io/crates/hashbrown/hashbrown-0.17.2.crate",
+  "sha256": "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "hashbrown-0.17.1.crate",
+  "asset": "hashbrown-0.17.2.crate",
   "source_only": true,
-  "strip_prefix": "hashbrown-0.17.1",
+  "strip_prefix": "hashbrown-0.17.2",
   "license": "MIT OR Apache-2.0"
 }

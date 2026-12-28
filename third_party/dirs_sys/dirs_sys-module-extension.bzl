@@ -95,7 +95,7 @@ rust_library(
         "@libc//:libc",
         "@option_ext//:option_ext",
     ],
-    version = "0.4.1",
+    version = "0.5.0",
 )
 """
 

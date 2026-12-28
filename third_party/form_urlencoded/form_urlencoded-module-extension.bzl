@@ -96,7 +96,7 @@ rust_library(
     deps = [
         "@percent_encoding//:percent_encoding",
     ],
-    version = "1.2.2",
+    version = "1.2.3",
 )
 """
 

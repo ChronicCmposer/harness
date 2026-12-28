@@ -94,7 +94,7 @@ rust_library(
     deps = [
         "@dirs_sys//:dirs_sys",
     ],
-    version = "5.0.1",
+    version = "7.0.0",
 )
 """
 
