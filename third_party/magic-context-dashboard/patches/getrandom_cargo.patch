@@ -1,0 +1,11 @@
+--- a/packages/dashboard/src-tauri/Cargo.toml
++++ b/packages/dashboard/src-tauri/Cargo.toml
+@@ -35,7 +35,7 @@
+ image = { version = "0.25.6", default-features = false, features = ["png"] }
+ axum = "0.7"
+ rust-embed = "8"
+-getrandom = "0.2"
++getrandom = "0.4"
+ open = "5"
+ sha2 = "0.10"
+ 

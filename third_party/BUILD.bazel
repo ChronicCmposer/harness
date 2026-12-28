@@ -53,6 +53,8 @@ third_party_verify_all(
                 "overlay/main.rs",
                 "patches/commands.patch",
                 "patches/config.patch",
+                "patches/getrandom_cargo.patch",
+                "patches/getrandom_db.patch",
                 "patches/serve_mod.patch",
                 "patches/sha2_digest.patch",
             ],

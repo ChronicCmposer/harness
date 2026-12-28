@@ -59,6 +59,9 @@
 -                // must not be silent.
 @@ -598 +580,0 @@
 -            launch(url);
+@@ -615 +597 @@
+-    getrandom::getrandom(&mut bytes)
++    getrandom::fill(&mut bytes)
 @@ -650,17 +631,0 @@
 -fn mime_for_path(path: &str) -> &'static str {
 -    match path.rsplit('.').next().unwrap_or_default() {
