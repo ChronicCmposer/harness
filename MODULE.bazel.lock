@@ -783,7 +783,7 @@
     },
     "//third_party/errno:errno-module-extension.bzl%errno": {
       "general": {
-        "bzlTransitiveDigest": "iIiZv7iIl9jLwhqNqg3ywNM9y3WbDIZVd5TNXIqjOP4=",
+        "bzlTransitiveDigest": "JD6K+9r9kukOKWEtZhhmlFWtRNfmUTkBLa/ha+5iq1U=",
         "usagesDigest": "fQsFdm54SbdwuzDdSEmuJRADfrSwKESIwsztQzfkL88=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -1746,7 +1746,7 @@
     },
     "//third_party/mio:mio-module-extension.bzl%mio": {
       "general": {
-        "bzlTransitiveDigest": "Fy0WNBo4ZVSeOFvwDMlAWxYaHB42cn1mOiqi+rqmuFQ=",
+        "bzlTransitiveDigest": "0mfekCYjSY9cso2nyxXP9Lu/jLdyqqJtxYz5yH4esSg=",
         "usagesDigest": "N8mddowa5wwNr0d8Go9t7EnDi/JLkGjp9k+ns+ufCSg=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -2002,7 +2002,7 @@
     },
     "//third_party/pin_project_lite:pin_project_lite-module-extension.bzl%pin_project_lite": {
       "general": {
-        "bzlTransitiveDigest": "UxBrsRX/DZgNKB6xKS51FyXCSnsZCnMmhMBKc5TDqP8=",
+        "bzlTransitiveDigest": "Zsw+kQ+VhckMZH9xwvUoS18imb0DTba41/Fi8HvOajk=",
         "usagesDigest": "1CuOj049UmG78SZTgwhSAZxx7KhZt/SnvKiaxwCYfJQ=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -2317,7 +2317,7 @@
     },
     "//third_party/signal_hook_registry:signal_hook_registry-module-extension.bzl%signal_hook_registry": {
       "general": {
-        "bzlTransitiveDigest": "GGURQfXzHsjVP0NuhFdbai+RI+C7OGKLc7C04oc4YE0=",
+        "bzlTransitiveDigest": "T9+Y2qlNL1/BYKAOJt6u9VhPKt+10p9yE2m2Ou5bq+I=",
         "usagesDigest": "2Ug3wjzxhrwhGLflrYxW9hG1C8YHYUQb2UQ92t0mT84=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -2362,7 +2362,7 @@
     },
     "//third_party/socket2:socket2-module-extension.bzl%socket2": {
       "general": {
-        "bzlTransitiveDigest": "uzelOdMGagy0q96/rWGNgwoxMAhkjZP+N+sS4nIGHwo=",
+        "bzlTransitiveDigest": "glgxc5yFRfQJcVKmDd4GGU9nZ8BUkgUwTM0NezBqvQo=",
         "usagesDigest": "GMB46efVcF95ZTn1WTZTs6ws0SNDKat+2EZxJDqdCT4=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -2527,7 +2527,7 @@
     },
     "//third_party/tokio:tokio-module-extension.bzl%tokio": {
       "general": {
-        "bzlTransitiveDigest": "QLDnMk2I7mtbt/AUepUDZ1WOu3IXVSm/ko01ZbBXUNU=",
+        "bzlTransitiveDigest": "X7veza2mbDQM6XdlDqFolN37CRP3qbieupyzYmTTa9k=",
         "usagesDigest": "WueAnyzlTNz7INTxhg4xqSn789ek1+04DYbf5SReye4=",
         "recordedInputs": [],
         "generatedRepoSpecs": {

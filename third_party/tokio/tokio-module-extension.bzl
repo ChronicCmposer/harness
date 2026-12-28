@@ -90,7 +90,7 @@ rust_library(
     edition = "2021",
     rustc_flags = [
         "--cap-lints=allow",
-        '--check-cfg=cfg(feature, values("bytes","default","fs","full","io-std","io-uring","io-util","libc","macros","net","process","rt","rt-multi-thread","signal","signal-hook-registry","socket2","sync","taskdump","test-util","time","tokio-macros"))',
+        '--check-cfg=cfg(feature, values("bytes","default","fs","full","io-std","io-uring","io-util","libc","macros","net","process","rt","rt-multi-thread","schedule-latency","signal","signal-hook-registry","socket2","sync","taskdump","test-util","time","tokio-macros","windows-sys"))',
         "--check-cfg=cfg(test)",
     ],
     deps = [
@@ -102,9 +102,9 @@ rust_library(
         "@socket2//:socket2",
         "@tokio_macros//:tokio_macros",
     ],
-    version = "1.52.3",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _tokio_archive_impl(ctx):
     pin = _parse_pin(ctx)

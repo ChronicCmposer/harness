@@ -1,11 +1,11 @@
 {
   "name": "tokio",
-  "version": "1.52.3",
-  "upstream": "https://static.crates.io/crates/tokio/tokio-1.52.3.crate",
-  "sha256": "8fc7f01b389ac15039e4dc9531aa973a135d7a4135281b12d7c1bc79fd57fffe",
+  "version": "1.55.1",
+  "upstream": "https://static.crates.io/crates/tokio/tokio-1.55.1.crate",
+  "sha256": "a24fcb985fb3225094813ef0a31bf46ac93c9cae3c875f0930cf111b55c347ec",
   "owner_repo": "rust-lang/crates.io",
-  "asset": "tokio-1.52.3.crate",
+  "asset": "tokio-1.55.1.crate",
   "source_only": true,
-  "strip_prefix": "tokio-1.52.3",
+  "strip_prefix": "tokio-1.55.1",
   "license": "MIT"
 }
