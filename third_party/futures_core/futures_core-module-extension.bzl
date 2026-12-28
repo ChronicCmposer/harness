@@ -93,9 +93,9 @@ rust_library(
         '--check-cfg=cfg(feature, values("alloc","cfg-target-has-atomic","default","std","unstable"))',
         "--check-cfg=cfg(test)",
     ],
-    version = "0.3.32",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _futures_core_archive_impl(ctx):
     pin = _parse_pin(ctx)
