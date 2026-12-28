@@ -31,6 +31,11 @@ Consumers wire this into MODULE.bazel:
        curl.archive(name = "curl")
        use_repo(curl, "curl")
 
+The committed configure header was generated against OpenSSL 3.5.1, so a
+small source patch is applied after extraction so the pinned curl compiles
+against the pinned OpenSSL 4.1 headers: the OpenSSL 4 ASN1_STRING type is
+opaque, and several X509 getters now return const pointers.
+
 Consumers then depend on //third_party/curl:curl once Wave 3 adds the alias;
 the generated external target is @curl//:curl.
 """
@@ -183,6 +188,7 @@ def _curl_archive_impl(ctx):
         stripPrefix = pin["strip_prefix"],
     )
     _install_overlay(ctx)
+    ctx.patch(Label("//third_party/curl:patches/curl_openssl4.patch"), strip = 1)
     ctx.file("BUILD.bazel", _render_build_file())
 
 _curl_archive = repository_rule(

@@ -130,7 +130,9 @@ rust_library(
         "--cfg",
         "ossl350",
         "--cfg",
-        'osslconf="OPENSSL_NO_SSL3_METHOD"',
+        "ossl400",
+        "--cfg",
+        "ossl410",
     ],
     deps = [
         "@libc//:libc",

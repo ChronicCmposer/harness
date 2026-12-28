@@ -1,0 +1,113 @@
+--- a/lib/vtls/openssl.c
++++ b/lib/vtls/openssl.c
+@@ -172,6 +172,15 @@
+ #define HAVE_EVP_PKEY_GET_PARAMS 1
+ #endif
+ 
++/* ASN1_STRING_length() exists in OpenSSL 3.x and 4.x. Avoid the 4.1-only
++ * ASN1_STRING_get_length() so links that also include CPython's bundled
++ * OpenSSL 3.5 archive keep resolving all symbols from one copy. */
++static size_t ossl_ASN1_STRING_get_length(const ASN1_STRING *str)
++{
++  const int length = ASN1_STRING_length(str);
++  return length >= 0 ? (size_t)length : 0;
++}
++
+ #ifdef HAVE_EVP_PKEY_GET_PARAMS
+ #include <openssl/core_names.h>
+ #define DECLARE_PKEY_PARAM_BIGNUM(name) BIGNUM *name = NULL
+@@ -316,7 +325,7 @@
+ } while(0)
+ #endif
+ 
+-static int asn1_object_dump(ASN1_OBJECT *a, char *buf, size_t len)
++static int asn1_object_dump(const ASN1_OBJECT *a, char *buf, size_t len)
+ {
+   int i, ilen;
+ 
+@@ -350,7 +359,7 @@
+     return result;
+ 
+   for(i = 0; i < (int)sk_X509_EXTENSION_num(exts); i++) {
+-    ASN1_OBJECT *obj;
++    const ASN1_OBJECT *obj;
+     X509_EXTENSION *ext = sk_X509_EXTENSION_value(exts, (ossl_valsize_t)i);
+     BUF_MEM *biomem;
+     char namebuf[128];
+@@ -405,7 +414,7 @@
+     ASN1_INTEGER *num;
+     X509 *x = sk_X509_value(sk, (ossl_valsize_t)i);
+     EVP_PKEY *pubkey = NULL;
+-    int j;
++    size_t j;
+     const ASN1_BIT_STRING *psig = NULL;
+ 
+     X509_NAME_print_ex(mem, X509_get_subject_name(x), 0, XN_FLAG_ONELINE);
+@@ -424,10 +433,14 @@
+       break;
+ 
+     num = X509_get_serialNumber(x);
+-    if(num->type == V_ASN1_NEG_INTEGER)
+-      BIO_puts(mem, "-");
+-    for(j = 0; j < num->length; j++)
+-      BIO_printf(mem, "%02x", num->data[j]);
++    {
++      const unsigned char *numdata = ASN1_STRING_get0_data(num);
++      const size_t numlen = ossl_ASN1_STRING_get_length(num);
++      if(ASN1_STRING_type(num) == V_ASN1_NEG_INTEGER)
++        BIO_puts(mem, "-");
++      for(j = 0; j < numlen; j++)
++        BIO_printf(mem, "%02x", numdata[j]);
++    }
+     result = push_certinfo(data, mem, "Serial Number", i);
+     if(result)
+       break;
+@@ -435,7 +448,7 @@
+ #ifdef HAVE_X509_GET0_EXTENSIONS
+     {
+       const X509_ALGOR *sigalg = NULL;
+-      X509_PUBKEY *xpubkey = NULL;
++      const X509_PUBKEY *xpubkey = NULL;
+       ASN1_OBJECT *pubkeyoid = NULL;
+ 
+       X509_get0_signature(&psig, &sigalg, x);
+@@ -625,8 +638,10 @@
+     }
+ 
+     if(!result && psig) {
+-      for(j = 0; j < psig->length; j++)
+-        BIO_printf(mem, "%02x:", psig->data[j]);
++      const unsigned char *psigdata = ASN1_STRING_get0_data(psig);
++      const size_t psiglen = ossl_ASN1_STRING_get_length(psig);
++      for(j = 0; j < psiglen; j++)
++        BIO_printf(mem, "%02x:", psigdata[j]);
+       result = push_certinfo(data, mem, "Signature", i);
+     }
+ 
+@@ -1768,7 +1781,7 @@
+ }
+ 
+ /* returns non-zero on failure */
+-static CURLcode x509_name_oneline(X509_NAME *a, struct dynbuf *d)
++static CURLcode x509_name_oneline(const X509_NAME *a, struct dynbuf *d)
+ {
+   BIO *bio_out = BIO_new(BIO_s_mem());
+   BUF_MEM *biomem;
+@@ -2402,7 +2415,7 @@
+     bool free_cn = FALSE;
+ 
+     /* The following is done because of a bug in 0.9.6b */
+-    X509_NAME *name = X509_get_subject_name(server_cert);
++    const X509_NAME *name = X509_get_subject_name(server_cert);
+     if(name) {
+       int j;
+       while((j = X509_NAME_get_index_by_NID(name, NID_commonName, i)) >= 0)
+@@ -2414,7 +2427,7 @@
+        UTF8, etc. */
+ 
+     if(i >= 0) {
+-      ASN1_STRING *tmp =
++      const ASN1_STRING *tmp =
+         X509_NAME_ENTRY_get_data(X509_NAME_get_entry(name, i));
+ 
+       /* In OpenSSL 0.9.7d and earlier, ASN1_STRING_to_UTF8 fails if the input
