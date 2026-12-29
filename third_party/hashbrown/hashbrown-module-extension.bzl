@@ -96,9 +96,9 @@ rust_library(
     deps = [
         "@foldhash//:foldhash",
     ],
-    version = "0.17.2",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _hashbrown_archive_impl(ctx):
     pin = _parse_pin(ctx)

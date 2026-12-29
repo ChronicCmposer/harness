@@ -91,9 +91,9 @@ rust_library(
         "--cap-lints=allow",
         "--check-cfg=cfg(test)",
     ],
-    version = "0.3.3",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _tower_service_archive_impl(ctx):
     pin = _parse_pin(ctx)

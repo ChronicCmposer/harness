@@ -91,9 +91,9 @@ rust_library(
         "--cap-lints=allow",
         "--check-cfg=cfg(test)",
     ],
-    version = "0.1.1",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _foreign_types_shared_archive_impl(ctx):
     pin = _parse_pin(ctx)

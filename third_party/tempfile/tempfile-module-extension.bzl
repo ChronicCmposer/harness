@@ -99,9 +99,9 @@ rust_library(
         "@once_cell//:once_cell",
         "@rustix//:rustix",
     ],
-    version = "3.27.0",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _tempfile_archive_impl(ctx):
     pin = _parse_pin(ctx)

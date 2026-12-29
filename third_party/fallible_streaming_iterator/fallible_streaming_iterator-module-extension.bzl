@@ -92,9 +92,9 @@ rust_library(
         '--check-cfg=cfg(feature, values("std"))',
         "--check-cfg=cfg(test)",
     ],
-    version = "0.1.9",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _fallible_streaming_iterator_archive_impl(ctx):
     pin = _parse_pin(ctx)

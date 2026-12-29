@@ -97,9 +97,9 @@ rust_library(
         "@icu_normalizer//:icu_normalizer",
         "@icu_properties//:icu_properties",
     ],
-    version = "1.2.2",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _idna_adapter_archive_impl(ctx):
     pin = _parse_pin(ctx)

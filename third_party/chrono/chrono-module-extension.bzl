@@ -98,9 +98,9 @@ rust_library(
         "@num_traits//:num_traits",
         "@serde//:serde",
     ],
-    version = "0.4.46",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _chrono_archive_impl(ctx):
     pin = _parse_pin(ctx)

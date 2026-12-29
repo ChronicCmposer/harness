@@ -97,9 +97,9 @@ rust_library(
         "--cfg",
         "httparse_simd_neon_intrinsics",
     ],
-    version = "1.10.1",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _httparse_archive_impl(ctx):
     pin = _parse_pin(ctx)

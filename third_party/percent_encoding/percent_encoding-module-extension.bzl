@@ -93,9 +93,9 @@ rust_library(
         '--check-cfg=cfg(feature, values("alloc","default","std"))',
         "--check-cfg=cfg(test)",
     ],
-    version = "2.3.2",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _percent_encoding_archive_impl(ctx):
     pin = _parse_pin(ctx)

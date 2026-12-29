@@ -91,9 +91,9 @@ rust_proc_macro(
         "--cap-lints=allow",
         "--check-cfg=cfg(test)",
     ],
-    version = "1.0.23",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _rustversion_archive_impl(ctx):
     pin = _parse_pin(ctx)

@@ -97,9 +97,9 @@ rust_proc_macro(
         "@syn_v3//:syn_v3",
         "@synstructure//:synstructure",
     ],
-    version = "0.1.8",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _zerofrom_derive_archive_impl(ctx):
     pin = _parse_pin(ctx)

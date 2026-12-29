@@ -97,9 +97,9 @@ rust_proc_macro(
         "@quote//:quote",
         "@syn_v3//:syn_v3",
     ],
-    version = "0.2.7",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _displaydoc_archive_impl(ctx):
     pin = _parse_pin(ctx)

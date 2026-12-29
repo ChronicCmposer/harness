@@ -98,9 +98,9 @@ rust_library(
         "@yoke//:yoke",
         "@zerofrom//:zerofrom",
     ],
-    version = "0.2.5",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _zerotrie_archive_impl(ctx):
     pin = _parse_pin(ctx)

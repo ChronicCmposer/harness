@@ -98,9 +98,9 @@ rust_library(
         "@yoke_derive//:yoke_derive",
         "@zerofrom//:zerofrom",
     ],
-    version = "0.8.4",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _yoke_archive_impl(ctx):
     pin = _parse_pin(ctx)

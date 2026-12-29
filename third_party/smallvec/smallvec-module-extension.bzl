@@ -93,9 +93,9 @@ rust_library(
         '--check-cfg=cfg(feature, values("const_generics","const_new","debugger_visualizer","drain_filter","drain_keep_rest","impl_bincode","may_dangle","specialization","union","write"))',
         "--check-cfg=cfg(test)",
     ],
-    version = "1.15.2",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _smallvec_archive_impl(ctx):
     pin = _parse_pin(ctx)

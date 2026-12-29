@@ -96,9 +96,9 @@ rust_library(
     deps = [
         "@zerovec//:zerovec",
     ],
-    version = "0.1.6",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _potential_utf_archive_impl(ctx):
     pin = _parse_pin(ctx)

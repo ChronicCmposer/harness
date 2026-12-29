@@ -93,9 +93,9 @@ rust_library(
         '--check-cfg=cfg(feature, values("alloc","default","js","std"))',
         "--check-cfg=cfg(test)",
     ],
-    version = "2.5.0",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _fastrand_archive_impl(ctx):
     pin = _parse_pin(ctx)

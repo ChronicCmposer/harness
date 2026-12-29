@@ -94,9 +94,9 @@ rust_library(
     deps = [
         "@utf_types//:utf_types",
     ],
-    version = "1.1.0",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _utf8_iter_archive_impl(ctx):
     pin = _parse_pin(ctx)

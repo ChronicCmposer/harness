@@ -94,9 +94,9 @@ rust_library(
     deps = [
         "@foreign_types_shared//:foreign_types_shared",
     ],
-    version = "0.3.2",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _foreign_types_archive_impl(ctx):
     pin = _parse_pin(ctx)

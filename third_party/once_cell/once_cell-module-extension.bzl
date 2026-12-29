@@ -93,9 +93,9 @@ rust_library(
         '--check-cfg=cfg(feature, values("alloc","atomic-polyfill","critical-section","default","parking_lot","portable-atomic","race","std","unstable"))',
         "--check-cfg=cfg(test)",
     ],
-    version = "1.21.4",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _once_cell_archive_impl(ctx):
     pin = _parse_pin(ctx)

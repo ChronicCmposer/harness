@@ -96,9 +96,9 @@ rust_library(
     deps = [
         "@proc_macro2//:proc_macro2",
     ],
-    version = "1.0.47",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _quote_archive_impl(ctx):
     pin = _parse_pin(ctx)

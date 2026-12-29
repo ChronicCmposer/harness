@@ -94,9 +94,9 @@ rust_library(
         "--cfg",
         "has_total_cmp",
     ],
-    version = "0.2.19",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _num_traits_archive_impl(ctx):
     pin = _parse_pin(ctx)

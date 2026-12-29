@@ -100,9 +100,9 @@ rust_library(
         "@writeable//:writeable",
         "@zerovec//:zerovec",
     ],
-    version = "2.4.0",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _icu_locale_core_archive_impl(ctx):
     pin = _parse_pin(ctx)

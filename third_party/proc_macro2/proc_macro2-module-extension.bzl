@@ -102,9 +102,9 @@ rust_library(
     deps = [
         "@unicode_ident//:unicode_ident",
     ],
-    version = "1.0.113",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _proc_macro2_archive_impl(ctx):
     pin = _parse_pin(ctx)

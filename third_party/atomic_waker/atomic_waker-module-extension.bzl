@@ -91,9 +91,9 @@ rust_library(
         "--cap-lints=allow",
         "--check-cfg=cfg(test)",
     ],
-    version = "1.1.2",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _atomic_waker_archive_impl(ctx):
     pin = _parse_pin(ctx)

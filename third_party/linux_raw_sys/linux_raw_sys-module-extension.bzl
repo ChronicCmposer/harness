@@ -93,9 +93,9 @@ rust_library(
         '--check-cfg=cfg(feature, values("auxvec","bootparam","btrfs","default","elf","elf_uapi","errno","general","if_arp","if_ether","if_packet","if_tun","image","io_uring","ioctl","landlock","loop_device","mempolicy","net","netlink","no_std","prctl","ptrace","rustc-dep-of-std","std","system","vm_sockets","xdp"))',
         "--check-cfg=cfg(test)",
     ],
-    version = "0.12.1",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _linux_raw_sys_archive_impl(ctx):
     pin = _parse_pin(ctx)

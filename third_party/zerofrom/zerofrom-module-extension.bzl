@@ -96,9 +96,9 @@ rust_library(
     deps = [
         "@zerofrom_derive//:zerofrom_derive",
     ],
-    version = "0.1.8",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _zerofrom_archive_impl(ctx):
     pin = _parse_pin(ctx)
