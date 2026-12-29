@@ -7,15 +7,15 @@ the committed overlay files, and generates the external repo's BUILD.bazel from
 code.
 
 The jq release tarball already contains the generated src/parser.c and
-src/lexer.c plus the bundled modules/oniguruma sources, so no bison or flex is
-needed. The generated BUILD compiles jq and its bundled oniguruma into a fully
+src/lexer.c plus the bundled vendor/oniguruma and vendor/decNumber sources, so
+no bison or flex is needed. The generated BUILD compiles jq and its bundled oniguruma into a fully
 static `jq` binary; no configure, make, or prebuilt archive is used.
 
 The overlay holds the files a build would otherwise generate:
 
   * src/builtin.inc    - sed-expanded src/builtin.jq (from `make`)
   * src/config_opts.inc - the configure argument string (from `make`)
-  * modules/oniguruma/src/config.h - oniguruma's configure-generated config.h
+  * vendor/oniguruma/src/config.h - oniguruma's configure-generated config.h
 
 They were produced once for this exact pin outside the repo and are committed
 under third_party/jq/overlay/. jq itself has no configure-generated config.h
@@ -108,35 +108,35 @@ package(default_visibility = ["//visibility:public"])
 # Its configure-generated config.h is installed by the repository rule.
 cc_library(
     name = "oniguruma",
-    srcs = ['modules/oniguruma/src/regparse.c', 'modules/oniguruma/src/regcomp.c', 'modules/oniguruma/src/regexec.c', 'modules/oniguruma/src/regenc.c', 'modules/oniguruma/src/regerror.c', 'modules/oniguruma/src/regext.c', 'modules/oniguruma/src/regsyntax.c', 'modules/oniguruma/src/regtrav.c', 'modules/oniguruma/src/regversion.c', 'modules/oniguruma/src/st.c', 'modules/oniguruma/src/reggnu.c', 'modules/oniguruma/src/unicode.c', 'modules/oniguruma/src/unicode_unfold_key.c', 'modules/oniguruma/src/unicode_fold1_key.c', 'modules/oniguruma/src/unicode_fold2_key.c', 'modules/oniguruma/src/unicode_fold3_key.c', 'modules/oniguruma/src/ascii.c', 'modules/oniguruma/src/utf8.c', 'modules/oniguruma/src/utf16_be.c', 'modules/oniguruma/src/utf16_le.c', 'modules/oniguruma/src/utf32_be.c', 'modules/oniguruma/src/utf32_le.c', 'modules/oniguruma/src/euc_jp.c', 'modules/oniguruma/src/euc_jp_prop.c', 'modules/oniguruma/src/sjis.c', 'modules/oniguruma/src/sjis_prop.c', 'modules/oniguruma/src/iso8859_1.c', 'modules/oniguruma/src/iso8859_2.c', 'modules/oniguruma/src/iso8859_3.c', 'modules/oniguruma/src/iso8859_4.c', 'modules/oniguruma/src/iso8859_5.c', 'modules/oniguruma/src/iso8859_6.c', 'modules/oniguruma/src/iso8859_7.c', 'modules/oniguruma/src/iso8859_8.c', 'modules/oniguruma/src/iso8859_9.c', 'modules/oniguruma/src/iso8859_10.c', 'modules/oniguruma/src/iso8859_11.c', 'modules/oniguruma/src/iso8859_13.c', 'modules/oniguruma/src/iso8859_14.c', 'modules/oniguruma/src/iso8859_15.c', 'modules/oniguruma/src/iso8859_16.c', 'modules/oniguruma/src/euc_tw.c', 'modules/oniguruma/src/euc_kr.c', 'modules/oniguruma/src/big5.c', 'modules/oniguruma/src/gb18030.c', 'modules/oniguruma/src/koi8_r.c', 'modules/oniguruma/src/cp1251.c', 'modules/oniguruma/src/onig_init.c'],
+    srcs = ['vendor/oniguruma/src/regparse.c', 'vendor/oniguruma/src/regcomp.c', 'vendor/oniguruma/src/regexec.c', 'vendor/oniguruma/src/regenc.c', 'vendor/oniguruma/src/regerror.c', 'vendor/oniguruma/src/regext.c', 'vendor/oniguruma/src/regsyntax.c', 'vendor/oniguruma/src/regtrav.c', 'vendor/oniguruma/src/regversion.c', 'vendor/oniguruma/src/st.c', 'vendor/oniguruma/src/reggnu.c', 'vendor/oniguruma/src/unicode.c', 'vendor/oniguruma/src/unicode_unfold_key.c', 'vendor/oniguruma/src/unicode_fold1_key.c', 'vendor/oniguruma/src/unicode_fold2_key.c', 'vendor/oniguruma/src/unicode_fold3_key.c', 'vendor/oniguruma/src/ascii.c', 'vendor/oniguruma/src/utf8.c', 'vendor/oniguruma/src/utf16_be.c', 'vendor/oniguruma/src/utf16_le.c', 'vendor/oniguruma/src/utf32_be.c', 'vendor/oniguruma/src/utf32_le.c', 'vendor/oniguruma/src/euc_jp.c', 'vendor/oniguruma/src/euc_jp_prop.c', 'vendor/oniguruma/src/sjis.c', 'vendor/oniguruma/src/sjis_prop.c', 'vendor/oniguruma/src/iso8859_1.c', 'vendor/oniguruma/src/iso8859_2.c', 'vendor/oniguruma/src/iso8859_3.c', 'vendor/oniguruma/src/iso8859_4.c', 'vendor/oniguruma/src/iso8859_5.c', 'vendor/oniguruma/src/iso8859_6.c', 'vendor/oniguruma/src/iso8859_7.c', 'vendor/oniguruma/src/iso8859_8.c', 'vendor/oniguruma/src/iso8859_9.c', 'vendor/oniguruma/src/iso8859_10.c', 'vendor/oniguruma/src/iso8859_11.c', 'vendor/oniguruma/src/iso8859_13.c', 'vendor/oniguruma/src/iso8859_14.c', 'vendor/oniguruma/src/iso8859_15.c', 'vendor/oniguruma/src/iso8859_16.c', 'vendor/oniguruma/src/euc_tw.c', 'vendor/oniguruma/src/euc_kr.c', 'vendor/oniguruma/src/big5.c', 'vendor/oniguruma/src/gb18030.c', 'vendor/oniguruma/src/koi8_r.c', 'vendor/oniguruma/src/cp1251.c', 'vendor/oniguruma/src/onig_init.c'],
     hdrs = [
-        "modules/oniguruma/src/config.h",
-        "modules/oniguruma/src/oniguruma.h",
-        "modules/oniguruma/src/oniggnu.h",
-        "modules/oniguruma/src/regint.h",
-        "modules/oniguruma/src/regparse.h",
-        "modules/oniguruma/src/regenc.h",
-        "modules/oniguruma/src/st.h",
+        "vendor/oniguruma/src/config.h",
+        "vendor/oniguruma/src/oniguruma.h",
+        "vendor/oniguruma/src/oniggnu.h",
+        "vendor/oniguruma/src/regint.h",
+        "vendor/oniguruma/src/regparse.h",
+        "vendor/oniguruma/src/regenc.h",
+        "vendor/oniguruma/src/st.h",
     ],
     # unicode.c #includes these generated tables rather than compiling them.
     textual_hdrs = [
-        "modules/oniguruma/src/unicode_egcb_data.c",
-        "modules/oniguruma/src/unicode_fold_data.c",
-        "modules/oniguruma/src/unicode_property_data.c",
-        "modules/oniguruma/src/unicode_property_data_posix.c",
-        "modules/oniguruma/src/unicode_wb_data.c",
+        "vendor/oniguruma/src/unicode_egcb_data.c",
+        "vendor/oniguruma/src/unicode_fold_data.c",
+        "vendor/oniguruma/src/unicode_property_data.c",
+        "vendor/oniguruma/src/unicode_property_data_posix.c",
+        "vendor/oniguruma/src/unicode_wb_data.c",
     ],
-    includes = ["modules/oniguruma/src"],
+    includes = ["vendor/oniguruma/src"],
     linkstatic = True,
     copts = ["-D_GNU_SOURCE"],
 )
 
 cc_library(
     name = "libjq",
-    srcs = ['src/builtin.c', 'src/bytecode.c', 'src/compile.c', 'src/execute.c', 'src/jq_test.c', 'src/jv.c', 'src/jv_alloc.c', 'src/jv_aux.c', 'src/jv_dtoa.c', 'src/jv_file.c', 'src/jv_parse.c', 'src/jv_print.c', 'src/jv_unicode.c', 'src/linker.c', 'src/locfile.c', 'src/util.c', 'src/decNumber/decContext.c', 'src/decNumber/decNumber.c', 'src/jv_dtoa_tsd.c', 'src/lexer.c', 'src/parser.c'],
+    srcs = ['src/builtin.c', 'src/bytecode.c', 'src/compile.c', 'src/execute.c', 'src/jq_test.c', 'src/jv.c', 'src/jv_alloc.c', 'src/jv_aux.c', 'src/jv_dtoa.c', 'src/jv_file.c', 'src/jv_parse.c', 'src/jv_print.c', 'src/jv_unicode.c', 'src/linker.c', 'src/locfile.c', 'src/util.c', 'vendor/decNumber/decContext.c', 'vendor/decNumber/decNumber.c', 'src/jv_dtoa_tsd.c', 'src/lexer.c', 'src/parser.c'],
     hdrs = glob([
         "src/*.h",
-        "src/decNumber/*.h",
+        "vendor/decNumber/*.h",
     ]) + [
         "src/builtin.inc",
         "src/config_opts.inc",
@@ -144,6 +144,7 @@ cc_library(
     includes = [
         ".",
         "src",
+        "vendor",
     ],
     linkstatic = True,
     copts = ['-D_GNU_SOURCE', '-DHAVE_MEMMEM=1', '-DUSE_DECNUM=1', '-DHAVE_PTHREAD=1', '-DHAVE_ALLOCA_H=1', '-DHAVE_ALLOCA=1', '-DHAVE_ISATTY=1', '-DHAVE_STRPTIME=1', '-DHAVE_STRFTIME=1', '-DHAVE_SETENV=1', '-DHAVE_TIMEGM=1', '-DHAVE_GMTIME_R=1', '-DHAVE_GMTIME=1', '-DHAVE_LOCALTIME_R=1', '-DHAVE_LOCALTIME=1', '-DHAVE_GETTIMEOFDAY=1', '-DHAVE_TM_TM_GMT_OFF=1', '-DHAVE_SETLOCALE=1', '-DHAVE_PTHREAD_KEY_CREATE=1', '-DHAVE_PTHREAD_ONCE=1', '-DHAVE_ATEXIT=1', '-DHAVE___THREAD=1', '-DIEEE_8087=1', '-DHAVE_LIBONIG=1', '-DHAVE_ACOS=1', '-DHAVE_ACOSH=1', '-DHAVE_ASIN=1', '-DHAVE_ASINH=1', '-DHAVE_ATAN=1', '-DHAVE_ATAN2=1', '-DHAVE_ATANH=1', '-DHAVE_CBRT=1', '-DHAVE_CEIL=1', '-DHAVE_COPYSIGN=1', '-DHAVE_COS=1', '-DHAVE_COSH=1', '-DHAVE_ERF=1', '-DHAVE_ERFC=1', '-DHAVE_EXP=1', '-DHAVE_EXP2=1', '-DHAVE_EXPM1=1', '-DHAVE_FABS=1', '-DHAVE_FDIM=1', '-DHAVE_FLOOR=1', '-DHAVE_FMA=1', '-DHAVE_FMAX=1', '-DHAVE_FMIN=1', '-DHAVE_FMOD=1', '-DHAVE_FREXP=1', '-DHAVE_HYPOT=1', '-DHAVE_ILOGB=1', '-DHAVE_J0=1', '-DHAVE_J1=1', '-DHAVE_JN=1', '-DHAVE_LDEXP=1', '-DHAVE_LGAMMA=1', '-DHAVE_LGAMMA_R=1', '-DHAVE_LOG=1', '-DHAVE_LOG10=1', '-DHAVE_LOG1P=1', '-DHAVE_LOG2=1', '-DHAVE_LOGB=1', '-DHAVE_MODF=1', '-DHAVE_NEARBYINT=1', '-DHAVE_NEXTAFTER=1', '-DHAVE_NEXTTOWARD=1', '-DHAVE_POW=1', '-DHAVE_REMAINDER=1', '-DHAVE_RINT=1', '-DHAVE_ROUND=1', '-DHAVE_SCALBLN=1', '-DHAVE_SCALBN=1', '-DHAVE_SIN=1', '-DHAVE_SINH=1', '-DHAVE_SQRT=1', '-DHAVE_TAN=1', '-DHAVE_TANH=1', '-DHAVE_TGAMMA=1', '-DHAVE_TRUNC=1', '-DHAVE_Y0=1', '-DHAVE_Y1=1', '-DHAVE_YN=1'],

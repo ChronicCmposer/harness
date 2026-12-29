@@ -6,7 +6,8 @@ pinned Expat release tarball from GitHub, strips its top-level directory, and
 generates the external repo's BUILD.bazel from code.
 
 The generated BUILD compiles the pinned `lib/*.c` translation units
-(xmlparse.c, xmlrole.c, xmltok.c) into a static `cc_library` named `expat`, so
+(xmlparse.c, xmlrole.c, xmltok.c, xcs.c, and the configured entropy source)
+into a static `cc_library` named `expat`, so
 `@expat//:expat` is a source-built static library, never a prebuilt archive.
 Expat's sources `#include "expat_config.h"` and the release ships no such
 header, so `lib/expat_config.h` is a committed overlay file under
@@ -132,6 +133,9 @@ cc_library(
         "lib/xmlparse.c",
         "lib/xmlrole.c",
         "lib/xmltok.c",
+        "lib/xcs.c",
+        "lib/random_getrandom.c",
+        "lib/random_dev_urandom.c",
     ],
     hdrs = glob(["lib/*.h"]),
     textual_hdrs = [

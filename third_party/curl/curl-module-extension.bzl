@@ -4,23 +4,29 @@ pin.json is the single source of truth for the archive's name, version, URL,
 sha256, asset, source_only, and strip_prefix. The extension downloads the
 pinned curl release tarball, strips its top-level directory, installs the
 committed overlay files (the configure-generated header) at their upstream
-relative paths, and generates the external repo's BUILD.bazel from code.
+relative paths, applies one OpenSSL compatibility patch, and generates the
+external repo's BUILD.bazel from code.
 
 The generated BUILD compiles the pinned lib/ C sources directly into a static
 `cc_library` named `curl`; no generated build rules, no prebuilt archive, and
 no configure or make runs at build time. The only generated input,
 lib/curl_config.h, was produced once by running upstream `configure` for this
 exact pin outside the repo and is committed under third_party/curl/overlay/.
-configure was run against static OpenSSL 3.5.1 (--with-openssl) and zlib 1.3.1
+configure was run against static OpenSSL 4.1.1 (--with-openssl) and zlib 1.4
 (--with-zlib) built for the hermetic linux-aarch64/musl target, with libidn2,
-nghttp2, libssh2, libssh, brotli, zstd, gssapi, libpsl, librtmp, the LDAP/RTSP/
+nghttp2, libssh2, libssh, brotli, zstd, gssapi, libpsl, the LDAP/RTSP/
 dict/telnet/tftp/pop3/imap/smtp/gopher/mqtt protocols, and the built-in manual
 disabled. The header therefore sets USE_OPENSSL and the HAVE_OPENSSL_*/
-HAVE_LIBZ macros while leaving HTTP and HTTPS enabled, and its runtime probes
-(strerror_r, arc4random, CURL_OS) match the hermetic musl target. The generated
-`curl` library depends on @openssl//:openssl and @zlib//:zlib so those
-transitive include paths are available when compiling lib/vtls/openssl.c and
-the zlib-backed transfer paths.
+CURL_HAVE_ZLIB macros while leaving HTTP and HTTPS enabled, and its runtime
+probes (strerror_r, arc4random, CURL_OS) match the hermetic musl target. The
+generated `curl` library depends on @openssl//:openssl and @zlib//:zlib so
+those transitive include paths are available when compiling
+lib/vtls/openssl.c and the zlib-backed transfer paths. The pinned curl release
+supports OpenSSL 4.1 natively (opaque ASN1_STRING and const X509 getters); one
+compatibility patch keeps ASN1_STRING_length() (present in OpenSSL 3.x and
+4.x) instead of the 4.1-only ASN1_STRING_get_length(), so links that also
+carry CPython's bundled OpenSSL 3.5 archive resolve asn1_lib from a single
+copy.
 
 Consumers wire this into MODULE.bazel:
 
@@ -31,13 +37,8 @@ Consumers wire this into MODULE.bazel:
        curl.archive(name = "curl")
        use_repo(curl, "curl")
 
-The committed configure header was generated against OpenSSL 3.5.1, so a
-small source patch is applied after extraction so the pinned curl compiles
-against the pinned OpenSSL 4.1 headers: the OpenSSL 4 ASN1_STRING type is
-opaque, and several X509 getters now return const pointers.
-
-Consumers then depend on //third_party/curl:curl once Wave 3 adds the alias;
-the generated external target is @curl//:curl.
+Consumers depend on //third_party/curl:curl, which aliases the generated
+external target @curl//:curl.
 """
 
 _PIN = Label("//third_party/curl:pin.json")
@@ -188,7 +189,10 @@ def _curl_archive_impl(ctx):
         stripPrefix = pin["strip_prefix"],
     )
     _install_overlay(ctx)
-    ctx.patch(Label("//third_party/curl:patches/curl_openssl4.patch"), strip = 1)
+    ctx.patch(
+        Label("//third_party/curl:patches/curl_openssl41_asn1_length.patch"),
+        strip = 1,
+    )
     ctx.file("BUILD.bazel", _render_build_file())
 
 _curl_archive = repository_rule(
