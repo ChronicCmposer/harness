@@ -163,7 +163,7 @@
 /* #undef GETSPNAM_CONFLICTING_DEFS */
 
 /* Define if your system glob() function has the GLOB_ALTDIRFUNC extension */
-#define GLOB_HAS_ALTDIRFUNC 1
+/* #undef GLOB_HAS_ALTDIRFUNC */
 
 /* Define if your system glob() function has gl_matchc options in glob_t */
 /* #undef GLOB_HAS_GL_MATCHC */
@@ -203,6 +203,9 @@
 
 /* Define to 1 if you have the `arc4random_uniform' function. */
 /* #undef HAVE_ARC4RANDOM_UNIFORM */
+
+/* Define to 1 if you have the <arpa/nameser_compat.h> header file. */
+#define HAVE_ARPA_NAMESER_COMPAT_H 1
 
 /* Define to 1 if you have the `asprintf' function. */
 #define HAVE_ASPRINTF 1
@@ -611,6 +614,9 @@
 /* Define to 1 if you have the <features.h> header file. */
 #define HAVE_FEATURES_H 1
 
+/* Define to 1 if you have the `fgetln' function. */
+#define HAVE_FGETLN 1
+
 /* Define to 1 if you have the `fido_assert_set_clientdata' function. */
 /* #undef HAVE_FIDO_ASSERT_SET_CLIENTDATA */
 
@@ -700,6 +706,9 @@
 
 /* Define to 1 if you have the `getgrset' function. */
 /* #undef HAVE_GETGRSET */
+
+/* Define to 1 if you have the `getifaddrs' function. */
+#define HAVE_GETIFADDRS 1
 
 /* Define to 1 if you have the `getlastlogxbyname' function. */
 /* #undef HAVE_GETLASTLOGXBYNAME */
@@ -872,6 +881,9 @@
 /* Define if you have isblank(3C). */
 #define HAVE_ISBLANK 1
 
+/* Define to 1 if you have the `issetugid' function. */
+#define HAVE_ISSETUGID 1
+
 /* Define to 1 if you have the `killpg' function. */
 #define HAVE_KILLPG 1
 
@@ -940,6 +952,9 @@
 
 /* Define to 1 if you have the <linux/if_tun.h> header file. */
 #define HAVE_LINUX_IF_TUN_H 1
+
+/* Define to 1 if you have the <linux/magic.h> header file. */
+#define HAVE_LINUX_MAGIC_H 1
 
 /* Define to 1 if you have the <linux/seccomp.h> header file. */
 #define HAVE_LINUX_SECCOMP_H 1
@@ -1028,6 +1043,9 @@
 
 /* Define to 1 if you have the <net/route.h> header file. */
 #define HAVE_NET_ROUTE_H 1
+
+/* Define to 1 if you have the <net/tun/if_tun.h> header file. */
+/* #undef HAVE_NET_TUN_IF_TUN_H */
 
 /* Define if you are on NeXT */
 /* #undef HAVE_NEXT */
@@ -1433,11 +1451,23 @@
 /* define if you have struct sockaddr_in6 data type */
 #define HAVE_STRUCT_SOCKADDR_IN6 1
 
+/* Define to 1 if `sin6_len' is a member of `struct sockaddr_in6'. */
+/* #undef HAVE_STRUCT_SOCKADDR_IN6_SIN6_LEN */
+
 /* Define to 1 if `sin6_scope_id' is a member of `struct sockaddr_in6'. */
 #define HAVE_STRUCT_SOCKADDR_IN6_SIN6_SCOPE_ID 1
 
+/* Define to 1 if `sin_len' is a member of `struct sockaddr_in'. */
+/* #undef HAVE_STRUCT_SOCKADDR_IN_SIN_LEN */
+
+/* Define to 1 if `sa_len' is a member of `struct sockaddr'. */
+/* #undef HAVE_STRUCT_SOCKADDR_SA_LEN */
+
 /* define if you have struct sockaddr_storage data type */
 #define HAVE_STRUCT_SOCKADDR_STORAGE 1
+
+/* Define to 1 if `ss_len' is a member of `struct sockaddr_storage'. */
+/* #undef HAVE_STRUCT_SOCKADDR_STORAGE_SS_LEN */
 
 /* Define to 1 if `f_files' is a member of `struct statfs'. */
 #define HAVE_STRUCT_STATFS_F_FILES 1
@@ -1746,7 +1776,7 @@
 /* #undef HAVE___SS_FAMILY_IN_SS */
 
 /* Define if __va_copy exists */
-/* #undef HAVE___VA_COPY */
+#define HAVE___VA_COPY 1
 
 /* Define if compiler implements __func__ */
 #define HAVE___func__ 1
@@ -1775,6 +1805,9 @@
 
 /* Lock all memory to protect sshd against Linux kcompactd */
 /* #undef LINUX_MEMLOCK_ONFAULT */
+
+/* Refuse opening files on procfs in sftp-server on Linux */
+#define LINUX_NO_PROCFS 1
 
 /* Adjust Linux out-of-memory killer */
 #define LINUX_OOM_ADJUST 1
@@ -1829,6 +1862,12 @@
 
 /* Define if you want the OpenSSL internally seeded PRNG only */
 #define OPENSSL_PRNG_ONLY 1
+
+/* BoringSSL/AWS-LC does not provide this */
+/* #undef OPENSSL_RSA_MAX_PUBEXP_BITS */
+
+/* BoringSSL/AWS-LC does not provide this */
+/* #undef OPENSSL_RSA_SMALL_MODULUS_BITS */
 
 /* Define to the address where bug reports for this package should be sent. */
 #define PACKAGE_BUGREPORT "openssh-unix-dev@mindrot.org"
@@ -1940,6 +1979,10 @@
 /* Use audit debugging module */
 /* #undef SSH_AUDIT_EVENTS */
 
+/* Define if shadow password sp_inact is interpreted as the number of days
+   after password expiry to lock an account */
+#define SSH_INACT_STYLE_DAYS_AFTER_EXPIRY 1
+
 /* Windows is sensitive to read buffer size */
 /* #undef SSH_IOBUFSZ */
 
@@ -2038,6 +2081,9 @@
 /* Define if you want to enable AIX4's authenticate function */
 /* #undef WITH_AIXAUTHENTICATE */
 
+/* Use the asynchronous resolver API */
+/* #undef WITH_ASR */
+
 /* Define if you have/want arrays (cluster-wide session management, not C
    arrays) */
 /* #undef WITH_IRIX_ARRAY */
@@ -2050,6 +2096,9 @@
 
 /* Define if you want IRIX project management */
 /* #undef WITH_IRIX_PROJECT */
+
+/* Use bundled libasr */
+/* #undef WITH_LIBASR */
 
 /* use libcrypto for cryptography */
 #define WITH_OPENSSL 1
@@ -2073,7 +2122,7 @@
 #endif
 
 /* Define if xauth is found in your path */
-#define XAUTH_PATH "/usr/bin/xauth"
+/* #undef XAUTH_PATH */
 
 /* Number of bits in a file offset, on hosts where this is settable. */
 /* #undef _FILE_OFFSET_BITS */
@@ -2085,10 +2134,10 @@
 #define _PATH_BTMP "/var/log/btmp"
 
 /* Full path of your "passwd" program */
-#define _PATH_PASSWD_PROG "/usr/bin/passwd"
+#define _PATH_PASSWD_PROG "/bin/passwd"
 
 /* Specify location of ssh.pid */
-#define _PATH_SSH_PIDDIR "/var/run"
+#define _PATH_SSH_PIDDIR "/etc/ssh"
 
 /* Define if we don't have struct __res_state in resolv.h */
 /* #undef __res_state */

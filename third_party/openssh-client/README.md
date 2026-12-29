@@ -18,11 +18,15 @@ It deliberately does **not** ship `sshd`, `sshd-session`, `sshd-auth`,
 
 | Field | Value |
 | --- | --- |
-| Version | OpenSSH 10.6p2 (portable) |
-| Upstream | https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-10.6p2.tar.gz |
-| sha256 | `9ae44872090cf2f06b3cf9ff147e7f16f309671340763ed2f99248398ae29d5b` |
+| Version | OpenSSH 10.7p1 (portable) |
+| Upstream | https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-10.7p1.tar.gz |
+| sha256 | `16f91007ae0b9730bafaa2d5f2ecf085e03e815d2c4283c325b4bb20d12460` |
 | owner/repo | `openssh/openssh-portable` |
-| strip prefix | `openssh-10.6p2` |
+| strip prefix | `openssh-10.7p1` |
+
+The upstream `openssh-10.7p1.tar.gz` and `openssh-10.7p2.tar.gz` assets
+are byte-identical and their `version.h` sets `SSH_PORTABLE` to `p2`, so
+the built client reports `OpenSSH_10.7p2`.
 
 `pin.json` is the single source of truth. `openssh-client-module-extension.bzl`
 downloads the tarball, verifies the sha256, strips the top-level directory,
@@ -40,7 +44,7 @@ expansions from the upstream `Makefile.in` (`LIBSSH_OBJS`) and
 `openbsd-compat/Makefile.in` (`OPENBSD`, `COMPAT`, `PORTS`), not broad globs.
 
 Both libraries depend on `@openssl//:openssl` and `@zlib//:zlib`, so the pinned
-OpenSSL 3.5.1 and zlib 1.4 archives are linked statically. The compat include
+OpenSSL 4.1.1 and zlib 1.4 archives are linked statically. The compat include
 directory is kept on the private library so `openbsd-compat/fnmatch.h` cannot
 shadow the musl `<fnmatch.h>` used by `scp`. `ssh` and
 `ssh-keygen` were configured with PKCS#11 and FIDO/security-key support disabled
@@ -69,7 +73,7 @@ openbsd-compat/include/util.h
 They were produced once, out of tree, on an `aarch64` host with the repository's
 hermetic toolchain:
 
-- clang 23.1.2, the pinned LLVM toolchain when the overlay was generated (currently 23.1.8) (`llvm++llvm_toolchain_minimal+llvm-toolchain-minimal-linux-arm64`)
+- clang 23.1.8 (`llvm++llvm_toolchain_minimal+llvm-toolchain-minimal-linux-arm64`)
 - musl 1.2.6 (`llvm++musl+musl_libc`)
 - Linux kernel headers 6.16.12
 - target triple `aarch64-linux-musl`
@@ -85,8 +89,8 @@ Configure invocation:
 ./configure \
   --host=aarch64-linux-musl --build=aarch64-linux-gnu \
   --prefix=/usr --sysconfdir=/etc/ssh \
-  --with-ssl-dir=<static-openssl-3.5.1-prefix> \
-  --with-zlib=<static-zlib-1.3.1-prefix> \
+  --with-ssl-dir=<static-openssl-4.1.1-prefix> \
+  --with-zlib=<static-zlib-1.4-prefix> \
   --without-pam --without-selinux --without-kerberos5 --without-audit \
   --without-libedit --without-security-key-builtin \
   --disable-security-key --disable-pkcs11 \
