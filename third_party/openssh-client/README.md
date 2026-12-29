@@ -40,7 +40,7 @@ expansions from the upstream `Makefile.in` (`LIBSSH_OBJS`) and
 `openbsd-compat/Makefile.in` (`OPENBSD`, `COMPAT`, `PORTS`), not broad globs.
 
 Both libraries depend on `@openssl//:openssl` and `@zlib//:zlib`, so the pinned
-OpenSSL 3.5.1 and zlib 1.3.1 archives are linked statically. The compat include
+OpenSSL 3.5.1 and zlib 1.4 archives are linked statically. The compat include
 directory is kept on the private library so `openbsd-compat/fnmatch.h` cannot
 shadow the musl `<fnmatch.h>` used by `scp`. `ssh` and
 `ssh-keygen` were configured with PKCS#11 and FIDO/security-key support disabled

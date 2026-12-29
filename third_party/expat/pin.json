@@ -1,10 +1,10 @@
 {
   "name": "expat",
-  "version": "2.7.1",
-  "upstream": "https://github.com/libexpat/libexpat/releases/download/R_2_7_1/expat-2.7.1.tar.xz",
-  "sha256": "354552544b8f99012e5062f7d570ec77f14b412a3ff5c7d8d0dae62c0d217c30",
+  "version": "2.11.0",
+  "upstream": "https://github.com/libexpat/libexpat/releases/download/R_2_11_0/expat-2.11.0.tar.xz",
+  "sha256": "61e7614b602201c28a189dafee78f5bceaee192bbde46a930752ff09cf5542fa",
   "owner_repo": "libexpat/libexpat",
-  "asset": "expat-2.7.1.tar.xz",
+  "asset": "expat-2.11.0.tar.xz",
   "source_only": true,
-  "strip_prefix": "expat-2.7.1"
+  "strip_prefix": "expat-2.11.0"
 }

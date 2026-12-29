@@ -1,6 +1,6 @@
 # file / libmagic
 
-Source-vendored [file(1)](https://www.astron.com/charles_software/) 5.45
+Source-vendored [file(1)](https://www.astron.com/charles_software/) 5.48
 (BSD-style), built as a static `file` binary plus static libmagic.
 
 The pinned tarball ships the `magic/Magdir/**` source rules but not a compiled
