@@ -669,7 +669,7 @@
     },
     "//third_party/curl:curl-module-extension.bzl%curl": {
       "general": {
-        "bzlTransitiveDigest": "90jg48RIsasYEFdz15mApVTfmetYLe+gb/jU2Sa0Mq8=",
+        "bzlTransitiveDigest": "8faBkQq9yaw79d5VF10Y/vZV53GnT6TKmUU9FnOK58s=",
         "usagesDigest": "NQw3VRlyRISMAX6LT13zvw2watzN18vcRZIVBNCIfYY=",
         "recordedInputs": [],
         "generatedRepoSpecs": {

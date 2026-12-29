@@ -26,6 +26,7 @@ static const char *hook_name_list[] = {
 	"prepare-commit-msg",
 	"proc-receive",
 	"push-to-checkout",
+	"receive-report",
 	"reference-transaction",
 	"sendemail-validate",
 	"update",
