@@ -28,9 +28,9 @@ once, out of tree, by running upstream ./configure under the repo's hermetic
 musl 1.2.6 toolchain; see README.md for the exact invocation and provenance.
 
 The source lists are explicit. _LIBSSH_SRCS mirrors the LIBSSH_OBJS expansion
-in the upstream Makefile.in (lines 80-114); _COMPAT_SRCS mirrors the OPENBSD,
+in the upstream Makefile.in (lines 82-113); _COMPAT_SRCS mirrors the OPENBSD,
 COMPAT, and PORTS object groups in openbsd-compat/Makefile.in; each program's
-list mirrors its *_OBJS variable (Makefile.in lines 117-174). No broad glob is
+list mirrors its *_OBJS variable (Makefile.in lines 122-179). No broad glob is
 used for the openbsd-compat sources.
 """
 
@@ -145,7 +145,7 @@ _PROGRAM_INCLUDES = [
     "openbsd-compat/include",
 ]
 
-# Upstream Makefile.in LIBSSH_OBJS expansion (lines 80-114): libssh.a members.
+# Upstream Makefile.in LIBSSH_OBJS expansion (lines 82-113): libssh.a members.
 _LIBSSH_SRCS = [
     "addr.c",
     "addrmatch.c",
@@ -222,6 +222,7 @@ _LIBSSH_SRCS = [
     "ssherr-libcrypto.c",
     "sshkey.c",
     "ssh-mldsa-eddsa.c",
+    "ssh-mldsa-ecdsa.c",
     "ssh-rsa.c",
     "ttymodes.c",
     "umac128.c",
@@ -318,7 +319,7 @@ _COMPAT_SRCS = [
     "openbsd-compat/xcrypt.c",
 ]
 
-# Upstream Makefile.in SSHOBJS (lines 117-118); ssh-sk-client.c is the
+# Upstream Makefile.in SSHOBJS (lines 122-123); ssh-sk-client.c is the
 # disabled-security-key stub.
 _SSH_SRCS = [
     "ssh.c",
@@ -332,7 +333,7 @@ _SSH_SRCS = [
     "ssh-sk-client.c",
 ]
 
-# Makefile.in SCP_OBJS and SFTP_CLIENT_OBJS (lines 152-156).
+# Makefile.in SCP_OBJS and SFTP_CLIENT_OBJS (lines 159-161).
 _SCP_SRCS = [
     "scp.c",
     "progressmeter.c",
@@ -342,7 +343,7 @@ _SCP_SRCS = [
     "ssherr-nolibcrypto.c",
 ]
 
-# Makefile.in SFTP_OBJS (line 174).
+# Makefile.in SFTP_OBJS (line 179).
 _SFTP_SRCS = [
     "sftp.c",
     "sftp-usergroup.c",
@@ -353,7 +354,7 @@ _SFTP_SRCS = [
     "ssherr-nolibcrypto.c",
 ]
 
-# Makefile.in SSHADD_OBJS (line 158); ssh-pkcs11-client.c and ssh-sk-client.c
+# Makefile.in SSHADD_OBJS (line 163); ssh-pkcs11-client.c and ssh-sk-client.c
 # are the disabled-PKCS#11 / disabled-security-key stubs.
 _SSH_ADD_SRCS = [
     "ssh-add.c",
@@ -361,14 +362,14 @@ _SSH_ADD_SRCS = [
     "ssh-sk-client.c",
 ]
 
-# Makefile.in SSHAGENT_OBJS (line 160).
+# Makefile.in SSHAGENT_OBJS (line 165).
 _SSH_AGENT_SRCS = [
     "ssh-agent.c",
     "ssh-pkcs11-client.c",
     "ssh-sk-client.c",
 ]
 
-# Makefile.in SSHKEYGEN_OBJS (line 162).
+# Makefile.in SSHKEYGEN_OBJS (line 167).
 _SSH_KEYGEN_SRCS = [
     "ssh-keygen.c",
     "sshsig.c",
@@ -376,7 +377,7 @@ _SSH_KEYGEN_SRCS = [
     "ssh-sk-client.c",
 ]
 
-# Makefile.in SSHKEYSCAN_OBJS (line 170).
+# Makefile.in SSHKEYSCAN_OBJS (line 175).
 _SSH_KEYSCAN_SRCS = [
     "ssh-keyscan.c",
     "ssh-pkcs11-client.c",

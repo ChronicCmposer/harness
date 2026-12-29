@@ -107,8 +107,8 @@ func TestRootfsGit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("run bin/ssh -V: %v: %s", err, sshVersion)
 	}
-	if !strings.Contains(string(sshVersion), "OpenSSH_10.6p2") {
-		t.Fatalf("bin/ssh -V did not report OpenSSH_10.6p2: %s", sshVersion)
+	if !strings.Contains(string(sshVersion), "OpenSSH_10.7p2") {
+		t.Fatalf("bin/ssh -V did not report OpenSSH_10.7p2: %s", sshVersion)
 	}
 
 	_, lookPathErr := exec.LookPath("readelf")

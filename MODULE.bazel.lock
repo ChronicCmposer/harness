@@ -1873,7 +1873,7 @@
     },
     "//third_party/openssh-client:openssh-client-module-extension.bzl%openssh_client": {
       "general": {
-        "bzlTransitiveDigest": "SwFeTgQiWj8WtxrAH5fz7hmy+t2eNUfYRr9ASp9nlpI=",
+        "bzlTransitiveDigest": "t7EvRYs/2k60HxReBIjWyxgElybL9yhdOmzTm3xO6eE=",
         "usagesDigest": "EUECJJB8KECivVNaIit30tpEOrmpBqoRE9UZbWx4WgY=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
