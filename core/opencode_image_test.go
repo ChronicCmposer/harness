@@ -29,8 +29,8 @@
 //  8. Dangling repair: an intentionally dangling pre-existing model symlink is
 //     repaired by re-running the entrypoint.
 //  9. Version: /bin/opencode --version reports opencode v2.6.7.
-//  10. Direnv: /bin/direnv version reports 2.37.1.
-//  11. Browse: /bin/browse --version reports 0.5.1.
+//  10. Direnv: /bin/direnv version reports 2.38.2.
+//  11. Browse: /bin/browse --version reports 0.5.2.
 //  12. CPython: /usr/bin/python3.15 reports Python 3.15.
 //  13. glibc support: libz.so.1 has SONAME libz.so.1 and the en_US.UTF-8
 //     locale archive exists at /usr/lib/locale/locale-archive.
@@ -275,13 +275,13 @@ func TestOpencodeImage(t *testing.T) {
 	}
 
 	direnvOut, direnvErr := runBwrap(t, bwrap, root, "/bin/direnv", "version")
-	if got := strings.TrimSpace(direnvOut); got != "2.37.1" {
-		t.Fatalf("/bin/direnv version = %q, want 2.37.1 (err=%v)", got, direnvErr)
+	if got := strings.TrimSpace(direnvOut); got != "2.38.2" {
+		t.Fatalf("/bin/direnv version = %q, want 2.38.2 (err=%v)", got, direnvErr)
 	}
 
 	browseOut, browseErr := runBwrap(t, bwrap, root, "/bin/browse", "--version")
-	if got := strings.TrimSpace(browseOut); got != "0.5.1" {
-		t.Fatalf("/bin/browse --version = %q, want 0.5.1 (err=%v)", got, browseErr)
+	if got := strings.TrimSpace(browseOut); got != "0.5.2" {
+		t.Fatalf("/bin/browse --version = %q, want 0.5.2 (err=%v)", got, browseErr)
 	}
 
 	ghOut, ghErr := runBwrap(t, bwrap, root, "/bin/gh", "--version")

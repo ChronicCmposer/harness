@@ -911,8 +911,8 @@ console.log("V2_SHELL=" + cfg.shell);
 
 	// /bin/browse must execute inside the mounted rootfs with its pinned version.
 	browseVersionOut, browseVersionErr := runMounted("/bin/browse", "--version")
-	if got := strings.TrimSpace(browseVersionOut); got != "0.5.1" {
-		t.Fatalf("/bin/browse --version in mounted rootfs = %q, want 0.5.1 (err=%v)", got, browseVersionErr)
+	if got := strings.TrimSpace(browseVersionOut); got != "0.5.2" {
+		t.Fatalf("/bin/browse --version in mounted rootfs = %q, want 0.5.2 (err=%v)", got, browseVersionErr)
 	}
 
 	// /bin/bun must run Bun without the caller setting BUN_BE_BUN.

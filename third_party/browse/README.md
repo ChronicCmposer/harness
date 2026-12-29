@@ -1,7 +1,7 @@
 # browse
 
-This package pins and downloads the native linux-arm64 `browse v0.5.1` binary
-published as the npm package `@opencode/browse-linux-arm64@0.5.1`. It does not
+This package pins and downloads the native linux-arm64 `browse v0.5.2` binary
+published as the npm package `@opencode/browse-linux-arm64@0.5.2`. It does not
 build Browse from source or vendor the archive bytes; Bazel fetches the pinned
 npm tarball at build time and verifies both the archive and the extracted
 binary against `pin.json`.
@@ -23,14 +23,14 @@ at analysis time when built explicitly.
 
 `pin.json` is the single source of truth for the release archive:
 
-- version `0.5.1`, asset `browse-linux-arm64-0.5.1.tgz`, owner/repo
+- version `0.5.2`, asset `browse-linux-arm64-0.5.2.tgz`, owner/repo
   `anomalyco/browse`;
 - upstream
-  `https://registry.npmjs.org/@opencode/browse-linux-arm64/-/browse-linux-arm64-0.5.1.tgz`;
+  `https://registry.npmjs.org/@opencode/browse-linux-arm64/-/browse-linux-arm64-0.5.2.tgz`;
 - archive sha256
-  `88bb50c73d80fe380b2730d3aa42b1707e8c7f85e27a7d165c5fde2cf98f5ea3`;
+  `62098dc6f314701db4ad1670697270463e24cc7642e87c34f66be2727c641764`;
 - extracted binary `browse` with binary sha256
-  `7b76fe774d8798b5aad465d01f2b43e48d8c21d6bba4cd7d56bef55070a6b442`;
+  `3d4b992253c603fd33fed572b105f5e3dd6271a7e92ac945a10b8e6a2d4606b9`;
 - `strip_prefix` `package/bin` (the npm tarball stores the binary at
   `package/bin/browse` and the license at `package/LICENSE`).
 
@@ -67,6 +67,6 @@ in `third_party/verifier_test.go` alongside the pin.
 
 ## License and provenance
 
-browse v0.5.1 is MIT-licensed (see `LICENSE` and `NOTICE`). See the upstream
+browse v0.5.2 is MIT-licensed (see `LICENSE` and `NOTICE`). See the upstream
 repository (https://github.com/anomalyco/browse) for the full source and
 release provenance.

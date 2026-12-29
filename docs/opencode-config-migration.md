@@ -48,7 +48,7 @@ this repository.
 | LSPs | Omitted all host LSP entries and `clangd-wrapper` | Host-only binaries/paths are not part of the runtime image; wiring LSPs would require additional images/toolchains |
 | Plugins | Omitted the Vim plugin and host `file://` plugins; container plugins come from the deploy-staged plugin archives | Host file paths do not exist in the container; deploy stages the project's own plugin set |
 | MCP | Replaced `npx @brave/brave-search-mcp-server` with pinned single-file bundle at `/config/opencode/mcp/brave-search/index.js`, run by `/bin/bun`, env `BUN_BE_BUN=1` and `BRAVE_API_KEY: "{env:BRAVE_API_KEY}"` | No Node/npm/npx or network needed for MCP initialization; secrets come from the runtime environment |
-| Browse MCP | `mcp.servers.browse` is a local server `["/bin/browse", "mcp"]` with `OPENCODE_BROWSER_AUTO_UPDATE=off` and `OPENCODE_BROWSER_PORT=19988`; no remote URL or bearer token is stored in repo config | Option 1 runs a single Browse install inside the OpenCode container. The binary is pinned from npm `@opencode/browse-linux-arm64@0.5.1`, `browse mcp` starts the relay on demand, and the relay reads its own token file under `/data` |
+| Browse MCP | `mcp.servers.browse` is a local server `["/bin/browse", "mcp"]` with `OPENCODE_BROWSER_AUTO_UPDATE=off` and `OPENCODE_BROWSER_PORT=19988`; no remote URL or bearer token is stored in repo config | Option 1 runs a single Browse install inside the OpenCode container. The binary is pinned from npm `@opencode/browse-linux-arm64@0.5.2`, `browse mcp` starts the relay on demand, and the relay reads its own token file under `/data` |
 | Shell | Replaced the host shell script with compiled static `/bin/opencode-shell` | Container has `/bin/bash`, not the host's fish/ionice/chrt setup; compiled wrapper enforces nice behavior without a shell script |
 | Credentials | Omitted the literal host Brave key and all host auth files from the repository; runtime API keys are supplied via the encrypted `opencode-env` credential and the stable server password via a separate encrypted `opencode-password` credential mounted read-only | No secrets in the archive, config, logs, or docs |
 | `disabled_providers`, `tools` | Omitted | V1-only / host-only keys; V2 config uses ordered `permissions` |
@@ -84,7 +84,7 @@ systemd units (`harness-dashboard.service`, `harness-nativelink.service`,
   manual targets and is not in the active image graph), `/bin/bun` (static
   wrapper that sets `BUN_BE_BUN=1` and execs `/bin/opencode`),
   `/bin/opencode-shell` (static Bash wrapper), `/bin/entrypoint`, `/bin/direnv`,
-  `/bin/browse` (pinned `@opencode/browse-linux-arm64` v0.5.1 relay/MCP
+  `/bin/browse` (pinned `@opencode/browse-linux-arm64` v0.5.2 relay/MCP
   binary), `/usr/bin/python3` symlinked to `/usr/bin/python3.15`,
   `/usr/bin/env` (BusyBox applet), and `/usr/bin/yt-dlp`.
 - Python: CPython 3.15 runtime with pinned core `yt_dlp` 2026.12.12 at
@@ -371,11 +371,11 @@ stop/disable the old unit before enabling the Harness units.
   ESM bundle of `@brave/brave-search-mcp-server@2.2.0` (pinned source
   closure, no committed bundle). It initializes under `/bin/bun` with no Node
   binary on `PATH` and no network access for the `initialize` request.
-- `/bin/browse` is the pinned `@opencode/browse-linux-arm64@0.5.1` native
+- `/bin/browse` is the pinned `@opencode/browse-linux-arm64@0.5.2` native
   linux-arm64 binary (archive sha256
-  `88bb50c73d80fe380b2730d3aa42b1707e8c7f85e27a7d165c5fde2cf98f5ea3`, binary
+  `62098dc6f314701db4ad1670697270463e24cc7642e87c34f66be2727c641764`, binary
   sha256
-  `7b76fe774d8798b5aad465d01f2b43e48d8c21d6bba4cd7d56bef55070a6b442`), run as
+  `3d4b992253c603fd33fed572b105f5e3dd6271a7e92ac945a10b8e6a2d4606b9`), run as
   the local MCP server `["/bin/browse", "mcp"]`. The `browse` MCP entry sets
   `OPENCODE_BROWSER_AUTO_UPDATE=off` and `OPENCODE_BROWSER_PORT=19988`; it has
   no remote URL or bearer token. `browse mcp` starts the relay on demand on

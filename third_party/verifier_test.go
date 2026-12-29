@@ -837,7 +837,7 @@ test = module_extension(
 func pinObject() map[string]interface{} {
 	return map[string]interface{}{
 		"name":          "starlark-go",
-		"version":       "d911e04ae5514dc526e6f45db140f55134d9de14",
+		"version":       "43101ead1d420771b388e18392e3fede3a16df0f",
 		"upstream":      "https://example.com/starlark-go.tar.gz",
 		"sha256":        strings.Repeat("a", 64),
 		"owner_repo":    "google/starlark-go",
@@ -1041,13 +1041,13 @@ func TestCheckPinAcceptedRepositoryPins(t *testing.T) {
 }`,
 		"browse": `{
   "name": "browse",
-  "version": "0.5.1",
-  "upstream": "https://registry.npmjs.org/@opencode/browse-linux-arm64/-/browse-linux-arm64-0.5.1.tgz",
-  "sha256": "88bb50c73d80fe380b2730d3aa42b1707e8c7f85e27a7d165c5fde2cf98f5ea3",
+  "version": "0.5.2",
+  "upstream": "https://registry.npmjs.org/@opencode/browse-linux-arm64/-/browse-linux-arm64-0.5.2.tgz",
+  "sha256": "62098dc6f314701db4ad1670697270463e24cc7642e87c34f66be2727c641764",
   "owner_repo": "anomalyco/browse",
-  "asset": "browse-linux-arm64-0.5.1.tgz",
+  "asset": "browse-linux-arm64-0.5.2.tgz",
   "binary": "browse",
-  "binary_sha256": "7b76fe774d8798b5aad465d01f2b43e48d8c21d6bba4cd7d56bef55070a6b442",
+  "binary_sha256": "3d4b992253c603fd33fed572b105f5e3dd6271a7e92ac945a10b8e6a2d4606b9",
   "strip_prefix": "package/bin"
 }`,
 		"opencode": `{
@@ -1073,13 +1073,13 @@ func TestCheckPinAcceptedRepositoryPins(t *testing.T) {
 }`,
 		"starlark-go": `{
   "name": "starlark-go",
-  "version": "d911e04ae5514dc526e6f45db140f55134d9de14",
-  "upstream": "https://github.com/google/starlark-go/archive/d911e04ae5514dc526e6f45db140f55134d9de14.tar.gz",
-  "sha256": "45269443108dab9957ec03f381fe2c4265b689de6df5418a690be17c97ac96ca",
+  "version": "43101ead1d420771b388e18392e3fede3a16df0f",
+  "upstream": "https://github.com/google/starlark-go/archive/43101ead1d420771b388e18392e3fede3a16df0f.tar.gz",
+  "sha256": "4c152f5943ee6872067ecc496cd194407cf453f40993c901b9848b099eba080d",
   "owner_repo": "google/starlark-go",
-  "asset": "d911e04ae5514dc526e6f45db140f55134d9de14.tar.gz",
+  "asset": "43101ead1d420771b388e18392e3fede3a16df0f.tar.gz",
   "source_only": true,
-  "strip_prefix": "starlark-go-d911e04ae5514dc526e6f45db140f55134d9de14"
+  "strip_prefix": "starlark-go-43101ead1d420771b388e18392e3fede3a16df0f"
 }`,
 	}
 

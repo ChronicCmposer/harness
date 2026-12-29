@@ -1,6 +1,6 @@
 # direnv
 
-[direnv/direnv](https://github.com/direnv/direnv) 2.37.1 (MIT), shipped as the
+[direnv/direnv](https://github.com/direnv/direnv) 2.38.2 (MIT), shipped as the
 official `direnv.linux-arm64` static release asset.
 
 ## Why a prebuilt binary (Pattern B)

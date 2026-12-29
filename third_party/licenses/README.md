@@ -9,7 +9,7 @@ These texts are installed at `/THIRD_PARTY_LICENSES/` in `//core:opencode_image`
 | `onnxruntime-node`, `onnxruntime-common` | `1.30.0` | MIT (Microsoft) | `MIT.txt` |
 | `@cortexkit/opencode-magic-context` | `0.49.125` | MIT | `MIT.txt` |
 | `Xenova/all-MiniLM-L6-v2` (q8 ONNX) | `751bff37...abad9` | Apache-2.0 (declared on the model card) | `Apache-2.0.txt` |
-| `direnv` | `2.37.1` | MIT | `MIT.txt` |
+| `direnv` | `2.38.2` | MIT | `MIT.txt` |
 | `gh` | `2.108.0` | MIT | `MIT.txt` |
 | `yt-dlp` | `2026.12.12` | Unlicense | `Unlicense.txt` |
 | GNU `grep` | `3.12` | GPL-3.0-or-later | `GPL-3.0-or-later.txt` |
@@ -20,8 +20,7 @@ records. The plugin bundle also carries its own `THIRD_PARTY_LICENSES/`.
 
 The prebuilt `opencode` v2.6.7 binary and its embedded Bun runtime are
 MIT-licensed; see `third_party/opencode/LICENSE` and
-`third_party/opencode/NOTICE`. The preserved source-build work under
-`third_party/opencode/source_build/` records the Bun 1.4.4 toolchain provenance
+`third_party/opencode/NOTICE`. The pinned Bun 1.5.0 toolchain provenance is recorded
 in `third_party/bun/LICENSE` and `third_party/bun/NOTICE`. Bun statically links
 JavaScriptCore/WebKit and other libraries whose license list is in
 `third_party/bun/LICENSE`; OpenCode's embedded dependency notices are covered

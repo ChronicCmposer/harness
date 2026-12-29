@@ -227,7 +227,7 @@ The image also provides:
   `yt-dlp` 2026.12.12 at `/usr/lib/python3.15/site-packages/yt_dlp` and the
   `/usr/bin/yt-dlp` launcher (`#!/usr/bin/python3`). yt-dlp discovers `/bin/bun`
   on `PATH`; no Node is packaged.
-- `/bin/browse` — pinned `@opencode/browse-linux-arm64` v0.5.1 native
+- `/bin/browse` — pinned `@opencode/browse-linux-arm64` v0.5.2 native
   linux-arm64 relay/MCP binary, run by OpenCode as local `["/bin/browse",
   "mcp"]`.
 - `/bin/direnv` and `/bin/entrypoint`, plus the base rootfs tooling (Bash,
