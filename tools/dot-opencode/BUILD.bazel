@@ -22,6 +22,7 @@ opencode_stage(
         "opencode.jsonc": "//tools/dot-opencode:config",
         "plugins/harness-release/": "//tools/dot-opencode/plugins/harness-release:index",
         "skills/harness-release-workflow/": "//tools/dot-opencode/skills/harness-release-workflow:skill",
+        "skills/dependency-update-analysis/": "//tools/dot-opencode/skills/dependency-update-analysis:skill",
     },
 )
 
