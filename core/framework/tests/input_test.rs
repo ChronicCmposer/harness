@@ -237,6 +237,34 @@ fn stdin_idle_wait_blocks_without_polling_until_the_wake_descriptor_is_signaled(
 }
 
 #[test]
+fn stdin_idle_wait_reads_ready_line_before_polling_ready_wake() {
+    let (read_fd, write_fd) = open_pipe();
+    let (wake_read_fd, wake_write_fd) = open_pipe();
+    assert_eq!(
+        unsafe { libc::write(write_fd, b"typed line\n".as_ptr().cast(), 11) },
+        11
+    );
+    let wake_byte = [1u8; 1];
+    assert_eq!(
+        unsafe { libc::write(wake_write_fd, wake_byte.as_ptr().cast(), 1) },
+        1
+    );
+    let mut input = StdinInput::with_fd(read_fd);
+    let token = CancellationToken::new();
+    let mut polls = 0usize;
+    let outcome = input.read_line_with_idle(&token, false, &mut || {
+        polls += 1;
+        IdlePollResult::Continue
+    }, Some(wake_read_fd));
+    assert_eq!(outcome, ReadOutcome::Line("typed line".to_owned()));
+    assert_eq!(polls, 0);
+    assert_eq!(unsafe { libc::close(read_fd) }, 0);
+    assert_eq!(unsafe { libc::close(write_fd) }, 0);
+    assert_eq!(unsafe { libc::close(wake_read_fd) }, 0);
+    assert_eq!(unsafe { libc::close(wake_write_fd) }, 0);
+}
+
+#[test]
 fn stdin_idle_wait_returns_shutdown_when_woken_after_cancellation() {
     let (read_fd, write_fd) = open_pipe();
     let (wake_read_fd, wake_write_fd) = open_pipe();

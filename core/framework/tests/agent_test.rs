@@ -1781,6 +1781,88 @@ fn step_boundary_batch_injects_notifications_in_one_request_oldest_first_and_ack
 }
 
 #[test]
+fn notification_only_turn_promotes_batch_oldest_first_and_acks_on_success() {
+    let (base, captured) =
+        spawn_server(vec![ResponseSpec::sse(text_events("notifications handled", "stop"))]);
+    let source = FakeNotificationSource::new(vec![SourceReply::Batch(vec![
+        step_notification("evt-1", "first job done"),
+        step_notification("evt-2", "second job done"),
+    ])]);
+    let events = event_log();
+    let config = config_for(&base, "deepseek-v4.1-flash", "");
+    let mut agent = Agent::builder(config, generous_budget())
+        .with_observer(TestObserver::new(Arc::clone(&events)))
+        .with_policy(ScriptedPolicy::new(Vec::new(), event_log()))
+        .with_step_notifications(source.clone())
+        .build()
+        .expect("build agent");
+
+    let report = agent.run_notification_turn().expect("notification turn");
+
+    assert_eq!(report.outcome.message.content, "notifications handled");
+    assert_eq!(report.model_requests, 1);
+    assert_eq!(source.acked(), vec!["evt-1", "evt-2"]);
+    assert_eq!(
+        message_contents(&agent.history().messages()),
+        vec![
+            "notification:evt-1:first job done".to_owned(),
+            "notification:evt-2:second job done".to_owned(),
+            "assistant:notifications handled".to_owned(),
+        ]
+    );
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 1);
+    let messages = requests[0].json()["messages"]
+        .as_array()
+        .expect("messages")
+        .clone();
+    assert_eq!(messages.len(), 2);
+    for (index, id) in ["evt-1", "evt-2"].iter().enumerate() {
+        let content = messages[index]["content"].as_str().expect("content");
+        assert!(content.contains(&format!("id=\"{id}\"")), "{content}");
+    }
+    let observed = events.lock().expect("events lock");
+    let notifications: Vec<String> = observed
+        .iter()
+        .filter(|event| event.starts_with("notification:"))
+        .cloned()
+        .collect();
+    assert_eq!(
+        notifications,
+        vec![
+            "notification:evt-1:first job done".to_owned(),
+            "notification:evt-2:second job done".to_owned(),
+        ]
+    );
+}
+
+#[test]
+fn notification_only_turn_without_pending_notifications_fails_without_a_request() {
+    let (base, captured) = spawn_server(Vec::new());
+    let source = FakeNotificationSource::new(vec![SourceReply::Batch(Vec::new())]);
+    let config = config_for(&base, "deepseek-v4.1-flash", "");
+    let mut agent = Agent::builder(config, generous_budget())
+        .with_policy(ScriptedPolicy::new(Vec::new(), event_log()))
+        .with_step_notifications(source.clone())
+        .build()
+        .expect("build agent");
+
+    let error = agent
+        .run_notification_turn()
+        .expect_err("empty notification turn");
+
+    match error {
+        AgentError::ExternalMessage { message } => {
+            assert!(message.contains("without pending notifications"), "{message}");
+        }
+        other => panic!("expected external message error, got {other:?}"),
+    }
+    assert!(source.acked().is_empty());
+    assert_eq!(agent.history().turn_count(), 0);
+    assert!(captured.lock().expect("captured lock").is_empty());
+}
+
+#[test]
 fn duplicate_notifications_in_one_batch_are_injected_and_acknowledged_once() {
     let (base, captured) = spawn_server(vec![ResponseSpec::sse(text_events("ok", "stop"))]);
     let source = FakeNotificationSource::new(vec![SourceReply::Batch(vec![

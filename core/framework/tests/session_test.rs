@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::io::{self, Read, Write};
 use std::net::{Shutdown as SocketShutdown, TcpListener, TcpStream};
 use std::rc::Rc;
@@ -2112,6 +2112,7 @@ fn one_shot_write_error_reports_output_error_and_exits_nonzero() {
 
 struct ProviderState {
     pending: VecDeque<SyntheticEvent>,
+    returned: HashSet<String>,
     acked: Vec<String>,
     next_calls: usize,
     empty_polls: usize,
@@ -2132,6 +2133,7 @@ impl TestProvider {
         Self {
             state: Arc::new(Mutex::new(ProviderState {
                 pending: events.into(),
+                returned: HashSet::new(),
                 acked: Vec::new(),
                 next_calls: 0,
                 empty_polls: 0,
@@ -2246,7 +2248,16 @@ impl ExternalMessageProvider for TestProvider {
         if let Some(message) = state.next_error.take() {
             return Err(message);
         }
-        Ok(state.pending.front().cloned())
+        let Some(event) = state
+            .pending
+            .iter()
+            .find(|event| !state.returned.contains(event.id()))
+            .cloned()
+        else {
+            return Ok(None);
+        };
+        state.returned.insert(event.id().to_owned());
+        Ok(Some(event))
     }
 
     fn acknowledge(&mut self, message_id: &str) -> Result<(), String> {
@@ -2258,12 +2269,13 @@ impl ExternalMessageProvider for TestProvider {
             return Err(message);
         }
         state.acked.push(message_id.to_owned());
-        if state
+        state.returned.remove(message_id);
+        if let Some(position) = state
             .pending
-            .front()
-            .is_some_and(|event| event.id() == message_id)
+            .iter()
+            .position(|event| event.id() == message_id)
         {
-            state.pending.pop_front();
+            state.pending.remove(position);
         }
         Ok(())
     }
@@ -2331,12 +2343,10 @@ impl LineInput for IdlePromptingInput {
 }
 
 #[test]
-fn external_messages_deliver_one_per_turn_oldest_first_and_ack_on_success() {
+fn external_notifications_deliver_as_one_batch_oldest_first_and_ack_on_success() {
     let _guard = session_guard();
-    let (base, captured) = spawn_server(vec![
-        ResponseSpec::sse(text_events("first handled", "stop")),
-        ResponseSpec::sse(text_events("second handled", "stop")),
-    ]);
+    let (base, captured) =
+        spawn_server(vec![ResponseSpec::sse(text_events("batch handled", "stop"))]);
     let config = config_for(&base, "secret-token");
     let provider = TestProvider::new(vec![
         external_event("evt-1", "first job completed"),
@@ -2350,30 +2360,103 @@ fn external_messages_deliver_one_per_turn_oldest_first_and_ack_on_success() {
     );
     assert_eq!(code, 0);
     assert!(err.is_empty(), "{err}");
-    assert!(out.contains("first handled"), "{out}");
-    assert!(out.contains("second handled"), "{out}");
+    assert!(out.contains("batch handled"), "{out}");
+    assert!(out.contains("[notification] first job completed"), "{out}");
+    assert!(out.contains("[notification] second job completed"), "{out}");
     assert_eq!(provider.acked(), vec!["evt-1", "evt-2"]);
     assert!(provider.pending_ids().is_empty());
     let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 1);
+    let messages = requests[0].json()["messages"]
+        .as_array()
+        .expect("messages")
+        .clone();
+    assert_eq!(messages.len(), 2);
+    for (index, id) in ["evt-1", "evt-2"].iter().enumerate() {
+        let content = messages[index]["content"].as_str().expect("content");
+        assert!(content.contains(&format!("id=\"{id}\"")), "{content}");
+    }
+    let first = messages[0]["content"].as_str().expect("first content");
+    let second = messages[1]["content"].as_str().expect("second content");
+    assert!(first.contains("first job completed"), "{first}");
+    assert!(second.contains("second job completed"), "{second}");
+}
+
+#[test]
+fn external_notifications_share_the_first_step_of_a_pending_user_turn() {
+    let _guard = session_guard();
+    let (base, captured) = spawn_server(vec![ResponseSpec::sse(text_events(
+        "user with notifications handled",
+        "stop",
+    ))]);
+    let config = config_for(&base, "secret-token");
+    let provider = TestProvider::new(vec![external_event("evt-1", "queued notification")]);
+    let mut input = MemoryInput::new("user prompt\n");
+    let (code, out, err) = run_request(
+        request_for(&config).with_external_messages(provider.clone()),
+        &mut input,
+        SessionOptions::new(Shutdown::new()),
+    );
+    assert_eq!(code, 0);
+    assert!(err.is_empty(), "{err}");
+    assert!(out.contains("user with notifications handled"), "{out}");
+    assert_eq!(provider.acked(), vec!["evt-1"]);
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 1);
+    let messages = requests[0].json()["messages"]
+        .as_array()
+        .expect("messages")
+        .clone();
+    assert_eq!(messages.len(), 2);
+    assert_eq!(messages[0]["role"], "user");
+    assert_eq!(messages[0]["content"], "user prompt");
+    let notification = messages[1]["content"].as_str().expect("notification");
+    assert!(notification.contains("id=\"evt-1\""), "{notification}");
+}
+
+#[test]
+fn external_notification_arriving_mid_turn_renders_before_next_step() {
+    let _guard = session_guard();
+    let mut first_events = tool_call_events(&[(
+        "call_echo",
+        "mock_echo",
+        "{\"text\":\"mid turn\"}",
+    )]);
+    first_events.push(usage_event(4, 2));
+    let (base, captured) = spawn_server(vec![
+        ResponseSpec::sse(first_events),
+        ResponseSpec::sse(text_events("after notification", "stop")),
+    ]);
+    let config = config_for(&base, "secret-token");
+    let provider =
+        TestProvider::new(vec![external_event("evt-mid", "arrived mid turn")]).with_empty_polls(1);
+    let mut input = MemoryInput::new("run tool\n");
+    let (code, out, err) = run_request(
+        request_for(&config).with_external_messages(provider.clone()),
+        &mut input,
+        SessionOptions::new(Shutdown::new()),
+    );
+    assert_eq!(code, 0);
+    assert!(err.is_empty(), "{err}");
+    assert!(out.contains("after notification"), "{out}");
+    assert!(out.contains("[notification] arrived mid turn"), "{out}");
+    let tool_output = out.find("[mock_echo]").expect("tool output");
+    let notification_output = out
+        .find("[notification] arrived mid turn")
+        .expect("notification output");
+    assert!(tool_output < notification_output, "{out}");
+    let requests = captured.lock().expect("captured lock");
     assert_eq!(requests.len(), 2);
-    let first = requests[0].json();
-    let first_messages = first["messages"].as_array().expect("first messages");
-    let first_content = first_messages
-        .last()
-        .and_then(|message| message["content"].as_str())
-        .expect("first content");
-    assert!(first_content.contains("evt-1"), "{first_content}");
-    assert!(first_content.contains("first job completed"), "{first_content}");
-    assert!(!first_content.contains("evt-2"), "{first_content}");
-    let second = requests[1].json();
-    let second_messages = second["messages"].as_array().expect("second messages");
-    let second_content = second_messages
-        .last()
-        .and_then(|message| message["content"].as_str())
-        .expect("second content");
-    assert!(second_content.contains("evt-2"), "{second_content}");
-    assert!(second_content.contains("second job completed"), "{second_content}");
-    assert!(second_messages.len() >= 2);
+    let second_messages = requests[1].json()["messages"]
+        .as_array()
+        .expect("messages")
+        .clone();
+    assert_eq!(second_messages.len(), 4);
+    let notification = second_messages[3]["content"]
+        .as_str()
+        .expect("notification content");
+    assert!(notification.contains("id=\"evt-mid\""), "{notification}");
+    assert_eq!(provider.acked(), vec!["evt-mid"]);
 }
 
 #[test]
@@ -2456,16 +2539,15 @@ fn external_message_secrets_are_redacted_before_exposure() {
 }
 
 #[test]
-fn external_message_failed_turn_stays_pending_and_retries_after_user_turn() {
+fn external_notification_failed_turn_retains_history_and_acks_after_user_turn_succeeds() {
     let _guard = session_guard();
     let (base, captured) = spawn_server(vec![
         ResponseSpec::status("500 Internal Server Error", "first failure"),
         ResponseSpec::sse(text_events("user turn recovered", "stop")),
-        ResponseSpec::sse(text_events("retry handled", "stop")),
     ]);
     let config = config_for(&base, "secret-token");
     let provider = TestProvider::new(vec![external_event("evt-1", "retry me")]);
-    let mut input = MemoryInput::new("recover\n");
+    let mut input = IdlePromptingInput::new("recover");
     let (code, out, err) = run_request(
         request_for(&config).with_external_messages(provider.clone()),
         &mut input,
@@ -2474,19 +2556,15 @@ fn external_message_failed_turn_stays_pending_and_retries_after_user_turn() {
     assert_eq!(code, 0);
     assert!(err.contains("HTTP 500"), "{err}");
     assert!(out.contains("user turn recovered"), "{out}");
-    assert!(out.contains("retry handled"), "{out}");
     assert_eq!(provider.acked(), vec!["evt-1"]);
     assert!(provider.pending_ids().is_empty());
     let requests = captured.lock().expect("captured lock");
-    assert_eq!(requests.len(), 3);
+    assert_eq!(requests.len(), 2);
     let first = requests[0].json()["messages"].to_string();
     assert!(first.contains("evt-1"), "{first}");
     let second = requests[1].json()["messages"].to_string();
-    assert!(!second.contains("evt-1"), "{second}");
+    assert_eq!(second.matches("evt-1").count(), 1, "{second}");
     assert!(second.contains("recover"), "{second}");
-    let third = requests[2].json()["messages"].to_string();
-    assert!(third.contains("evt-1"), "{third}");
-    assert!(third.contains("recover"), "{third}");
 }
 
 #[test]
@@ -2546,7 +2624,8 @@ fn external_message_one_shot_does_not_drain_provider() {
     let (base, captured) =
         spawn_server(vec![ResponseSpec::sse(text_events("one shot response", "stop"))]);
     let config = config_for(&base, "secret-token");
-    let provider = TestProvider::new(vec![external_event("evt-1", "do not drain")]);
+    let provider =
+        TestProvider::new(vec![external_event("evt-1", "do not drain")]).with_wake();
     let mut input = MemoryInput::new("");
     let (code, out, err) = run_request(
         one_shot_request(&config, "hello one shot")
@@ -2558,6 +2637,7 @@ fn external_message_one_shot_does_not_drain_provider() {
     assert!(err.is_empty(), "{err}");
     assert!(out.contains("one shot response"), "{out}");
     assert_eq!(provider.next_calls(), 0);
+    assert!(provider.wake_bound().is_none());
     assert!(provider.acked().is_empty());
     assert_eq!(provider.pending_ids(), vec!["evt-1"]);
     let requests = captured.lock().expect("captured lock");
@@ -2595,8 +2675,7 @@ fn external_message_delivers_through_injected_idle_input_poll() {
     let (base, captured) =
         spawn_server(vec![ResponseSpec::sse(text_events("idle handled", "stop"))]);
     let config = config_for(&base, "secret-token");
-    let provider =
-        TestProvider::new(vec![external_event("evt-3", "idle event")]).with_empty_polls(1);
+    let provider = TestProvider::new(vec![external_event("evt-3", "idle event")]);
     let mut input = IdlePromptingInput::new("/exit");
     let (code, out, err) = run_request(
         request_for(&config).with_external_messages(provider.clone()),
@@ -2615,13 +2694,15 @@ fn external_message_delivers_through_injected_idle_input_poll() {
 }
 
 #[test]
-fn external_message_delivers_through_editor_idle_poll() {
+fn external_messages_deliver_as_batch_through_editor_idle_poll() {
     let _guard = session_guard();
     let (base, captured) =
         spawn_server(vec![ResponseSpec::sse(text_events("editor idle handled", "stop"))]);
     let config = config_for(&base, "secret-token");
-    let provider =
-        TestProvider::new(vec![external_event("evt-4", "editor idle event")]).with_empty_polls(1);
+    let provider = TestProvider::new(vec![
+        external_event("evt-4", "editor idle first"),
+        external_event("evt-5", "editor idle second"),
+    ]);
     let request = request_for(&config).with_external_messages(provider.clone());
     let steps = vec![
         InputStep::Timeout,
@@ -2637,11 +2718,14 @@ fn external_message_delivers_through_editor_idle_poll() {
     assert_eq!(code, 0);
     assert!(err.is_empty(), "{err}");
     assert!(out.contains("editor idle handled"), "{out}");
-    assert_eq!(provider.acked(), vec!["evt-4"]);
+    assert!(out.contains("[notification] editor idle first"), "{out}");
+    assert!(out.contains("[notification] editor idle second"), "{out}");
+    assert_eq!(provider.acked(), vec!["evt-4", "evt-5"]);
     let requests = captured.lock().expect("captured lock");
     assert_eq!(requests.len(), 1);
     let body = requests[0].json()["messages"].to_string();
     assert!(body.contains("evt-4"), "{body}");
+    assert!(body.contains("evt-5"), "{body}");
     let state = state.borrow();
     assert_eq!(state.entered, 2);
     assert_eq!(state.left, 2);
@@ -2653,9 +2737,8 @@ fn external_message_wake_descriptor_is_bound_and_passed_to_idle_input() {
     let (base, _captured) =
         spawn_server(vec![ResponseSpec::sse(text_events("wake handled", "stop"))]);
     let config = config_for(&base, "secret-token");
-    let provider = TestProvider::new(vec![external_event("evt-wake", "wake event")])
-        .with_wake()
-        .with_empty_polls(1);
+    let provider =
+        TestProvider::new(vec![external_event("evt-wake", "wake event")]).with_wake();
     let mut input = IdlePromptingInput::new("/exit");
     let (code, out, err) = run_request(
         request_for(&config).with_external_messages(provider.clone()),
@@ -2676,8 +2759,7 @@ fn external_message_idle_input_keeps_polling_without_wake_binding() {
     let (base, _captured) =
         spawn_server(vec![ResponseSpec::sse(text_events("poll handled", "stop"))]);
     let config = config_for(&base, "secret-token");
-    let provider = TestProvider::new(vec![external_event("evt-poll", "poll event")])
-        .with_empty_polls(1);
+    let provider = TestProvider::new(vec![external_event("evt-poll", "poll event")]);
     let mut input = IdlePromptingInput::new("/exit");
     let (code, out, err) = run_request(
         request_for(&config).with_external_messages(provider.clone()),

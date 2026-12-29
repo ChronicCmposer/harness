@@ -271,6 +271,7 @@ impl AgentBuilder {
 enum TurnPrompt {
     User(String),
     Synthetic(SyntheticEvent),
+    Notifications,
 }
 
 pub struct Agent {
@@ -381,6 +382,10 @@ impl Agent {
         self.run_prompt(TurnPrompt::Synthetic(event))
     }
 
+    pub fn run_notification_turn(&mut self) -> Result<TurnReport, AgentError> {
+        self.run_prompt(TurnPrompt::Notifications)
+    }
+
     fn run_prompt(&mut self, prompt: TurnPrompt) -> Result<TurnReport, AgentError> {
         if self.cancellation.is_cancelled() {
             return Err(AgentError::cancelled());
@@ -476,9 +481,11 @@ impl Agent {
         prompt: TurnPrompt,
         injected_this_turn: &mut Vec<SyntheticEvent>,
     ) -> Result<TurnReport, AgentError> {
+        let mut notifications_turn = matches!(prompt, TurnPrompt::Notifications);
         match prompt {
             TurnPrompt::User(content) => self.history.append_user(content)?,
             TurnPrompt::Synthetic(event) => self.history.append_synthetic(event)?,
+            TurnPrompt::Notifications => {}
         }
         let system_prompt = (!self.config.system_prompt.is_empty())
             .then(|| self.config.system_prompt.clone());
@@ -490,12 +497,25 @@ impl Agent {
         let mut turn_usage = UsageMetadata::default();
         loop {
             let batch = self.poll_notifications()?;
+            if notifications_turn && batch.is_empty() {
+                return Err(AgentError::external_message(
+                    "notification turn started without pending notifications",
+                ));
+            }
             if !batch.is_empty() {
                 for notification in &batch {
                     self.observer.on_notification(notification.event());
                 }
                 self.delivered_notifications.extend(batch.iter().cloned());
-                for notification in &batch {
+                let mut injections = batch.as_slice();
+                if notifications_turn {
+                    let first = &batch[0];
+                    self.history.append_synthetic(first.event().clone())?;
+                    injected_this_turn.push(first.event().clone());
+                    injections = &batch[1..];
+                    notifications_turn = false;
+                }
+                for notification in injections {
                     self.history
                         .inject_synthetic(notification.event().clone())?;
                     injected_this_turn.push(notification.event().clone());
