@@ -1016,7 +1016,8 @@ fn config_load_reads_explicit_path_and_returns_common_config_json() {
                 "textColor": "#ffffff",
                 "thinkingTextColor": "#b0b0b0",
                 "toolCallColor": "#ffffff",
-                "agentResponseColor": "#ffffff"
+                "agentResponseColor": "#ffffff",
+                "notificationColor": "#ffffff"
             })
         );
     }
@@ -1045,6 +1046,7 @@ fn config_load_applies_defaults_and_rejects_malformed_or_invalid_config() {
     assert_eq!(document["thinkingTextColor"], "#b0b0b0");
     assert_eq!(document["toolCallColor"], "#ffffff");
     assert_eq!(document["agentResponseColor"], "#ffffff");
+    assert_eq!(document["notificationColor"], "#ffffff");
 
     let malformed = temp.path().join("malformed.json");
     fs::write(&malformed, "{not json").expect("write malformed");
@@ -2158,7 +2160,8 @@ fn session_repl_injected_io_colors_tool_lines_stats_summary_and_observer_tee() {
         "textColor": "#ff0000",
         "thinkingTextColor": "#ff0000",
         "toolCallColor": "#00ff00",
-        "agentResponseColor": "#0000ff"
+        "agentResponseColor": "#0000ff",
+        "notificationColor": "#ff00ff"
     })
     .to_string();
     let config_c = c_string(&config_text);

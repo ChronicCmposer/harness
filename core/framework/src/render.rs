@@ -34,6 +34,7 @@ enum Section {
     ToolResult,
     Error,
     Stats,
+    Notification,
 }
 
 pub fn reverse_video(theme: &Theme, text: &str) -> String {
@@ -154,6 +155,22 @@ impl<W: Write> Renderer<W> {
         }
         self.enter_section(Section::Stats)?;
         self.write_styled(StyleRole::Stats, token)?;
+        self.writer.flush()
+    }
+
+    pub fn notification(
+        &mut self,
+        text: &str,
+        completed_at: &str,
+        frame: &str,
+    ) -> io::Result<()> {
+        self.enter_section(Section::Notification)?;
+        let banner = format!("[notification] {text} · {completed_at}");
+        self.write_styled(StyleRole::Notification, &banner)?;
+        self.write_raw("\n")?;
+        self.write_styled(StyleRole::Notification, frame)?;
+        self.write_raw("\n")?;
+        self.at_line_start = true;
         self.writer.flush()
     }
 

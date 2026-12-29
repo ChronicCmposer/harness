@@ -108,7 +108,7 @@ become tool error results and policy panics deny the call.
 session runtime (theme, renderer, stats, editor/REPL, one-shot mode,
 redaction, observer tee, and graceful/forced shutdown). It uses the same
 strict `CommonConfig` JSON schema as `libharness_agent_new`, including the
-four color fields and budget limits.
+five color fields and budget limits.
 
 - `options` and `out_exit_code` must be non-null; `out_exit_code` is set to
   `0` before setup. A completed session returns `LIBHARNESS_STATUS_OK` with

@@ -1108,6 +1108,7 @@ fn themed_editor_streams_tools_visual_search_and_history() {
         "agentResponseColor": "#00ff00",
         "thinkingTextColor": "#0000ff",
         "toolCallColor": "#ff00ff",
+        "notificationColor": "#00ffff",
     })
     .to_string();
     let config = CommonConfig::parse_json(&config_json).expect("parse config");

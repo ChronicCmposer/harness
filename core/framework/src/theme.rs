@@ -97,10 +97,11 @@ pub enum StyleRole {
     ToolResult,
     Error,
     Stats,
+    Notification,
 }
 
 impl StyleRole {
-    pub const ALL: [StyleRole; 8] = [
+    pub const ALL: [StyleRole; 9] = [
         StyleRole::Prompt,
         StyleRole::Text,
         StyleRole::AgentResponse,
@@ -109,6 +110,7 @@ impl StyleRole {
         StyleRole::ToolResult,
         StyleRole::Error,
         StyleRole::Stats,
+        StyleRole::Notification,
     ];
 }
 
@@ -118,6 +120,7 @@ pub struct Theme {
     thinking: Color,
     tool_call: Color,
     agent_response: Color,
+    notification: Color,
     ansi: bool,
 }
 
@@ -134,11 +137,14 @@ impl Theme {
             .map_err(|error| format!("toolCallColor: {error}"))?;
         let agent_response = Color::parse(&settings.agent_response)
             .map_err(|error| format!("agentResponseColor: {error}"))?;
+        let notification = Color::parse(&settings.notification_color)
+            .map_err(|error| format!("notificationColor: {error}"))?;
         Ok(Self {
             text,
             thinking,
             tool_call,
             agent_response,
+            notification,
             ansi,
         })
     }
@@ -148,6 +154,7 @@ impl Theme {
         thinking: Color,
         tool_call: Color,
         agent_response: Color,
+        notification: Color,
         ansi: bool,
     ) -> Self {
         Self {
@@ -155,6 +162,7 @@ impl Theme {
             thinking,
             tool_call,
             agent_response,
+            notification,
             ansi,
         }
     }
@@ -164,6 +172,7 @@ impl Theme {
             StyleRole::Thinking => self.thinking,
             StyleRole::AgentResponse => self.agent_response,
             StyleRole::ToolCall => self.tool_call,
+            StyleRole::Notification => self.notification,
             StyleRole::Prompt
             | StyleRole::Text
             | StyleRole::ToolResult

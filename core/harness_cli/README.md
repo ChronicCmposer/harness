@@ -35,8 +35,8 @@ and provides a raw-mode multiline Vim-style editor on a TTY.
 - The common schema, defaults, validation helpers, XDG/HOME path resolution,
   bootstrap prompts, and atomic `0600` write come from the shared
   `framework_core::config_file` module. `harness_cli` keeps its `harness`
-  application directory, its full 16-field schema with the shared common fields
-  (including the four color settings) plus its three `python*` host
+  application directory, its full 17-field schema with the shared common fields
+  (including the five color settings) plus its three `python*` host
   extensions, and its existing piped-stdin bootstrap behavior; the shared
   TTY-only bootstrap entry point rejects a missing config when stdin is not a
   terminal without writing.
@@ -53,10 +53,10 @@ field; unknown fields and invalid types are rejected. The shared `config_file`
 common schema covers `apiToken`, `baseUrl`, `model`, `systemPrompt`,
 `contextWindowTokens`, `reservedOutputTokens`, `safetyMarginTokens`,
 `maxToolOutputBytes`, `maxToolRounds`, `textColor`, `thinkingTextColor`,
-`toolCallColor`, and `agentResponseColor`. The three `python*` fields are the
-`harness_cli` host extension allowlist. Color values are case-insensitive
-`#RRGGBB` hex and reject invalid input with the field name; their defaults are
-`#ffffff`, `#b0b0b0`, `#ffffff`, and `#ffffff`.
+`toolCallColor`, `agentResponseColor`, and `notificationColor`. The three
+`python*` fields are the `harness_cli` host extension allowlist. Color values
+are case-insensitive `#RRGGBB` hex and reject invalid input with the field name;
+their defaults are `#ffffff`, `#b0b0b0`, `#ffffff`, `#ffffff`, and `#ffffff`.
 
 | Field | Type | Default | Constraints |
 | --- | --- | --- | --- |
@@ -76,6 +76,7 @@ common schema covers `apiToken`, `baseUrl`, `model`, `systemPrompt`,
 | `thinkingTextColor` | string | `#b0b0b0` | Case-insensitive `#RRGGBB`; reasoning deltas |
 | `toolCallColor` | string | `#ffffff` | Case-insensitive `#RRGGBB`; compact `[tool] args` lines |
 | `agentResponseColor` | string | `#ffffff` | Case-insensitive `#RRGGBB`; streamed assistant response text |
+| `notificationColor` | string | `#ffffff` | Case-insensitive `#RRGGBB`; notification banner and frame blocks |
 
 A minimal config is:
 

@@ -7,11 +7,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use harness_cli_core::config::{
     Config, ConfigError, config_path_from, load_or_bootstrap_with, resolve_config_path,
     DEFAULT_AGENT_RESPONSE_COLOR, DEFAULT_CONTEXT_WINDOW_TOKENS, DEFAULT_MAX_TOOL_OUTPUT_BYTES,
-    DEFAULT_MAX_TOOL_ROUNDS, DEFAULT_MODEL, DEFAULT_PYTHON_OUTPUT_CAP_BYTES,
-    DEFAULT_PYTHON_STDOUT_TRUNCATION_BYTES, DEFAULT_PYTHON_TIMEOUT_SECONDS,
-    DEFAULT_RESERVED_OUTPUT_TOKENS,
-    DEFAULT_SAFETY_MARGIN_TOKENS, DEFAULT_TEXT_COLOR, DEFAULT_THINKING_TEXT_COLOR,
-    DEFAULT_TOOL_CALL_COLOR,
+    DEFAULT_MAX_TOOL_ROUNDS, DEFAULT_MODEL, DEFAULT_NOTIFICATION_COLOR,
+    DEFAULT_PYTHON_OUTPUT_CAP_BYTES, DEFAULT_PYTHON_STDOUT_TRUNCATION_BYTES,
+    DEFAULT_PYTHON_TIMEOUT_SECONDS, DEFAULT_RESERVED_OUTPUT_TOKENS, DEFAULT_SAFETY_MARGIN_TOKENS,
+    DEFAULT_TEXT_COLOR, DEFAULT_THINKING_TEXT_COLOR, DEFAULT_TOOL_CALL_COLOR,
 };
 
 static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(0);
@@ -92,6 +91,7 @@ fn defaults_are_applied() {
     assert_eq!(config.thinking_text_color, DEFAULT_THINKING_TEXT_COLOR);
     assert_eq!(config.tool_call_color, DEFAULT_TOOL_CALL_COLOR);
     assert_eq!(config.agent_response_color, DEFAULT_AGENT_RESPONSE_COLOR);
+    assert_eq!(config.notification_color, DEFAULT_NOTIFICATION_COLOR);
 }
 
 #[test]
@@ -112,7 +112,8 @@ fn all_fields_override_defaults() {
         "textColor": "#AbCdEf",
         "thinkingTextColor": "#111111",
         "toolCallColor": "#222222",
-        "agentResponseColor": "#333333"
+        "agentResponseColor": "#333333",
+        "notificationColor": "#444444"
     }"##;
     let config = Config::parse_json(json).expect("valid full config");
     assert_eq!(config.api_token, "token-123");
@@ -133,6 +134,7 @@ fn all_fields_override_defaults() {
     assert_eq!(config.thinking_text_color, "#111111");
     assert_eq!(config.tool_call_color, "#222222");
     assert_eq!(config.agent_response_color, "#333333");
+    assert_eq!(config.notification_color, "#444444");
 }
 
 #[test]
@@ -266,6 +268,7 @@ fn invalid_colors_are_rejected_with_field_name() {
         "thinkingTextColor",
         "toolCallColor",
         "agentResponseColor",
+        "notificationColor",
     ] {
         for color in [
             "#fff",
@@ -290,7 +293,8 @@ fn invalid_colors_are_rejected_with_field_name() {
             "textColor" => assert_eq!(config.text_color, "#AbCdEf"),
             "thinkingTextColor" => assert_eq!(config.thinking_text_color, "#AbCdEf"),
             "toolCallColor" => assert_eq!(config.tool_call_color, "#AbCdEf"),
-            _ => assert_eq!(config.agent_response_color, "#AbCdEf"),
+            "agentResponseColor" => assert_eq!(config.agent_response_color, "#AbCdEf"),
+            _ => assert_eq!(config.notification_color, "#AbCdEf"),
         }
     }
 }
@@ -304,7 +308,8 @@ fn custom_colors_parse_and_serialize() {
         "textColor": "#010203",
         "thinkingTextColor": "#040506",
         "toolCallColor": "#070809",
-        "agentResponseColor": "#0a0b0c"
+        "agentResponseColor": "#0a0b0c",
+        "notificationColor": "#0d0e0f"
     }"##;
     let config = Config::parse_json(json)
         .expect("valid custom colors")
@@ -320,6 +325,7 @@ fn custom_colors_parse_and_serialize() {
     assert_eq!(object["thinkingTextColor"], "#040506");
     assert_eq!(object["toolCallColor"], "#070809");
     assert_eq!(object["agentResponseColor"], "#0a0b0c");
+    assert_eq!(object["notificationColor"], "#0d0e0f");
     let reloaded = Config::load_from_path(&config_path).expect("reload config");
     assert_eq!(reloaded, config);
 }
@@ -448,6 +454,7 @@ fn string_fields_reject_non_strings() {
         "thinkingTextColor",
         "toolCallColor",
         "agentResponseColor",
+        "notificationColor",
     ] {
         let json = with_field(field, "123");
         assert!(
@@ -475,7 +482,7 @@ fn write_atomic_creates_parents_writes_full_config_and_sets_0600() {
     assert!(contents.ends_with('\n'));
     let value: serde_json::Value = serde_json::from_str(&contents).expect("valid written json");
     let object = value.as_object().expect("object");
-    assert_eq!(object.len(), 16);
+    assert_eq!(object.len(), 17);
     for key in [
         "apiToken",
         "baseUrl",
@@ -493,6 +500,7 @@ fn write_atomic_creates_parents_writes_full_config_and_sets_0600() {
         "thinkingTextColor",
         "toolCallColor",
         "agentResponseColor",
+        "notificationColor",
     ] {
         assert!(object.contains_key(key), "missing key {key}");
     }
@@ -613,6 +621,7 @@ fn bootstrap_with_token_writes_config() {
     assert_eq!(object["thinkingTextColor"], DEFAULT_THINKING_TEXT_COLOR);
     assert_eq!(object["toolCallColor"], DEFAULT_TOOL_CALL_COLOR);
     assert_eq!(object["agentResponseColor"], DEFAULT_AGENT_RESPONSE_COLOR);
+    assert_eq!(object["notificationColor"], DEFAULT_NOTIFICATION_COLOR);
 }
 
 #[test]
@@ -630,6 +639,7 @@ fn existing_config_is_loaded_without_reprompt() {
     assert_eq!(config.thinking_text_color, DEFAULT_THINKING_TEXT_COLOR);
     assert_eq!(config.tool_call_color, DEFAULT_TOOL_CALL_COLOR);
     assert_eq!(config.agent_response_color, DEFAULT_AGENT_RESPONSE_COLOR);
+    assert_eq!(config.notification_color, DEFAULT_NOTIFICATION_COLOR);
     assert!(prompt.is_empty());
 }
 

@@ -43,7 +43,7 @@ shared native Rust session runtime and terminal presentation modules:
 | Module | Role |
 | --- | --- |
 | `theme` | `Color`, `StyleRole`, `Theme`, `ColorSettings`, `ColorProbe`, `#RRGGBB` parsing, xterm-256 quantization, `Theme::from_config` over shared `CommonConfig`, `Theme::from_settings` over explicit `ColorSettings`, `Theme::from_colors`, terminal color capability checks, and TTY detection |
-| `render` | `PromptMode`, section-framed `Renderer` for prompt, thinking, agent response, tool call, tool result, error, and stats output, plus `reverse_video` |
+| `render` | `PromptMode`, section-framed `Renderer` for prompt, thinking, agent response, tool call, tool result, error, stats, and notification-block output, plus `reverse_video` |
 | `stats` | `SessionStats`, `TokenTotals`, `ToolAggregate`, assistant/tool step lines, context-pruning lines, and session summary formatting |
 | `input` | `ReadOutcome`, `LineInput`, `MemoryInput`, `StdinInput` with TTY/secret reading, non-TTY polling, shutdown handling, and `decode_line` |
 | `keys` | `KeyEvent`, `KeyDecoder`, escape/paste timeouts, bracketed-paste and Kitty protocol constants, bounded CSI/paste limits, and `normalize_newlines` |
@@ -364,15 +364,15 @@ and tracked signal state when the call returns.
   template set `reasoning_effort`, they must match.
 - `config_file` owns the shared JSON config file surface: common fields `apiToken`, `baseUrl`,
   `model`, `systemPrompt`, `contextWindowTokens`, `reservedOutputTokens`, `safetyMarginTokens`,
-  `maxToolOutputBytes`, `maxToolRounds`, `textColor`, `thinkingTextColor`, `toolCallColor`, and
-  `agentResponseColor` with camelCase keys, strict unknown-field rejection through a host extension
-  allowlist (`parse_config_object`), shared field parsers, and common
+  `maxToolOutputBytes`, `maxToolRounds`, `textColor`, `thinkingTextColor`, `toolCallColor`,
+  `agentResponseColor`, and `notificationColor` with camelCase keys, strict unknown-field rejection
+  through a host extension allowlist (`parse_config_object`), shared field parsers, and common
   endpoint/model/color/limit/budget validation helpers. Color fields accept case-insensitive
   `#RRGGBB` hex values and reject invalid input with the field name; defaults are `#ffffff`,
-  `#b0b0b0`, `#ffffff`, and `#ffffff`. Defaults for the other fields match the harness schema
-  (`minicpm5-2b`, `131072`, `8192`, `64`, `16384`, `16`). Parsing, serialization, bootstrap writes,
-  and `CommonConfig::Debug` include all four color fields; `CommonConfig::Debug` redacts `apiToken`
-  and validation errors never include token values.
+  `#b0b0b0`, `#ffffff`, `#ffffff`, and `#ffffff`. Defaults for the other fields match the harness
+  schema (`minicpm5-2b`, `131072`, `8192`, `64`, `16384`, `16`). Parsing, serialization, bootstrap
+  writes, and `CommonConfig::Debug` include all five color fields; `CommonConfig::Debug` redacts
+  `apiToken` and validation errors never include token values.
 - Path resolution is parameterized by application directory name: `config_path_from(app_dir, xdg,
   home)` uses `$XDG_CONFIG_HOME/<app>/config.json`, then `$HOME/.config/<app>/config.json`;
   `config_path_with_override_from`/`config_path_with_override` select an explicit `--config`-style

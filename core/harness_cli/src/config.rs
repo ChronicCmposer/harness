@@ -11,8 +11,9 @@ use serde::ser::{Serialize, SerializeStruct, Serializer};
 pub use framework_core::config_file::{
     ConfigError, DEFAULT_AGENT_RESPONSE_COLOR, DEFAULT_CONTEXT_WINDOW_TOKENS,
     DEFAULT_MAX_TOOL_OUTPUT_BYTES, DEFAULT_MAX_TOOL_ROUNDS, DEFAULT_MODEL,
-    DEFAULT_RESERVED_OUTPUT_TOKENS, DEFAULT_SAFETY_MARGIN_TOKENS, DEFAULT_TEXT_COLOR,
-    DEFAULT_THINKING_TEXT_COLOR, DEFAULT_TOOL_CALL_COLOR, read_line_from_stdin, stdin_is_tty,
+    DEFAULT_NOTIFICATION_COLOR, DEFAULT_RESERVED_OUTPUT_TOKENS, DEFAULT_SAFETY_MARGIN_TOKENS,
+    DEFAULT_TEXT_COLOR, DEFAULT_THINKING_TEXT_COLOR, DEFAULT_TOOL_CALL_COLOR, read_line_from_stdin,
+    stdin_is_tty,
 };
 
 pub const DEFAULT_PYTHON_TIMEOUT_SECONDS: u64 = 5;
@@ -43,6 +44,7 @@ pub struct Config {
     pub thinking_text_color: String,
     pub tool_call_color: String,
     pub agent_response_color: String,
+    pub notification_color: String,
 }
 
 impl fmt::Debug for Config {
@@ -68,6 +70,7 @@ impl fmt::Debug for Config {
             .field("thinking_text_color", &self.thinking_text_color)
             .field("tool_call_color", &self.tool_call_color)
             .field("agent_response_color", &self.agent_response_color)
+            .field("notification_color", &self.notification_color)
             .finish()
     }
 }
@@ -77,7 +80,7 @@ impl Serialize for Config {
     where
         S: Serializer,
     {
-        let mut state = serializer.serialize_struct("Config", 16)?;
+        let mut state = serializer.serialize_struct("Config", 17)?;
         state.serialize_field("apiToken", &self.api_token)?;
         state.serialize_field("baseUrl", &self.base_url)?;
         state.serialize_field("model", &self.model)?;
@@ -97,6 +100,7 @@ impl Serialize for Config {
         state.serialize_field("thinkingTextColor", &self.thinking_text_color)?;
         state.serialize_field("toolCallColor", &self.tool_call_color)?;
         state.serialize_field("agentResponseColor", &self.agent_response_color)?;
+        state.serialize_field("notificationColor", &self.notification_color)?;
         state.end()
     }
 }
@@ -121,6 +125,7 @@ impl Config {
             thinking_text_color: common.thinking_text_color,
             tool_call_color: common.tool_call_color,
             agent_response_color: common.agent_response_color,
+            notification_color: common.notification_color,
         }
     }
 
@@ -146,6 +151,7 @@ impl Config {
             thinking: self.thinking_text_color.clone(),
             tool_call: self.tool_call_color.clone(),
             agent_response: self.agent_response_color.clone(),
+            notification_color: self.notification_color.clone(),
         }
     }
 
@@ -164,6 +170,7 @@ impl Config {
             thinking_text_color: self.thinking_text_color.clone(),
             tool_call_color: self.tool_call_color.clone(),
             agent_response_color: self.agent_response_color.clone(),
+            notification_color: self.notification_color.clone(),
         }
     }
 
@@ -226,6 +233,7 @@ fn parse_config_json(input: &str) -> Result<Config, ConfigError> {
         thinking_text_color: common.thinking_text_color,
         tool_call_color: common.tool_call_color,
         agent_response_color: common.agent_response_color,
+        notification_color: common.notification_color,
     };
     validate_config(config)
 }
@@ -237,6 +245,7 @@ fn validate_config(config: Config) -> Result<Config, ConfigError> {
     config_file::validate_color(&config.thinking_text_color, "thinkingTextColor")?;
     config_file::validate_color(&config.tool_call_color, "toolCallColor")?;
     config_file::validate_color(&config.agent_response_color, "agentResponseColor")?;
+    config_file::validate_color(&config.notification_color, "notificationColor")?;
     config_file::validate_limits(config.safety_margin_tokens, config.max_tool_rounds)?;
     let python = config.python_eval_config();
     if python.timeout.is_zero() {
