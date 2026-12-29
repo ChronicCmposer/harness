@@ -69,7 +69,7 @@ openbsd-compat/include/util.h
 They were produced once, out of tree, on an `aarch64` host with the repository's
 hermetic toolchain:
 
-- clang 23.1.2 (`llvm++llvm_toolchain_minimal+llvm-toolchain-minimal-linux-arm64`)
+- clang 23.1.2, the pinned LLVM toolchain when the overlay was generated (currently 23.1.8) (`llvm++llvm_toolchain_minimal+llvm-toolchain-minimal-linux-arm64`)
 - musl 1.2.6 (`llvm++musl+musl_libc`)
 - Linux kernel headers 6.16.12
 - target triple `aarch64-linux-musl`
