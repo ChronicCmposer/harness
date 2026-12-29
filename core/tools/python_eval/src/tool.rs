@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use crate::{PythonEval, PythonEvalConfig, PythonEvalError, SUPPORTED_VERSION};
 
 const DESCRIPTION: &str = concat!(
-    "Evaluate Python 3.15.2 code (the only supported version) as a full module: ",
+    "Evaluate Python 3.15.3 code (the only supported version) as a full module: ",
     "top-level statements, imports, and definitions run, and a trailing top-level ",
     "expression's repr is returned as result. Output is a JSON result envelope in ",
     "content with ok, result, stdout, stderr, exception, truncated, and timed_out fields. ",
@@ -61,14 +61,14 @@ impl PythonEvalTool {
             None => {
                 return Err(malformed_arguments(
                     self.name(),
-                    "missing required argument 'version'. Arguments must include both 'version' and 'code', for example {\"version\":\"3.15.2\",\"code\":\"<python source>\"}.",
+                    "missing required argument 'version'. Arguments must include both 'version' and 'code', for example {\"version\":\"3.15.3\",\"code\":\"<python source>\"}.",
                 ));
             }
             Some(Value::String(value)) => value.as_str(),
             Some(_) => {
                 return Err(malformed_arguments(
                     self.name(),
-                    "'version' must be the string \"3.15.2\". Include both required arguments, for example {\"version\":\"3.15.2\",\"code\":\"<python source>\"}.",
+                    "'version' must be the string \"3.15.3\". Include both required arguments, for example {\"version\":\"3.15.3\",\"code\":\"<python source>\"}.",
                 ));
             }
         };
@@ -95,11 +95,11 @@ impl Tool for PythonEvalTool {
                 "version": {
                     "type": "string",
                     "enum": [SUPPORTED_VERSION],
-                    "description": "Python interpreter version to use; 3.15.2 is the only supported version. This argument is required alongside code."
+                    "description": "Python interpreter version to use; 3.15.3 is the only supported version. This argument is required alongside code."
                 },
                 "code": {
                     "type": "string",
-                    "description": "Python 3.15.2 module source to execute in a fresh namespace; top-level statements, imports, and definitions run, and the repr of a trailing top-level expression is returned as result."
+                    "description": "Python 3.15.3 module source to execute in a fresh namespace; top-level statements, imports, and definitions run, and the repr of a trailing top-level expression is returned as result."
                 }
             },
             "required": ["version", "code"],

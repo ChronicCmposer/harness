@@ -330,7 +330,7 @@ fn restriction_policy() {
     );
     assert_eq!(
         facades,
-        "((3, 15, 2), 'linux', 'int', True, True, True, True, True, True, True, True)"
+        "((3, 15, 3), 'linux', 'int', True, True, True, True, True, True, True, True)"
     );
 
     let io_probe = result_repr(

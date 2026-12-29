@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-pub const SUPPORTED_VERSION: &str = "3.15.2";
+pub const SUPPORTED_VERSION: &str = "3.15.3";
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(5);
 pub const DEFAULT_OUTPUT_CAP_BYTES: usize = 16 * 1024;
 pub const DEFAULT_STDOUT_TRUNCATION_BYTES: usize = 256;

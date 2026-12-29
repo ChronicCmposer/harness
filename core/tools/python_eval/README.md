@@ -2,7 +2,7 @@
 
 `python_eval` is a compile-time `core/framework::Tool` plugin at
 `//core/tools/python_eval:python_eval` that evaluates model-authored Python
-3.15.2 translation units in an embedded static `libpython` worker. It exposes a
+3.15.3 translation units in an embedded static `libpython` worker. It exposes a
 narrow tool contract (`name`, `description`, `parameters`, `execute`,
 `parallel_safe`) and returns a deterministic JSON result envelope.
 
@@ -27,23 +27,23 @@ The crate exports:
   `execute_cancellable(version, code, &CancellationToken)`, `config()`,
   `parallel_safe()`, and `is_poisoned()`. It is `Send + Sync` and serializes
   calls internally.
-- `SUPPORTED_VERSION` — `"3.15.2"`.
+- `SUPPORTED_VERSION` — `"3.15.3"`.
 - `PythonEvalError` — construction/configuration error with `message()`.
 
 `PythonEvalTool::execute` parses arguments with the framework helpers
 (`require_object`, `malformed_arguments`) and validates that `version` is the
-exact string `3.15.2`, `code` is a string, and no unknown properties are
+exact string `3.15.3`, `code` is a string, and no unknown properties are
 present (matching the schema's `additionalProperties: false`). Validation
 failures are plain `ToolResult::error("python_eval: ...")` text with
 `is_error = true` and no JSON envelope; a missing `version` reports
 `python_eval: missing required argument 'version'. Arguments must include both
-'version' and 'code', for example {"version":"3.15.2","code":"<python source>"}.`,
+'version' and 'code', for example {"version":"3.15.3","code":"<python source>"}.`,
 a present but non-string `version` reports
-`python_eval: 'version' must be the string "3.15.2". Include both required
-arguments, for example {"version":"3.15.2","code":"<python source>"}.`, and a
-string `version` other than `3.15.2` reports
+`python_eval: 'version' must be the string "3.15.3". Include both required
+arguments, for example {"version":"3.15.3","code":"<python source>"}.`, and a
+string `version` other than `3.15.3` reports
 `python_eval: unsupported Python version '<value>'; supported version is
-3.15.2`. `PythonEvalTool::execute_cancellable` applies the same
+3.15.3`. `PythonEvalTool::execute_cancellable` applies the same
 validation and observes the framework `CancellationToken` before and during
 execution.
 
@@ -58,12 +58,12 @@ execution.
   "properties": {
     "version": {
       "type": "string",
-      "enum": ["3.15.2"],
-      "description": "Python interpreter version to use; 3.15.2 is the only supported version. This argument is required alongside code."
+      "enum": ["3.15.3"],
+      "description": "Python interpreter version to use; 3.15.3 is the only supported version. This argument is required alongside code."
     },
     "code": {
       "type": "string",
-      "description": "Python 3.15.2 module source to execute in a fresh namespace; top-level statements, imports, and definitions run, and the repr of a trailing top-level expression is returned as result."
+      "description": "Python 3.15.3 module source to execute in a fresh namespace; top-level statements, imports, and definitions run, and the repr of a trailing top-level expression is returned as result."
     }
   },
   "required": ["version", "code"],
@@ -76,14 +76,14 @@ execution.
 Models discover the interpreter version in two ways:
 
 1. Statically from the tool definition: the `version` property declares
-   `"enum": ["3.15.2"]` and a description naming `3.15.2` as the only supported
-   version, and the tool description names `3.15.2`.
+   `"enum": ["3.15.3"]` and a description naming `3.15.3` as the only supported
+   version, and the tool description names `3.15.3`.
 2. At runtime inside evaluated code: the synthetic `sys` facade exposes
    `sys.version` and `sys.version_info`, for example `sys.version_info[:3] ==
-   (3, 15, 2)` and `sys.platform`.
+   (3, 15, 3)` and `sys.platform`.
 
 There is no multi-version dispatch; any other `version` value returns a plain
-validation error naming `3.15.2`.
+validation error naming `3.15.3`.
 
 ## Result and error contract
 
@@ -147,7 +147,7 @@ on an external Python interpreter or CPython stdlib files:
   `install_signal_handlers = 0`, `user_site_directory = 0`,
   `module_search_paths = ["/proc/self/fd/<fd>"]`). The interpreter stays in
   memory; the memfd is closed on worker shutdown.
-- The interpreter version is checked at startup against `3.15.2`.
+- The interpreter version is checked at startup against `3.15.3`.
 
 Explicit model-code filesystem access remains allowed by policy and is
 distinct from the binary's own runtime dependencies. The tool starts and runs
@@ -348,7 +348,7 @@ These test modules are compiled into the single
 ## Provenance
 
 - CPython is pinned in `third_party/cpython/pin.json` to
-  `3.15.2+20261201` from `astral-sh/python-build-standalone`
+  `3.15.3+20261215` from `astral-sh/python-build-standalone`
   (`aarch64-unknown-linux-musl-lto+static-full`), with archive, binary, and
   stripped-binary SHA-256 pins.
 - `//third_party/cpython:libpython` and `//third_party/cpython:python_headers`

@@ -1,8 +1,8 @@
 # Third-party notices: cpython
 
-This package pins the prebuilt **CPython 3.15.2** binary distribution from
+This package pins the prebuilt **CPython 3.15.3** binary distribution from
 [`astral-sh/python-build-standalone`](https://github.com/astral-sh/python-build-standalone)
-release `20261201`.
+release `20261215`.
 
 ## License
 
@@ -33,13 +33,14 @@ and statically embeds third-party code:
 
 The exposed `//third_party/cpython:libpython` link closure also consumes the
 archive's pinned build-tree static archives and objects for bzip2, lzma, zstd,
-sqlite3, ncursesw/panelw, libedit, Berkeley DB, libuuid, Tcl/Tk, and
-X11/Xau/xcb. These are part of the same upstream python-build-standalone
+sqlite3, ncursesw/panelw, libedit, Berkeley DB, libuuid, Tcl/Tk,
+Xft/Xrender/fontconfig/freetype, and X11/Xau/xcb. These are part of the same
+upstream python-build-standalone
 release and are extracted from the same pinned archive; their upstream license
 terms apply and are not restated here.
 
 In addition, Tcl/Tk support files are present under `lib/` in the fetched tree
-(`tcl9/`, `tcl9.0/`, `tk9.0/`, `itcl4.3.8/`, and `thread3.0.6/`), but they are
+(`tcl9/`, `tcl9.0/`, `tk9.0/`, `itcl4.3.9/`, and `thread3.0.7/`), but they are
 not packaged in the image.
 
 The upstream `lib/python3.15/LICENSE.txt` contains no license text for those

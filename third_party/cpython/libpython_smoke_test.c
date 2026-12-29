@@ -26,7 +26,7 @@ int main(void) {
     }
     if (PyRun_SimpleString(
             "import sys\n"
-            "assert sys.version_info[:3] == (3, 15, 2), sys.version_info\n"
+            "assert sys.version_info[:3] == (3, 15, 3), sys.version_info\n"
             "value = sum(i * i for i in range(10))\n"
             "assert value == 285, value\n"
             "print(f'libpython smoke: CPython {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}')\n") != 0) {

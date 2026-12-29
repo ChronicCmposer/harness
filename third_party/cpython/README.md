@@ -1,9 +1,9 @@
 # cpython
 
-This package pins and downloads a prebuilt **statically linked CPython 3.15.2**
+This package pins and downloads a prebuilt **statically linked CPython 3.15.3**
 binary distribution for linux/aarch64 from the
 [`astral-sh/python-build-standalone`](https://github.com/astral-sh/python-build-standalone)
-release `20261201`, as recorded in `pin.json`. It does not vendor the archive
+release `20261215`, as recorded in `pin.json`. It does not vendor the archive
 bytes; Bazel fetches them at build time from the pinned URL.
 
 The archive is the `musl-lto+static-full` layout with a top-level `python/`
@@ -23,8 +23,8 @@ libraries and `python/build/Modules/_hacl` objects into `build_libs/`. The
 static `libpython3.15.a` archive references the same third-party libraries
 and HACL* objects that the upstream static interpreter links (OpenSSL, zlib,
 expat, bzip2, lzma, zstd, sqlite3, libmpdec, libffi, ncursesw, panelw,
-libedit, Berkeley DB, libuuid, Tcl/Tk, X11/Xau/xcb), and those files are not
-inside the `python/install` prefix. Bazel's repository-rule extraction handles
+libedit, Berkeley DB, libuuid, Tcl/Tk, Xft/Xrender/fontconfig/freetype, X11/Xau/xcb),
+and those files are not inside the `python/install` prefix. Bazel's repository-rule extraction handles
 `.tar.zst` without host `tar`, `unzip`, `curl`, `patch`, or shell tools.
 
 The fetched standard library is pruned at fetch time to the Option C allowlist:
@@ -84,16 +84,16 @@ The supported in-repo targets are:
   `cc_import` targets for the `build_libs/` static dependency archives:
   `libssl`, `libcrypto`, `libz`, `libexpat`, `libbz2`, `liblzma`, `libzstd`,
   `libsqlite3`, `libmpdec`, `libffi`, `libncursesw`, `libpanelw`, `libedit`,
-  `libdb`, `libuuid`, `libtcl9.0`, `libtcl9tk9.0`, `libX11`, `libxcb`, and
-  `libXau`.
+  `libdb`, `libuuid`, `libtcl9.0`, `libtcl9tk9.0`, `libXft`, `libXrender`,
+  `libfontconfig`, `libfreetype`, `libX11`, `libxcb`, and `libXau`.
 - `//third_party/cpython:libpython_smoke_test` — the hermetic link+run smoke
   `cc_test` (`linkstatic = True`) depending on `:libpython` and
   `:python_headers`, with `:stdlib` as test data. It derives the runfiles
   stdlib root from `TEST_SRCDIR` into `PYTHONHOME`, sets
   `PYTHONDONTWRITEBYTECODE=1` and `PYTHONNOUSERSITE=1`, calls
-  `Py_InitializeEx(0)`, asserts `sys.version_info[:3] == (3, 15, 2)` and a
+  `Py_InitializeEx(0)`, asserts `sys.version_info[:3] == (3, 15, 3)` and a
   computation result through `PyRun_SimpleString`, prints
-  `libpython smoke: CPython 3.15.2`, and exits 0.
+  `libpython smoke: CPython 3.15.3`, and exits 0.
 - `//third_party/cpython:stdlib_archive` — the generated
   `@cpython//:stdlib_archive` deterministic zip of the retained standard
   library. The in-repo `stdlib_archive` Starlark rule and the hermetic Go tool
@@ -282,11 +282,12 @@ components or Tcl/Tk in the image; their license files do not ship here.
 The `musl-lto+static-full` interpreter statically links musl libc and embeds
 OpenSSL, zlib, expat, libmpdec, and libffi. The `libpython` link closure also
 uses the archive's build-tree static archives for bzip2, lzma, zstd, sqlite3,
-ncursesw/panelw, libedit, Berkeley DB, libuuid, Tcl/Tk, and X11/Xau/xcb; those
-come from the same pinned upstream archive and are documented in
+ncursesw/panelw, libedit, Berkeley DB, libuuid, Tcl/Tk,
+Xft/Xrender/fontconfig/freetype, and X11/Xau/xcb; those come from the same
+pinned upstream archive and are documented in
 `THIRD_PARTY_NOTICES.md`. The fetched tree still contains
 Tcl/Tk support files under `lib/` outside `lib/python3.15/` (`tcl9/`,
-`tcl9.0/`, `tk9.0/`, `itcl4.3.8/`, `thread3.0.6/`), which are not packaged in
+`tcl9.0/`, `tk9.0/`, `itcl4.3.9/`, `thread3.0.7/`), which are not packaged in
 the image. The upstream `lib/python3.15/LICENSE.txt` contains no license text
 for those components, so the archive does not carry their licenses. Their terms
 remain upstream's and must be consulted from the respective projects or

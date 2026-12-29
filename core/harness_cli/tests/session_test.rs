@@ -337,7 +337,7 @@ fn host_session_registers_python_eval_and_build_info_from_config() {
 #[test]
 fn python_eval_tool_roundtrip_executes_real_python_tool() {
     let _guard = session_guard();
-    let arguments = json!({"version": "3.15.2", "code": "6 * 7"}).to_string();
+    let arguments = json!({"version": "3.15.3", "code": "6 * 7"}).to_string();
     let mut first_events = tool_call_events(&[("call_py", "python_eval", &arguments)]);
     first_events.push(usage_event(10, 5));
     let mut second_events = text_events("the answer is 42", "stop");

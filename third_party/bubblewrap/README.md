@@ -17,12 +17,12 @@ everywhere else. `:runtime` is tagged `manual`, so wildcard builds such as
 
 `pin.json` is the single source of truth for the Debian packages:
 
-- bubblewrap `0.8.0-2+deb12u1`, archive sha256
-  `d044ba1d7961d835669035fcd1e11121f1dc960a1a2e1c6489a93ea44e083557`;
+- bubblewrap `0.12.0-1~deb12u1` (Debian security pool), archive sha256
+  `759183661aceed5ce6e644d041ea0adb7a2cc63eab4d88c10eab494006d26a8f`;
 - `usr/bin/bwrap` raw sha256
-  `ff5add553bea12a45c18ebe6c67d3ed637052b869a1ca2fc5d74a6a2e8c5cce6`,
+  `e4b43c812132f17eea1dd3055e24798296392d8a4fa4fd5405ae0e53c4f9104c`,
   stripped sha256
-  `0963f11c583566a25b9f28d0eccc22fb00a0bbe69655b6d044252e95dc6abd3a`;
+  `15ccc33eafe629ab97f401a733da918d783e792e01558a2685b644f0859f76c6`;
 - libcap2 `1:2.66-4+deb12u3+b1`, libselinux1 `3.4-1+b6`, and
   libpcre2-8-0 `10.42-1` supplying `libcap.so.2`, `libpsx.so.2`,
   `libselinux.so.1`, and `libpcre2-8.so.0`.
@@ -48,6 +48,6 @@ this README and `NOTICE` alongside the pin.
 
 ## License and provenance
 
-bubblewrap 0.8.0 is LGPL-2.0-or-later (see `LICENSE` and `NOTICE`). See the
+bubblewrap 0.12.0 is LGPL-2.1-or-later (see `LICENSE` and `NOTICE`). See the
 upstream repository (https://github.com/containers/bubblewrap) and the Debian
 packages for full source and license provenance.

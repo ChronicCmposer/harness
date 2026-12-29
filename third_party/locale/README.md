@@ -4,12 +4,12 @@ Minimal locale data for the `opencode_image`. The image needs an
 `en_US.UTF-8` locale archive so glibc, Bash, Bun, Java/Bazel, and mounted
 plugins see a UTF-8 locale instead of falling back to C/POSIX.
 
-Pinned Debian bookworm packages (`pin.json` is the source of truth):
+Pinned Debian bookworm packages (`pin.json` is the source of truth; both are from the Debian security pool):
 
 | Package | Version | Supplies |
 | --- | --- | --- |
-| `locales` | `2.36-9+deb12u14` | glibc locale sources and `UTF-8.gz` charmap |
-| `libc-bin` | `2.36-9+deb12u14` | `localedef` matching the image's glibc 2.36 |
+| `locales` | `2.36-9+deb12u15` | glibc locale sources and `UTF-8.gz` charmap |
+| `libc-bin` | `2.36-9+deb12u15` | `localedef` matching the image's glibc 2.36 |
 
 `locale-module-extension.bzl` downloads each `.deb`, verifies its SHA-256, and
 unpacks it with `dpkg-deb -x`. The generated BUILD exposes the locale sources,

@@ -4,11 +4,11 @@ Minimal glibc runtime for the `opencode_image`. The pinned OpenCode release
 asset is dynamically linked against glibc, so the scratch image needs a loader
 and C/C++ runtime before `/bin/opencode` can `execve`.
 
-Pinned Debian bookworm arm64 packages (`pin.json` is the source of truth):
+Pinned Debian bookworm arm64 packages (`pin.json` is the source of truth; libc6 is from the Debian security pool):
 
 | Package | Version | Supplies |
 | --- | --- | --- |
-| `libc6` | `2.36-9+deb12u14` | `ld-linux-aarch64.so.1`, `libc.so.6`, `libm.so.6`, `libpthread.so.0`, `libdl.so.2`, `libutil.so.1` |
+| `libc6` | `2.36-9+deb12u15` | `ld-linux-aarch64.so.1`, `libc.so.6`, `libm.so.6`, `libpthread.so.0`, `libdl.so.2`, `libutil.so.1` |
 | `libstdc++6` | `12.2.0-14+deb12u1` | `libstdc++.so.6` (`GLIBCXX_3.4.21+`) |
 | `libgcc-s1` | `12.2.0-14+deb12u1` | `libgcc_s.so.1` |
 

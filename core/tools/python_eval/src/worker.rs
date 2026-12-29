@@ -523,10 +523,10 @@ fn initialize_interpreter(archive_path: &CString) -> Result<(), String> {
         return Err(message);
     }
     let version = unsafe { CStr::from_ptr(ffi::Py_GetVersion()) }.to_string_lossy();
-    if !version.starts_with("3.15.2") {
+    if !version.starts_with("3.15.3") {
         unsafe { ffi::Py_FinalizeEx() };
         return Err(format!(
-            "embedded CPython version '{version}' does not match supported version 3.15.2"
+            "embedded CPython version '{version}' does not match supported version 3.15.3"
         ));
     }
     Ok(())

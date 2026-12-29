@@ -4,7 +4,7 @@ These texts are installed at `/THIRD_PARTY_LICENSES/` in `//core:opencode_image`
 
 | Component | Version / commit | License | Text |
 | --- | --- | --- | --- |
-| Debian `libc6` (glibc) | `2.36-9+deb12u14` | LGPL-2.1-or-later | `LGPL-2.1-or-later.txt` |
+| Debian `libc6` (glibc) | `2.36-9+deb12u15` | LGPL-2.1-or-later | `LGPL-2.1-or-later.txt` |
 | Debian `libstdc++6`, `libgcc-s1` | `12.2.0-14+deb12u1` | GPL-3.0-or-later WITH GCC-exception-3.1 | `GPL-3.0-or-later.txt`, `GCC-exception-3.1.txt` |
 | `onnxruntime-node`, `onnxruntime-common` | `1.30.0` | MIT (Microsoft) | `MIT.txt` |
 | `@cortexkit/opencode-magic-context` | `0.49.125` | MIT | `MIT.txt` |

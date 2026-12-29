@@ -1,10 +1,10 @@
-bubblewrap 0.8.0 is licensed under LGPL-2.0-or-later (see LICENSE).
+bubblewrap 0.12.0 is licensed under LGPL-2.1-or-later (see LICENSE).
 
 The pinned Debian bookworm arm64 packages are distributed by the Debian
 Project:
 
-- bubblewrap 0.8.0-2+deb12u1 (upstream
-  https://github.com/containers/bubblewrap), LGPL-2.0-or-later;
+- bubblewrap 0.12.0-1~deb12u1 (Debian security pool; upstream
+  https://github.com/containers/bubblewrap), LGPL-2.1-or-later;
 - libcap2 1:2.66-4+deb12u3+b1 (upstream
   https://www.kernel.org/pub/linux/libs/security/linux-privs/libcap2/),
   BSD-3-Clause or GPL-2.0;

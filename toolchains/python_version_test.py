@@ -1,4 +1,4 @@
-"""Asserts the selected Bazel Python toolchain is the pinned CPython 3.15.2."""
+"""Asserts the selected Bazel Python toolchain is the pinned CPython 3.15.3."""
 
 import gzip  # noqa: F401  # stdlib import must succeed
 import sys
@@ -7,7 +7,7 @@ import zlib  # noqa: F401  # stdlib import must succeed
 
 
 def main():
-    assert sys.version_info[:3] == (3, 15, 2), sys.version_info[:3]
+    assert sys.version_info[:3] == (3, 15, 3), sys.version_info[:3]
     print("Python %d.%d.%d" % sys.version_info[:3])
 
 

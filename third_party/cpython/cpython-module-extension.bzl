@@ -476,6 +476,26 @@ cc_import(
 )
 
 cc_import(
+    name = "dep_xft",
+    static_library = "build_libs/libXft.a",
+)
+
+cc_import(
+    name = "dep_xrender",
+    static_library = "build_libs/libXrender.a",
+)
+
+cc_import(
+    name = "dep_fontconfig",
+    static_library = "build_libs/libfontconfig.a",
+)
+
+cc_import(
+    name = "dep_freetype",
+    static_library = "build_libs/libfreetype.a",
+)
+
+cc_import(
     name = "dep_x11",
     static_library = "build_libs/libX11.a",
 )
@@ -508,6 +528,10 @@ cc_library(
         ":dep_ffi",
         ":dep_tcltk",
         ":dep_tcl",
+        ":dep_xft",
+        ":dep_xrender",
+        ":dep_fontconfig",
+        ":dep_freetype",
         ":dep_x11",
         ":dep_xcb",
         ":dep_xau",

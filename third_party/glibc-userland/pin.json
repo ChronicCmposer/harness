@@ -1,15 +1,15 @@
 {
   "name": "glibc-userland",
-  "version": "2.36-9+deb12u14",
-  "upstream": "https://deb.debian.org/debian/pool/main/g/glibc/libc6_2.36-9+deb12u14_arm64.deb",
-  "sha256": "01f4330719fd4f65580e16ea5a0527f372fca750e8f588d26deaf09f2d3b1cf4",
+  "version": "2.36-9+deb12u15",
+  "upstream": "https://security.debian.org/debian-security/pool/updates/main/g/glibc/libc6_2.36-9+deb12u15_arm64.deb",
+  "sha256": "dff0a62dbb82a2ddb37dfd8e5726e283aa69c8fae4863effb06256a3989d154d",
   "owner_repo": "debian/glibc",
-  "asset": "libc6_2.36-9+deb12u14_arm64.deb",
-  "binary_sha256": "01f4330719fd4f65580e16ea5a0527f372fca750e8f588d26deaf09f2d3b1cf4",
+  "asset": "libc6_2.36-9+deb12u15_arm64.deb",
+  "binary_sha256": "dff0a62dbb82a2ddb37dfd8e5726e283aa69c8fae4863effb06256a3989d154d",
   "files": [
     {
-      "url": "https://deb.debian.org/debian/pool/main/g/glibc/libc6_2.36-9+deb12u14_arm64.deb",
-      "sha256": "01f4330719fd4f65580e16ea5a0527f372fca750e8f588d26deaf09f2d3b1cf4",
+      "url": "https://security.debian.org/debian-security/pool/updates/main/g/glibc/libc6_2.36-9+deb12u15_arm64.deb",
+      "sha256": "dff0a62dbb82a2ddb37dfd8e5726e283aa69c8fae4863effb06256a3989d154d",
       "dest": "libc6.deb"
     },
     {
