@@ -688,6 +688,12 @@ fn sanitize_agent_error(error: AgentError, secrets: &[&str]) -> AgentError {
         ),
         AgentError::Protocol { message } => AgentError::protocol(sanitize(&message, secrets)),
         AgentError::Context { message } => AgentError::context(sanitize(&message, secrets)),
+        AgentError::ExternalMessage { message } => {
+            AgentError::external_message(sanitize(&message, secrets))
+        }
+        AgentError::Acknowledge { message } => {
+            AgentError::acknowledge(sanitize(&message, secrets))
+        }
         AgentError::Cancelled => AgentError::cancelled(),
     }
 }

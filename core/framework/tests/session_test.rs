@@ -8,17 +8,18 @@ use std::thread;
 use std::time::Duration;
 
 use framework::{
-    ChatMessage, PromptInput, PromptTokenCounter, SyntheticEvent, Tool, ToolDefinition,
-    ToolRegistry, ToolResult, exact_prompt_counter_for_model, require_object,
+    ChatMessage, PromptInput, PromptTokenCounter, StepNotificationSource, SyntheticEvent, Tool,
+    ToolDefinition, ToolRegistry, ToolResult, exact_prompt_counter_for_model, require_object,
 };
 use framework_core::CommonConfig;
 use framework_session::editor::{Editor, Terminal};
 use framework_session::input::{IdlePollResult, LineInput, MemoryInput, ReadOutcome};
-use framework_session::redaction::REDACTED;
+use framework_session::redaction::{REDACTED, Redactor};
 use framework_session::session::{
     AllowAllPolicy, EVENT_CONTEXT_PRUNED, EVENT_REASONING, EVENT_TEXT,
     EVENT_TOOL_CALL_FINISHED, EVENT_TOOL_CALL_STARTED, EVENT_TURN_FINISHED,
-    ExternalMessageProvider, ObserverTee, SessionOptions, SessionRequest, run_session,
+    ExternalMessageHandle, ExternalMessageProvider, ExternalNotificationSource, ObserverTee,
+    SessionOptions, SessionRequest, run_session,
 };
 use framework_session::signal::{Shutdown, ShutdownState};
 use framework_session::theme::{ColorProbe, StyleRole, Theme};
@@ -2709,4 +2710,204 @@ fn external_message_wake_binding_failure_redacts_and_exits_nonzero() {
         "{err}"
     );
     assert!(!err.contains("secret-token"), "{err}");
+}
+
+struct ScriptProviderState {
+    replies: VecDeque<Result<Option<SyntheticEvent>, String>>,
+    acked: Vec<String>,
+    ack_error: Option<String>,
+}
+
+#[derive(Clone)]
+struct ScriptProvider {
+    state: Arc<Mutex<ScriptProviderState>>,
+}
+
+impl ScriptProvider {
+    fn new(replies: Vec<Result<Option<SyntheticEvent>, String>>) -> Self {
+        Self {
+            state: Arc::new(Mutex::new(ScriptProviderState {
+                replies: replies.into(),
+                acked: Vec::new(),
+                ack_error: None,
+            })),
+        }
+    }
+
+    fn with_ack_error(self, message: &str) -> Self {
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .ack_error = Some(message.to_owned());
+        self
+    }
+
+    fn acked(&self) -> Vec<String> {
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .acked
+            .clone()
+    }
+}
+
+impl ExternalMessageProvider for ScriptProvider {
+    fn next_message(&mut self) -> Result<Option<SyntheticEvent>, String> {
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .replies
+            .pop_front()
+            .unwrap_or(Ok(None))
+    }
+
+    fn acknowledge(&mut self, message_id: &str) -> Result<(), String> {
+        let mut state = self
+            .state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(message) = state.ack_error.take() {
+            return Err(message);
+        }
+        state.acked.push(message_id.to_owned());
+        Ok(())
+    }
+}
+
+#[test]
+fn notification_source_promotes_all_pending_oldest_first_and_acks_original_ids() {
+    let provider = ScriptProvider::new(vec![
+        Ok(Some(external_event("evt-1", "first"))),
+        Ok(Some(external_event("evt-2", "second"))),
+        Ok(Some(external_event("evt-3", "third"))),
+        Ok(None),
+    ]);
+    let handle = ExternalMessageHandle::new(provider.clone());
+    let mut source =
+        ExternalNotificationSource::new(handle, Redactor::for_session("secret-token", &[]));
+
+    let batch = source.poll_notifications().expect("batch");
+    let contents: Vec<String> = batch
+        .iter()
+        .map(|notification| {
+            format!(
+                "{}:{}",
+                notification.ack_id(),
+                notification.event().text()
+            )
+        })
+        .collect();
+    assert_eq!(
+        contents,
+        vec!["evt-1:first", "evt-2:second", "evt-3:third"]
+    );
+    assert!(provider.acked().is_empty());
+
+    for notification in &batch {
+        source
+            .acknowledge_notification(notification.ack_id())
+            .expect("ack");
+    }
+    assert_eq!(provider.acked(), vec!["evt-1", "evt-2", "evt-3"]);
+}
+
+#[test]
+fn notification_source_redacts_events_and_errors_and_preserves_original_ack_id() {
+    let host_secret = "host-secret-value";
+    let token = "api-secret-token";
+    let event = SyntheticEvent::new(
+        "evt-host-secret-value",
+        "source-host-secret-value",
+        "kind-host-secret-value",
+        "payload host-secret-value and api-secret-token",
+        json!({"token": "host-secret-value", "nested": ["api-secret-token"]}),
+    )
+    .expect("event");
+    let provider = ScriptProvider::new(vec![Ok(Some(event)), Ok(None)]);
+    let handle = ExternalMessageHandle::new(provider.clone());
+    let redactor = Redactor::for_session(token, &[host_secret.to_owned()]);
+    let mut source = ExternalNotificationSource::new(handle, redactor);
+
+    let batch = source.poll_notifications().expect("batch");
+    assert_eq!(batch.len(), 1);
+    let notification = &batch[0];
+    let event = notification.event();
+    assert_eq!(notification.ack_id(), "evt-host-secret-value");
+    let exposed = format!(
+        "{} {} {} {} {}",
+        event.id(),
+        event.source(),
+        event.kind(),
+        event.text(),
+        event.metadata_json()
+    );
+    assert!(!exposed.contains(host_secret), "{exposed}");
+    assert!(!exposed.contains(token), "{exposed}");
+    assert!(exposed.contains(REDACTED), "{exposed}");
+    source
+        .acknowledge_notification(notification.ack_id())
+        .expect("ack");
+    assert_eq!(provider.acked(), vec!["evt-host-secret-value"]);
+
+    let provider = ScriptProvider::new(vec![Err(format!(
+        "provider {host_secret} {token}"
+    ))]);
+    let handle = ExternalMessageHandle::new(provider);
+    let redactor = Redactor::for_session(token, &[host_secret.to_owned()]);
+    let mut source = ExternalNotificationSource::new(handle, redactor);
+    let error = source
+        .poll_notifications()
+        .expect_err("provider error should surface");
+    assert!(!error.contains(host_secret), "{error}");
+    assert!(!error.contains(token), "{error}");
+    assert!(error.contains(REDACTED), "{error}");
+}
+
+#[test]
+fn notification_source_redacts_and_retries_acknowledgement_errors() {
+    let host_secret = "host-secret-value";
+    let token = "api-secret-token";
+    let provider = ScriptProvider::new(vec![
+        Ok(Some(external_event("evt-ack", "ack me"))),
+        Ok(None),
+    ])
+    .with_ack_error("ack host-secret-value api-secret-token");
+    let handle = ExternalMessageHandle::new(provider.clone());
+    let redactor = Redactor::for_session(token, &[host_secret.to_owned()]);
+    let mut source = ExternalNotificationSource::new(handle, redactor);
+    let batch = source.poll_notifications().expect("batch");
+    let ack_id = batch[0].ack_id().to_owned();
+
+    let error = source
+        .acknowledge_notification(&ack_id)
+        .expect_err("ack error should surface");
+    assert!(!error.contains(host_secret), "{error}");
+    assert!(!error.contains(token), "{error}");
+    assert!(error.contains(REDACTED), "{error}");
+    assert!(provider.acked().is_empty());
+
+    source
+        .acknowledge_notification(&ack_id)
+        .expect("ack retry");
+    assert_eq!(provider.acked(), vec!["evt-ack"]);
+}
+
+#[test]
+fn notification_source_buffers_partial_batch_before_provider_error() {
+    let provider = ScriptProvider::new(vec![
+        Ok(Some(external_event("evt-1", "buffered"))),
+        Err("provider failed".to_owned()),
+    ]);
+    let handle = ExternalMessageHandle::new(provider);
+    let mut source =
+        ExternalNotificationSource::new(handle, Redactor::for_session("secret-token", &[]));
+
+    let error = source
+        .poll_notifications()
+        .expect_err("provider error should surface");
+    assert_eq!(error, "provider failed");
+    let batch = source.poll_notifications().expect("buffered batch");
+    assert_eq!(batch.len(), 1);
+    assert_eq!(batch[0].ack_id(), "evt-1");
+    assert_eq!(batch[0].event().text(), "buffered");
 }

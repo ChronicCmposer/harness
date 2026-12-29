@@ -62,9 +62,16 @@ enum TurnInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+struct TurnInjection {
+    after_steps: usize,
+    event: SyntheticEvent,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Turn {
     input: TurnInput,
     steps: Vec<TurnStep>,
+    injections: Vec<TurnInjection>,
 }
 
 impl Turn {
@@ -110,8 +117,15 @@ impl Turn {
 
     pub fn messages(&self) -> Vec<ChatMessage> {
         let mut messages = vec![self.user_message()];
-        for step in &self.steps {
-            messages.extend(step.messages());
+        for step_index in 0..=self.steps.len() {
+            for injection in &self.injections {
+                if injection.after_steps == step_index {
+                    messages.push(ChatMessage::synthetic_event(injection.event.clone()));
+                }
+            }
+            if let Some(step) = self.steps.get(step_index) {
+                messages.extend(step.messages());
+            }
         }
         messages
     }
@@ -186,6 +200,24 @@ impl ConversationHistory {
         self.append_input(TurnInput::Synthetic(event))
     }
 
+    pub fn inject_synthetic(&mut self, event: SyntheticEvent) -> Result<(), ContextError> {
+        let turn_index = self.turns.len().checked_sub(1).ok_or(ContextError::EmptyHistory)?;
+        let pending = last_pending_count(&self.turns[turn_index]);
+        if pending > 0 {
+            return Err(ContextError::PendingToolResults {
+                turn_index,
+                pending,
+            });
+        }
+        let turn = &mut self.turns[turn_index];
+        let after_steps = turn.steps.len();
+        turn.injections.push(TurnInjection {
+            after_steps,
+            event,
+        });
+        Ok(())
+    }
+
     fn append_input(&mut self, input: TurnInput) -> Result<(), ContextError> {
         if let Some(turn) = self.turns.last() {
             let pending = last_pending_count(turn);
@@ -199,6 +231,7 @@ impl ConversationHistory {
         self.turns.push(Turn {
             input,
             steps: Vec::new(),
+            injections: Vec::new(),
         });
         Ok(())
     }

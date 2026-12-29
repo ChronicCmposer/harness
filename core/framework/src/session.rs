@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::env;
 use std::fmt;
 use std::io::{self, Write};
@@ -8,8 +8,9 @@ use std::time::{Duration, Instant};
 
 use framework::{
     Agent, AgentConfig, AgentError, BuildInfo, BuildInfoTool, ContextBudget, ContextPruning,
-    EndpointConfig, ModelOptions, Observer, PendingToolCall, SyntheticEvent, ToolDecision,
-    ToolPolicy, ToolRegistry, ToolResult, TurnMetadata, TurnReport, UsageMetadata,
+    EndpointConfig, ModelOptions, Observer, PendingToolCall, StepNotification,
+    StepNotificationSource, SyntheticEvent, ToolDecision, ToolPolicy, ToolRegistry, ToolResult,
+    TurnMetadata, TurnReport, UsageMetadata,
 };
 use framework_core::{CancellationToken, CommonConfig};
 use serde_json::{Map, Value, json};
@@ -94,6 +95,106 @@ pub trait ExternalMessageProvider {
     fn bind_wake(&mut self, wake_fd: libc::c_int) -> Result<bool, String> {
         let _ = wake_fd;
         Ok(false)
+    }
+}
+
+#[derive(Clone)]
+pub struct ExternalMessageHandle {
+    provider: Rc<RefCell<Box<dyn ExternalMessageProvider>>>,
+}
+
+impl ExternalMessageHandle {
+    pub fn new(provider: impl ExternalMessageProvider + 'static) -> Self {
+        Self::from_boxed(Box::new(provider))
+    }
+
+    fn from_boxed(provider: Box<dyn ExternalMessageProvider>) -> Self {
+        Self {
+            provider: Rc::new(RefCell::new(provider)),
+        }
+    }
+
+    pub fn next_message(&self) -> Result<Option<SyntheticEvent>, String> {
+        self.provider.borrow_mut().next_message()
+    }
+
+    pub fn acknowledge(&self, message_id: &str) -> Result<(), String> {
+        self.provider.borrow_mut().acknowledge(message_id)
+    }
+
+    pub fn bind_wake(&self, wake_fd: libc::c_int) -> Result<bool, String> {
+        self.provider.borrow_mut().bind_wake(wake_fd)
+    }
+}
+
+pub struct ExternalNotificationSource {
+    provider: ExternalMessageHandle,
+    redactor: Redactor,
+    unacked: HashSet<String>,
+    buffered: Vec<StepNotification>,
+}
+
+impl ExternalNotificationSource {
+    pub fn new(provider: ExternalMessageHandle, redactor: Redactor) -> Self {
+        Self {
+            provider,
+            redactor,
+            unacked: HashSet::new(),
+            buffered: Vec::new(),
+        }
+    }
+}
+
+impl StepNotificationSource for ExternalNotificationSource {
+    fn poll_notifications(&mut self) -> Result<Vec<StepNotification>, String> {
+        if !self.buffered.is_empty() {
+            let batch = std::mem::take(&mut self.buffered);
+            for notification in &batch {
+                self.unacked.insert(notification.ack_id().to_owned());
+            }
+            return Ok(batch);
+        }
+        let mut batch = Vec::new();
+        let mut batch_ids = HashSet::new();
+        loop {
+            match self.provider.next_message() {
+                Ok(Some(event)) => {
+                    let original_id = event.id().to_owned();
+                    if self.unacked.contains(&original_id)
+                        || !batch_ids.insert(original_id.clone())
+                    {
+                        break;
+                    }
+                    let redacted = match redact_synthetic_event(&self.redactor, &event) {
+                        Ok(redacted) => redacted,
+                        Err(message) => {
+                            self.buffered = batch;
+                            return Err(self.redactor.redact(&message));
+                        }
+                    };
+                    batch.push(StepNotification::new(redacted, original_id));
+                }
+                Ok(None) => break,
+                Err(message) => {
+                    self.buffered = batch;
+                    return Err(self.redactor.redact(&message));
+                }
+            }
+        }
+        for notification in &batch {
+            self.unacked.insert(notification.ack_id().to_owned());
+        }
+        Ok(batch)
+    }
+
+    fn acknowledge_notification(&mut self, ack_id: &str) -> Result<(), String> {
+        match self.provider.acknowledge(ack_id) {
+            Ok(()) => {
+                self.unacked.remove(ack_id);
+                Ok(())
+            }
+            Err(message) => Err(self.redactor.redact(&message)),
+        }
     }
 }
 
@@ -415,6 +516,27 @@ impl<W: Write> Observer for UiObserver<W> {
         });
         ui.emit_tee(EVENT_CONTEXT_PRUNED, payload);
     }
+
+    fn on_notification(&mut self, event: &SyntheticEvent) {
+        let mut ui = self.ui.borrow_mut();
+        ui.flush_streams();
+        let text = ui.redactor.redact(event.text());
+        let completed_at = ui.redactor.redact(&notification_completed_at(event));
+        let frame = ui.redactor.redact(&event.frame_json());
+        let result = ui.renderer.notification(&text, &completed_at, &frame);
+        ui.record_io(result);
+    }
+}
+
+fn notification_completed_at(event: &SyntheticEvent) -> String {
+    let Ok(metadata) = serde_json::from_str::<Value>(event.metadata_json()) else {
+        return String::new();
+    };
+    metadata
+        .get("completed_at")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned()
 }
 
 fn parse_tool_display_args(raw: &str) -> Value {
@@ -476,7 +598,7 @@ struct Session<W: Write> {
     ui: Rc<RefCell<UiState<W>>>,
     cancellation: CancellationToken,
     redactor: Redactor,
-    external_messages: Option<Box<dyn ExternalMessageProvider>>,
+    external_messages: Option<ExternalMessageHandle>,
     external_paused: bool,
     wake: Option<WakePipe>,
 }
@@ -522,6 +644,7 @@ impl<W: Write + 'static> Session<W> {
             .map_err(|error| {
                 SessionError::new(redactor.redact(&format!("assemble agent: {error}")))
             })?;
+        let external_messages = external_messages.map(ExternalMessageHandle::from_boxed);
         Ok(Self {
             agent,
             ui,
@@ -562,7 +685,7 @@ impl<W: Write + 'static> Session<W> {
     }
 
     fn bind_external_wake(&mut self) -> Result<(), String> {
-        let Some(provider) = self.external_messages.as_mut() else {
+        let Some(provider) = self.external_messages.clone() else {
             return Ok(());
         };
         let pipe = WakePipe::new()
@@ -602,7 +725,7 @@ impl<W: Write + 'static> Session<W> {
         if self.external_paused || self.cancellation.is_cancelled() {
             return IdlePollResult::Continue;
         }
-        let result = match self.external_messages.as_mut() {
+        let result = match self.external_messages.as_ref() {
             Some(provider) => provider.next_message(),
             None => return IdlePollResult::Continue,
         };
@@ -627,7 +750,7 @@ impl<W: Write + 'static> Session<W> {
         match self.agent.run_synthetic_turn(redacted) {
             Ok(_) => {
                 self.record_turn();
-                let result = match self.external_messages.as_mut() {
+                let result = match self.external_messages.as_ref() {
                     Some(provider) => provider.acknowledge(&original_id),
                     None => Ok(()),
                 };

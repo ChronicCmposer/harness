@@ -97,6 +97,12 @@ pub enum AgentError {
     Context {
         message: String,
     },
+    ExternalMessage {
+        message: String,
+    },
+    Acknowledge {
+        message: String,
+    },
     Cancelled,
 }
 
@@ -139,6 +145,18 @@ impl AgentError {
 
     pub fn context(message: impl Into<String>) -> Self {
         Self::Context {
+            message: message.into(),
+        }
+    }
+
+    pub fn external_message(message: impl Into<String>) -> Self {
+        Self::ExternalMessage {
+            message: message.into(),
+        }
+    }
+
+    pub fn acknowledge(message: impl Into<String>) -> Self {
+        Self::Acknowledge {
             message: message.into(),
         }
     }
@@ -188,6 +206,12 @@ impl fmt::Display for AgentError {
             }
             Self::Protocol { message } => write!(f, "protocol error: {message}"),
             Self::Context { message } => write!(f, "context error: {message}"),
+            Self::ExternalMessage { message } => {
+                write!(f, "external message: {message}")
+            }
+            Self::Acknowledge { message } => {
+                write!(f, "acknowledge external message: {message}")
+            }
             Self::Cancelled => f.write_str("cancelled"),
         }
     }
