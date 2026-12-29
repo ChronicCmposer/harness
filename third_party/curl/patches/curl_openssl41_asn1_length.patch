@@ -1,0 +1,21 @@
+--- a/lib/vtls/openssl.c
++++ b/lib/vtls/openssl.c
+@@ -169,15 +169,14 @@
+ #endif
+ #define ossl_valsize_t numcert_t
+ 
+-#if OPENSSL_VERSION_NUMBER >= 0x40100000L
+-#define ossl_ASN1_STRING_get_length ASN1_STRING_get_length
+-#else
++/* ASN1_STRING_length() exists in OpenSSL 3.x and 4.x. Avoid the 4.1-only
++ * ASN1_STRING_get_length() so links that also include CPython's bundled
++ * OpenSSL 3.5 archive keep resolving all symbols from one copy. */
+ static size_t ossl_ASN1_STRING_get_length(const ASN1_STRING *str)
+ {
+    const int length = ASN1_STRING_length(str);
+    return length >= 0 ? (size_t)length : 0;
+ }
+-#endif
+ 
+ static CURLcode push_certinfo(struct Curl_easy *data,
+                               BIO *mem, const char *label, int num)
