@@ -1,6 +1,6 @@
 # opencode-magic-context
 
-Vendored (not built) `@cortexkit/opencode-magic-context@0.49.125` (MIT), the
+Vendored (not built) `@cortexkit/opencode-magic-context@0.49.181` (MIT), the
 OpenCode context-management plugin.
 
 ## How it is staged
@@ -9,7 +9,7 @@ The package ships the **OpenCode-2 lane only** (`dist/v2/`). The upstream npm
 tarball still contains the v1 `dist/` tree, `src/`, `index.js`, and `tui.js`;
 the module extension prunes them during staging. `pin.json` pins:
 
-- the upstream npm tarball as **source** (sha256 `f248b098…ebc7`);
+- the upstream npm tarball as **source** (sha256 `40d5b701…973e5c`);
 - the complete runtime dependency closure by URL + sha256, each with a `dest`
   under `node_modules/` (`onnxruntime-web` + wasm, `ai-tokenizer`, the
   protobuf/flatbuffer closure, `@opencode-ai/plugin` + `zod`, and the pure-JS
@@ -26,8 +26,9 @@ the type-only `.d.ts`/`.d.ts.map` files, rewrites `package.json` so
 `main`/`exports["."]` resolve to `dist/v2/server.js` (with no `./tui` export and
 `oc-plugin: ["server"]`), applies each patch to the v2 transformer files (each
 anchor must match exactly once), extracts the pinned runtime packages into
-`node_modules/`, and copies LICENSE/NOTICE. Nothing is bundled or recompiled;
-there is no Bun toolchain and no `bun build`.
+`node_modules/`, and supplies the vendored LICENSE/NOTICE alongside the
+upstream `THIRD_PARTY_NOTICES.md`. Nothing is bundled or recompiled; there is
+no Bun toolchain and no `bun build`.
 
 `//third_party/opencode-magic-context:plugin` is a filegroup over the v2-only
 staged tree, consumed by the image tar under the plugin root.

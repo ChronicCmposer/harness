@@ -10,9 +10,10 @@ its SHA-256, and keeps only what the linux/arm64 runtime needs:
     onnxruntime-node/bin/napi-v6/linux/arm64/onnxruntime_binding.node
     onnxruntime-node/bin/napi-v6/linux/arm64/libonnxruntime.so.1
 
-It also unpacks the exact `onnxruntime-common@1.30.0` that the node package
-requires. Both live under `node_modules/` in the plugin tree; the extension's
-output is a single filegroup over the pruned tree.
+It also unpacks the exact `onnxruntime-common` package that the node package
+requires, as pinned in `pin.json`. Both live under `node_modules/` in the
+plugin tree; the extension's output is a single filegroup over the pruned
+tree.
 
 `onnxruntime-node` is a Node-API v6 addon; Bun >= 1.4.0 loads it in-process on
 glibc (verified in the accompanying report).

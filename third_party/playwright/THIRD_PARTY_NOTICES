@@ -7,8 +7,8 @@ No npm, bun, or other package manager runs during fetch, build, or deployment.
 
 | Package | Version | Tarball URL | SHA-256 | License |
 | --- | --- | --- | --- | --- |
-| `playwright` | 1.65.1 | https://registry.npmjs.org/playwright/-/playwright-1.65.1.tgz | `e2ebec5abb40f511c7a4442e83042fd8a4e654c3367e120b76e94a61a8f91e01` | Apache-2.0 |
-| `playwright-core` | 1.65.1 | https://registry.npmjs.org/playwright-core/-/playwright-core-1.65.1.tgz | `6f5a60be62a4fddfbe7d10c448d8fbd54547da3358f2f8a04211440471ee863e` | Apache-2.0 |
+| `playwright` | 1.66.1 | https://registry.npmjs.org/playwright/-/playwright-1.66.1.tgz | `572dae9215ae554dcb8356ca57ca636766ca7968bf0acee666156c06dc2af1c2` | Apache-2.0 |
+| `playwright-core` | 1.66.1 | https://registry.npmjs.org/playwright-core/-/playwright-core-1.66.1.tgz | `278b23535e0c0047aba3e773dc6733320afcc029d045664ee56b6e0d272ec743` | Apache-2.0 |
 
 Upstream project: https://github.com/microsoft/playwright
 

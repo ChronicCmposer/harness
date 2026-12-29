@@ -1,6 +1,6 @@
 # nativelink
 
-This package pins and downloads the prebuilt `NativeLink v1.9.3` linux-arm64
+This package pins and downloads the prebuilt `NativeLink v1.10.3` linux-arm64
 binary from the upstream GitHub release pinned in `pin.json`. It does not
 vendor the archive bytes; Bazel fetches them at build time from the pinned URL
 and verifies both the archive and the extracted binary against `pin.json`.
@@ -35,7 +35,7 @@ consistent.
 
 ## License and provenance
 
-NativeLink v1.9.3 is source-available under the Functional Source License 1.1
+NativeLink v1.10.3 is source-available under the Functional Source License 1.1
 with an Apache 2.0 future grant (`FSL-1.1-Apache-2.0`), and parts of the binary
 are under the Business Source License 1.1. See `LICENSE`, `NOTICE`, and
 `THIRD_PARTY_NOTICES.md` for details and provenance.

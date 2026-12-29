@@ -203,7 +203,7 @@ systemd units (`harness-dashboard.service`, `harness-nativelink.service`,
 ### NativeLink host service
 
 `deploy/nativelink/config.json5` is staged to `/etc/nativelink/config.json5`
-and the pinned NativeLink `v1.9.3` binary is staged to
+and the pinned NativeLink `v1.10.3` binary is staged to
 `/usr/local/bin/nativelink` by `deploy`. The local worker's `entrypoint` is
 `/usr/local/bin/nativelink-worker-entrypoint`, staged from the static C
 wrapper `core/nativelink_worker_entrypoint.c`; it applies nice `+10` with

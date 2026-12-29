@@ -472,7 +472,7 @@ table and certificate SAN on the host as part of deployment.
 
 ## NativeLink host service
 
-`deploy/nativelink/config.json5` configures the pinned NativeLink `v1.9.3`
+`deploy/nativelink/config.json5` configures the pinned NativeLink `v1.10.3`
 binary staged at `/usr/local/bin/nativelink`. The local worker sets
 `entrypoint` to `/usr/local/bin/nativelink-worker-entrypoint`; that static C
 wrapper calls `setpriority` with nice `+10` and execs the action command so

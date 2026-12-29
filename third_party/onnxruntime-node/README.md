@@ -4,8 +4,8 @@ Pinned npm packages:
 
 | Package | Version | SHA-256 |
 | --- | --- | --- |
-| `onnxruntime-node` | `1.30.0` | `6e3390d6...291e75` |
-| `onnxruntime-common` | `1.30.0` | `7906c439...707d5f` |
+| `onnxruntime-node` | `1.31.1` | `d7a3de2b...ef2d22` |
+| `onnxruntime-common` | `1.31.1` | `967acac0...f07bfc` |
 
 The extension downloads both tarballs, verifies their SHA-256, and keeps only
 the files the linux/arm64 runtime needs: `package.json`, `dist/`, `lib/`, and

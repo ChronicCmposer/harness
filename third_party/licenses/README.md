@@ -6,8 +6,8 @@ These texts are installed at `/THIRD_PARTY_LICENSES/` in `//core:opencode_image`
 | --- | --- | --- | --- |
 | Debian `libc6` (glibc) | `2.36-9+deb12u15` | LGPL-2.1-or-later | `LGPL-2.1-or-later.txt` |
 | Debian `libstdc++6`, `libgcc-s1` | `12.2.0-14+deb12u1` | GPL-3.0-or-later WITH GCC-exception-3.1 | `GPL-3.0-or-later.txt`, `GCC-exception-3.1.txt` |
-| `onnxruntime-node`, `onnxruntime-common` | `1.30.0` | MIT (Microsoft) | `MIT.txt` |
-| `@cortexkit/opencode-magic-context` | `0.49.125` | MIT | `MIT.txt` |
+| `onnxruntime-node`, `onnxruntime-common` | `1.31.1` | MIT (Microsoft) | `MIT.txt` |
+| `@cortexkit/opencode-magic-context` | `0.49.181` | MIT | `MIT.txt` |
 | `Xenova/all-MiniLM-L6-v2` (q8 ONNX) | `751bff37...abad9` | Apache-2.0 (declared on the model card) | `Apache-2.0.txt` |
 | `direnv` | `2.38.2` | MIT | `MIT.txt` |
 | `gh` | `2.108.0` | MIT | `MIT.txt` |

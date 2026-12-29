@@ -1,10 +1,10 @@
 {
   "name": "playwright",
-  "version": "1.65.1",
-  "upstream": "https://registry.npmjs.org/playwright/-/playwright-1.65.1.tgz",
-  "sha256": "e2ebec5abb40f511c7a4442e83042fd8a4e654c3367e120b76e94a61a8f91e01",
+  "version": "1.66.1",
+  "upstream": "https://registry.npmjs.org/playwright/-/playwright-1.66.1.tgz",
+  "sha256": "572dae9215ae554dcb8356ca57ca636766ca7968bf0acee666156c06dc2af1c2",
   "owner_repo": "microsoft/playwright",
-  "asset": "playwright-1.65.1.tgz",
+  "asset": "playwright-1.66.1.tgz",
   "strip_prefix": "package",
   "source_only": true,
   "base_dest": "node_modules/playwright",
@@ -12,9 +12,9 @@
   "files": [
     {
       "name": "node_modules/playwright-core",
-      "version": "1.65.1",
-      "url": "https://registry.npmjs.org/playwright-core/-/playwright-core-1.65.1.tgz",
-      "sha256": "6f5a60be62a4fddfbe7d10c448d8fbd54547da3358f2f8a04211440471ee863e",
+      "version": "1.66.1",
+      "url": "https://registry.npmjs.org/playwright-core/-/playwright-core-1.66.1.tgz",
+      "sha256": "278b23535e0c0047aba3e773dc6733320afcc029d045664ee56b6e0d272ec743",
       "dest": "node_modules/playwright-core",
       "entry_point": "node_modules/playwright-core/index.mjs"
     }

@@ -1019,24 +1019,24 @@ func TestCheckPinAcceptedRepositoryPins(t *testing.T) {
 	pins := map[string]string{
 		"deepseek-harness": `{
   "name": "deepseek-harness",
-  "version": "0.2.3-alpha.3",
-  "upstream": "https://files.pythonhosted.org/packages/89/b5/1db551ffead3e52557b4911a3005ff50f57e95dd6b8f6408ea4360742ff3/deepseek_harness_runtime_bin-0.2.3a3-py3-none-manylinux_2_28_aarch64.whl",
-  "sha256": "93614ef2c0cf26cf812e98538739f6703cb96e45071508d39fbc26dbf99a9a97",
+  "version": "0.3.0rc2",
+  "upstream": "https://files.pythonhosted.org/packages/00/31/da1da50dc43c6935ce659be36f25bdb8839db622559ac8abe1e95bf4ff5e/deepseek_harness_runtime_bin-0.3.0rc2-py3-none-manylinux_2_28_aarch64.whl",
+  "sha256": "b6225ac93026a9ca7099cf0b16a14334d1204f22bf60c51b7424cf880d118361",
   "owner_repo": "deepseek-ai/deepseek-harness",
-  "asset": "deepseek_harness_runtime_bin-0.2.3a3-py3-none-manylinux_2_28_aarch64.whl",
+  "asset": "deepseek_harness_runtime_bin-0.3.0rc2-py3-none-manylinux_2_28_aarch64.whl",
   "binary": "deepseek-harness-sdk-runtime-linux-arm64",
-  "binary_sha256": "4cc34ecb2815e9dfcff4ae8ef93eaf06cb758e2b80329dd3c49b13d125589d6e",
+  "binary_sha256": "aed820b4d215d3fce0609108fbdada7be5170eb9564a847a76b5c85e496488bf",
   "strip_prefix": "deepseek_harness_runtime/runtime"
 }`,
 		"nativelink": `{
   "name": "nativelink",
-  "version": "1.9.3",
-  "upstream": "https://github.com/TraceMachina/nativelink/releases/download/v1.9.3/nativelink-1.9.3-aarch64-unknown-linux-musl.tar.gz",
-  "sha256": "ca830e18307565f9818d76ae26c1da3bcfc9de7cd9660975055d456cb269eda5",
+  "version": "1.10.3",
+  "upstream": "https://github.com/TraceMachina/nativelink/releases/download/v1.10.3/nativelink-1.10.3-aarch64-unknown-linux-musl.tar.gz",
+  "sha256": "d8a53a461f4d736515c6f1d990db3a6f91a4f59210177f310096701840822074",
   "owner_repo": "TraceMachina/nativelink",
-  "asset": "nativelink-1.9.3-aarch64-unknown-linux-musl.tar.gz",
+  "asset": "nativelink-1.10.3-aarch64-unknown-linux-musl.tar.gz",
   "binary": "nativelink",
-  "binary_sha256": "ab0042a2e51ec468666426d3562f9609ddc43c997c9a5fe8ad4cf5e2e2ab4f09",
+  "binary_sha256": "90e22ed42a42eb666ddeb481e597b50b7bd7a63c629113675282a1b5de861b87",
   "strip_prefix": ""
 }`,
 		"browse": `{
@@ -1402,11 +1402,11 @@ func TestValidateGoLibraryAST(t *testing.T) {
 func vendoredPinObject() map[string]interface{} {
 	return map[string]interface{}{
 		"name":         "opencode-magic-context",
-		"version":      "0.49.125",
-		"upstream":     "https://registry.npmjs.org/@cortexkit/opencode-magic-context/-/opencode-magic-context-0.49.125.tgz",
+		"version":      "0.49.181",
+		"upstream":     "https://registry.npmjs.org/@cortexkit/opencode-magic-context/-/opencode-magic-context-0.49.181.tgz",
 		"sha256":       strings.Repeat("a", 64),
 		"owner_repo":   "cortexkit/magic-context",
-		"asset":        "opencode-magic-context-0.49.125.tgz",
+		"asset":        "opencode-magic-context-0.49.181.tgz",
 		"source_only":  true,
 		"strip_prefix": "package",
 		"shipping": map[string]interface{}{

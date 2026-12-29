@@ -8,9 +8,10 @@ here.
 The extension ships the **OpenCode-2 lane only**:
 
 1. extracts the pinned npm tarball verbatim;
-2. prunes everything except `dist/v2/`, `package.json`, `README.md`, and the
-   runtime closure: v1 `dist/` children, `src/`, `index.js`, `tui.js`, and the
-   type-only `.d.ts`/`.d.ts.map` files are deleted;
+2. prunes everything except `dist/v2/`, `package.json`, `README.md`,
+   `THIRD_PARTY_NOTICES.md`, and the runtime closure: v1 `dist/` children,
+   `src/`, `index.js`, `tui.js`, and the type-only `.d.ts`/`.d.ts.map` files
+   are deleted;
 3. rewrites `package.json` so `main`/`exports["."]` point at
    `dist/v2/server.js`, removes the `./tui` export, and reduces `oc-plugin` to
    `["server"]`;
