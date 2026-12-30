@@ -44,9 +44,10 @@ glibc exec platform.
 ## Bumping the pin
 
 Edit `pin.json` and update `version`, `upstream`, `sha256`, `asset`, `binary`,
-`binary_sha256`, and `strip_prefix` together, and update `expected_version` in
-`BUILD.bazel`. Verify the archive hash against the release's official
-`SHASUMS256.txt` and the extracted binary hash against the archive contents.
+`binary_sha256`, and `strip_prefix` together. The version smoke target reads the
+expected version from `pin.json`. Verify the archive hash against the release's
+official `SHASUMS256.txt` and the extracted binary hash against the archive
+contents.
 
 ## License and provenance
 

@@ -810,7 +810,7 @@ test = module_extension(
 func pinObject() map[string]interface{} {
 	return map[string]interface{}{
 		"name":          "starlark-go",
-		"version":       "43101ead1d420771b388e18392e3fede3a16df0f",
+		"version":       "0.0.0",
 		"upstream":      "https://example.com/starlark-go.tar.gz",
 		"sha256":        strings.Repeat("a", 64),
 		"owner_repo":    "google/starlark-go",
@@ -985,50 +985,53 @@ func TestCheckPin(t *testing.T) {
 }
 
 func TestCheckPinAcceptedRepositoryPins(t *testing.T) {
+	sha := strings.Repeat("a", 64)
+	binarySha := strings.Repeat("b", 64)
+	strippedSha := strings.Repeat("c", 64)
 	pins := map[string]string{
 		"deepseek-harness": `{
   "name": "deepseek-harness",
-  "version": "0.2.3-alpha.3",
-  "upstream": "https://files.pythonhosted.org/packages/89/b5/1db551ffead3e52557b4911a3005ff50f57e95dd6b8f6408ea4360742ff3/deepseek_harness_runtime_bin-0.2.3a3-py3-none-manylinux_2_28_aarch64.whl",
-  "sha256": "93614ef2c0cf26cf812e98538739f6703cb96e45071508d39fbc26dbf99a9a97",
-  "owner_repo": "deepseek-ai/deepseek-harness",
-  "asset": "deepseek_harness_runtime_bin-0.2.3a3-py3-none-manylinux_2_28_aarch64.whl",
-  "binary": "deepseek-harness-sdk-runtime-linux-arm64",
-  "binary_sha256": "4cc34ecb2815e9dfcff4ae8ef93eaf06cb758e2b80329dd3c49b13d125589d6e",
-  "strip_prefix": "deepseek_harness_runtime/runtime"
+  "version": "0.0.0",
+  "upstream": "https://example.com/deepseek-harness-0.0.0.whl",
+  "sha256": "` + sha + `",
+  "owner_repo": "example/deepseek-harness",
+  "asset": "deepseek-harness-0.0.0.whl",
+  "binary": "deepseek-harness-runtime",
+  "binary_sha256": "` + binarySha + `",
+  "strip_prefix": "runtime"
 }`,
 		"nativelink": `{
   "name": "nativelink",
-  "version": "1.9.3",
-  "upstream": "https://github.com/TraceMachina/nativelink/releases/download/v1.9.3/nativelink-1.9.3-aarch64-unknown-linux-musl.tar.gz",
-  "sha256": "ca830e18307565f9818d76ae26c1da3bcfc9de7cd9660975055d456cb269eda5",
-  "owner_repo": "TraceMachina/nativelink",
-  "asset": "nativelink-1.9.3-aarch64-unknown-linux-musl.tar.gz",
+  "version": "0.0.0",
+  "upstream": "https://example.com/nativelink-0.0.0.tar.gz",
+  "sha256": "` + sha + `",
+  "owner_repo": "example/nativelink",
+  "asset": "nativelink-0.0.0.tar.gz",
   "binary": "nativelink",
-  "binary_sha256": "ab0042a2e51ec468666426d3562f9609ddc43c997c9a5fe8ad4cf5e2e2ab4f09",
+  "binary_sha256": "` + binarySha + `",
   "strip_prefix": ""
 }`,
 		"browse": `{
   "name": "browse",
-  "version": "0.5.2",
-  "upstream": "https://registry.npmjs.org/@opencode/browse-linux-arm64/-/browse-linux-arm64-0.5.2.tgz",
-  "sha256": "62098dc6f314701db4ad1670697270463e24cc7642e87c34f66be2727c641764",
-  "owner_repo": "anomalyco/browse",
-  "asset": "browse-linux-arm64-0.5.2.tgz",
+  "version": "0.0.0",
+  "upstream": "https://example.com/browse-0.0.0.tgz",
+  "sha256": "` + sha + `",
+  "owner_repo": "example/browse",
+  "asset": "browse-0.0.0.tgz",
   "binary": "browse",
-  "binary_sha256": "3d4b992253c603fd33fed572b105f5e3dd6271a7e92ac945a10b8e6a2d4606b9",
+  "binary_sha256": "` + binarySha + `",
   "strip_prefix": "package/bin"
 }`,
 		"opencode": `{
   "name": "opencode",
-  "version": "2.6.7",
-  "upstream": "https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-linux-arm64.tar.gz",
-  "sha256": "0dfa90d9c80b232d017b6d14432306e47ed491eb9e99efdf2a8c2b4e261ee184",
-  "owner_repo": "anomalyco/opencode",
-  "asset": "opencode-linux-arm64.tar.gz",
+  "version": "0.0.0",
+  "upstream": "https://example.com/opencode-0.0.0.tar.gz",
+  "sha256": "` + sha + `",
+  "owner_repo": "example/opencode",
+  "asset": "opencode-0.0.0.tar.gz",
   "binary": "opencode",
-  "binary_sha256": "1eeba81d810fff55f6cfbbacbeb566ee8b39c542b21650137000879294643634",
-  "stripped_binary_sha256": "eb9f89d44b82f596c30508d82bb3b58f0e441ceb8fd228c75e9052d7154ce1ee",
+  "binary_sha256": "` + binarySha + `",
+  "stripped_binary_sha256": "` + strippedSha + `",
   "strip_prefix": ""
 }`,
 		"template": `{
@@ -1042,13 +1045,13 @@ func TestCheckPinAcceptedRepositoryPins(t *testing.T) {
 }`,
 		"starlark-go": `{
   "name": "starlark-go",
-  "version": "43101ead1d420771b388e18392e3fede3a16df0f",
-  "upstream": "https://github.com/google/starlark-go/archive/43101ead1d420771b388e18392e3fede3a16df0f.tar.gz",
-  "sha256": "4c152f5943ee6872067ecc496cd194407cf453f40993c901b9848b099eba080d",
-  "owner_repo": "google/starlark-go",
-  "asset": "43101ead1d420771b388e18392e3fede3a16df0f.tar.gz",
+  "version": "0.0.0",
+  "upstream": "https://example.com/starlark-go-0.0.0.tar.gz",
+  "sha256": "` + sha + `",
+  "owner_repo": "example/starlark-go",
+  "asset": "starlark-go-0.0.0.tar.gz",
   "source_only": true,
-  "strip_prefix": "starlark-go-43101ead1d420771b388e18392e3fede3a16df0f"
+  "strip_prefix": "starlark-go-0.0.0"
 }`,
 	}
 
@@ -1368,11 +1371,11 @@ func TestValidateGoLibraryAST(t *testing.T) {
 func vendoredPinObject() map[string]interface{} {
 	return map[string]interface{}{
 		"name":         "opencode-magic-context",
-		"version":      "0.49.125",
-		"upstream":     "https://registry.npmjs.org/@cortexkit/opencode-magic-context/-/opencode-magic-context-0.49.125.tgz",
+		"version":      "0.0.0",
+		"upstream":     "https://example.com/opencode-magic-context-0.0.0.tgz",
 		"sha256":       strings.Repeat("a", 64),
 		"owner_repo":   "cortexkit/magic-context",
-		"asset":        "opencode-magic-context-0.49.125.tgz",
+		"asset":        "opencode-magic-context-0.0.0.tgz",
 		"source_only":  true,
 		"strip_prefix": "package",
 		"shipping": map[string]interface{}{
@@ -1393,7 +1396,7 @@ func vendoredPinObject() map[string]interface{} {
 		"runtime_packages": []interface{}{
 			map[string]interface{}{
 				"name":   "zod",
-				"url":    "https://registry.npmjs.org/zod/-/zod-4.1.8.tgz",
+				"url":    "https://example.com/zod-0.0.0.tgz",
 				"sha256": strings.Repeat("c", 64),
 				"dest":   "node_modules/zod",
 				"mode":   "full",

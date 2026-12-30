@@ -98,6 +98,23 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	browseConfig := resolveTestPath(t, testArgs[24])
 	bwrap := resolveTestPath(t, testArgs[25])
 
+	browsePin := readPin(t, "browse")
+	bunPin := readPin(t, "bun")
+	bravePin := readPin(t, "brave-search-mcp")
+	cpythonPin := readPin(t, "cpython")
+	ytdlpPin := readPin(t, "yt-dlp")
+	cpythonBinary := pinBinary(cpythonPin)
+	if !strings.HasPrefix(cpythonBinary, "python") {
+		t.Fatalf("cpython pin binary %q is not named python<tag>", cpythonBinary)
+	}
+	pythonTag := strings.TrimPrefix(cpythonBinary, "python")
+	pythonSitePackages := "/usr/lib/python" + pythonTag + "/site-packages"
+	bunVersionParts := strings.SplitN(bunPin.Version, ".", 2)
+	if len(bunVersionParts) != 2 {
+		t.Fatalf("bun pin version %q is not dotted", bunPin.Version)
+	}
+	bunMajor := bunVersionParts[0] + "."
+
 	if _, err := os.Stat(bwrap); err != nil {
 		t.Fatalf("opencode_mount_test: Bazel bwrap wrapper is missing at %s: %v", bwrap, err)
 	}
@@ -888,12 +905,12 @@ console.log("V2_SHELL=" + cfg.shell);
 	}
 
 	browseVersionOut, browseVersionErr := runMounted("/bin/browse", "--version")
-	if got := strings.TrimSpace(browseVersionOut); got != "0.5.2" {
-		t.Fatalf("/bin/browse --version in mounted rootfs = %q, want 0.5.2 (err=%v)", got, browseVersionErr)
+	if got := strings.TrimSpace(browseVersionOut); got != browsePin.Version {
+		t.Fatalf("/bin/browse --version in mounted rootfs = %q, want %s (err=%v)", got, browsePin.Version, browseVersionErr)
 	}
 
 	bunOut, bunErr := runMounted("/bin/bun", "--version")
-	if bunErr != nil || !strings.HasPrefix(strings.TrimSpace(bunOut), "1.") {
+	if bunErr != nil || !strings.HasPrefix(strings.TrimSpace(bunOut), bunMajor) {
 		t.Fatalf("/bin/bun --version failed without BUN_BE_BUN (err=%v): %s", bunErr, bunOut)
 	}
 
@@ -913,22 +930,22 @@ console.log("V2_SHELL=" + cfg.shell);
 	if mcpErr != nil {
 		t.Fatalf("mounted MCP initialize failed (err=%v): %s", mcpErr, mcpRaw)
 	}
-	if !strings.Contains(string(mcpRaw), "brave-search-mcp-server") || !strings.Contains(string(mcpRaw), "2.2.0") {
+	if !strings.Contains(string(mcpRaw), bravePin.Name) || !strings.Contains(string(mcpRaw), bravePin.Version) {
 		t.Fatalf("mounted MCP initialize response is wrong: %s", mcpRaw)
 	}
 
 	pythonOut, pythonErr := runMounted("/usr/bin/python3", "--version")
-	if pythonErr != nil || !strings.Contains(pythonOut, "Python 3.15") {
+	if pythonErr != nil || !strings.Contains(pythonOut, "Python "+pythonTag) {
 		t.Fatalf("/usr/bin/python3 failed in mounted rootfs (err=%v): %s", pythonErr, pythonOut)
 	}
 	ytdlpImportOut, ytdlpImportErr := runMounted("--setenv", "PYTHONDONTWRITEBYTECODE", "1",
 		"/usr/bin/python3", "-c", `import yt_dlp; print(yt_dlp.__file__)`)
-	if ytdlpImportErr != nil || !strings.Contains(ytdlpImportOut, "/usr/lib/python3.15/site-packages/yt_dlp/__init__.py") {
+	if ytdlpImportErr != nil || !strings.Contains(ytdlpImportOut, pythonSitePackages+"/yt_dlp/__init__.py") {
 		t.Fatalf("yt_dlp import failed in mounted rootfs (err=%v): %s", ytdlpImportErr, ytdlpImportOut)
 	}
 	ytdlpOut, ytdlpErr := runMounted("--setenv", "PYTHONDONTWRITEBYTECODE", "1",
 		"/usr/bin/yt-dlp", "--version")
-	if ytdlpErr != nil || strings.TrimSpace(ytdlpOut) != "2026.12.12" {
+	if ytdlpErr != nil || strings.TrimSpace(ytdlpOut) != ytdlpPin.Version {
 		t.Fatalf("/usr/bin/yt-dlp --version failed in mounted rootfs (err=%v): %s", ytdlpErr, ytdlpOut)
 	}
 
@@ -986,7 +1003,7 @@ console.log("RESOLUTION=" + fs.existsSync("/data/models/.pooling-metadata/6f1b7d
 
 	tokenizerOut, tokenizerErr := runMountedWithInput("Hello, DeepSeek!\n",
 		"--setenv", "PYTHONDONTWRITEBYTECODE", "1",
-		"/usr/bin/python3.15", "/config/opencode/plugins/count-deepseek-tokens/count_tokens.py")
+		"/usr/bin/"+cpythonBinary, "/config/opencode/plugins/count-deepseek-tokens/count_tokens.py")
 	if tokenizerErr != nil {
 		t.Fatalf("mounted DeepSeek tokenizer failed (err=%v): %s", tokenizerErr, tokenizerOut)
 	}
