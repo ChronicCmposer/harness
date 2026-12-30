@@ -11,6 +11,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use harness_cli_core::config::Config;
 use harness_cli_core::{COMMIT, VERSION};
+use python_eval_config::SUPPORTED_VERSION;
 use serde_json::{Value, json};
 
 static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(0);
@@ -217,7 +218,7 @@ fn tool_call_events(calls: &[(&str, &str, &str)]) -> Vec<Value> {
 }
 
 fn tool_reply() -> ResponseSpec {
-    let arguments = json!({"version": "3.15.3", "code": "2 ** 5"}).to_string();
+    let arguments = json!({"version": SUPPORTED_VERSION, "code": "2 ** 5"}).to_string();
     let mut events = tool_call_events(&[
         ("call_py", "python_eval", &arguments),
         ("call_info", "build_info", "{}"),

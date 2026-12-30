@@ -1,3 +1,5 @@
+use std::env;
+use std::fs;
 use std::time::Duration;
 
 use python_eval_config::{
@@ -5,9 +7,23 @@ use python_eval_config::{
     SUPPORTED_VERSION,
 };
 
+fn pinned_version() -> String {
+    let path = env::var("CPYTHON_PIN").expect("CPYTHON_PIN");
+    let pin = fs::read_to_string(path).expect("read cpython pin.json");
+    let marker = "\"version\": \"";
+    let start = pin.find(marker).expect("pin version field") + marker.len();
+    let rest = &pin[start..];
+    let end = rest.find('"').expect("pin version value end");
+    rest[..end]
+        .split('+')
+        .next()
+        .expect("pinned cpython version")
+        .to_owned()
+}
+
 #[test]
 fn defaults_and_constructor_preserve_values() {
-    assert_eq!(SUPPORTED_VERSION, "3.15.3");
+    assert_eq!(SUPPORTED_VERSION, pinned_version());
     assert_eq!(DEFAULT_TIMEOUT, Duration::from_secs(5));
     assert_eq!(DEFAULT_OUTPUT_CAP_BYTES, 16 * 1024);
     assert_eq!(DEFAULT_STDOUT_TRUNCATION_BYTES, 256);
