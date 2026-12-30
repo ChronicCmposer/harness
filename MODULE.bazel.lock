@@ -1543,8 +1543,8 @@
     },
     "//third_party/linters:linters-module-extension.bzl%linters": {
       "general": {
-        "bzlTransitiveDigest": "cIC3Cm5KIaWYvcBwrjZVIn0waB1SY85kwpXeZaUl2iE=",
-        "usagesDigest": "SCO5TDmAAbSKbm5AAlINHkW8MRNG8AhJNH2hqDTFVLs=",
+        "bzlTransitiveDigest": "jt5cQRzlE3A4lQhSS7OvVuc1qmhPUJU+gvCZV5onBeo=",
+        "usagesDigest": "2YkASgH75J8nVNaacxS0hc7tit8KwkDHrVZw1mjo1cU=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
           "linters_c_aarch64": {
@@ -1557,6 +1557,30 @@
             "repoRuleId": "@@//third_party/linters:linters-module-extension.bzl%_linters_archive",
             "attributes": {
               "pin": "@@//third_party/linters:pin_c_x86_64.json"
+            }
+          },
+          "linters_go_aarch64": {
+            "repoRuleId": "@@//third_party/linters:linters-module-extension.bzl%_linters_archive",
+            "attributes": {
+              "pin": "@@//third_party/linters:pin_go_aarch64.json"
+            }
+          },
+          "linters_go_x86_64": {
+            "repoRuleId": "@@//third_party/linters:linters-module-extension.bzl%_linters_archive",
+            "attributes": {
+              "pin": "@@//third_party/linters:pin_go_x86_64.json"
+            }
+          },
+          "linters_rust_aarch64": {
+            "repoRuleId": "@@//third_party/linters:linters-module-extension.bzl%_linters_archive",
+            "attributes": {
+              "pin": "@@//third_party/linters:pin_rust_aarch64.json"
+            }
+          },
+          "linters_rust_x86_64": {
+            "repoRuleId": "@@//third_party/linters:linters-module-extension.bzl%_linters_archive",
+            "attributes": {
+              "pin": "@@//third_party/linters:pin_rust_x86_64.json"
             }
           },
           "linters_starlark_aarch64": {

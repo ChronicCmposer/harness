@@ -1,7 +1,7 @@
 # opencode
 
-This package pins and downloads the official prebuilt `opencode v2.6.7`
-linux-arm64 binary from the upstream GitHub release pinned in `pin.json`. It
+This package pins and downloads the official prebuilt opencode linux-arm64
+binary from the upstream GitHub release pinned in `pin.json`. It
 does not build OpenCode from source or vendor the archive bytes; Bazel fetches
 the release archive at build time from the pinned URL, verifies the archive and
 the extracted binary against `pin.json`, strips the extracted binary with the
@@ -23,20 +23,11 @@ at analysis time when built explicitly.
 
 ## Prebuilt pin
 
-`pin.json` is the single source of truth for the release archive:
-
-- version `2.6.7`, asset `opencode-linux-arm64.tar.gz`, owner/repo
-  `anomalyco/opencode`;
-- upstream
-  `https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-linux-arm64.tar.gz`;
-- archive sha256
-  `0dfa90d9c80b232d017b6d14432306e47ed491eb9e99efdf2a8c2b4e261ee184`;
-- extracted binary `opencode` with binary sha256
-  `1eeba81d810fff55f6cfbbacbeb566ee8b39c542b21650137000879294643634`;
-- stripped binary sha256
-  `eb9f89d44b82f596c30508d82bb3b58f0e441ceb8fd228c75e9052d7154ce1ee`
-  (produced by the pinned `//third_party/llvm-strip:strip --strip-all`);
-- empty `strip_prefix` (the archive stores `opencode` at its root).
+`pin.json` is the single source of truth for the release archive; it records
+the version, asset name, owner/repo, upstream URL, archive and binary hashes,
+stripped-binary hash, binary name, and `strip_prefix`. The stripped-binary
+hash is produced by the pinned `//third_party/llvm-strip:strip --strip-all`;
+the archive stores `opencode` at its root, so `strip_prefix` is empty.
 
 `opencode-module-extension.bzl` exposes the `opencode` module extension used in
 `MODULE.bazel`. It downloads and extracts the verified release archive,
@@ -52,7 +43,7 @@ consuming opencode on another host.
 
 ## Preserved source-build work
 
-The earlier hermetic OpenCode v2.6.6 source build is preserved under
+The earlier hermetic OpenCode source build is preserved under
 `third_party/opencode/source_build/`. It contains the source-only pin, source
 module extension, source build definitions, offline `npm.lock.json`, committed
 `overlay/`, Go build/assembler tools, auth integration test, dependency
@@ -62,14 +53,13 @@ graph and `bazel build //...`.
 
 The source-build-only `OPENCODE_AUTH` / `serve --no-auth` toggle is preserved
 there as historical source-build behavior. It is not part of the prebuilt
-v2.6.7 binary and `OPENCODE_AUTH` is no longer an active Harness OpenCode
-feature. The official prebuilt v2.6.7 binary always requires or generates a
-server password.
+binary and `OPENCODE_AUTH` is no longer an active Harness OpenCode feature.
+The official prebuilt binary always requires or generates a server password.
 
 ## Harness server password credential
 
-The active Harness OpenCode image uses this prebuilt v2.6.7 binary and
-therefore always requires a server password. `deploy` provisions the separate
+The active Harness OpenCode image uses this prebuilt binary and therefore
+always requires a server password. `deploy` provisions the separate
 encrypted credential `/etc/opencode/credentials/opencode-password.cred`
 (credential name `opencode-password`, option `--password-credential-file`):
 missing credentials are generated from 32 OS-CSPRNG bytes encoded as 64
@@ -115,12 +105,12 @@ Edit `pin.json` and update `version`, `upstream`, `sha256`, `asset`, `binary`,
 named by `binary`; `stripped_binary_sha256` pins the binary after the repository
 rule runs the pinned `//third_party/llvm-strip:strip --strip-all` on it. There
 is no overlay file: the module extension constructs the external `BUILD.bazel` in
-code from `pin.json`. Update this README, `NOTICE`, and the OpenCode pin fixture
-in `third_party/verifier_test.go` alongside the pin.
+code from `pin.json`. Update the OpenCode pin fixture in
+`third_party/verifier_test.go` alongside the pin.
 
 ## License and provenance
 
-opencode v2.6.7 is MIT-licensed (see `LICENSE` and `NOTICE`). The prebuilt
+opencode is MIT-licensed (see `LICENSE` and `NOTICE`). The prebuilt
 binary bundles the Bun runtime and third-party npm packages; see the upstream
 repository (https://github.com/anomalyco/opencode) and the binary's embedded
 notices for the full set of third-party licenses.

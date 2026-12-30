@@ -90,8 +90,10 @@ job.json
 
 Verified in the container deployment:
 
-- **Python 3.10+** — `python3` (the container image provides Python 3.15). Every
-  script calls `common.require_python()` and exits 3 on older versions. For
+- **Python** — `python3` at or above the minimum enforced by
+  `common.require_python()` (the container image provides the CPython runtime
+  pinned in `third_party/cpython/pin.json`). Every script calls
+  `common.require_python()` and exits 3 on older versions. For
   development on an older interpreter, set `VIDEO_SEARCH_ALLOW_PY=1`; do not use
   that in normal operation.
 - **yt-dlp** on `PATH` (the container image ships `/usr/bin/yt-dlp`). Resolution
@@ -314,7 +316,7 @@ These are known, intentional gaps, in rough priority order:
 
 | Symptom | Cause | Remedy |
 |---|---|---|
-| `requires Python 3.10+; found …` (exit 3) | Too-old interpreter | Use `python3` (container provides 3.15) |
+| `requires Python …; found …` (exit 3) | Too-old interpreter | Use the image's `python3` (pinned CPython runtime) |
 | `yt-dlp not found` (exit 3) | Not at `~/.local/bin`, not on `PATH` | Set `YT_DLP=/path/to/yt-dlp` or use `/usr/bin/yt-dlp` |
 | `browse browser not connected` | No browser paired with the browse relay | Connect a browser through the `browse` skill; the page step aborts instead of launching Chromium |
 | `No supported JavaScript runtime could be found` | No deno/node/bun resolved | Enable Bun (`/bin/bun`) or set `YT_DLP_JS_RUNTIME=bun:/bin/bun`; records stay `degraded` until fixed |

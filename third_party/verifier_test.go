@@ -8,9 +8,6 @@ import (
 	"testing"
 )
 
-// baseExtension is a realistic module extension whose fetch call is supplied by
-// the __IMPL__ placeholder. It satisfies every non-fetch check (module_extension,
-// repository_rule, pin read/decode, generated BUILD install, pin reference).
 const baseExtension = `"""Test module extension."""
 
 _PIN = Label("//third_party/test:pin.json")
@@ -263,10 +260,6 @@ test = module_extension(implementation = _test_impl)
 	}
 }
 
-// TestVerifyExecutableRequirement exercises the pin-driven executable rule end
-// to end: only a pin that declares a binary field requires executable = True on
-// its bare ctx.download(...) calls. Raw-file/patch downloads (no binary) must
-// be accepted without an executable bit.
 func TestVerifyExecutableRequirement(t *testing.T) {
 	const downloadWithoutExecutable = `    ctx.download(
         url = pin["upstream"],
@@ -397,20 +390,16 @@ func TestCheckExtensionGeneratedBuilds(t *testing.T) {
 	differentLiteralImportpath := strings.Replace(validSyntaxRenderer,
 		`importpath = "go.starlark.net/syntax"`, `importpath = "totally.wrong/syntax"`, 1)
 
-	// F1-R1: non-literal BUILD path handling.
 	concatenatedBuildInstall := `    ctx.file("syntax" + "/BUILD.bazel", _render_syntax_build_file())`
 	opaqueBuildInstall := `    subdir = "syntax"
     ctx.file(subdir + "/BUILD.bazel", _render_syntax_build_file())`
 
-	// F1-R2: nested subdir BUILD install.
 	nestedBuildInstall := `    if True:
         ctx.file("syntax/BUILD.bazel", _render_syntax_build_file())`
 
-	// F1-R3: non-literal srcs.
 	nonLiteralSrcs := strings.Replace(validSyntaxRenderer, syntaxSrcsBlock, `    srcs = some_var,`, 1)
 	literalListSrcs := strings.Replace(validSyntaxRenderer, syntaxSrcsBlock, `    srcs = ["syntax.go"],`, 1)
 
-	// F1-R4: visibility must be structural, not textual.
 	commentVisibility := validSyntaxRenderer
 	commentVisibility = strings.Replace(commentVisibility,
 		`package(default_visibility = ["//visibility:public"])`,
@@ -432,10 +421,8 @@ package(default_visibility = ["//visibility:private"])`, 1)
 		`package(default_visibility = ["//visibility:public"])`,
 		`package(default_visibility = ["//visibility:private"])`, 1)
 
-	// F1-R5: subdir ctx.template.
 	subdirTemplateInstall := `    ctx.template("syntax/BUILD.bazel", "x")`
 
-	// F1-R7: test-exclusion matching against concrete candidates.
 	coarseExcludeSrcs := strings.Replace(validSyntaxRenderer, syntaxSrcsBlock, `    srcs = glob(
         ["**/*.go"],
         exclude = ["*_test.go"],
@@ -449,7 +436,6 @@ package(default_visibility = ["//visibility:private"])`, 1)
         exclude = ["**/*_test.go"],
     ),`, 1)
 
-	// F1-R8: a comment containing a comma must not corrupt named args.
 	commentArgs := strings.Replace(validSyntaxRenderer,
 		`    name = "syntax",`,
 		`    name = "syntax",  # library name, canonical`, 1)
@@ -611,9 +597,6 @@ package(default_visibility = ["//visibility:private"])`, 1)
 	}
 }
 
-// extensionWithRootBuild replaces the root BUILD renderer body and the root
-// ctx.file install so tests can exercise native_binary detection on arbitrary
-// generated BUILD text.
 func extensionWithRootBuild(template, install string) string {
 	src := extensionSource(archiveFetch, "")
 	start := strings.Index(src, "def _render_build_file(binary):")
@@ -682,9 +665,6 @@ native_binary (
 	}
 }
 
-// TestCheckExtensionDeclarationsIgnoreCommentsAndStrings proves that the
-// required module_extension/repository_rule declarations are detected via the
-// AST, so mention only inside a comment or string literal does not satisfy them.
 func TestCheckExtensionDeclarationsIgnoreCommentsAndStrings(t *testing.T) {
 	src := `"""Test module extension."""
 
@@ -722,10 +702,6 @@ def _test_archive_impl(ctx):
 	}
 }
 
-// TestCheckExtensionMultiParamRenderer proves the static evaluator accepts a
-// renderer that takes more than one parameter, provided every %s argument names
-// one of those parameters. The cpython extension uses this form
-// (_render_build_file(binary, lib_dir)).
 func TestCheckExtensionMultiParamRenderer(t *testing.T) {
 	const multiParam = `"""Test module extension."""
 
@@ -781,9 +757,6 @@ test = module_extension(
 	}
 }
 
-// TestCheckExtensionRenderArgMustBeParam rejects a formatting argument that is
-// not among the renderer's parameters, so multi-parameter support does not let
-// arbitrary expressions through.
 func TestCheckExtensionRenderArgMustBeParam(t *testing.T) {
 	const badArg = `"""Test module extension."""
 
@@ -1011,10 +984,6 @@ func TestCheckPin(t *testing.T) {
 	}
 }
 
-// TestCheckPinAcceptedRepositoryPins pins the exact shapes of the six
-// repository pins. The live files are exercised by
-// //third_party:third_party_verification; these in-package cases keep the
-// accepted-pin contract visible beside checkPin.
 func TestCheckPinAcceptedRepositoryPins(t *testing.T) {
 	pins := map[string]string{
 		"deepseek-harness": `{
@@ -1395,9 +1364,6 @@ name = "{not-a-token}"
 	}
 }
 
-// TestValidateGeneratedBuildParseFailureMessage checks that a {{...}} token in
-// a comment cannot mask the real syntax error, while a code-level token on a
-// parse failure is still reported as unresolved.
 func TestValidateGeneratedBuildParseFailureMessage(t *testing.T) {
 	commentToken := `package(default_visibility = ["//visibility:public"])
 # {{name}}

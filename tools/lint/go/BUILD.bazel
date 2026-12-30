@@ -1,0 +1,11 @@
+load("@go_lint_files//:map.bzl", "FILES")
+load("@linters_go_aarch64//:rules/go/lint.bzl", "go_lint_test")
+
+go_lint_test(
+    name = "no_comments",
+    size = "small",
+    srcs = [f.label for f in FILES],
+    names = [f.path for f in FILES],
+    tool = "//third_party/linters:go_no_comments_tool",
+    runner = "//third_party/linters:go_lint_test_runner",
+)

@@ -2,8 +2,8 @@
   "name": "linters_c_aarch64",
   "language": "c",
   "arch": "aarch64",
-  "version": "0.1.1",
-  "url": "https://github.com/ChronicCmposer/linters/releases/download/v0.1.1/linters-c-linux-aarch64-v0.1.1.tar.gz",
-  "sha256": "8714c0f79cdd96083b5981233f341fe100faf892fbd8a2b6889074dd7505ff99",
+  "version": "0.1.3",
+  "url": "https://github.com/ChronicCmposer/linters/releases/download/v0.1.3/linters-c-linux-aarch64-v0.1.3.tar.gz",
+  "sha256": "b7f262856492401af6cc68c1d213d7bf1c44c2494906c88a5a29bc3162ae35df",
   "strip_prefix": "linters-c-linux-aarch64"
 }

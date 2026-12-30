@@ -1,43 +1,3 @@
-// Image-level smoke test for //core:opencode_image.
-//
-// This test composes the exact tar layers that make up the image into a
-// scratch rootfs, then runs the image under bubblewrap (the same mechanism
-// used to verify the image by hand). The image now ships only shared runtime
-// layers; plugins and deployment config are mounted from the host at runtime
-// and are covered by //core:opencode_mount_test.
-//
-// It checks, in order:
-//
-//  1. Layer extraction: the three layers (rootfs, CPython runtime, licenses)
-//     are stream-extracted in image layer order, handling the gzip rootfs and
-//     raw tars, preserving directories, regular files, symlinks, hardlinks,
-//     and their modes (0555/0644/0755/01777).
-//  2. Storage roots and env: /data, /state, /cache, /config exist mode 0755,
-//     and the OCI image config declares XDG_DATA_HOME=/data,
-//     XDG_STATE_HOME=/state, XDG_CACHE_HOME=/cache, XDG_CONFIG_HOME=/config.
-//  3. No baked plugins/config: no /config/opencode/plugins payload, no
-//     /config/direnv/direnv.toml, no /config/cortexkit/magic-context.jsonc,
-//     and no /opt/deepseek-tokenizer.
-//  4. bwrap preflight: bubblewrap must be installed and able to create a
-//     sandbox; otherwise the realistic host cause is reported (fail fast).
-//  5. cgroup thread cap: with a fake cpu.max of "200000 100000" the entrypoint
-//     exports MAGIC_CONTEXT_INTRA_OP_THREADS=2 (THREADS=2).
-//  6. Seeded model symlink: /data/models/Xenova/all-MiniLM-L6-v2 is a symlink
-//     to the mounted-plugin model path.
-//  7. Pooling resolution: the seeded resolution.json records "status":"ready"
-//     and "pooling":"mean".
-//  8. Dangling repair: an intentionally dangling pre-existing model symlink is
-//     repaired by re-running the entrypoint.
-//  9. Version: /bin/opencode --version reports opencode v2.6.7.
-//  10. Direnv: /bin/direnv version reports 2.38.2.
-//  11. Browse: /bin/browse --version reports 0.5.2.
-//  12. CPython: /usr/bin/python3.15 reports Python 3.15.
-//  13. glibc support: libz.so.1 has SONAME libz.so.1 and the en_US.UTF-8
-//     locale archive exists at /usr/lib/locale/locale-archive.
-//
-// bwrap needs user namespaces and mount privileges, which the Bazel sandbox
-// can deny, so this target is tagged no-sandbox/local and gated to
-// linux/aarch64.
 package main
 
 import (
@@ -57,10 +17,6 @@ var (
 )
 
 func TestOpencodeImage(t *testing.T) {
-	// Bazel passes the three layer tars (from BUILD args) plus the OCI image
-	// directory ahead of any test flags, so stop at the first flag-like
-	// argument. The image directory carries the declared environment, which is
-	// checked against the expected XDG roots below.
 	var imageArgs []string
 	for _, arg := range os.Args[1:] {
 		if strings.HasPrefix(arg, "-") {
@@ -84,9 +40,6 @@ func TestOpencodeImage(t *testing.T) {
 		extractLayer(t, layer, root)
 	}
 
-	// The four XDG storage roots must exist in the composed image, writable by
-	// the root runtime user so OpenCode and mounted plugins can create their own
-	// subdirectories even without a mounted volume.
 	for _, dir := range []string{"data", "state", "cache", "config"} {
 		info, err := os.Stat(filepath.Join(root, dir))
 		if err != nil || !info.IsDir() {
@@ -100,8 +53,6 @@ func TestOpencodeImage(t *testing.T) {
 		t.Fatalf("image mountpoint /root/dev is missing or not a directory: %v", err)
 	}
 
-	// Plugins and deployment config are staged on the host and mounted at
-	// runtime; none of that payload may be baked into the image.
 	for _, path := range []string{
 		"config/opencode/plugins/opencode-magic-context",
 		"config/opencode/plugins/current-time.ts",
@@ -188,14 +139,10 @@ func TestOpencodeImage(t *testing.T) {
 
 	assertImageEnv(t, imageDir)
 
-	// The Bazel-built bwrap wrapper must exist before anything can run under it.
 	if _, err := os.Stat(bwrap); err != nil {
 		t.Fatalf("opencode_image_test: Bazel bwrap wrapper is missing at %s: %v", bwrap, err)
 	}
 
-	// bwrap can be present but still unable to create the user/mount
-	// namespaces this test needs. Probe it up front so the failure names the
-	// real cause instead of a confusing mount error.
 	if out, err := exec.Command(bwrap, "--unshare-user-try", "--dev-bind", "/", "/", "true").CombinedOutput(); err != nil {
 		t.Fatalf("opencode_image_test: bubblewrap cannot create a sandbox on this host.\n"+
 			"Enable unprivileged user namespaces (sysctl kernel.unprivileged_userns_clone=1\n"+
@@ -205,9 +152,6 @@ func TestOpencodeImage(t *testing.T) {
 			"bwrap probe output: %s (%v)", out, err)
 	}
 
-	// Feed the entrypoint a deterministic cgroup v2 quota (2 CPUs) and confirm
-	// it exports the cap for the P3 patch. A fake cgroup tree keeps this
-	// independent of the host's own limits.
 	fakecg := t.TempDir()
 	if err := os.WriteFile(filepath.Join(fakecg, "cpu.max"), []byte("200000 100000\n"), 0o644); err != nil {
 		t.Fatalf("write fake cpu.max: %v", err)
@@ -221,8 +165,6 @@ func TestOpencodeImage(t *testing.T) {
 		t.Fatalf("entrypoint did not export the cgroup-derived thread cap (err=%v): %s", threadsErr, threadsOut)
 	}
 
-	// The entrypoint seeds the /data model cache: a read-only symlink to the
-	// mounted plugin weights plus a ready pooling resolution record.
 	modelLink := filepath.Join(root, modelLinkRel)
 	fi, err := os.Lstat(modelLink)
 	if err != nil || fi.Mode()&os.ModeSymlink == 0 {
@@ -242,9 +184,6 @@ func TestOpencodeImage(t *testing.T) {
 		t.Fatalf("entrypoint did not seed a ready pooling resolution at %s: %s", resolutionPath, resolution)
 	}
 
-	// N1: a *dangling* symlink left by an earlier/partial run must be repaired.
-	// Running the entrypoint again also proves repair works when the resolution
-	// record already exists.
 	if err := os.Remove(modelLink); err != nil {
 		t.Fatalf("remove seeded model symlink: %v", err)
 	}

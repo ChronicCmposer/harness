@@ -1,7 +1,7 @@
-# GNU grep 3.12
+# GNU grep
 
-Source-vendored GNU grep 3.12 (GPL-3.0-or-later), built as a static `grep`
-binary with PCRE2 10.50 (`-P`) support and NLS disabled.
+Source-vendored GNU grep (GPL-3.0-or-later), built as a static `grep` binary
+with the pinned PCRE2 library (`-P`) support and NLS disabled.
 
 The repository rule downloads the pinned GNU release tarball, installs the
 configure/make-generated files under `overlay/` (config.h, gnulib headers,

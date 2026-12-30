@@ -1,11 +1,12 @@
 # onnxruntime-node (linux/arm64 slice)
 
-Pinned npm packages:
+Pinned npm packages (`pin.json` is the source of truth for versions, URLs, and
+SHA-256 digests):
 
-| Package | Version | SHA-256 |
-| --- | --- | --- |
-| `onnxruntime-node` | `1.31.1` | `d7a3de2b...ef2d22` |
-| `onnxruntime-common` | `1.31.1` | `967acac0...f07bfc` |
+| Package |
+| --- |
+| `onnxruntime-node` |
+| `onnxruntime-common` |
 
 The extension downloads both tarballs, verifies their SHA-256, and keeps only
 the files the linux/arm64 runtime needs: `package.json`, `dist/`, `lib/`, and
@@ -13,9 +14,8 @@ the files the linux/arm64 runtime needs: `package.json`, `dist/`, `lib/`, and
 result is ~25 MiB instead of ~288 MiB.
 
 `onnxruntime_binding.node` is a Node-API v6 addon. It is glibc-linked and needs
-`libstdc++.so.6` (`GLIBCXX_3.4.21`) and `libgcc_s.so.1`; `//third_party/glibc-userland`
-supplies them. Bun 1.4.4 -- the pinned runtime embedded in the source-built
-OpenCode v2.6.7 -- loads it in-process.
+`libstdc++.so.6` and `libgcc_s.so.1`; `//third_party/glibc-userland`
+supplies them. The pinned Bun runtime loads it in-process.
 
 ## Host tooling
 

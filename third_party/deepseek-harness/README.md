@@ -17,9 +17,9 @@ real DeepSeek Harness:
 - The PyPI project `deepseek-harness` is unrelated. The real Python artifact is
   `deepseek-harness-runtime-bin`, and the real CLI package is
   `@deepseek-ai/dsh`.
-- The wheel consumed here is
-  `deepseek-harness-runtime-bin==0.3.0rc2` (PEP 440), which is the same release
-  as the binary's `0.3.0-rc.2` version string.
+- The wheel consumed here is `deepseek-harness-runtime-bin` (PEP 440
+  spelling), which is the same release as the binary's hyphenated version
+  string; both are recorded in `pin.json`.
 
 ## Supported entrypoint
 
@@ -63,7 +63,7 @@ data.
 
 ## License and provenance
 
-deepseek-harness 0.3.0rc2 is MIT-licensed. `LICENSE` and
+deepseek-harness is MIT-licensed. `LICENSE` and
 `THIRD_PARTY_NOTICES.md` are taken verbatim from the pinned wheel's
 `dist-info/licenses/`. See `NOTICE` for provenance details, including the
 embedded Node runtime and ripgrep sidecar.

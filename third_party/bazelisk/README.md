@@ -1,7 +1,7 @@
 # bazelisk
 
-This package pins and downloads the prebuilt `Bazelisk v1.31.0` release
-executable from the upstream GitHub release pinned in `pin.json`. Bazelisk
+This package pins and downloads the prebuilt Bazelisk release executable
+from the upstream GitHub release pinned in `pin.json`. Bazelisk
 publishes raw executables, not archives, so there is no `strip_prefix` and no
 extraction step.
 
@@ -43,11 +43,8 @@ Edit `pin.json` and update `version`, `upstream`, `sha256`, `asset`, `binary`,
 and `binary_sha256` together. The asset is a raw executable, so
 `sha256` is the executable's hash, `sha256 == binary_sha256`,
 `binary == asset`, and `asset` must be the basename of `upstream`. Verify the
-release hash before committing:
-
-```sh
-curl -fsSL https://github.com/bazelbuild/bazelisk/releases/download/v1.31.0/bazelisk-linux-arm64.sha256
-```
+release hash against the upstream `.sha256` asset for the tag recorded in
+`pin.json` before committing.
 
 There is no overlay file: the module extension constructs the external
 `BUILD.bazel` in code from the pin. Its generator emits a `native_binary` whose
@@ -58,7 +55,7 @@ rebuild the alias to confirm the new hashes and pin are consistent.
 
 ## Runtime behavior
 
-This repository's `.bazelversion` pins Bazel 9.3.3. Bazelisk resolves which
+This repository's `.bazelversion` pins the Bazel version. Bazelisk resolves which
 Bazel to download at runtime; `USE_BAZEL_VERSION` takes precedence over
 `.bazelversion`, as upstream documents.
 
@@ -72,8 +69,8 @@ a mirror with `BAZELISK_BASE_URL`, override the format with
 
 ## License and provenance
 
-Bazelisk v1.31.0 is Apache-2.0, Copyright The Bazel Authors. `LICENSE` is
-copied verbatim from the upstream repository at the `v1.31.0` tag. Upstream has
-no `NOTICE` file; the local `NOTICE` records provenance only. See
+Bazelisk is Apache-2.0, Copyright The Bazel Authors. `LICENSE` is copied
+verbatim from the upstream repository at the tag recorded in `pin.json`.
+Upstream has no `NOTICE` file; the local `NOTICE` records provenance only. See
 `THIRD_PARTY_NOTICES.md` for the Go modules embedded in Bazelisk and a note
 that the downloaded Bazel binary is separately Apache-2.0.

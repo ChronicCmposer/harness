@@ -1,14 +1,3 @@
-// Command busybox_usage packages the NUL-separated output of BusyBox's host
-// "usage" generator into include/usage_compressed.h, or verifies an existing
-// header against that stream.
-//
-// Generate (requires bzip2 on PATH, or -bzip2):
-//
-//	busybox_usage -usage-bin ./usage -applets applets.txt -out usage_compressed.h
-//
-// Check (stdlib only; no bzip2 dependency):
-//
-//	busybox_usage -check -header usage_compressed.h -usage-bin ./usage
 package main
 
 import (
@@ -197,8 +186,6 @@ func packBzip2(raw []byte, bzip2Path string) ([]byte, error) {
 	if len(packed) < 2 || packed[0] != 'B' || packed[1] != 'Z' {
 		return nil, errors.New("bzip2 output does not start with BZ")
 	}
-	// BusyBox stores the stream without its two-byte BZ prefix; the runtime
-	// reconstructs it before calling the decompressor.
 	return append([]byte(nil), packed[2:]...), nil
 }
 
