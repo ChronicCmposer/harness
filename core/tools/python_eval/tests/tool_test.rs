@@ -45,6 +45,16 @@ fn marker_code(path: &Path, body: &str) -> String {
     format!("from pathlib import Path\nPath({literal}).write_text('ready')\n{body}")
 }
 
+fn version_tuple_repr() -> String {
+    format!(
+        "({})",
+        SUPPORTED_VERSION
+            .split('.')
+            .collect::<Vec<_>>()
+            .join(", ")
+    )
+}
+
 fn spawn_cancel_on_marker(
     path: PathBuf,
     cancellation: CancellationToken,
@@ -80,11 +90,10 @@ fn check_metadata_and_schema() {
     let version = &properties["version"];
     assert_eq!(version["type"], "string");
     assert_eq!(version["enum"], json!([SUPPORTED_VERSION]));
-    assert_eq!(version["enum"], json!(["3.15.3"]));
     let version_description = version["description"]
         .as_str()
         .expect("version description");
-    assert!(version_description.contains("3.15.3"));
+    assert!(version_description.contains(SUPPORTED_VERSION));
     let code = &properties["code"];
     assert_eq!(code["type"], "string");
     let code_description = code["description"].as_str().expect("code description");
@@ -93,7 +102,7 @@ fn check_metadata_and_schema() {
 
     let description = dynamic.description();
     for phrase in [
-        "3.15.3",
+        SUPPORTED_VERSION,
         "full module",
         "JSON result envelope",
         "5 second timeout",
@@ -184,7 +193,10 @@ fn check_argument_validation() {
     assert!(!missing_version.content.starts_with('{'));
     assert_eq!(
         missing_version.content,
-        "python_eval: missing required argument 'version'. Arguments must include both 'version' and 'code', for example {\"version\":\"3.15.3\",\"code\":\"<python source>\"}."
+        format!(
+            "python_eval: missing required argument 'version'. Arguments must include both 'version' and 'code', for example {{\"version\":\"{}\",\"code\":\"<python source>\"}}.",
+            SUPPORTED_VERSION
+        )
     );
     assert!(missing_version.content.contains("version"));
     assert!(missing_version.content.contains("code"));
@@ -194,7 +206,10 @@ fn check_argument_validation() {
     assert!(!numeric_version.content.starts_with('{'));
     assert_eq!(
         numeric_version.content,
-        "python_eval: 'version' must be the string \"3.15.3\". Include both required arguments, for example {\"version\":\"3.15.3\",\"code\":\"<python source>\"}."
+        format!(
+            "python_eval: 'version' must be the string \"{}\". Include both required arguments, for example {{\"version\":\"{}\",\"code\":\"<python source>\"}}.",
+            SUPPORTED_VERSION, SUPPORTED_VERSION
+        )
     );
     assert!(numeric_version.content.contains("version"));
     assert!(numeric_version.content.contains("code"));
@@ -203,7 +218,11 @@ fn check_argument_validation() {
     assert!(mismatch.is_error);
     assert!(!mismatch.content.starts_with('{'));
     assert!(mismatch.content.contains("3.14.0"));
-    assert!(mismatch.content.contains("supported version is 3.15.3"));
+    assert!(
+        mismatch
+            .content
+            .contains(&format!("supported version is {}", SUPPORTED_VERSION))
+    );
 
     let missing_code = tool.execute(&json!({"version": SUPPORTED_VERSION}));
     assert!(missing_code.is_error);
@@ -223,7 +242,7 @@ fn check_argument_validation() {
     assert_eq!(definition["function"]["name"], "python_eval");
     assert_eq!(
         definition["function"]["parameters"]["properties"]["version"]["enum"],
-        json!(["3.15.3"])
+        json!([SUPPORTED_VERSION])
     );
     let invalid_json = registry.execute_raw("python_eval", "{not json");
     assert!(invalid_json.is_error);
@@ -271,7 +290,7 @@ fn check_execution_and_envelope() {
     }));
     assert!(!version_discovery.is_error, "{}", version_discovery.content);
     let value = parse_envelope(&version_discovery.content);
-    assert_eq!(value["result"], "(3, 15, 3)");
+    assert_eq!(value["result"], version_tuple_repr());
 
     let compile_error = tool.execute(&json!({
         "version": SUPPORTED_VERSION,
@@ -430,7 +449,7 @@ fn check_restrictions_and_subprocess() {
     let value = parse_envelope(&embedded.content);
     let result = value["result"].as_str().expect("result");
     assert!(result.contains("/proc/self/fd/"), "{result}");
-    assert!(result.contains("(3, 15, 3)"), "{result}");
+    assert!(result.contains(&version_tuple_repr()), "{result}");
     assert!(!result.contains("/usr/lib/python"), "{result}");
     assert!(!result.contains("site-packages"), "{result}");
 

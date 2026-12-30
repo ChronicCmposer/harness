@@ -44,6 +44,8 @@ py_test(
     name = "python_version_test",
     srcs = ["python_version_test.py"],
     main = "python_version_test.py",
+    args = ["$(rootpath //third_party/cpython:pin)"],
+    data = ["//third_party/cpython:pin"],
     python_version = "PY3",
 )
 
