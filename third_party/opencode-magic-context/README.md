@@ -1,7 +1,7 @@
 # opencode-magic-context
 
-Vendored (not built) `@cortexkit/opencode-magic-context@0.49.125` (MIT), the
-OpenCode context-management plugin.
+Vendored (not built) `@cortexkit/opencode-magic-context` (MIT), the OpenCode
+context-management plugin; its pinned version is recorded in `pin.json`.
 
 ## How it is staged
 
@@ -9,7 +9,7 @@ The package ships the **OpenCode-2 lane only** (`dist/v2/`). The upstream npm
 tarball still contains the v1 `dist/` tree, `src/`, `index.js`, and `tui.js`;
 the module extension prunes them during staging. `pin.json` pins:
 
-- the upstream npm tarball as **source** (sha256 `f248b098…ebc7`);
+- the upstream npm tarball as **source** (version and sha256 in `pin.json`);
 - the complete runtime dependency closure by URL + sha256, each with a `dest`
   under `node_modules/` (`onnxruntime-web` + wasm, `ai-tokenizer`, the
   protobuf/flatbuffer closure, `@opencode-ai/plugin` + `zod`, and the pure-JS
@@ -34,7 +34,7 @@ staged tree, consumed by the image tar under the plugin root.
 
 ## Why `dist/v2/server.js`
 
-OpenCode v2.6.7 discovers a local plugin directory under
+OpenCode discovers a local plugin directory under
 `~/.config/opencode/plugins/` and resolves its server entry through the
 package manifest (`packages/plugin/src/host.ts`: `exports["."]`, then `main`).
 The upstream `package.json` pointed `exports["."]` at the v1 `dist/index.js`;

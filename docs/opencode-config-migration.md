@@ -1,7 +1,7 @@
 # OpenCode configuration migration
 
 Date: 2026-12-18
-Repository: `/var/lib/opencode/dev/harness` (branch `main`, Bazel 9.3.3, bzlmod-only, linux/aarch64)
+Repository: `/var/lib/opencode/dev/harness` (branch `main`, bzlmod-only, linux/aarch64; Bazel version pinned in `.bazelversion`)
 Scope: Phases 01–08 of the Harness OpenCode follow-up plan — moving the
 operator's global OpenCode configuration into the versioned Harness deployment
 image, config tree, systemd units, and deploy pipeline.
@@ -48,7 +48,7 @@ this repository.
 | LSPs | Omitted all host LSP entries and `clangd-wrapper` | Host-only binaries/paths are not part of the runtime image; wiring LSPs would require additional images/toolchains |
 | Plugins | Omitted the Vim plugin and host `file://` plugins; container plugins come from the deploy-staged plugin archives | Host file paths do not exist in the container; deploy stages the project's own plugin set |
 | MCP | Replaced `npx @brave/brave-search-mcp-server` with pinned single-file bundle at `/config/opencode/mcp/brave-search/index.js`, run by `/bin/bun`, env `BUN_BE_BUN=1` and `BRAVE_API_KEY: "{env:BRAVE_API_KEY}"` | No Node/npm/npx or network needed for MCP initialization; secrets come from the runtime environment |
-| Browse MCP | `mcp.servers.browse` is a local server `["/bin/browse", "mcp"]` with `OPENCODE_BROWSER_AUTO_UPDATE=off` and `OPENCODE_BROWSER_PORT=19988`; no remote URL or bearer token is stored in repo config | Option 1 runs a single Browse install inside the OpenCode container. The binary is pinned from npm `@opencode/browse-linux-arm64@0.5.2`, `browse mcp` starts the relay on demand, and the relay reads its own token file under `/data` |
+| Browse MCP | `mcp.servers.browse` is a local server `["/bin/browse", "mcp"]` with `OPENCODE_BROWSER_AUTO_UPDATE=off` and `OPENCODE_BROWSER_PORT=19988`; no remote URL or bearer token is stored in repo config | Option 1 runs a single Browse install inside the OpenCode container. The binary is pinned from npm `@opencode/browse-linux-arm64` (see `third_party/browse/pin.json`), `browse mcp` starts the relay on demand, and the relay reads its own token file under `/data` |
 | Shell | Replaced the host shell script with compiled static `/bin/opencode-shell` | Container has `/bin/bash`, not the host's fish/ionice/chrt setup; compiled wrapper enforces nice behavior without a shell script |
 | Credentials | Omitted the literal host Brave key and all host auth files from the repository; runtime API keys are supplied via the encrypted `opencode-env` credential and the stable server password via a separate encrypted `opencode-password` credential mounted read-only | No secrets in the archive, config, logs, or docs |
 | `disabled_providers`, `tools` | Omitted | V1-only / host-only keys; V2 config uses ordered `permissions` |
@@ -78,17 +78,18 @@ systemd units (`harness-dashboard.service`, `harness-nativelink.service`,
 
 ### OpenCode image layout and mounts
 
-- Binaries: `/bin/opencode` (official prebuilt OpenCode v2.6.7 from the pinned
+- Binaries: `/bin/opencode` (official prebuilt OpenCode from the pinned
   release archive in `third_party/opencode/pin.json`; the earlier hermetic
   source build is preserved under `third_party/opencode/source_build/` with
   manual targets and is not in the active image graph), `/bin/bun` (static
   wrapper that sets `BUN_BE_BUN=1` and execs `/bin/opencode`),
   `/bin/opencode-shell` (static Bash wrapper), `/bin/entrypoint`, `/bin/direnv`,
-  `/bin/browse` (pinned `@opencode/browse-linux-arm64` v0.5.2 relay/MCP
-  binary), `/usr/bin/python3` symlinked to `/usr/bin/python3.15`,
+  `/bin/browse` (pinned `@opencode/browse-linux-arm64` relay/MCP binary),
+  `/usr/bin/python3` symlinked to the pinned versioned interpreter,
   `/usr/bin/env` (BusyBox applet), and `/usr/bin/yt-dlp`.
-- Python: CPython 3.15 runtime with pinned core `yt_dlp` 2026.12.12 at
-  `/usr/lib/python3.15/site-packages/yt_dlp`.
+- Python: the pinned CPython runtime (`third_party/cpython/pin.json`) with
+  pinned core `yt-dlp` (`third_party/yt-dlp/pin.json`) at the pinned Python
+  site-packages path.
 - Environment: `HOME=/root`, `PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`
   (no Node), `MAGIC_CONTEXT_STORAGE_DIR=/data`, `ORT_DISABLE_TELEMETRY=1`,
   `XDG_DATA_HOME=/data`, `XDG_STATE_HOME=/state`, `XDG_CACHE_HOME=/cache`,
@@ -203,7 +204,7 @@ systemd units (`harness-dashboard.service`, `harness-nativelink.service`,
 ### NativeLink host service
 
 `deploy/nativelink/config.json5` is staged to `/etc/nativelink/config.json5`
-and the pinned NativeLink `v1.9.3` binary is staged to
+and the pinned NativeLink binary is staged to
 `/usr/local/bin/nativelink` by `deploy`. The local worker's `entrypoint` is
 `/usr/local/bin/nativelink-worker-entrypoint`, staged from the static C
 wrapper `core/nativelink_worker_entrypoint.c`; it applies nice `+10` with
@@ -300,7 +301,7 @@ stop/disable the old unit before enabling the Harness units.
   bind-mounts only `${CREDENTIALS_DIRECTORY}/opencode-password` read-only at
   `/run/opencode-password` (`--mount type=bind,src=...,dst=/run/opencode-password,options=rbind:ro`),
   and passes `--env OPENCODE_PASSWORD_FILE=/run/opencode-password`. The
-  prebuilt v2.6.7 server always requires a server password; `OPENCODE_AUTH` is
+  prebuilt OpenCode server always requires a server password; `OPENCODE_AUTH` is
   no longer an active Harness OpenCode setting.
 - `/bin/entrypoint` reads `OPENCODE_PASSWORD_FILE`, trims exactly one trailing
   newline, sets `OPENCODE_PASSWORD`, and fails closed (exit code `1` without
@@ -359,24 +360,22 @@ stop/disable the old unit before enabling the Harness units.
 
 ## Python, yt-dlp, Bun, and MCP behavior
 
-- `/usr/bin/python3` is a symlink to `/usr/bin/python3.15`; migrated skill
-  docs/shebangs use unversioned `python3` and `video-search` accepts Python
-  3.10+.
-- `/usr/bin/yt-dlp` (launcher with `#!/usr/bin/python3`) runs pinned core
-  `yt-dlp` 2026.12.12 from global site-packages. yt-dlp discovers `/bin/bun`
+- `/usr/bin/python3` is a symlink to the pinned versioned interpreter
+  (`python3.<minor>`); migrated skill docs/shebangs use unversioned `python3`
+  and `video-search` enforces its compatibility floor in `require_python()`.
+- `/usr/bin/yt-dlp` (launcher with `#!/usr/bin/python3`) runs the pinned core
+  `yt-dlp` package from global site-packages. yt-dlp discovers `/bin/bun`
   from `PATH` as its JavaScript runtime; no Node is packaged.
 - `/bin/bun` sets `BUN_BE_BUN=1` and execs `/bin/opencode`, so Bun runs
   without the caller setting `BUN_BE_BUN`.
 - `/config/opencode/mcp/brave-search/index.js` is a Bazel-built single-file
-  ESM bundle of `@brave/brave-search-mcp-server@2.2.0` (pinned source
+  ESM bundle of `@brave/brave-search-mcp-server` (pinned source
   closure, no committed bundle). It initializes under `/bin/bun` with no Node
   binary on `PATH` and no network access for the `initialize` request.
-- `/bin/browse` is the pinned `@opencode/browse-linux-arm64@0.5.2` native
-  linux-arm64 binary (archive sha256
-  `62098dc6f314701db4ad1670697270463e24cc7642e87c34f66be2727c641764`, binary
-  sha256
-  `3d4b992253c603fd33fed572b105f5e3dd6271a7e92ac945a10b8e6a2d4606b9`), run as
-  the local MCP server `["/bin/browse", "mcp"]`. The `browse` MCP entry sets
+- `/bin/browse` is the pinned `@opencode/browse-linux-arm64` native
+  linux-arm64 binary (version and artifact hashes in
+  `third_party/browse/pin.json`), run as the local MCP server
+  `["/bin/browse", "mcp"]`. The `browse` MCP entry sets
   `OPENCODE_BROWSER_AUTO_UPDATE=off` and `OPENCODE_BROWSER_PORT=19988`; it has
   no remote URL or bearer token. `browse mcp` starts the relay on demand on
   loopback/port `19988`.
@@ -421,7 +420,7 @@ stop/disable the old unit before enabling the Harness units.
 | Check | Requirement | Failure/remediation |
 | --- | --- | --- |
 | `brave-search` | `BRAVE_API_KEY` is set and non-empty in the deploy environment | Reports `BRAVE_API_KEY is not set` |
-| `containerd` | `containerd --version` >= `2.1.9` and `ctr --version` produces output | Reports detected/required version or missing binary |
+| `containerd` | `containerd --version` satisfies the minimum enforced by the deploy check and `ctr --version` produces output | Reports detected/required version or missing binary |
 | `dashboard` | Validates or creates `<data-dir>/dashboard-token` as a regular, owner-only `0600` file with 32–512 URL-safe characters (64 lowercase hex when created); preserves a valid existing file; never replaces an invalid file and never logs the token | Reports the token path and failed validation reason (symlink, non-regular, ownership, permissions, malformed/short/long/oversized contents) |
 | `images` | Both `opencode-container.tar` and `dashboard-container.tar` are regular files in the deployment root; `ctr images import <archive>` for each (600s timeout); then resolve each stored normalized reference from `ctr images ls -q` and create/verify the literal short alias (`harness/opencode:latest` and `harness/dashboard:latest`) with `ctr images tag --local --skip-reference-check --force` (portable `ctr images tag --force` fallback) | Reports missing/non-file archive, archive path, command, exit status, and captured stdout/stderr (or spawn/timeout reason); reports missing stored ref, tag failure, or missing literal short alias after verification |
 
@@ -452,12 +451,9 @@ git diff --check
   not launch a browser locally. `dnn-latest` and `engineering-blog-trends`
   require an externally supplied `PLAYWRIGHT_WS_ENDPOINT` or local Chromium,
   and previously deployed hosts must remove the old unit and image manually.
-- Active OpenCode is the official prebuilt `opencode v2.6.7` linux-arm64
-  release archive pinned in `third_party/opencode/pin.json` (archive sha256
-  `503b9673ef2d38ff0ac9253388b9eb51a239d7d11af2fc8388d9872e0a67bba2`, extracted
-  binary sha256
-  `d5eb9afd279ce040003a899e31dbd872a8cd8c48af4310d259f771623f461712`), which
-  embeds the upstream Rune Web UI. The earlier hermetic source build is
+- Active OpenCode is the official prebuilt `opencode` linux-arm64 release
+  archive pinned in `third_party/opencode/pin.json` (version and artifact
+  hashes recorded there), which embeds the upstream Rune Web UI. The earlier hermetic source build is
   preserved under `third_party/opencode/source_build/` with `manual` targets;
   its notes cover the source-only build, headless `--skip-web-ui` limitation,
   missing embedded ripgrep fallback, and historical `OPENCODE_AUTH` /

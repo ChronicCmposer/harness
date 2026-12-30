@@ -1,11 +1,11 @@
 # yt-dlp
 
 This package pins the core `yt-dlp` Python package from the PyPI source
-distribution `yt_dlp-2026.12.12.tar.gz` (Unlicense), as recorded in `pin.json`.
+distribution (Unlicense), as recorded in `pin.json`.
 It does not vendor the archive bytes; Bazel fetches the sdist at build time
 from the pinned URL and verifies it against the pinned SHA-256.
 
-The module extension extracts the sdist with `strip_prefix = "yt_dlp-2026.12.12"`,
+The module extension extracts the sdist using the versioned `strip_prefix` recorded in `pin.json`,
 prunes every top-level entry except the core `yt_dlp` package directory, and
 generates the external repository's `BUILD.bazel` from code. The upstream
 `dependencies` list is empty and no optional extras are installed.
@@ -13,7 +13,8 @@ generates the external repository's `BUILD.bazel` from code. The upstream
 ## Targets
 
 - `//third_party/yt-dlp:yt_dlp_runtime_tar` packages the core `yt_dlp` tree at
-  `/usr/lib/python3.15/site-packages/yt_dlp` and the launcher at
+  `/usr/lib/python3.15/site-packages/yt_dlp` (the pinned Python site-packages
+  path) and the launcher at
   `/usr/bin/yt-dlp` (a Python script with `#!/usr/bin/python3`). It is composed
   into `//core:opencode_rootfs` and therefore into `//core:opencode_image`.
 - `@yt_dlp//:yt_dlp` is the generated filegroup over the pruned package tree.

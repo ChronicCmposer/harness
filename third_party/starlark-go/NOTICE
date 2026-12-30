@@ -2,9 +2,8 @@ go.starlark.net (google/starlark-go) is licensed under the BSD-3-Clause
 License (see LICENSE). Copyright (c) 2017 The Bazel Authors.
 
 Project:  https://github.com/google/starlark-go
-Commit:   43101ead1d420771b388e18392e3fede3a16df0f
-Archive:  https://github.com/google/starlark-go/archive/43101ead1d420771b388e18392e3fede3a16df0f.tar.gz
-SHA-256:  4c152f5943ee6872067ecc496cd194407cf453f40993c901b9848b099eba080d
+
+The pinned commit, archive URL, and SHA-256 are recorded in pin.json.
 
 This package source-vendors only the go.starlark.net/syntax package from that
 commit. The source archive is fetched at build time and verified against the

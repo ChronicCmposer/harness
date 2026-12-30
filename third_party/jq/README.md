@@ -1,7 +1,7 @@
 # jq
 
-Source-vendored [jq](https://jqlang.github.io/jq/) 1.8.2 (MIT), built as a
-fully static `jq` binary with its bundled oniguruma regular-expression engine.
+Source-vendored [jq](https://jqlang.github.io/jq/) (MIT), built from the
+pinned source in `pin.json` as a fully static `jq` binary with its bundled oniguruma regular-expression engine.
 
 The pinned release tarball ships `configure`, the generated `src/parser.c` and
 `src/lexer.c`, and the bundled `vendor/oniguruma` and `vendor/decNumber` sources.

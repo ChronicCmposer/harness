@@ -8,11 +8,11 @@ migrated browser skills (`video-search`, `dnn-latest`,
 
 | File | Purpose |
 | --- | --- |
-| `pin.json` | Single source of truth for `playwright@1.65.1` and `playwright-core@1.65.1`: URLs, SHA-256, destinations, entry points. |
+| `pin.json` | Single source of truth for `playwright` and `playwright-core`: versions, URLs, SHA-256, destinations, entry points. |
 | `playwright-module-extension.bzl` | Module extension that downloads/verifies both tarballs, extracts them under `node_modules/`, validates the pinned entry points, and generates the external `BUILD.bazel`. |
 | `BUILD.bazel` | Exports provenance files and packages the extracted tree as `//third_party/playwright:node_modules`. |
 | `LICENSE`, `NOTICE` | Apache-2.0 license and upstream notice from the Playwright package. |
-| `THIRD_PARTY_NOTICES` | Package, version, URL, SHA-256, and license inventory. |
+| `THIRD_PARTY_NOTICES` | Package and license inventory; versions, URLs, and SHA-256 are in `pin.json`. |
 
 ## Consumption
 
