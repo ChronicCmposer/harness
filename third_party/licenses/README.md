@@ -20,11 +20,13 @@ records; pinned versions and artifact hashes live in each package's `pin.json`.
 The plugin bundle also carries its own `THIRD_PARTY_LICENSES/`.
 
 The prebuilt `opencode` binary and its embedded Bun runtime are MIT-licensed;
-see `third_party/opencode/LICENSE` and `third_party/opencode/NOTICE`. The pinned
-Bun toolchain provenance is recorded in `third_party/bun/LICENSE` and
-`third_party/bun/NOTICE`. Bun statically links JavaScriptCore/WebKit and other
-libraries whose license list is in `third_party/bun/LICENSE`; OpenCode's
-embedded dependency notices are covered by its upstream repository and binary.
+see `third_party/opencode/LICENSE` and `third_party/opencode/NOTICE`. The
+preserved source-build work under `third_party/opencode/source_build/` records
+the Bun toolchain provenance in `third_party/bun/LICENSE` and
+`third_party/bun/NOTICE`, with pinned versions in the corresponding `pin.json`
+files. Bun statically links JavaScriptCore/WebKit and other libraries whose
+license list is in `third_party/bun/LICENSE`; OpenCode's embedded dependency
+notices are covered by its upstream repository and binary.
 
 ## Model license: legal review required
 
