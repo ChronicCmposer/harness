@@ -98,9 +98,9 @@ rust_library(
         "@smallvec//:smallvec",
         "@utf8_iter//:utf8_iter",
     ],
-    version = "1.1.0",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _idna_archive_impl(ctx):
     pin = _parse_pin(ctx)

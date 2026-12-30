@@ -92,9 +92,9 @@ rust_library(
         '--check-cfg=cfg(feature, values("default","std"))',
         "--check-cfg=cfg(test)",
     ],
-    version = "0.4.12",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _slab_archive_impl(ctx):
     pin = _parse_pin(ctx)

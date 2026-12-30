@@ -92,9 +92,9 @@ rust_library(
         '--check-cfg=cfg(feature, values("alloc","default","std"))',
         "--check-cfg=cfg(test)",
     ],
-    version = "1.2.1",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _stable_deref_trait_archive_impl(ctx):
     pin = _parse_pin(ctx)

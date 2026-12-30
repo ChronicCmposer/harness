@@ -856,6 +856,7 @@ func generatedBuildFiles(tokens []token, content, path string, violations *[]str
 		return false, false
 	}
 	impl := impls[0]
+	pinVersions := pinVersionNames(tokens, content, impl)
 
 	for _, call := range findMethodCalls(tokens, "ctx", "file") {
 		if call.start < impl.bodyStart || call.start >= impl.bodyEnd {
@@ -879,7 +880,7 @@ func generatedBuildFiles(tokens []token, content, path string, violations *[]str
 			*violations = append(*violations, fmt.Sprintf("%s: generated BUILD %q must be produced by a renderer function call", path, buildPath))
 			continue
 		}
-		renderer, ok := renderCallName(contentValue)
+		renderer, renderArgs, ok := renderCallParts(contentValue)
 		if !ok {
 			*violations = append(*violations, fmt.Sprintf("%s: generated BUILD %q must be produced by a renderer function call", path, buildPath))
 			continue
@@ -889,6 +890,9 @@ func generatedBuildFiles(tokens []token, content, path string, violations *[]str
 			continue
 		}
 		templateHasBinary := validateGeneratedBuild(path, buildPath, template, violations)
+		if templateHasRustCrate(template) && !rendererPassesPinVersion(renderArgs, pinVersions) {
+			*violations = append(*violations, fmt.Sprintf("%s: %s(...) must receive the pin-derived version from pin.json", path, renderer))
+		}
 		if buildPath == "BUILD.bazel" {
 			rootOK = true
 			rootHasBinary = templateHasBinary
@@ -897,10 +901,10 @@ func generatedBuildFiles(tokens []token, content, path string, violations *[]str
 	return rootOK, rootHasBinary
 }
 
-func renderCallName(value string) (string, bool) {
+func renderCallParts(value string) (string, []string, bool) {
 	value = strings.TrimSpace(value)
 	if value == "" || !isIdentStart(value[0]) {
-		return "", false
+		return "", nil, false
 	}
 	i := 0
 	for i < len(value) && isIdentPart(value[i]) {
@@ -909,13 +913,100 @@ func renderCallName(value string) (string, bool) {
 	name := value[:i]
 	rest := strings.TrimSpace(value[i:])
 	if !strings.HasPrefix(rest, "(") {
-		return "", false
+		return "", nil, false
 	}
 	close, ok := matchParen(rest, 0)
 	if !ok || strings.TrimSpace(rest[close+1:]) != "" {
-		return "", false
+		return "", nil, false
 	}
-	return name, true
+	var args []string
+	for _, raw := range splitArgs(rest[1:close]) {
+		_, arg := splitNamedArg(raw)
+		args = append(args, arg)
+	}
+	return name, args, true
+}
+
+func pinVersionNames(tokens []token, content string, def functionDef) map[string]bool {
+	names := make(map[string]bool)
+	for i := def.bodyStart; i < def.bodyEnd; i++ {
+		if tokens[i].kind != tokIdent || !opToken(tokens, i+1, "=") {
+			continue
+		}
+		if i > def.bodyStart {
+			prev := tokens[i-1].kind
+			if prev != tokNewline && prev != tokIndent && prev != tokDedent {
+				continue
+			}
+		}
+		start := i + 2
+		end := start
+		depth := 0
+		for ; end < def.bodyEnd; end++ {
+			t := tokens[end]
+			if t.kind == tokOp {
+				switch t.text {
+				case "(", "[", "{":
+					depth++
+				case ")", "]", "}":
+					if depth > 0 {
+						depth--
+					}
+				}
+			}
+			if t.kind == tokNewline && depth == 0 {
+				break
+			}
+		}
+		if end <= start {
+			continue
+		}
+		expr := content[tokens[start].start:tokens[end-1].end]
+		if isPinVersionExpression(expr, names) {
+			names[tokens[i].text] = true
+		}
+	}
+	return names
+}
+
+func isPinVersionExpression(expr string, names map[string]bool) bool {
+	tokens := tokenize(expr)
+	for len(tokens) > 0 {
+		last := tokens[len(tokens)-1]
+		if last.kind != tokNewline && last.kind != tokIndent && last.kind != tokDedent {
+			break
+		}
+		tokens = tokens[:len(tokens)-1]
+	}
+	if len(tokens) == 1 && tokens[0].kind == tokIdent && names[tokens[0].text] {
+		return true
+	}
+	if len(tokens) == 4 && identToken(tokens, 0, "pin") && opToken(tokens, 1, "[") && tokens[2].kind == tokString && opToken(tokens, 3, "]") {
+		value, ok := stringLiteralValue(tokens[2].text)
+		return ok && value == "version"
+	}
+	if len(tokens) == 6 && identToken(tokens, 0, "pin") && opToken(tokens, 1, ".") && identToken(tokens, 2, "get") && opToken(tokens, 3, "(") && tokens[4].kind == tokString && opToken(tokens, 5, ")") {
+		value, ok := stringLiteralValue(tokens[4].text)
+		return ok && value == "version"
+	}
+	return false
+}
+
+func rendererPassesPinVersion(args []string, names map[string]bool) bool {
+	for _, arg := range args {
+		if isPinVersionExpression(arg, names) {
+			return true
+		}
+	}
+	return false
+}
+
+func templateHasRustCrate(template string) bool {
+	file, err := parseStarlarkSource(template)
+	if err != nil {
+		return false
+	}
+	return len(findSyntaxCalls(file, "rust_library")) > 0 || len(findSyntaxCalls(file, "rust_proc_macro")) > 0
 }
 
 func validateGeneratedBuild(path, buildPath, template string, violations *[]string) bool {
@@ -936,12 +1027,24 @@ func validateGeneratedBuild(path, buildPath, template string, violations *[]stri
 	}
 	binaryCalls := findSyntaxCalls(file, "native_binary")
 	for i, call := range binaryCalls {
-		label := nativeBinaryCallLabel(call, i)
+		label := ruleCallLabel(call, i)
 		if value, ok := namedArgument(call, "src"); !ok || !isPlaceholderLiteral(value) {
 			*violations = append(*violations, fmt.Sprintf("%s: generated BUILD native_binary %s must set src = \"%%s\" so the pin-derived binary is used", path, label))
 		}
 		if value, ok := namedArgument(call, "out"); !ok || !isPlaceholderLiteral(value) {
 			*violations = append(*violations, fmt.Sprintf("%s: generated BUILD native_binary %s must set out = \"%%s\" so the pin-derived binary is used", path, label))
+		}
+	}
+
+	for _, rule := range []string{"rust_library", "rust_proc_macro"} {
+		for i, call := range findSyntaxCalls(file, rule) {
+			label := ruleCallLabel(call, i)
+			value, ok := namedArgument(call, "version")
+			if !ok {
+				*violations = append(*violations, fmt.Sprintf("%s: generated BUILD %s %s must set version = \"%%s\" so the pin-derived version is used", path, rule, label))
+			} else if !isPlaceholderLiteral(value) {
+				*violations = append(*violations, fmt.Sprintf("%s: generated BUILD %s %s version must be a \"%%s\" placeholder sourced from pin.json, not a literal version", path, rule, label))
+			}
 		}
 	}
 
@@ -954,7 +1057,7 @@ func validateGeneratedBuild(path, buildPath, template string, violations *[]stri
 	return len(binaryCalls) > 0
 }
 
-func nativeBinaryCallLabel(call *syntax.CallExpr, index int) string {
+func ruleCallLabel(call *syntax.CallExpr, index int) string {
 	if value, ok := namedArgument(call, "name"); ok {
 		if name, ok := stringLiteral(value); ok && name != "" {
 			return fmt.Sprintf("%q (#%d)", name, index+1)

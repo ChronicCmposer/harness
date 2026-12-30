@@ -102,9 +102,9 @@ rust_library(
         "@tower_layer//:tower_layer",
         "@tower_service//:tower_service",
     ],
-    version = "0.5.3",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _tower_archive_impl(ctx):
     pin = _parse_pin(ctx)

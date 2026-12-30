@@ -102,9 +102,9 @@ rust_library(
         "@zerotrie//:zerotrie",
         "@zerovec//:zerovec",
     ],
-    version = "2.4.0",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _icu_provider_archive_impl(ctx):
     pin = _parse_pin(ctx)

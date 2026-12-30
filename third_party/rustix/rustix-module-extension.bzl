@@ -109,9 +109,9 @@ rust_library(
         "@bitflags//:bitflags",
         "@linux_raw_sys//:linux_raw_sys",
     ],
-    version = "1.1.7",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _rustix_archive_impl(ctx):
     pin = _parse_pin(ctx)

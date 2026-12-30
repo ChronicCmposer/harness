@@ -97,9 +97,9 @@ rust_library(
         "@ryu//:ryu",
         "@serde//:serde",
     ],
-    version = "0.7.1",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _serde_urlencoded_archive_impl(ctx):
     pin = _parse_pin(ctx)

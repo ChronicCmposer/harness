@@ -100,9 +100,9 @@ rust_library(
         "@openssl_probe//:openssl_probe",
         "@openssl_sys//:openssl_sys",
     ],
-    version = "0.2.18",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _native_tls_archive_impl(ctx):
     pin = _parse_pin(ctx)

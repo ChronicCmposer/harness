@@ -95,9 +95,9 @@ rust_library(
         "@itoa//:itoa",
         "@serde_core//:serde_core",
     ],
-    version = "0.1.20",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _serde_path_to_error_archive_impl(ctx):
     pin = _parse_pin(ctx)

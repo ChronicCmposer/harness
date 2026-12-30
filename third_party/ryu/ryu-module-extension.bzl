@@ -92,9 +92,9 @@ rust_library(
         '--check-cfg=cfg(feature, values("small"))',
         "--check-cfg=cfg(test)",
     ],
-    version = "1.0.23",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _ryu_archive_impl(ctx):
     pin = _parse_pin(ctx)

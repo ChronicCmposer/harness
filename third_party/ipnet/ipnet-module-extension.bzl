@@ -93,9 +93,9 @@ rust_library(
         '--check-cfg=cfg(feature, values("alloc","default","heapless","json","schemars","schemars08","schemars1","ser_as_str","serde","std"))',
         "--check-cfg=cfg(test)",
     ],
-    version = "2.12.3",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _ipnet_archive_impl(ctx):
     pin = _parse_pin(ctx)

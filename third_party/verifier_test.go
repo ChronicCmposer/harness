@@ -1135,6 +1135,136 @@ func validateTemplate(template string) []string {
 	return violations
 }
 
+const rustLibraryRenderer = `def _render_build_file(version):
+    return """load("@rules_rs//rs:rust_library.bzl", "rust_library")
+
+package(default_visibility = ["//visibility:public"])
+
+rust_library(
+    name = "crate",
+    srcs = glob(["src/**/*.rs"]),
+    edition = "2021",
+    version = "%s",
+)
+""" % (version,)`
+
+func rustCrateExtension(renderer, renderCall string) string {
+	src := extensionSource(archiveFetch, "")
+	start := strings.Index(src, "def _render_build_file(binary):")
+	if start < 0 {
+		panic("base extension renderer not found")
+	}
+	end := strings.Index(src[start:], "\ndef _test_archive_impl")
+	if end < 0 {
+		panic("base extension implementation not found")
+	}
+	src = src[:start] + renderer + "\n\n" + src[start+end+1:]
+	src = strings.Replace(src, "    binary = pin.get(\"binary\", pin[\"name\"])\n", "    version = pin[\"version\"]\n", 1)
+	return strings.Replace(src, `    ctx.file("BUILD.bazel", _render_build_file(binary))`, `    ctx.file("BUILD.bazel", `+renderCall+`)`, 1)
+}
+
+func TestValidateGeneratedBuildRustCrateVersion(t *testing.T) {
+	templated := `package(default_visibility = ["//visibility:public"])
+rust_library(
+    name = "crate",
+    version = "%s",
+)
+`
+	if got := hasAny(validateTemplate(templated), []string{"version must be a", "must set version"}); got != "" {
+		t.Errorf("templated rust_library version rejected: %q", got)
+	}
+
+	literal := strings.Replace(templated, `version = "%s"`, `version = "1.2.3"`, 1)
+	if got := hasAny(validateTemplate(literal), []string{`version must be a "%s" placeholder`}); got == "" {
+		t.Errorf("literal rust_library version accepted; all: %v", validateTemplate(literal))
+	}
+
+	missing := strings.Replace(templated, "    version = \"%s\",\n", "", 1)
+	if got := hasAny(validateTemplate(missing), []string{`must set version = "%s"`}); got == "" {
+		t.Errorf("rust_library without version accepted; all: %v", validateTemplate(missing))
+	}
+
+	commentLiteral := templated + `# version = "9.9.9"
+note = "version = \"9.9.9\""
+`
+	if got := hasAny(validateTemplate(commentLiteral), []string{"version must be a", "must set version"}); got != "" {
+		t.Errorf("comment or string version literal rejected: %q", got)
+	}
+
+	procMacroLiteral := strings.Replace(literal, "rust_library", "rust_proc_macro", 1)
+	if got := hasAny(validateTemplate(procMacroLiteral), []string{`version must be a "%s" placeholder`}); got == "" {
+		t.Errorf("literal rust_proc_macro version accepted; all: %v", validateTemplate(procMacroLiteral))
+	}
+}
+
+func TestCheckExtensionRustCrateVersionTemplating(t *testing.T) {
+	literalRenderer := strings.Replace(rustLibraryRenderer, `version = "%s"`, `version = "1.2.3"`, 1)
+	literalRenderer = strings.Replace(literalRenderer, `""" % (version,)`, `"""`, 1)
+	hardcodedAssignment := strings.Replace(rustCrateExtension(rustLibraryRenderer, "_render_build_file(version)"), `version = pin["version"]`, `version = "1.2.3"`, 1)
+
+	tests := []struct {
+		name   string
+		src    string
+		want   []string
+		reject []string
+	}{
+		{
+			name:   "templated version passed from pin accepted",
+			src:    rustCrateExtension(rustLibraryRenderer, "_render_build_file(version)"),
+			reject: []string{"version must be a", "must set version", "must receive the pin-derived version"},
+		},
+		{
+			name:   "direct pin version argument accepted",
+			src:    rustCrateExtension(rustLibraryRenderer, `_render_build_file(pin["version"])`),
+			reject: []string{"version must be a", "must set version", "must receive the pin-derived version"},
+		},
+		{
+			name: "hard-coded version literal rejected",
+			src:  rustCrateExtension(literalRenderer, "_render_build_file(version)"),
+			want: []string{`version must be a "%s" placeholder`},
+			reject: []string{
+				"must set version",
+				"must receive the pin-derived version",
+			},
+		},
+		{
+			name: "renderer receives literal version rejected",
+			src:  rustCrateExtension(rustLibraryRenderer, `_render_build_file("1.2.3")`),
+			want: []string{"must receive the pin-derived version"},
+			reject: []string{
+				"version must be a",
+				"must set version",
+			},
+		},
+		{
+			name:   "renderer receives non-version pin field rejected",
+			src:    rustCrateExtension(rustLibraryRenderer, `_render_build_file(pin["name"])`),
+			want:   []string{"must receive the pin-derived version"},
+			reject: []string{"version must be a", "must set version"},
+		},
+		{
+			name:   "hard-coded version assignment rejected",
+			src:    hardcodedAssignment,
+			want:   []string{"must receive the pin-derived version"},
+			reject: []string{"version must be a", "must set version"},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			violations := checkExtension("third_party/test/test-module-extension.bzl", []byte(test.src), "pin.json", false, false)
+			for _, want := range test.want {
+				if hasAny(violations, []string{want}) == "" {
+					t.Errorf("expected a violation containing %q, got %v", want, violations)
+				}
+			}
+			if got := hasAny(violations, test.reject); got != "" {
+				t.Errorf("unexpected violation %q; all: %v", got, violations)
+			}
+		})
+	}
+}
+
 func TestValidateGeneratedBuildNativeBinary(t *testing.T) {
 	valid := `package(default_visibility = ["//visibility:public"])
 native_binary(

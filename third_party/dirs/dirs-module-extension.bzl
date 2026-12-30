@@ -94,9 +94,9 @@ rust_library(
     deps = [
         "@dirs_sys//:dirs_sys",
     ],
-    version = "7.0.0",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _dirs_archive_impl(ctx):
     pin = _parse_pin(ctx)

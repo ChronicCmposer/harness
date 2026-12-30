@@ -98,9 +98,9 @@ rust_library(
         "@quote//:quote",
         "@syn_v3//:syn_v3",
     ],
-    version = "0.14.0",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _synstructure_archive_impl(ctx):
     pin = _parse_pin(ctx)

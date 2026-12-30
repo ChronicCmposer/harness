@@ -98,9 +98,9 @@ rust_library(
         "@zerofrom//:zerofrom",
         "@zerovec_derive//:zerovec_derive",
     ],
-    version = "0.11.9",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _zerovec_archive_impl(ctx):
     pin = _parse_pin(ctx)

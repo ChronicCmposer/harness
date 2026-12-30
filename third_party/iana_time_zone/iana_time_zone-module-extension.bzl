@@ -93,9 +93,9 @@ rust_library(
         '--check-cfg=cfg(feature, values("fallback"))',
         "--check-cfg=cfg(test)",
     ],
-    version = "0.1.65",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _iana_time_zone_archive_impl(ctx):
     pin = _parse_pin(ctx)

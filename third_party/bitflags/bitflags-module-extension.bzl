@@ -93,9 +93,9 @@ rust_library(
         '--check-cfg=cfg(feature, values("example_generated","serde","std"))',
         "--check-cfg=cfg(test)",
     ],
-    version = "2.13.2",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _bitflags_archive_impl(ctx):
     pin = _parse_pin(ctx)

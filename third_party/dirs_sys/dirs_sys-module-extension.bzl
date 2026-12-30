@@ -95,9 +95,9 @@ rust_library(
         "@libc//:libc",
         "@option_ext//:option_ext",
     ],
-    version = "0.5.0",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _dirs_sys_archive_impl(ctx):
     pin = _parse_pin(ctx)

@@ -93,9 +93,9 @@ rust_library(
         '--check-cfg=cfg(feature, values("default","once_cell","std"))',
         "--check-cfg=cfg(test)",
     ],
-    version = "0.1.37",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _tracing_core_archive_impl(ctx):
     pin = _parse_pin(ctx)

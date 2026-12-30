@@ -93,9 +93,9 @@ rust_library(
         '--check-cfg=cfg(feature, values("default","std"))',
         "--check-cfg=cfg(test)",
     ],
-    version = "0.8.1",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _md5_archive_impl(ctx):
     pin = _parse_pin(ctx)

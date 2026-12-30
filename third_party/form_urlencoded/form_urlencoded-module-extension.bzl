@@ -96,9 +96,9 @@ rust_library(
     deps = [
         "@percent_encoding//:percent_encoding",
     ],
-    version = "1.2.3",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _form_urlencoded_archive_impl(ctx):
     pin = _parse_pin(ctx)

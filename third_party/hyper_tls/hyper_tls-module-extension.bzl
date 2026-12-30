@@ -102,9 +102,9 @@ rust_library(
         "@tokio_native_tls//:tokio_native_tls",
         "@tower_service//:tower_service",
     ],
-    version = "0.6.0",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _hyper_tls_archive_impl(ctx):
     pin = _parse_pin(ctx)

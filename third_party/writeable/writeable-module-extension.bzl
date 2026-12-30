@@ -92,9 +92,9 @@ rust_library(
         '--check-cfg=cfg(feature, values("alloc","default","either"))',
         "--check-cfg=cfg(test)",
     ],
-    version = "0.6.4",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _writeable_archive_impl(ctx):
     pin = _parse_pin(ctx)

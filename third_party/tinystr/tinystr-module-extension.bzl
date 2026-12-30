@@ -97,9 +97,9 @@ rust_library(
         "@displaydoc//:displaydoc",
         "@zerovec//:zerovec",
     ],
-    version = "0.8.5",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _tinystr_archive_impl(ctx):
     pin = _parse_pin(ctx)

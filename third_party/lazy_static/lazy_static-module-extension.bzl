@@ -92,9 +92,9 @@ rust_library(
         '--check-cfg=cfg(feature, values("spin_no_std"))',
         "--check-cfg=cfg(test)",
     ],
-    version = "1.5.1",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _lazy_static_archive_impl(ctx):
     pin = _parse_pin(ctx)

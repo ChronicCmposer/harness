@@ -97,9 +97,9 @@ rust_library(
         "@pin_project_lite//:pin_project_lite",
         "@tracing_core//:tracing_core",
     ],
-    version = "0.1.45",
+    version = "%s",
 )
-"""
+""" % (version,)
 
 def _tracing_archive_impl(ctx):
     pin = _parse_pin(ctx)
