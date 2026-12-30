@@ -4,12 +4,12 @@ Minimal locale data for the `opencode_image`. The image needs an
 `en_US.UTF-8` locale archive so glibc, Bash, Bun, Java/Bazel, and mounted
 plugins see a UTF-8 locale instead of falling back to C/POSIX.
 
-Pinned Debian bookworm packages (`pin.json` is the source of truth):
+Pinned Debian bookworm packages (`pin.json` is the source of truth for package versions, URLs, and hashes; both are from the Debian security pool):
 
-| Package | Version | Supplies |
-| --- | --- | --- |
-| `locales` | `2.36-9+deb12u14` | glibc locale sources and `UTF-8.gz` charmap |
-| `libc-bin` | `2.36-9+deb12u14` | `localedef` matching the image's glibc 2.36 |
+| Package | Supplies |
+| --- | --- |
+| `locales` | glibc locale sources and `UTF-8.gz` charmap |
+| `libc-bin` | `localedef` matching the image's pinned glibc |
 
 `locale-module-extension.bzl` downloads each `.deb`, verifies its SHA-256, and
 unpacks it with `dpkg-deb -x`. The generated BUILD exposes the locale sources,
@@ -22,7 +22,7 @@ charmap, and `localedef` binary.
 3. emit `/usr/lib/locale/locale-archive` with only `en_US.UTF-8`.
 
 The Go tool sets `LC_ALL=C` for the generator itself, independent of the host
-locale. The resulting archive is matched to the image's pinned glibc 2.36,
+locale. The resulting archive is matched to the image's pinned glibc,
 which is important because glibc locale archive format is version-sensitive.
 
 `//core:opencode_rootfs` maps the generated archive to

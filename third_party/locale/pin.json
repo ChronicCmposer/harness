@@ -1,20 +1,20 @@
 {
   "name": "locale",
-  "version": "2.36-9+deb12u14",
-  "upstream": "https://deb.debian.org/debian/pool/main/g/glibc/locales_2.36-9+deb12u14_all.deb",
-  "sha256": "00c6e3d9456411ac78b199b577f25231be80186796ebdff65089240154ebbcb0",
+  "version": "2.36-9+deb12u15",
+  "upstream": "https://security.debian.org/debian-security/pool/updates/main/g/glibc/locales_2.36-9+deb12u15_all.deb",
+  "sha256": "f24a52d8e6332061c23b5205442b42273a986720ca47edbefa782ffde715496f",
   "owner_repo": "debian/glibc",
-  "asset": "locales_2.36-9+deb12u14_all.deb",
-  "binary_sha256": "00c6e3d9456411ac78b199b577f25231be80186796ebdff65089240154ebbcb0",
+  "asset": "locales_2.36-9+deb12u15_all.deb",
+  "binary_sha256": "f24a52d8e6332061c23b5205442b42273a986720ca47edbefa782ffde715496f",
   "files": [
     {
-      "url": "https://deb.debian.org/debian/pool/main/g/glibc/locales_2.36-9+deb12u14_all.deb",
-      "sha256": "00c6e3d9456411ac78b199b577f25231be80186796ebdff65089240154ebbcb0",
+      "url": "https://security.debian.org/debian-security/pool/updates/main/g/glibc/locales_2.36-9+deb12u15_all.deb",
+      "sha256": "f24a52d8e6332061c23b5205442b42273a986720ca47edbefa782ffde715496f",
       "dest": "locales.deb"
     },
     {
-      "url": "https://deb.debian.org/debian/pool/main/g/glibc/libc-bin_2.36-9+deb12u14_arm64.deb",
-      "sha256": "65166ea54c05213c4f48d889138179f1b7345edd05031a9af276aa5fb4a45c05",
+      "url": "https://security.debian.org/debian-security/pool/updates/main/g/glibc/libc-bin_2.36-9+deb12u15_arm64.deb",
+      "sha256": "d3791b6e1a392ec4599093eaa97a6c6adcfefb2016d63bd620327bf3aab089f4",
       "dest": "libc-bin.deb"
     }
   ]

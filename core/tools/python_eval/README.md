@@ -2,7 +2,8 @@
 
 `python_eval` is a compile-time `core/framework::Tool` plugin at
 `//core/tools/python_eval:python_eval` that evaluates model-authored Python
-3.15.2 translation units in an embedded static `libpython` worker. It exposes a
+translation units in an embedded static `libpython` worker for the CPython
+version pinned in `third_party/cpython/pin.json`. It exposes a
 narrow tool contract (`name`, `description`, `parameters`, `execute`,
 `parallel_safe`) and returns a deterministic JSON result envelope.
 
@@ -27,23 +28,24 @@ The crate exports:
   `execute_cancellable(version, code, &CancellationToken)`, `config()`,
   `parallel_safe()`, and `is_poisoned()`. It is `Send + Sync` and serializes
   calls internally.
-- `SUPPORTED_VERSION` — `"3.15.2"`.
+- `SUPPORTED_VERSION` — the pinned CPython version string from
+  `third_party/cpython/pin.json`.
 - `PythonEvalError` — construction/configuration error with `message()`.
 
 `PythonEvalTool::execute` parses arguments with the framework helpers
 (`require_object`, `malformed_arguments`) and validates that `version` is the
-exact string `3.15.2`, `code` is a string, and no unknown properties are
-present (matching the schema's `additionalProperties: false`). Validation
+exact string `SUPPORTED_VERSION`, `code` is a string, and no unknown properties
+are present (matching the schema's `additionalProperties: false`). Validation
 failures are plain `ToolResult::error("python_eval: ...")` text with
 `is_error = true` and no JSON envelope; a missing `version` reports
 `python_eval: missing required argument 'version'. Arguments must include both
-'version' and 'code', for example {"version":"3.15.2","code":"<python source>"}.`,
+'version' and 'code', for example {"version":"<supported-version>","code":"<python source>"}.`,
 a present but non-string `version` reports
-`python_eval: 'version' must be the string "3.15.2". Include both required
-arguments, for example {"version":"3.15.2","code":"<python source>"}.`, and a
-string `version` other than `3.15.2` reports
+`python_eval: 'version' must be the string "<supported-version>". Include both
+required arguments, for example {"version":"<supported-version>","code":"<python source>"}.`,
+and a string `version` other than `SUPPORTED_VERSION` reports
 `python_eval: unsupported Python version '<value>'; supported version is
-3.15.2`. `PythonEvalTool::execute_cancellable` applies the same
+<supported-version>`. `PythonEvalTool::execute_cancellable` applies the same
 validation and observes the framework `CancellationToken` before and during
 execution.
 
@@ -58,12 +60,12 @@ execution.
   "properties": {
     "version": {
       "type": "string",
-      "enum": ["3.15.2"],
-      "description": "Python interpreter version to use; 3.15.2 is the only supported version. This argument is required alongside code."
+      "enum": ["<supported-version>"],
+      "description": "Python interpreter version to use; <supported-version> is the only supported version. This argument is required alongside code."
     },
     "code": {
       "type": "string",
-      "description": "Python 3.15.2 module source to execute in a fresh namespace; top-level statements, imports, and definitions run, and the repr of a trailing top-level expression is returned as result."
+      "description": "Python module source for <supported-version> to execute in a fresh namespace; top-level statements, imports, and definitions run, and the repr of a trailing top-level expression is returned as result."
     }
   },
   "required": ["version", "code"],
@@ -76,14 +78,16 @@ execution.
 Models discover the interpreter version in two ways:
 
 1. Statically from the tool definition: the `version` property declares
-   `"enum": ["3.15.2"]` and a description naming `3.15.2` as the only supported
-   version, and the tool description names `3.15.2`.
+   `"enum": ["<supported-version>"]` and a description naming the supported
+   version as the only accepted value, and the tool description names it too.
+   `<supported-version>` is the pinned CPython version from
+   `third_party/cpython/pin.json`.
 2. At runtime inside evaluated code: the synthetic `sys` facade exposes
-   `sys.version` and `sys.version_info`, for example `sys.version_info[:3] ==
-   (3, 15, 2)` and `sys.platform`.
+   `sys.version` and `sys.version_info`, including the pinned version tuple,
+   and `sys.platform`.
 
 There is no multi-version dispatch; any other `version` value returns a plain
-validation error naming `3.15.2`.
+validation error naming the supported version.
 
 ## Result and error contract
 
@@ -132,8 +136,8 @@ poisoned worker, worker shutdown) return plain `ToolResult::error("python_eval:
 
 ## Self-contained embedded runtime
 
-The crate statically links `libpython3.15.a` and embeds the pruned Python
-standard library at compile time. The linked binary has no runtime dependency
+The crate statically links the pinned `libpython` archive and embeds the
+pruned Python standard library at compile time. The linked binary has no runtime dependency
 on an external Python interpreter or CPython stdlib files:
 
 - No `stdlib_path` option, no `PYTHONHOME`/environment search, no runfiles or
@@ -147,7 +151,7 @@ on an external Python interpreter or CPython stdlib files:
   `install_signal_handlers = 0`, `user_site_directory = 0`,
   `module_search_paths = ["/proc/self/fd/<fd>"]`). The interpreter stays in
   memory; the memfd is closed on worker shutdown.
-- The interpreter version is checked at startup against `3.15.2`.
+- The interpreter version is checked at startup against `SUPPORTED_VERSION`.
 
 Explicit model-code filesystem access remains allowed by policy and is
 distinct from the binary's own runtime dependencies. The tool starts and runs
@@ -347,13 +351,13 @@ These test modules are compiled into the single
 
 ## Provenance
 
-- CPython is pinned in `third_party/cpython/pin.json` to
-  `3.15.2+20261201` from `astral-sh/python-build-standalone`
-  (`aarch64-unknown-linux-musl-lto+static-full`), with archive, binary, and
-  stripped-binary SHA-256 pins.
+- CPython is pinned in `third_party/cpython/pin.json` (version, release, and
+  `astral-sh/python-build-standalone` archive layout) with archive, binary,
+  and stripped-binary SHA-256 pins.
 - `//third_party/cpython:libpython` and `//third_party/cpython:python_headers`
   expose the pinned static archive, its build-tree link dependencies, and the
-  `include/python3.15` headers for direct C-API FFI without PyO3 or bindgen.
+  pinned versioned `include/python3.<minor>` headers for direct C-API FFI
+  without PyO3 or bindgen.
 - `//third_party/cpython:stdlib_archive` is the deterministic hermetic zip of
   the retained stdlib sources, built by the in-repo Go tool
   `//tools/stdlib_archive:stdlib_archive` (no host zip/tar/python/shell tools)

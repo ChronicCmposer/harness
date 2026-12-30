@@ -284,7 +284,9 @@ Exactly two tools are exposed to the model; the policy is allow-all and
 `maxToolRounds` bounds tool-call rounds.
 
 - `python_eval`: evaluates model-authored Python in the embedded CPython
-  3.15.2 runtime. Arguments are `{"version":"3.15.2","code":"..."}`. The
+  runtime pinned in `third_party/cpython/pin.json`. Arguments are
+  `{"version":"<supported-version>","code":"..."}`; the accepted version is
+  `SUPPORTED_VERSION` as documented in `core/tools/python_eval/README.md`. The
   timeout, output cap, and stdout truncation limit come from
   `pythonTimeoutSeconds`, `pythonOutputCapBytes`, and
   `pythonStdoutTruncationBytes`. Results and errors use the JSON envelope documented
