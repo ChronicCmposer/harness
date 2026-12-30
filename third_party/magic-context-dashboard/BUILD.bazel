@@ -5,7 +5,7 @@ load("@rules_rs//rs:rust_library.bzl", "rust_library")
 load("@rules_rs//rs:rust_test.bzl", "rust_test")
 load(":frontend_build.bzl", "frontend_build", "frontend_output")
 
-package(default_visibility = ["//third_party:__pkg__"])
+package(default_visibility = ["//third_party:__pkg__", "//tools/lint/rust:__pkg__"])
 
 exports_files(
     [
@@ -20,7 +20,7 @@ exports_files(
         "patches/sha2_digest.patch",
         "pin.json",
     ],
-    visibility = ["//third_party:__pkg__"],
+    visibility = ["//third_party:__pkg__", "//tools/lint/rust:__pkg__"],
 )
 
 exports_files(

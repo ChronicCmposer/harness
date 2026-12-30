@@ -1,0 +1,28 @@
+load("@rust_no_comments_targets//:targets.bzl", "TARGETS")
+load("@linters_rust_aarch64//:rules/rust/lint.bzl", "no_comments_test")
+
+filegroup(
+    name = "overlay_sources",
+    srcs = [
+        "//third_party/cpufeatures:overlays/feature_cfg.rs",
+        "//third_party/magic-context-dashboard:overlay/main.rs",
+        "//third_party/rustversion:overlays/version_build.rs",
+        "//third_party/serde:overlays/private.rs",
+        "//third_party/serde_core:overlays/private.rs",
+        "//third_party/serde_json:overlays/private.rs",
+    ],
+)
+
+no_comments_test(
+    name = "no_comments",
+    targets = [
+        t
+        for t in TARGETS
+        if t != "//third_party/magic-context-dashboard:dashboard_lib"
+    ] + [
+        "//deploy:deploy",
+        ":overlay_sources",
+    ],
+    tool = "//third_party/linters:rust_no_comments_tool",
+    runner = "//third_party/linters:rust_gate_runner",
+)

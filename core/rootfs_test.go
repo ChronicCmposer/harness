@@ -1,11 +1,3 @@
-// Verifies that rootfs_base carries the Git frontend, its HTTPS remote helper
-// (and https alias), the CA configuration, and the installed templates.
-//
-// This is the Go port of the former rootfs_test.sh. It reads the rootfs tar
-// with archive/tar instead of shelling out to tar(1), and preserves every
-// assertion and diagnostic from the shell test. The only external programs it
-// runs are ones the original genuinely executed: ssh -V, file(1), and readelf
-// (the latter only when present).
 package main
 
 import (
@@ -29,8 +21,6 @@ func TestRootfsGit(t *testing.T) {
 
 	headers := readTarHeaders(t, tarPath)
 
-	// Every entry the shell test required. Exact header names are compared
-	// rather than a rendered listing.
 	for _, path := range []string{
 		"bin/bazelisk",
 		"bin/gh",
@@ -71,19 +61,15 @@ func TestRootfsGit(t *testing.T) {
 		requireMode(t, headers, check.path, check.mode)
 	}
 
-	// git-remote-https must alias the real HTTPS helper.
 	requireSymlink(t, headers, "bin/git-remote-https", "/bin/git-remote-http",
 		"bin/git-remote-https must be a symlink to /bin/git-remote-http")
 
-	// bazel must resolve to the pinned Bazelisk binary.
 	requireSymlink(t, headers, "bin/bazel", "/bin/bazelisk",
 		"bin/bazel must be a symlink to /bin/bazelisk")
 
-	// Public CA bundle alias must point at the shipped CA bundle.
 	requireSymlink(t, headers, "etc/ssl/cert.pem", "/etc/ssl/certs/ca-certificates.crt",
 		"etc/ssl/cert.pem must be a symlink to /etc/ssl/certs/ca-certificates.crt")
 
-	// Template hook samples are executable; template data files are not.
 	if mode := headers["share/git-core/templates/hooks/pre-commit.sample"].FileInfo().Mode().Perm(); mode != 0o755 {
 		t.Fatalf("template hook samples must be executable")
 	}
@@ -91,14 +77,11 @@ func TestRootfsGit(t *testing.T) {
 		t.Fatalf("template data files must not be executable")
 	}
 
-	// libcurl must point at the shipped CA bundle.
 	gitconfig := readTarFile(t, tarPath, "etc/gitconfig")
 	if !strings.Contains(string(gitconfig), "sslCAInfo = /etc/ssl/certs/ca-certificates.crt") {
 		t.Fatalf("etc/gitconfig must point libcurl at the shipped CA bundle")
 	}
 
-	// OpenSSH client checks: run -V, confirm static linkage, and confirm
-	// scp/sftp were compiled to invoke /bin/ssh.
 	binaries := []string{"ssh", "scp", "sftp", "ssh-add", "ssh-agent", "ssh-keygen", "ssh-keyscan"}
 	opensshDir := t.TempDir()
 	extractTarFiles(t, tarPath, opensshDir, binaries)
@@ -124,10 +107,6 @@ func TestRootfsGit(t *testing.T) {
 			t.Fatalf("bin/%s must be statically linked", binary)
 		}
 
-		// Cross-check the ELF interpreter program header when readelf is
-		// present; a static executable has no PT_INTERP. file(1) is the primary
-		// check because some sandboxes provide a restricted ldd. A readelf
-		// failure is ignored, matching the original pipeline.
 		if haveReadelf {
 			readelfOut, _ := exec.Command("readelf", "-l", path).CombinedOutput()
 			if bytes.Contains(readelfOut, []byte("INTERP")) {
@@ -144,8 +123,6 @@ func TestRootfsGit(t *testing.T) {
 	}
 }
 
-// testArgs returns the positional arguments Bazel injected before any
-// testing flags.
 func testArgs(argv []string) []string {
 	var args []string
 	for _, arg := range argv {
@@ -157,9 +134,6 @@ func testArgs(argv []string) []string {
 	return args
 }
 
-// resolveTestPath maps a runfiles-relative path to an absolute path using the
-// Bazel test-runfiles environment, mirroring third_party/verifier.go. The
-// process working directory is never consulted.
 func resolveTestPath(t *testing.T, path string) string {
 	t.Helper()
 	if filepath.IsAbs(path) {
@@ -173,8 +147,6 @@ func resolveTestPath(t *testing.T, path string) string {
 	return filepath.Join(testSrcDir, testWorkspace, path)
 }
 
-// readTarHeaders indexes every tar entry by its exact name so presence and
-// metadata checks do not depend on a rendered listing.
 func readTarHeaders(t *testing.T, tarPath string) map[string]*tar.Header {
 	t.Helper()
 	headers := make(map[string]*tar.Header)
@@ -184,8 +156,6 @@ func readTarHeaders(t *testing.T, tarPath string) map[string]*tar.Header {
 	return headers
 }
 
-// tarHeaders opens a (possibly gzip-compressed) tar and yields one header per
-// entry.
 func tarHeaders(t *testing.T, tarPath string) []*tar.Header {
 	t.Helper()
 	f, err := os.Open(tarPath)
@@ -210,7 +180,6 @@ func tarHeaders(t *testing.T, tarPath string) []*tar.Header {
 	return headers
 }
 
-// tarReader strips gzip when the file starts with the gzip magic bytes.
 func tarReader(t *testing.T, f *os.File, tarPath string) io.Reader {
 	t.Helper()
 	magic := make([]byte, 2)
@@ -231,7 +200,6 @@ func tarReader(t *testing.T, f *os.File, tarPath string) io.Reader {
 	return f
 }
 
-// readTarFile returns the contents of one regular file entry.
 func readTarFile(t *testing.T, tarPath, name string) []byte {
 	t.Helper()
 	f, err := os.Open(tarPath)
@@ -262,8 +230,6 @@ func readTarFile(t *testing.T, tarPath, name string) []byte {
 	return nil
 }
 
-// extractTarFiles extracts the named regular files into root, preserving their
-// executable permission bits so ssh(1) can run.
 func extractTarFiles(t *testing.T, tarPath, root string, names []string) {
 	t.Helper()
 	want := make(map[string]bool, len(names))
@@ -312,8 +278,6 @@ func mustReadAll(t *testing.T, r io.Reader, name string) []byte {
 	return data
 }
 
-// requireMode reports the rendered tar mode string (for example -r-xr-xr-x) in
-// the diagnostic, matching the shell test's message.
 func requireMode(t *testing.T, headers map[string]*tar.Header, path string, want os.FileMode) {
 	t.Helper()
 	hdr, ok := headers[path]
@@ -325,7 +289,6 @@ func requireMode(t *testing.T, headers map[string]*tar.Header, path string, want
 	}
 }
 
-// requireSymlink asserts a symlink entry with exactly the expected target.
 func requireSymlink(t *testing.T, headers map[string]*tar.Header, path, target, message string) {
 	t.Helper()
 	hdr, ok := headers[path]
@@ -334,7 +297,6 @@ func requireSymlink(t *testing.T, headers map[string]*tar.Header, path, target, 
 	}
 }
 
-// modeString renders permission bits the way tar tvf does, e.g. -rwxr-xr-x.
 func modeString(mode os.FileMode) string {
 	var b [10]byte
 	b[0] = '-'

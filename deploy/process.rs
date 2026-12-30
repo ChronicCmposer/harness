@@ -39,8 +39,6 @@ const MAX_CAPTURE_BYTES: usize = 1024 * 1024;
 const READER_GRACE: Duration = Duration::from_secs(2);
 
 fn terminate_process_group(pid: u32) {
-    // SAFETY: kill(2) with a negative pid targets the process group created by
-    // process_group(0) for this child; the value comes from Child::id().
     unsafe {
         libc::kill(-(pid as libc::pid_t), libc::SIGKILL);
     }
@@ -125,8 +123,6 @@ pub(crate) fn run_bounded(
             }
         }
     };
-    // Reap any descendants that inherited the capture pipes and outlived the
-    // direct child; otherwise a reader could stay blocked past the timeout.
     terminate_process_group(pid);
     let stdout = collect_captured(&stdout_rx);
     let stderr = collect_captured(&stderr_rx);

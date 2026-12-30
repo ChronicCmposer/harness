@@ -1,0 +1,9 @@
+{
+  "name": "linters_go_aarch64",
+  "language": "go",
+  "arch": "aarch64",
+  "version": "0.1.2",
+  "url": "https://github.com/ChronicCmposer/linters/releases/download/v0.1.2/linters-go-linux-aarch64-v0.1.2.tar.gz",
+  "sha256": "6b1b4c11817ae23e1c33fadd8d37f400858073649d0cdca04ee8fdd8d75bb920",
+  "strip_prefix": "linters-go-linux-aarch64"
+}

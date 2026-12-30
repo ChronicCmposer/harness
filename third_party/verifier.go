@@ -1,11 +1,3 @@
-// Command verifier validates a third-party pin and its Bazel integration files.
-//
-// Usage:
-//
-//	verifier <pin.json> <project-BUILD.bazel> <module-extension.bzl>
-//
-// It prints every violation it finds, one per line, to stderr and exits 1 when
-// any check fails. Usage errors exit 2.
 package main
 
 import (
@@ -58,8 +50,6 @@ func main() {
 	os.Exit(1)
 }
 
-// resolveTestPath maps a runfiles-relative path to an absolute path when Bazel
-// supplies its test-runfiles environment.
 func resolveTestPath(path string) string {
 	if filepath.IsAbs(path) {
 		return path
@@ -96,9 +86,6 @@ func verify(paths []string) []string {
 	return violations
 }
 
-// pinDeclaresBinary reports whether the pin object declares a binary field. A
-// source-only pin has no binary by definition, so its downloads are never
-// required to be executable.
 func pinDeclaresBinary(data []byte) bool {
 	var object map[string]interface{}
 	if err := json.Unmarshal(data, &object); err != nil || object == nil {
@@ -111,9 +98,6 @@ func pinDeclaresBinary(data []byte) bool {
 	return present
 }
 
-// pinDeclaresVendored reports whether the pin carries the vendored-package
-// fields (runtime_packages or find/replace patches) that activate the strict
-// closure checks. GNU-style source patches (url/asset entries) do not.
 func pinDeclaresVendored(data []byte) bool {
 	var object map[string]interface{}
 	if err := json.Unmarshal(data, &object); err != nil || object == nil {
@@ -122,8 +106,6 @@ func pinDeclaresVendored(data []byte) bool {
 	return vendoredFieldsPresent(object)
 }
 
-// vendoredFieldsPresent reports whether the decoded pin is a vendored package
-// pin: it has runtime_packages or a find/replace patch entry.
 func vendoredFieldsPresent(object map[string]interface{}) bool {
 	if _, ok := object["runtime_packages"]; ok {
 		return true
@@ -237,8 +219,6 @@ func checkPin(path string, data []byte) []string {
 		violations = append(violations, fmt.Sprintf("%s: binary_sha256 %q must be 64 lowercase hexadecimal characters", path, binarySha256))
 	}
 	if sourceOnly {
-		// binary_sha256 is optional for source-only pins, but when present its
-		// format is still checked.
 		if raw, present := object["binary_sha256"]; present {
 			value, isString := raw.(string)
 			switch {
@@ -294,8 +274,6 @@ func checkPin(path string, data []byte) []string {
 	return violations
 }
 
-// stringListField validates a JSON value as a non-empty list of non-empty
-// strings and returns it.
 func stringListField(path, field string, raw interface{}) ([]string, string) {
 	list, ok := raw.([]interface{})
 	if !ok || len(list) == 0 {
@@ -312,9 +290,6 @@ func stringListField(path, field string, raw interface{}) ([]string, string) {
 	return values, ""
 }
 
-// checkShipping validates the v2-only shipping contract: the pin must name the
-// OpenCode-2 lane as the sole shipped tree, point the package entry at that
-// lane's server.js, and declare the v1/TUI/src pruning.
 func checkShipping(path string, object map[string]interface{}) []string {
 	var violations []string
 
@@ -406,8 +381,6 @@ func checkShipping(path string, object map[string]interface{}) []string {
 	return violations
 }
 
-// stringListFieldAny is stringListField with an explicit "allow empty" mode for
-// fields (such as remove lists) where an empty list is still a valid shape.
 func stringListFieldAny(path, field string, raw interface{}) ([]string, string) {
 	list, ok := raw.([]interface{})
 	if !ok {
@@ -424,11 +397,6 @@ func stringListFieldAny(path, field string, raw interface{}) ([]string, string) 
 	return values, ""
 }
 
-// checkVendoredPin validates the extra pinned inputs a vendored (unstripped,
-// unbundled) npm package needs: the complete runtime tarball closure, the
-// v2-only shipping contract, and the patch provenance covering the shipped
-// lane. It is intentionally strict so a partial closure, a v1 release, or an
-// unpatched variant cannot pass by checking only the base tarball.
 func checkVendoredPin(path string, object map[string]interface{}) []string {
 	var violations []string
 
@@ -561,7 +529,6 @@ func checkVendoredPin(path string, object map[string]interface{}) []string {
 	return violations
 }
 
-// validateRelativePath reports whether value is a safe relative POSIX path.
 func validateRelativePath(value string) string {
 	if value == "" {
 		return "must be a non-empty relative POSIX path"
@@ -577,8 +544,6 @@ func validateRelativePath(value string) string {
 	return ""
 }
 
-// upstreamBasename mirrors the module extension's asset derivation: drop any
-// query/fragment, then take the final slash-separated segment.
 func upstreamBasename(upstream string) string {
 	if i := strings.IndexAny(upstream, "?#"); i >= 0 {
 		upstream = upstream[:i]
@@ -589,9 +554,6 @@ func upstreamBasename(upstream string) string {
 	return upstream
 }
 
-// validateStripPrefix mirrors the extension's strip_prefix validation. A
-// non-source-only pin may omit it or set it to "", but a source-only pin must
-// provide a non-empty relative POSIX path without ".." components.
 func validateStripPrefix(path string, object map[string]interface{}, sourceOnly bool) string {
 	raw, present := object["strip_prefix"]
 	if !present {
@@ -660,8 +622,6 @@ func validateOwnerRepo(value string) string {
 	return ""
 }
 
-// parseStarlark parses data as Starlark. It appends a violation and returns nil
-// when the source is syntactically invalid.
 func parseStarlark(path string, data []byte, violations *[]string) *syntax.File {
 	file, err := parseStarlarkSource(string(data))
 	if err != nil {
@@ -740,9 +700,6 @@ func checkProject(path string, data []byte, required []string) []string {
 	return violations
 }
 
-// checkVendoredProject requires the project BUILD to expose the vendored tree
-// through the public `plugin` filegroup and to be free of the removed Bun build
-// path.
 func checkVendoredProject(path, content string) []string {
 	var violations []string
 	if strings.Contains(content, "bun_build") {
@@ -754,7 +711,6 @@ func checkVendoredProject(path, content string) []string {
 	return violations
 }
 
-// exportBase strips a Bazel label or package prefix, leaving the file basename.
 func exportBase(name string) string {
 	if i := strings.LastIndex(name, ":"); i >= 0 {
 		name = name[i+1:]
@@ -769,7 +725,6 @@ func isLiteralFilename(name string) bool {
 	if name == "" {
 		return false
 	}
-	// Labels, globs, and explicit subdirectories are not single files to stat.
 	if strings.HasPrefix(name, "//") || strings.HasPrefix(name, "@") || strings.HasPrefix(name, ":") {
 		return false
 	}
@@ -810,8 +765,6 @@ func checkExtension(path string, data []byte, pinBase string, pinHasBinary bool,
 		}
 	}
 
-	// Validate every BUILD.bazel the implementation generates, not just the
-	// root one, so a broken subdirectory template cannot pass verification.
 	rootOK, rootHasBinary := generatedBuildFiles(tokens, content, path, &violations)
 	requiresBinaryBinding := rootOK && rootHasBinary
 	if !hasSyntaxCall(file, "module_extension") {
@@ -841,10 +794,6 @@ func checkExtension(path string, data []byte, pinBase string, pinHasBinary bool,
 	return violations
 }
 
-// checkVendoredExtension applies the extra invariants of a vendor-don't-build
-// extension: it must iterate pinned runtime packages, iterate pinned patches,
-// assert each anchor matches exactly once, patch both dist trees, and must not
-// reintroduce the Bun build path or a committed archive.
 func checkVendoredExtension(path, content string) []string {
 	var violations []string
 	if !strings.Contains(content, "for entry in pin[\"runtime_packages\"]") {
@@ -874,9 +823,6 @@ func checkVendoredExtension(path, content string) []string {
 	return violations
 }
 
-// generatedTemplate extracts the template returned by the named renderer
-// function, evaluating only string literals, concatenation, and %s formatting
-// so the checks below see what the extension really emits.
 func generatedTemplate(tokens []token, content, path, name string, violations *[]string) (string, bool) {
 	defs := functionDefs(tokens, content, name)
 	if len(defs) != 1 {
@@ -900,11 +846,6 @@ func generatedTemplate(tokens []token, content, path, name string, violations *[
 	return template, true
 }
 
-// generatedBuildFiles finds every ctx.file("<path>", renderer(...)) install in
-// the repository implementation (including nested blocks) whose path resolves to
-// a BUILD.bazel, then validates the generated template for each. It also
-// reports whether the root BUILD template contains an actual native_binary(...)
-// call, so the caller can key the binary-binding requirement off the root BUILD.
 func generatedBuildFiles(tokens []token, content, path string, violations *[]string) (rootOK, rootHasBinary bool) {
 	implName, ok := repositoryImplementation(tokens)
 	if !ok {
@@ -926,8 +867,6 @@ func generatedBuildFiles(tokens []token, content, path string, violations *[]str
 		}
 		buildPath, ok := evaluateStringConcatenation(strings.TrimSpace(pathValue))
 		if !ok {
-			// A path that mentions BUILD.bazel but cannot be resolved statically
-			// must not silently escape validation.
 			if strings.Contains(sanitize(pathValue, keepStrings), "BUILD.bazel") {
 				*violations = append(*violations, fmt.Sprintf("%s: generated BUILD paths must be static literals, got %q", path, strings.TrimSpace(pathValue)))
 			}
@@ -958,8 +897,6 @@ func generatedBuildFiles(tokens []token, content, path string, violations *[]str
 	return rootOK, rootHasBinary
 }
 
-// renderCallName extracts the function name from a simple renderer call such as
-// `_render_build_file(binary)`.
 func renderCallName(value string) (string, bool) {
 	value = strings.TrimSpace(value)
 	if value == "" || !isIdentStart(value[0]) {
@@ -981,16 +918,9 @@ func renderCallName(value string) (string, bool) {
 	return name, true
 }
 
-// validateGeneratedBuild applies the structural checks to one generated BUILD
-// template, keyed by the path it is installed at. It reports whether the parsed
-// template contains an actual native_binary(...) call. An unparseable template
-// reports false; the syntax violation is recorded separately.
 func validateGeneratedBuild(path, buildPath, template string, violations *[]string) bool {
 	file, err := parseStarlarkSource(template)
 	if err != nil {
-		// Only treat a {{...}} token as unresolved when it survives in code;
-		// tokens that live in comments or string literals must not mask the
-		// true syntax error.
 		if hasUnresolvedToken(sanitize(template, blankAllStrings)) {
 			*violations = append(*violations, fmt.Sprintf("%s: generated BUILD contains an unresolved {{...}} token", path))
 		} else {
@@ -1024,9 +954,6 @@ func validateGeneratedBuild(path, buildPath, template string, violations *[]stri
 	return len(binaryCalls) > 0
 }
 
-// nativeBinaryCallLabel names a native_binary call for violation messages,
-// always including its 1-based position so duplicate names remain
-// distinguishable.
 func nativeBinaryCallLabel(call *syntax.CallExpr, index int) string {
 	if value, ok := namedArgument(call, "name"); ok {
 		if name, ok := stringLiteral(value); ok && name != "" {
@@ -1036,15 +963,11 @@ func nativeBinaryCallLabel(call *syntax.CallExpr, index int) string {
 	return fmt.Sprintf("#%d", index+1)
 }
 
-// isPlaceholderLiteral reports whether expr is exactly the string "%s".
 func isPlaceholderLiteral(expr syntax.Expr) bool {
 	value, ok := stringLiteral(expr)
 	return ok && value == "%s"
 }
 
-// templateIsPublic structurally checks that the generated BUILD makes the
-// dependency public via either package(default_visibility = ...) or the
-// visibility attribute of a go_library/native_binary rule.
 func templateIsPublic(file *syntax.File) bool {
 	for _, call := range findSyntaxCalls(file, "package") {
 		if value, ok := namedArgument(call, "default_visibility"); ok && listContainsString(value, "//visibility:public") {
@@ -1061,8 +984,6 @@ func templateIsPublic(file *syntax.File) bool {
 	return false
 }
 
-// validateGoLibrary requires a literal name/importpath and a srcs attribute
-// that keeps test files out of the generated library.
 func validateGoLibrary(path, buildPath string, calls []*syntax.CallExpr, violations *[]string) {
 	for _, call := range calls {
 		attrs := namedArguments(call)
@@ -1101,8 +1022,6 @@ func validateGoLibrary(path, buildPath string, calls []*syntax.CallExpr, violati
 	}
 }
 
-// testFileCandidates are concrete paths used to reason about which test files a
-// srcs expression includes and excludes.
 var testFileCandidates = []string{
 	"_test.go",
 	"x_test.go",
@@ -1111,9 +1030,6 @@ var testFileCandidates = []string{
 	"pkg/foo_test.go",
 }
 
-// srcsIncludesUnmatchedTestFile reports whether the srcs patterns include a Go
-// test file that is not removed by a matching exclude pattern. Matching is done
-// per concrete candidate so a broad exclude cannot suppress a nested test file.
 func srcsIncludesUnmatchedTestFile(includes, excludes []string) bool {
 	for _, candidate := range testFileCandidates {
 		if !matchesAnyPattern(includes, candidate) {
@@ -1135,8 +1051,6 @@ func matchesAnyPattern(patterns []string, candidate string) bool {
 	return false
 }
 
-// globMatchesCandidate matches a candidate against a glob pattern, treating a
-// leading "**/" as also matching the candidate's basename.
 func globMatchesCandidate(pattern, candidate string) bool {
 	if ok, err := path.Match(pattern, candidate); err == nil && ok {
 		return true
@@ -1149,8 +1063,6 @@ func globMatchesCandidate(pattern, candidate string) bool {
 	return false
 }
 
-// checkBuildInstall requires the single live BUILD.bazel install to sit at the
-// top level of the repository implementation and to use the renderer output.
 func checkBuildInstall(tokens []token, content string, requireBinary bool) string {
 	implName, ok := repositoryImplementation(tokens)
 	if !ok {
@@ -1195,19 +1107,13 @@ func checkBuildInstall(tokens []token, content string, requireBinary bool) strin
 	return ""
 }
 
-// checkFetch requires at least one artifact fetch anchored to the repository
-// implementation and checks each in-implementation fetch for integrity (and, for
-// bare downloads of a binary pin, executability). Fetches in dead helpers or
-// outside the implementation are ignored rather than flagged.
 func checkFetch(tokens []token, content, path string, pinHasBinary bool) []string {
 	implName, ok := repositoryImplementation(tokens)
 	if !ok {
-		// checkBuildInstall reports the missing implementation name.
 		return nil
 	}
 	impls := functionDefs(tokens, content, implName)
 	if len(impls) != 1 {
-		// checkBuildInstall reports the duplicate/missing definition.
 		return nil
 	}
 	impl := impls[0]
@@ -1257,13 +1163,11 @@ func checkFetch(tokens []token, content, path string, pinHasBinary bool) []strin
 	return violations
 }
 
-// fetchCall is a ctx.download(...) or ctx.download_and_extract(...) call.
 type fetchCall struct {
 	call   callSite
 	method string
 }
 
-// fetchCalls returns fetch calls whose receiver token index lies in [start, end).
 func fetchCalls(tokens []token, start, end int) []fetchCall {
 	var fetches []fetchCall
 	for _, method := range []string{"download", "download_and_extract"} {
@@ -1276,7 +1180,6 @@ func fetchCalls(tokens []token, start, end int) []fetchCall {
 	return fetches
 }
 
-// callNamedArg returns the raw value of the named argument in a call.
 func callNamedArg(tokens []token, content string, call callSite, name string) (string, bool) {
 	args := content[tokens[call.open].end:tokens[call.close].start]
 	for _, raw := range splitArgs(args) {
@@ -1287,7 +1190,6 @@ func callNamedArg(tokens []token, content string, call callSite, name string) (s
 	return "", false
 }
 
-// referencesPin reports whether an argument expression mentions the pin binding.
 func referencesPin(value string) bool {
 	for _, t := range tokenize(value) {
 		if t.kind == tokIdent && t.text == "pin" {
@@ -1297,14 +1199,8 @@ func referencesPin(value string) bool {
 	return false
 }
 
-// pinLoopVarPattern matches `for <name> in <expr>` where <expr> mentions pin
-// or a pinned manifest, e.g. `for entry in pin["runtime_packages"]:`.
 var pinLoopVarPattern = regexp.MustCompile(`(?m)^\s*for\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\s+[^\n]*\b(pin|manifest)\b[^\n]*:`)
 
-// pinLoopVars returns the identifiers bound by a loop over a pin-derived
-// expression. A vendored extension iterates its pinned runtime packages and
-// passes each loop variable's sha256 to ctx.download*; those are still pinned
-// inputs, not arbitrary values.
 func pinLoopVars(content string) map[string]bool {
 	vars := make(map[string]bool)
 	for _, match := range pinLoopVarPattern.FindAllStringSubmatch(content, -1) {
@@ -1313,8 +1209,6 @@ func pinLoopVars(content string) map[string]bool {
 	return vars
 }
 
-// referencesPinnedInput reports whether value references the pin directly or a
-// loop variable bound from a pin-derived list.
 func referencesPinnedInput(value, content string) bool {
 	if referencesPin(value) {
 		return true
@@ -1328,10 +1222,6 @@ func referencesPinnedInput(value, content string) bool {
 	return false
 }
 
-// disallowedAttrRead returns the name of a repository-rule attribute passed to
-// ctx.read that is not the pin or pinned manifest, or "" when every
-// ctx.read(ctx.attr.*) uses one of those pinned inputs.
-// Simple aliases such as `attrs = ctx.attr` are resolved first.
 func disallowedAttrRead(tokens []token, aliases map[string]string) string {
 	for _, call := range findMethodCalls(tokens, "ctx", "read") {
 		if name := attrReference(firstArgumentTokens(tokens, call), aliases); name != "" {
@@ -1341,8 +1231,6 @@ func disallowedAttrRead(tokens []token, aliases map[string]string) string {
 	return ""
 }
 
-// attrReference reports the non-pin attribute referenced by an argument, or ""
-// when the argument is the pin, a plain literal, or unrelated to ctx.attr.
 func attrReference(argTokens []token, aliases map[string]string) string {
 	var parts []string
 	for _, t := range argTokens {
@@ -1369,8 +1257,6 @@ func attrReference(argTokens []token, aliases map[string]string) string {
 	return ""
 }
 
-// collectAliases records simple `name = ctx.a.b` assignments so aliased
-// attribute objects can be resolved during the ctx.read check.
 func collectAliases(tokens []token) map[string]string {
 	aliases := make(map[string]string)
 	for i := 0; i+2 < len(tokens); i++ {
@@ -1397,9 +1283,6 @@ func collectAliases(tokens []token) map[string]string {
 	return aliases
 }
 
-// extensionLiterals returns quoted string literals that can legitimately
-// reference a file, excluding triple-quoted docstrings and the arguments of
-// fail(...)/print(...) diagnostics.
 func extensionLiterals(content string) []string {
 	code := sanitize(content, blankAllStrings)
 	literal := []byte(sanitize(content, blankTripleStrings))
@@ -1415,9 +1298,6 @@ func extensionLiterals(content string) []string {
 	return quotedLiterals(string(literal))
 }
 
-// token is one lexical unit of the Starlark subset the verifier understands.
-// Triple-quoted strings are a single token, so newlines inside a template never
-// disturb the surrounding indentation analysis.
 type token struct {
 	kind  tokenKind
 	text  string
@@ -1437,20 +1317,18 @@ const (
 )
 
 type callSite struct {
-	start int // index of the receiver identifier
-	open  int // index of '('
-	close int // index of ')'
+	start int
+	open  int
+	close int
 }
 
 type functionDef struct {
 	params    []string
-	bodyStart int // token index of the first body token
-	bodyEnd   int // token index of the matching DEDENT
-	indent    int // source column of the first body token
+	bodyStart int
+	bodyEnd   int
+	indent    int
 }
 
-// tokenize lexes indentation-significant Starlark, treating strings (including
-// triple-quoted ones) as opaque tokens.
 func tokenize(content string) []token {
 	var tokens []token
 	indents := []int{0}
@@ -1754,8 +1632,6 @@ func callPathAndContent(tokens []token, content string, call callSite) (string, 
 	return pathValue, hasPath, contentValue, hasContent
 }
 
-// callHasBuildPathArgument reports whether any argument is a literal path that
-// names a BUILD.bazel file, either at the root or in a subdirectory.
 func callHasBuildPathArgument(tokens []token, content string, call callSite) bool {
 	args := content[tokens[call.open].end:tokens[call.close].start]
 	for _, raw := range splitArgs(args) {
@@ -1833,10 +1709,6 @@ func evaluateRenderTemplate(expr string, params []string) (string, bool) {
 		if placeholders == 0 || len(args) != placeholders || len(params) == 0 {
 			return "", false
 		}
-		// Each formatting argument must be one of the renderer's parameters.
-		// Parameters may be referenced more than once, so the same name can
-		// appear in several positions; the previous single-parameter form
-		// required every argument to equal params[0], which this generalizes.
 		for _, arg := range args {
 			if !containsString(params, strings.TrimSpace(arg)) {
 				return "", false
@@ -1967,9 +1839,6 @@ func matchParenAware(s string, open int) (int, bool) {
 	return 0, false
 }
 
-// stripComments replaces comment text with spaces while preserving string
-// literals, newlines, and byte offsets, so argument splitting is not corrupted
-// by commas or equals signs inside comments.
 func stripComments(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))
@@ -1994,8 +1863,6 @@ func stripComments(s string) string {
 	return b.String()
 }
 
-// splitArgs splits a call argument list on top-level commas, preserving the
-// surrounding strings so literal arguments can still be inspected.
 func splitArgs(body string) []string {
 	body = stripComments(body)
 	var args []string
@@ -2029,8 +1896,6 @@ func splitArgs(body string) []string {
 	return args
 }
 
-// splitNamedArg separates `name = value` arguments, returning an empty name for
-// positional arguments.
 func splitNamedArg(arg string) (string, string) {
 	arg = strings.TrimSpace(stripComments(arg))
 	i := 0
@@ -2050,8 +1915,6 @@ func splitNamedArg(arg string) (string, string) {
 	return "", arg
 }
 
-// isRenderCall reports whether arg is exactly a _render_build_file(...) call
-// and, when requireBinary is set, that its sole argument is `binary`.
 func isRenderCall(arg string, requireBinary bool) bool {
 	const name = "_render_build_file"
 	arg = strings.TrimSpace(arg)
@@ -2072,7 +1935,6 @@ func isRenderCall(arg string, requireBinary bool) bool {
 	return strings.TrimSpace(rest[1:close]) == "binary"
 }
 
-// containsString reports whether values contains want exactly.
 func containsString(values []string, want string) bool {
 	for _, value := range values {
 		if value == want {
@@ -2337,9 +2199,6 @@ const (
 	blankTripleStrings
 )
 
-// sanitize removes comments and, depending on mode, string contents while
-// preserving byte offsets and newlines. This lets structural scans operate on
-// code without being fooled by parentheses or keywords inside literals.
 func sanitize(content string, mode stringMode) string {
 	var b strings.Builder
 	b.Grow(len(content))
