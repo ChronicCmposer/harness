@@ -1,8 +1,8 @@
 # Third-party notices: starlark-go
 
 This package vendored the `go.starlark.net/syntax` package from
-[`google/starlark-go`](https://github.com/google/starlark-go) at commit
-`43101ead1d420771b388e18392e3fede3a16df0f`.
+[`google/starlark-go`](https://github.com/google/starlark-go) at the commit
+pinned in `pin.json`.
 
 ## Runtime dependencies
 

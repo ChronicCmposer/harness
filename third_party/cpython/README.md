@@ -1,15 +1,16 @@
 # cpython
 
-This package pins and downloads a prebuilt **statically linked CPython 3.15.3**
-binary distribution for linux/aarch64 from the
-[`astral-sh/python-build-standalone`](https://github.com/astral-sh/python-build-standalone)
-release `20261215`, as recorded in `pin.json`. It does not vendor the archive
+This package pins and downloads a prebuilt **statically linked CPython**
+binary distribution for linux/aarch64 from
+[`astral-sh/python-build-standalone`](https://github.com/astral-sh/python-build-standalone),
+as recorded in `pin.json`. It does not vendor the archive
 bytes; Bazel fetches them at build time from the pinned URL.
 
 The archive is the `musl-lto+static-full` layout with a top-level `python/`
 directory containing `build/`, `install/`, `licenses/`, and `PYTHON.json`.
 `strip_prefix` selects `python/install`, so the fetched external repository
-contains that relocatable install tree. The interpreter is `bin/python3.15`.
+contains that relocatable install tree. The interpreter basename under `bin/`
+is recorded in `pin.json`.
 
 The fetch verifies the archive against `sha256`, verifies the extracted
 interpreter against `binary_sha256`, strips the interpreter with
@@ -20,7 +21,7 @@ tool; no host strip is used.
 Two additional `download_and_extract` calls use the same pinned URL and
 `sha256` to select the upstream build tree's `python/build/lib` static
 libraries and `python/build/Modules/_hacl` objects into `build_libs/`. The
-static `libpython3.15.a` archive references the same third-party libraries
+static `libpython` archive references the same third-party libraries
 and HACL* objects that the upstream static interpreter links (OpenSSL, zlib,
 expat, bzip2, lzma, zstd, sqlite3, libmpdec, libffi, ncursesw, panelw,
 libedit, Berkeley DB, libuuid, Tcl/Tk, Xft/Xrender/fontconfig/freetype, X11/Xau/xcb),
@@ -28,11 +29,11 @@ and those files are not inside the `python/install` prefix. Bazel's repository-r
 `.tar.zst` without host `tar`, `unzip`, `curl`, `patch`, or shell tools.
 
 The fetched standard library is pruned at fetch time to the Option C allowlist:
-the top-level files under `lib/python3.15/` are kept, only the 32 retained
-top-level package directories are kept, and the versioned config directory
-(`config-3.15-*`, currently `config-3.15-aarch64-linux-musl`) is preserved so
-the real `libpython3.15.a` archive and the `lib/libpython3.15.a` symlink stay
-valid. `include/python3.15` is preserved for the C-API headers. The excluded
+the top-level files under the versioned `lib/python3.<minor>/` directory are
+kept, only the 32 retained top-level package directories are kept, and the
+versioned config directory (`config-3.<minor>-*`) is preserved so the real
+`libpython3.<minor>.a` archive and the `lib/libpython3.<minor>.a` symlink stay
+valid. `include/python3.<minor>` is preserved for the C-API headers. The excluded
 categories are physically absent from the fetched repository: `test`,
 `site-packages`, `ensurepip`, `idlelib`, `tkinter`, `turtledemo`, `pydoc_data`,
 and `profiling`. The preserved config directory is available to the
@@ -71,29 +72,31 @@ The supported in-repo targets are:
 - `//third_party/cpython:runtime_files` — the interpreter plus the retained
   standard library, for Bazel-run Python. It backs `py_runtime.files` in
   `//toolchains`.
-- `//third_party/cpython:stdlib` — the retained standard library under
-  `lib/python3.15/`. It backs the `stdlib_pkg` packaging target.
+- `//third_party/cpython:stdlib` — the retained standard library under the
+  versioned `lib/python3.<minor>/` directory. It backs the `stdlib_pkg`
+  packaging target.
 - `//third_party/cpython:python_headers` — the generated
   `@cpython//:python_headers` `cc_library` with
-  `hdrs = glob(["include/python3.15/**"])` and
-  `includes = ["include/python3.15"]`, so C/C++/Rust consumers include
+  `hdrs = glob(["include/python3.<minor>/**"])` and
+  `includes = ["include/python3.<minor>"]`, so C/C++/Rust consumers include
   `"Python.h"` directly.
 - `//third_party/cpython:libpython` — the generated `@cpython//:libpython`
-  `cc_library` (`linkstatic = True`) wrapping the `cc_import` of
-  `lib/libpython3.15.a`, `:python_headers`, the HACL* object import, and
+  `cc_library` (`linkstatic = True`) wrapping the `cc_import` of the pinned
+  `lib/libpython3.<minor>.a`, `:python_headers`, the HACL* object import, and
   `cc_import` targets for the `build_libs/` static dependency archives:
   `libssl`, `libcrypto`, `libz`, `libexpat`, `libbz2`, `liblzma`, `libzstd`,
   `libsqlite3`, `libmpdec`, `libffi`, `libncursesw`, `libpanelw`, `libedit`,
-  `libdb`, `libuuid`, `libtcl9.0`, `libtcl9tk9.0`, `libXft`, `libXrender`,
+  `libdb`, `libuuid`, versioned `libtcl`/`libtcltk`, `libXft`, `libXrender`,
   `libfontconfig`, `libfreetype`, `libX11`, `libxcb`, and `libXau`.
 - `//third_party/cpython:libpython_smoke_test` — the hermetic link+run smoke
   `cc_test` (`linkstatic = True`) depending on `:libpython` and
   `:python_headers`, with `:stdlib` as test data. It derives the runfiles
   stdlib root from `TEST_SRCDIR` into `PYTHONHOME`, sets
   `PYTHONDONTWRITEBYTECODE=1` and `PYTHONNOUSERSITE=1`, calls
-  `Py_InitializeEx(0)`, asserts `sys.version_info[:3] == (3, 15, 3)` and a
-  computation result through `PyRun_SimpleString`, prints
-  `libpython smoke: CPython 3.15.3`, and exits 0.
+  `Py_InitializeEx(0)`, asserts the pinned CPython version tuple
+  (`sys.version_info[:3]`) and a computation result through
+  `PyRun_SimpleString`, prints a smoke line naming the pinned CPython version,
+  and exits 0.
 - `//third_party/cpython:stdlib_archive` — the generated
   `@cpython//:stdlib_archive` deterministic zip of the retained standard
   library. The in-repo `stdlib_archive` Starlark rule and the hermetic Go tool
@@ -143,7 +146,7 @@ consuming this package on a new platform.
 
 ## Static libpython linking
 
-The archive's `libpython3.15.a` members are LLVM full-LTO bitcode (magic
+The archive's `libpython` archive members are LLVM full-LTO bitcode (magic
 `0x42 0x43 0xc0 0xde`), and the same is true for the extracted `build_libs/`
 archives and HACL* objects. Direct linking works with the pinned hermetic
 LLVM toolchain without re-pinning a non-LTO archive and without a bitcode
@@ -224,7 +227,7 @@ That value must equal `sha256`. Verify the extracted interpreter hash by
 extracting the archive and hashing `python/install/bin/<binary>`:
 
 ```sh
-tar --zstd -xf <asset> && sha256sum python/install/bin/python3.15
+tar --zstd -xf <asset> && sha256sum python/install/bin/<interpreter>
 ```
 
 That value must equal `binary_sha256`. To compute the stripped hash, strip a
@@ -251,7 +254,7 @@ stricter contract, so a pin must supply both to load here even if it would pass
 ## Runtime notes
 
 Run the interpreter from the extracted tree with `PYTHONDONTWRITEBYTECODE=1`:
-`PYTHONDONTWRITEBYTECODE=1 <tree>/bin/python3.15`. Without it, importing the
+`PYTHONDONTWRITEBYTECODE=1 <tree>/bin/<interpreter>`. Without it, importing the
 standard library writes `__pycache__/*.pyc` into the fetched external repo,
 which makes Bazel warn that the repository was modified externally and will be
 refetched, and fails outright when the runfiles tree is read-only. Treat the
@@ -271,8 +274,8 @@ mirror it in controlled storage and update `upstream`/`sha256` together.
 
 CPython is licensed under the PSF License Agreement. The binary distribution is
 built by python-build-standalone, which is the build provenance for the
-interpreter and standard library. `LICENSE` is extracted verbatim from
-`python/install/lib/python3.15/LICENSE.txt` in the pinned archive. See `NOTICE` for
+interpreter and standard library. `LICENSE` is extracted verbatim from the
+standard-library license file in the pinned archive. See `NOTICE` for
 provenance and `THIRD_PARTY_NOTICES.md` for the license acknowledgements.
 
 The upstream archive contains `pip`/`site-packages` and Tcl/Tk support files,
@@ -286,9 +289,9 @@ ncursesw/panelw, libedit, Berkeley DB, libuuid, Tcl/Tk,
 Xft/Xrender/fontconfig/freetype, and X11/Xau/xcb; those come from the same
 pinned upstream archive and are documented in
 `THIRD_PARTY_NOTICES.md`. The fetched tree still contains
-Tcl/Tk support files under `lib/` outside `lib/python3.15/` (`tcl9/`,
-`tcl9.0/`, `tk9.0/`, `itcl4.3.9/`, `thread3.0.7/`), which are not packaged in
-the image. The upstream `lib/python3.15/LICENSE.txt` contains no license text
+Tcl/Tk support files under `lib/` outside the versioned stdlib directory,
+which are not packaged in the image. The upstream standard-library license
+file contains no license text
 for those components, so the archive does not carry their licenses. Their terms
 remain upstream's and must be consulted from the respective projects or
 python-build-standalone's release licensing information (or vendored separately

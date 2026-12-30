@@ -1,10 +1,3 @@
-// Verifies that the rootfs images ship GNU grep 3.12 with PCRE2 10.50 instead
-// of BusyBox grep: the binaries are static stripped ELF files, -P/-E/-F/-r,
-// --color and binary detection work, egrep/fgrep are the upstream warning
-// scripts, and BusyBox no longer has the grep/egrep/fgrep applets.
-//
-// This test is intentionally pure Go apart from executing the extracted
-// binaries; it composes the rootfs tarballs directly and needs no bwrap.
 package main
 
 import (
@@ -151,7 +144,6 @@ func checkGrepRootfs(t *testing.T, tarPath string) {
 	t.Helper()
 	rootfs := readGrepRootfs(t, tarPath)
 
-	// grep, egrep and fgrep are ordinary executable files, not BusyBox links.
 	grepData := requireGrepRegular(t, rootfs, "bin/grep")
 	egrepData := requireGrepRegular(t, rootfs, "bin/egrep")
 	fgrepData := requireGrepRegular(t, rootfs, "bin/fgrep")

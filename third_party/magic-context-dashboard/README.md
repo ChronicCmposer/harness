@@ -3,9 +3,7 @@
 Pinned Magic Context dashboard source archive for the serve-only dashboard build.
 
 - Upstream: `https://github.com/cortexkit/magic-context`
-- Commit: `297e32f13a6d19af84f854084a335f992e5cdce3` (workspace version 0.21.8)
-- Archive: `magic-context-297e32f13a6d19af84f854084a335f992e5cdce3.tar.gz`
-- sha256: `8400311329d5bb52809a78b6dd8d6cc4ed47a5dd1989f5c7f4cef50de5667aef`
+- Pinned commit, workspace version, archive name, and sha256: recorded in `pin.json`
 - License: MIT (see `LICENSE`)
 
 `magic-context-dashboard-module-extension.bzl` fetches the commit archive, verifies

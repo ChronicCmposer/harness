@@ -1,9 +1,9 @@
 # busybox
 
 This package source-vendors the BusyBox source tree at
-[`git.busybox.net/busybox`](https://git.busybox.net/busybox), tracking the
-1.38.0 release. It does not check in the source bytes; Bazel fetches the pinned
-source tarball at build time from the URL and sha256 in `pin.json`, strips the
+[`git.busybox.net/busybox`](https://git.busybox.net/busybox), at the release
+pinned in `pin.json`. It does not check in the source bytes; Bazel fetches the
+pinned source tarball at build time from the URL and sha256 in `pin.json`, strips the
 archive's top-level directory, installs the committed build configuration from
 `overlay/`, renders the applet headers from `applets.bzl`, and generates the
 external repo's `BUILD.bazel` from the module extension in
@@ -33,7 +33,7 @@ regenerate them, extract the pinned tarball in a scratch directory and run:
 3. `make oldconfig` to resolve the dependency graph.
 4. `make V=1` to build and to capture the exact translation-unit set.
 
-`CONFIG_TC` is disabled as well: BusyBox 1.38.0's tc applet references the
+`CONFIG_TC` is disabled as well: BusyBox's tc applet references the
 CBQ kernel uapi that modern headers no longer export, so the default applet
 set does not compile without that exclusion. The resulting generated files are
 committed at their upstream relative paths:
@@ -71,7 +71,7 @@ pinned configuration `render_applet_tables_h(APPLETS, features_from_autoconf(...
 matches the old committed `applet_tables.h` byte-for-byte.
 
 The applet set excludes `sh` (provided by bash) and `grep`, `egrep`, and
-`fgrep` (provided by GNU grep 3.12; see `third_party/grep/`). `busybox --list`
+`fgrep` (provided by GNU grep; see `third_party/grep/`). `busybox --list`
 therefore has 401 entries, and invoking `busybox grep` fails with
 `grep: applet not found`.
 

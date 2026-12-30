@@ -1,7 +1,7 @@
 opencode-magic-context runtime bundle
 =====================================
 
-Package: @cortexkit/opencode-magic-context 0.49.181
+Package: @cortexkit/opencode-magic-context
 Project: https://github.com/cortexkit/magic-context
 License: MIT (see LICENSE)
 
@@ -53,8 +53,7 @@ the shipped plugin and are not vendored.
 
 Build provenance
 ----------------
-Base tarball: https://registry.npmjs.org/@cortexkit/opencode-magic-context/-/opencode-magic-context-0.49.181.tgz
-Base sha256:  40d5b701df9afc4c545898783edf2e32434f0bbb1c37d703e098f0fca0973e5c
+The pinned base tarball URL, version, and base SHA-256 are recorded in pin.json.
 
 Patches P1/P2/P3/P4 are applied in place to the shipped `dist/v2/` files that
 carry each anchor; the exact targets, anchors, and replacements are recorded in

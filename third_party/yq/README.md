@@ -1,7 +1,7 @@
 # yq
 
-[mikefarah/yq](https://github.com/mikefarah/yq) 4.55.1 (MIT), shipped as the
-official `yq_linux_arm64` static release asset.
+Pinned [mikefarah/yq](https://github.com/mikefarah/yq) (MIT), shipped as the
+official `yq_linux_arm64` static release asset recorded in `pin.json`.
 
 ## Why a prebuilt binary (Pattern B)
 

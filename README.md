@@ -20,7 +20,7 @@ A minimal Bazel 9 C++ project using bzlmod.
 
 ## Prerequisites
 
-- Bazel 9.3.3 (pinned in `.bazelversion`; Bazelisk is recommended)
+- Bazel (version pinned in `.bazelversion`; Bazelisk is recommended)
 - A C++ toolchain available on `PATH` (`gcc` or `clang`)
 - The Rust toolchain is Bazel-managed via `rules_rs`; no host `cargo` or
   `rustc` is required.
@@ -79,8 +79,8 @@ Verify the staging tool and plugin with:
 bazel test //tools/dot-opencode/...
 ```
 
-`third_party/workspace-tools/` pins the shared `workspace-tools` `v0.1.3`
-release archives (`pin_amd64.json`, `pin_arm64.json`, SHA-256 verified) and
+`third_party/workspace-tools/` pins the shared `workspace-tools` release
+archives (`pin_amd64.json`, `pin_arm64.json`, SHA-256 verified) and
 materializes the matching host-architecture `workspace_status`, `publish`, and
 `bump_version` binaries at `bazel-bin/third_party/workspace-tools/`.
 
@@ -133,20 +133,8 @@ artifact and must not be used as the release invocation. Publish preflight
 expects an annotated `vX.Y.Z` tag on `main` at HEAD with `main` and the tag
 pushed to all configured remotes; do not fake a tag or bypass the preflight.
 
-The current `libharness` release is `v0.3.36` (idle external-message hook):
-
-- Tag commit: `7cb1f28a4b77e1127f895e9d808c3d52f51d6021`
-- Release: `https://github.com/ChronicCmposer/harness/releases/tag/v0.3.36`
-- Asset URL:
-  `https://github.com/ChronicCmposer/harness/releases/download/v0.3.36/libharness-linux-aarch64-musl-v0.3.36.tar.gz`
-  (17,060,626 bytes)
-- Archive SHA-256:
-  `81b2393b2f38287e6403a7887db03be048207dc5bd47ff49c7ddcdc45148c184`
-- `lib/libharness.a` SHA-256:
-  `db1e576d287dad21ae2223e8b4c482a7815aa0c6f0a74c65428cf25f195089b8`
-- `include/libharness.h` SHA-256:
-  `fcdc6b5eba6cac6facc852a15c3dbe3dfc37797518fd1b393377230a16fd2cad`
-- Published: 2026-12-28T07:18:06Z
+Current release tags, assets, and SHA-256 checksums are published on the
+GitHub releases page rather than recorded in this README.
 
 `//core:opencode_image_test` and `//core:opencode_mount_test` run under the
 Bazel-provided `//tools/bwrap`

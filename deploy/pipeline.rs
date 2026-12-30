@@ -34,9 +34,6 @@ pub fn stage_deployment(cli: &Cli, logger: &Logger) -> Result<StageSummary, Stri
         stage_systemd(&mut stager, &cli.deployment_root, &cli.systemd_dir, logger)?;
     stager.resolve_text_conflicts(cli.merge_tool.as_deref(), logger)?;
     stager.apply(logger)?;
-    // The OpenCode unit binds the plugin tree over the /config mount
-    // at /config/opencode/plugins; that mount destination must exist on the
-    // host before containerd/runC sets up the bind mounts.
     if cli.deployment_root.join("config").join("opencode").is_dir() {
         let mountpoint = cli.config_dir.join("opencode").join("plugins");
         std::fs::create_dir_all(&mountpoint).map_err(|error| {

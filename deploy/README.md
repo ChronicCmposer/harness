@@ -119,7 +119,7 @@ Additional flags:
    subtree follow the same merge contract.
 6. Runs the registered deploy checks after staging, sorted by id:
    `brave-search` (`BRAVE_API_KEY` set and non-empty), `containerd`
-   (>= 2.1.9 and working `ctr`), `dashboard` (stable dashboard token
+   (version at least the minimum enforced by the check and working `ctr`), `dashboard` (stable dashboard token
    provisioning described below), and `images` (validates that
    `opencode-container.tar` and `dashboard-container.tar` are regular files in
    the deployment root, runs `ctr images import <archive>` for each, then
@@ -203,7 +203,7 @@ controlled by `--log-level`/`DEPLOY_LOG_LEVEL`.
 
 `//core:opencode_image` is a scratch OCI image (linux/arm64) with no `USER`
 directive, so it runs as **root (uid 0, gid 0)**, tagged
-`harness/opencode:latest`. `/bin/opencode` (official prebuilt OpenCode v2.6.7
+`harness/opencode:latest`. `/bin/opencode` (official prebuilt OpenCode
 from the pinned `third_party/opencode/pin.json` release archive, stripped with
 the pinned LLVM `llvm-strip --strip-all` and verified against the pinned
 stripped sha256) and its glibc
@@ -223,11 +223,12 @@ The image also provides:
   `setpriority` and preserves inherited priority); invalid values fail closed
   with an explanatory stderr message and exit code 2; `setpriority` failure
   exits 1.
-- `/usr/bin/python3` — symlink to `/usr/bin/python3.15`, with pinned core
-  `yt-dlp` 2026.12.12 at `/usr/lib/python3.15/site-packages/yt_dlp` and the
-  `/usr/bin/yt-dlp` launcher (`#!/usr/bin/python3`). yt-dlp discovers `/bin/bun`
+- `/usr/bin/python3` — symlink to the pinned versioned interpreter
+  (`/usr/bin/python3.<minor>`), with the pinned core `yt-dlp` package at the
+  pinned Python site-packages path and the `/usr/bin/yt-dlp` launcher
+  (`#!/usr/bin/python3`). yt-dlp discovers `/bin/bun`
   on `PATH`; no Node is packaged.
-- `/bin/browse` — pinned `@opencode/browse-linux-arm64` v0.5.2 native
+- `/bin/browse` — pinned `@opencode/browse-linux-arm64` native
   linux-arm64 relay/MCP binary, run by OpenCode as local `["/bin/browse",
   "mcp"]`.
 - `/bin/direnv` and `/bin/entrypoint`, plus the base rootfs tooling (Bash,
@@ -318,7 +319,7 @@ is exposed by bind-mounting only the decrypted
 `/run/opencode-password` (`--mount type=bind,src=...,dst=/run/opencode-password,options=rbind:ro`)
 and passing `--env OPENCODE_PASSWORD_FILE=/run/opencode-password`.
 
-The official prebuilt v2.6.7 server always requires a server password. On
+The official prebuilt OpenCode server always requires a server password. On
 container start, `/bin/entrypoint` reads `OPENCODE_PASSWORD_FILE`, trims exactly
 one trailing newline, sets `OPENCODE_PASSWORD`, and fails closed (exit code 1
 without launching `/bin/opencode`) when the configured file is missing,
@@ -472,8 +473,8 @@ table and certificate SAN on the host as part of deployment.
 
 ## NativeLink host service
 
-`deploy/nativelink/config.json5` configures the pinned NativeLink `v1.10.3`
-binary staged at `/usr/local/bin/nativelink`. The local worker sets
+`deploy/nativelink/config.json5` configures the pinned NativeLink binary
+staged at `/usr/local/bin/nativelink`. The local worker sets
 `entrypoint` to `/usr/local/bin/nativelink-worker-entrypoint`; that static C
 wrapper calls `setpriority` with nice `+10` and execs the action command so
 every worker action and its descendants inherit the lower priority while the

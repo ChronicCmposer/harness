@@ -1,11 +1,3 @@
-// Verifies that the repository rule's generated applet headers match the
-// canonical APPLETS data: applet_tables.h and NUM_APPLETS.h are byte-identical
-// to the pinned 1.38.0 goldens, and applets.h contains exactly the same 401
-// applet names (no stale IF_* gating or hand-edited copies).
-//
-// This is the Go port of the former applets_headers_test.sh. Byte comparisons
-// replace cmp(1); the name extractors use the same regular expressions as the
-// shell sed(1) invocations.
 package main
 
 import (
@@ -61,7 +53,6 @@ func TestAppletsHeaders(t *testing.T) {
 	}
 }
 
-// requireIdenticalFiles is the cmp(1) equivalent: byte-for-byte equality.
 func requireIdenticalFiles(t *testing.T, gotPath, wantPath string) {
 	t.Helper()
 	got := readFile(t, gotPath)
@@ -69,7 +60,6 @@ func requireIdenticalFiles(t *testing.T, gotPath, wantPath string) {
 	if bytes.Equal(got, want) {
 		return
 	}
-	// Report the first differing byte like cmp(1): "byte N, line L".
 	n := len(got)
 	if len(want) < n {
 		n = len(want)
@@ -94,7 +84,6 @@ func readFile(t *testing.T, path string) []byte {
 	return data
 }
 
-// hasLine reports whether any line of s equals want exactly.
 func hasLine(s, want string) bool {
 	for _, line := range strings.Split(s, "\n") {
 		if line == want {
@@ -104,8 +93,6 @@ func hasLine(s, want string) bool {
 	return false
 }
 
-// extractNames applies a per-line regular expression and collects one capture
-// group, mirroring the shell's sed -nE .../p | sort pipeline.
 func extractNames(t *testing.T, re *regexp.Regexp, data []byte, group int) []string {
 	t.Helper()
 	var names []string
@@ -118,8 +105,6 @@ func extractNames(t *testing.T, re *regexp.Regexp, data []byte, group int) []str
 	return names
 }
 
-// sliceDiff renders the symmetric difference of two sorted slices in unified
-// diff style so a mismatch names both sides.
 func sliceDiff(want, got []string) string {
 	inWant := make(map[string]bool, len(want))
 	inGot := make(map[string]bool, len(got))
@@ -144,8 +129,6 @@ func sliceDiff(want, got []string) string {
 	return b.String()
 }
 
-// testArgs returns the positional arguments Bazel injected before any
-// testing flags.
 func testArgs(argv []string) []string {
 	var args []string
 	for _, arg := range argv {
@@ -157,8 +140,6 @@ func testArgs(argv []string) []string {
 	return args
 }
 
-// resolveTestPath maps a runfiles-relative path to an absolute path using the
-// Bazel test-runfiles environment, mirroring third_party/verifier.go.
 func resolveTestPath(t *testing.T, path string) string {
 	t.Helper()
 	if filepath.IsAbs(path) {

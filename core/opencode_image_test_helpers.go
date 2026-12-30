@@ -19,8 +19,6 @@ const (
 	modelLinkRel = "/data/models/Xenova/all-MiniLM-L6-v2"
 )
 
-// findTransformersBundle returns the first dist/transformers.node-*.js bundle
-// found under dist (recursively), mirroring the original find(1) -print -quit.
 func findTransformersBundle(distDir string) (string, error) {
 	var found string
 	err := filepath.WalkDir(distDir, func(path string, d os.DirEntry, err error) error {
@@ -45,9 +43,6 @@ func findTransformersBundle(distDir string) (string, error) {
 	return found, nil
 }
 
-// resolveTestPath maps a runfiles-relative path to an absolute path using the
-// Bazel test-runfiles environment, mirroring third_party/verifier.go. The
-// process working directory is never consulted.
 func resolveTestPath(t *testing.T, path string) string {
 	t.Helper()
 	if filepath.IsAbs(path) {
@@ -61,8 +56,6 @@ func resolveTestPath(t *testing.T, path string) string {
 	return filepath.Join(testSrcDir, testWorkspace, path)
 }
 
-// bwrapBaseArgs are the sandbox bindings shared by every in-image command,
-// mirroring the shell test's bwrap_args array.
 func bwrapBaseArgs(root string) []string {
 	return []string{
 		"--unshare-user-try",
@@ -84,10 +77,6 @@ func bwrapBaseArgs(root string) []string {
 	}
 }
 
-// assertImageEnv reads the env declared in the OCI image config and checks the
-// four XDG storage roots plus the plugin storage root. Reading the actual image
-// config (rather than the test's own run environment) keeps the assertion tied
-// to what the image ships.
 func assertImageEnv(t *testing.T, imageDir string) {
 	t.Helper()
 
@@ -143,8 +132,6 @@ func assertImageEnv(t *testing.T, imageDir string) {
 	}
 }
 
-// ociBlobPath maps a sha256:<hex> digest to its blob file inside an OCI image
-// directory, rejecting anything that is not a plain sha256 digest.
 func ociBlobPath(t *testing.T, imageDir, digest string) string {
 	t.Helper()
 	hex, ok := strings.CutPrefix(digest, "sha256:")
@@ -181,9 +168,6 @@ func runBwrapWithInput(t *testing.T, bwrap, root, input string, extra ...string)
 	return string(out), err
 }
 
-// extractLayer streams one tar layer into root. It sniffs the gzip magic bytes
-// and never buffers a whole layer in memory. Entry names are validated against
-// absolute paths and parent traversal; directory and file modes are preserved.
 func extractLayer(t *testing.T, tarPath, root string) {
 	t.Helper()
 	f, err := os.Open(tarPath)
@@ -229,7 +213,6 @@ func extractLayer(t *testing.T, tarPath, root string) {
 
 		switch hdr.Typeflag {
 		case tar.TypeXGlobalHeader:
-			// Metadata only; nothing to materialize.
 		case tar.TypeDir:
 			if err := os.MkdirAll(dest, 0o755); err != nil {
 				t.Fatalf("mkdir %s: %v", dest, err)
@@ -285,8 +268,6 @@ func extractLayer(t *testing.T, tarPath, root string) {
 	}
 }
 
-// tarFileMode converts POSIX tar mode bits (including setuid/setgid/sticky)
-// into a Go os.FileMode suitable for Chmod.
 func tarFileMode(mode int64) os.FileMode {
 	fm := os.FileMode(mode & 0o777)
 	if mode&0o4000 != 0 {
