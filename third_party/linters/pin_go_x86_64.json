@@ -2,8 +2,8 @@
   "name": "linters_go_x86_64",
   "language": "go",
   "arch": "x86_64",
-  "version": "0.1.2",
-  "url": "https://github.com/ChronicCmposer/linters/releases/download/v0.1.2/linters-go-linux-x86_64-v0.1.2.tar.gz",
-  "sha256": "efc10bb1f7763c6b0660186deaa153ed41bb6d33a7085d731063d179aa163e32",
+  "version": "0.1.3",
+  "url": "https://github.com/ChronicCmposer/linters/releases/download/v0.1.3/linters-go-linux-x86_64-v0.1.3.tar.gz",
+  "sha256": "3cf703ec04d10c505d3cd30a17bc0303582e318afecc64f87924507222c6a054",
   "strip_prefix": "linters-go-linux-x86_64"
 }
