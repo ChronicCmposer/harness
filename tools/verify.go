@@ -1,14 +1,3 @@
-// Command verify runs the canonical repository gate from the workspace root:
-//
-//	bazel build //...
-//	bazel test //third_party/... //core/... //tools/...
-//
-// The first failing command stops the run and its exit status is propagated.
-//
-// It replaces the former tools/verify.sh. The repository root is resolved
-// robustly: bazel run sets BUILD_WORKSPACE_DIRECTORY, an installed binary can
-// be run from any subdirectory (walk up to MODULE.bazel), and a git checkout
-// is the final fallback.
 package main
 
 import (
@@ -59,8 +48,6 @@ func run(stdout, stderr *os.File) error {
 	return nil
 }
 
-// exitCode propagates a child process's status, falling back to 1 for errors
-// that did not come from an executed command (for example, no repository root).
 func exitCode(err error) int {
 	var exitErr *exec.ExitError
 	if errors.As(err, &exitErr) {
@@ -71,7 +58,6 @@ func exitCode(err error) int {
 	return 1
 }
 
-// findBazel prefers the bazel launcher on PATH and falls back to bazelisk.
 func findBazel() (string, error) {
 	for _, name := range []string{"bazel", "bazelisk"} {
 		if path, err := exec.LookPath(name); err == nil {
@@ -81,9 +67,6 @@ func findBazel() (string, error) {
 	return "", errors.New("cannot find bazel or bazelisk on PATH")
 }
 
-// findRepoRoot resolves the Bazel workspace root without relying on the
-// current working directory when Bazel supplies a better answer at the
-// boundary.
 func findRepoRoot() (string, error) {
 	if dir := os.Getenv("BUILD_WORKSPACE_DIRECTORY"); dir != "" && isRepoRoot(dir) {
 		return filepath.Abs(dir)
@@ -97,8 +80,6 @@ func findRepoRoot() (string, error) {
 		return root, nil
 	}
 
-	// Last resort: ask git. This preserves the old verify.sh behavior when the
-	// binary is launched from somewhere else inside the checkout.
 	out, err := exec.Command("git", "rev-parse", "--show-toplevel").Output()
 	if err != nil {
 		return "", errors.New("cannot locate the repository root: no BUILD_WORKSPACE_DIRECTORY, no MODULE.bazel above the working directory, and git rev-parse failed")

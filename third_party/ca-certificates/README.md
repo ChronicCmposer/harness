@@ -6,13 +6,8 @@ image's `/etc/ssl/certs/ca-certificates.crt`.
 
 ## Pin
 
-`pin.json` is the single source of truth. It pins the raw file at the frozen
-gecko-dev commit `bc977a80f4fcf465681209d431c9dfe549f224cf`:
-
-- upstream:
-  `https://raw.githubusercontent.com/mozilla/gecko-dev/bc977a80f4fcf465681209d431c9dfe549f224cf/security/nss/lib/ckfw/builtins/certdata.txt`
-- asset: `certdata.txt`
-- sha256: `579f336ace2e5717b8ecc06002ce0cce96f70623d188e1999c34b0f77696d3e9`
+`pin.json` is the single source of truth; it records the pinned frozen
+gecko-dev commit, upstream URL, asset name, and SHA-256 for `certdata.txt`.
 
 This is a raw file pin, not a source tarball, so it sets neither `source_only`
 nor `strip_prefix`, and it sets no `binary`/executable bit. `binary_sha256`

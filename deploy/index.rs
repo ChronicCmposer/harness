@@ -164,7 +164,6 @@ impl<'a> Parser<'a> {
                     return Err(format!("control byte in JSON string at byte {}", self.pos - 1))
                 }
                 _ => {
-                    // Decode UTF-8 bytes directly for non-ASCII input.
                     self.pos -= 1;
                     let rest = std::str::from_utf8(&self.bytes[self.pos..])
                         .map_err(|_| "invalid UTF-8 in JSON".to_string())?;

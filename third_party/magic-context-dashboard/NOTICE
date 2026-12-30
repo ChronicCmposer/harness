@@ -2,9 +2,9 @@ magic-context-dashboard
 ========================
 
 Source: https://github.com/cortexkit/magic-context
-Commit: 599f095d31bf8d38c479057794337db349852652
-Workspace version: 0.21.8
 License: MIT (see LICENSE)
+
+The pinned commit, workspace version, and archive hash are recorded in pin.json.
 
 This package vendors the upstream source archive verbatim solely to build the
 serve-only dashboard service. The upstream desktop (Tauri/tray) application is

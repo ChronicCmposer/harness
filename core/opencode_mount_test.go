@@ -1,10 +1,3 @@
-// Mounted-plugin integration test for //core:opencode_image.
-//
-// The image no longer bakes plugins or deployment config. This test stages the
-// real deployment inputs with the real deploy executable into simulated host
-// plugin/config directories, composes the image layers, then mounts those host
-// directories at /config/opencode/plugins and /config under bubblewrap — the
-// same paths a runtime mount uses — and exercises the container against them.
 package main
 
 import (
@@ -104,6 +97,23 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 	nativelinkWorkerEntrypoint := resolveTestPath(t, testArgs[23])
 	browseConfig := resolveTestPath(t, testArgs[24])
 	bwrap := resolveTestPath(t, testArgs[25])
+
+	browsePin := readPin(t, "browse")
+	bunPin := readPin(t, "bun")
+	bravePin := readPin(t, "brave-search-mcp")
+	cpythonPin := readPin(t, "cpython")
+	ytdlpPin := readPin(t, "yt-dlp")
+	cpythonBinary := pinBinary(cpythonPin)
+	if !strings.HasPrefix(cpythonBinary, "python") {
+		t.Fatalf("cpython pin binary %q is not named python<tag>", cpythonBinary)
+	}
+	pythonTag := strings.TrimPrefix(cpythonBinary, "python")
+	pythonSitePackages := "/usr/lib/python" + pythonTag + "/site-packages"
+	bunVersionParts := strings.SplitN(bunPin.Version, ".", 2)
+	if len(bunVersionParts) != 2 {
+		t.Fatalf("bun pin version %q is not dotted", bunPin.Version)
+	}
+	bunMajor := bunVersionParts[0] + "."
 
 	if _, err := os.Stat(bwrap); err != nil {
 		t.Fatalf("opencode_mount_test: Bazel bwrap wrapper is missing at %s: %v", bwrap, err)
@@ -261,8 +271,6 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 		t.Fatalf("staged config/browse/config.json hostname = %#v, want 0.0.0.0", stagedBrowseConfig["hostname"])
 	}
 
-	// V2 OpenCode config, agent, MCP bundle, selected skills, shared
-	// Playwright package, and systemd units must all be staged.
 	opencodeConfigPath := filepath.Join(hostConfig, "opencode", "opencode.jsonc")
 	opencodeConfigRaw, err := os.ReadFile(opencodeConfigPath)
 	if err != nil {
@@ -698,9 +706,6 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 		}
 	}
 
-	// deploy must create the runtime mount destination /config/opencode/plugins
-	// in the staged config tree; the unit binds the plugin directory over the
-	// /config mount at this path.
 	if info, err := os.Stat(filepath.Join(hostConfig, "opencode", "plugins")); err != nil || !info.IsDir() {
 		t.Fatalf("deploy did not create the plugin mountpoint in the staged config tree: %v", err)
 	}
@@ -724,8 +729,6 @@ func TestOpencodeMountedPlugins(t *testing.T) {
 		return string(out), err
 	}
 
-	// Confirm the settled plugin directory names and config paths are visible
-	// at their runtime locations, and that no legacy flat plugin path remains.
 	runtimeCheck := `const fs = require("node:fs");
 const expected = [
   "/config/opencode/plugins/current-time/index.ts",
@@ -797,7 +800,6 @@ for (const path of absent) console.log("absent " + path + "=" + fs.existsSync(pa
 		t.Fatalf("mounted config contents are wrong: %s", configOut)
 	}
 
-	// Mounted V2 config must keep the V2 shape and point at the mounted paths.
 	v2Check := `const fs = require("node:fs");
 const cfg = JSON.parse(fs.readFileSync("/config/opencode/opencode.jsonc", "utf8"));
 console.log("V2_SKILLS_ARRAY=" + Array.isArray(cfg.skills));
@@ -832,8 +834,6 @@ console.log("V2_SHELL=" + cfg.shell);
 		}
 	}
 
-	// Browser scripts must consume PLAYWRIGHT_WS_ENDPOINT rather than hardcoding
-	// a host or port.
 	for _, scriptPath := range []string{
 		"opencode/skills/dnn-latest/scripts/collect.mjs",
 		"opencode/skills/engineering-blog-trends/scripts/collect.mjs",
@@ -853,7 +853,6 @@ console.log("V2_SHELL=" + cfg.shell);
 		}
 	}
 
-	// /bin/opencode-shell must nice foreground, nested, and background children.
 	foregroundOut, foregroundErr := runMounted("/bin/opencode-shell", "-c", "cat /proc/self/stat")
 	if foregroundErr != nil {
 		t.Fatalf("foreground opencode-shell failed (err=%v): %s", foregroundErr, foregroundOut)
@@ -876,10 +875,6 @@ console.log("V2_SHELL=" + cfg.shell);
 		t.Fatalf("background child nice = %d, want 19: %s", nice, backgroundOut)
 	}
 
-	// Explicit override 0 is accepted and, as implemented, skips setpriority
-	// rather than forcing a priority, so it preserves the inherited nice. Raise
-	// the inherited nice by at least one level (BusyBox nice is relative) so a
-	// regression that calls setpriority(..., 0) cannot pass by matching 0.
 	inheritedOut, inheritedErr := runMounted("/bin/nice", "-n", "1", "/bin/bash", "-c", "cat /proc/self/stat")
 	if inheritedErr != nil {
 		t.Fatalf("baseline priority probe failed (err=%v): %s", inheritedErr, inheritedOut)
@@ -909,19 +904,16 @@ console.log("V2_SHELL=" + cfg.shell);
 		t.Fatalf("invalid OPENCODE_BASH_NICE did not explain the failure: %s", invalidOut)
 	}
 
-	// /bin/browse must execute inside the mounted rootfs with its pinned version.
 	browseVersionOut, browseVersionErr := runMounted("/bin/browse", "--version")
-	if got := strings.TrimSpace(browseVersionOut); got != "0.5.1" {
-		t.Fatalf("/bin/browse --version in mounted rootfs = %q, want 0.5.1 (err=%v)", got, browseVersionErr)
+	if got := strings.TrimSpace(browseVersionOut); got != browsePin.Version {
+		t.Fatalf("/bin/browse --version in mounted rootfs = %q, want %s (err=%v)", got, browsePin.Version, browseVersionErr)
 	}
 
-	// /bin/bun must run Bun without the caller setting BUN_BE_BUN.
 	bunOut, bunErr := runMounted("/bin/bun", "--version")
-	if bunErr != nil || !strings.HasPrefix(strings.TrimSpace(bunOut), "1.") {
+	if bunErr != nil || !strings.HasPrefix(strings.TrimSpace(bunOut), bunMajor) {
 		t.Fatalf("/bin/bun --version failed without BUN_BE_BUN (err=%v): %s", bunErr, bunOut)
 	}
 
-	// MCP bundle initializes from the mounted config path with no Node on PATH.
 	initializeRequest := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"mount-test","version":"1.0"}}}` + "\n"
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -938,28 +930,25 @@ console.log("V2_SHELL=" + cfg.shell);
 	if mcpErr != nil {
 		t.Fatalf("mounted MCP initialize failed (err=%v): %s", mcpErr, mcpRaw)
 	}
-	if !strings.Contains(string(mcpRaw), "brave-search-mcp-server") || !strings.Contains(string(mcpRaw), "2.2.0") {
+	if !strings.Contains(string(mcpRaw), bravePin.Name) || !strings.Contains(string(mcpRaw), bravePin.Version) {
 		t.Fatalf("mounted MCP initialize response is wrong: %s", mcpRaw)
 	}
 
-	// python3 symlink, site-packages, and yt-dlp work from the mounted rootfs.
 	pythonOut, pythonErr := runMounted("/usr/bin/python3", "--version")
-	if pythonErr != nil || !strings.Contains(pythonOut, "Python 3.15") {
+	if pythonErr != nil || !strings.Contains(pythonOut, "Python "+pythonTag) {
 		t.Fatalf("/usr/bin/python3 failed in mounted rootfs (err=%v): %s", pythonErr, pythonOut)
 	}
 	ytdlpImportOut, ytdlpImportErr := runMounted("--setenv", "PYTHONDONTWRITEBYTECODE", "1",
 		"/usr/bin/python3", "-c", `import yt_dlp; print(yt_dlp.__file__)`)
-	if ytdlpImportErr != nil || !strings.Contains(ytdlpImportOut, "/usr/lib/python3.15/site-packages/yt_dlp/__init__.py") {
+	if ytdlpImportErr != nil || !strings.Contains(ytdlpImportOut, pythonSitePackages+"/yt_dlp/__init__.py") {
 		t.Fatalf("yt_dlp import failed in mounted rootfs (err=%v): %s", ytdlpImportErr, ytdlpImportOut)
 	}
 	ytdlpOut, ytdlpErr := runMounted("--setenv", "PYTHONDONTWRITEBYTECODE", "1",
 		"/usr/bin/yt-dlp", "--version")
-	if ytdlpErr != nil || strings.TrimSpace(ytdlpOut) != "2026.12.12" {
+	if ytdlpErr != nil || strings.TrimSpace(ytdlpOut) != ytdlpPin.Version {
 		t.Fatalf("/usr/bin/yt-dlp --version failed in mounted rootfs (err=%v): %s", ytdlpErr, ytdlpOut)
 	}
 
-	// P3 patch must be present in the staged plugin bundle so ORT honors the
-	// cgroup-derived thread cap.
 	transformersPath, err := findTransformersBundle(filepath.Join(hostPlugins, "magic-context/dist"))
 	if err != nil {
 		t.Fatalf("%v", err)
@@ -972,7 +961,6 @@ console.log("V2_SHELL=" + cfg.shell);
 		t.Fatalf("plugin's transformers bundle is missing the intra-op thread cap patch (P3): %s", transformersPath)
 	}
 
-	// ORT loads from the mounted plugin tree at /config/opencode/plugins/magic-context.
 	ortProbe := `const path = "/config/opencode/plugins/magic-context";
 const ort = require(path + "/node_modules/onnxruntime-node");
 const model = path + "/models/Xenova/all-MiniLM-L6-v2/onnx/model_quantized.onnx";
@@ -992,7 +980,6 @@ const model = path + "/models/Xenova/all-MiniLM-L6-v2/onnx/model_quantized.onnx"
 		t.Fatalf("onnxruntime-node session did not load from mounted plugin (err=%v): %s", ortErr, ortOut)
 	}
 
-	// The entrypoint seeds /data against the mounted plugin path.
 	seedOut, seedErr := runMounted("--setenv", "BUN_BE_BUN", "1",
 		"/bin/entrypoint", "-e", `console.log("SEED_OK")`)
 	if seedErr != nil || !strings.Contains(seedOut, "SEED_OK") {
@@ -1014,10 +1001,9 @@ console.log("RESOLUTION=" + fs.existsSync("/data/models/.pooling-metadata/6f1b7d
 		t.Fatalf("entrypoint seeding does not resolve through the mounted plugin path (err=%v): %s", seedCheckErr, seedCheckOut)
 	}
 
-	// DeepSeek tokenizer runs from the mounted plugin using the image's CPython.
 	tokenizerOut, tokenizerErr := runMountedWithInput("Hello, DeepSeek!\n",
 		"--setenv", "PYTHONDONTWRITEBYTECODE", "1",
-		"/usr/bin/python3.15", "/config/opencode/plugins/count-deepseek-tokens/count_tokens.py")
+		"/usr/bin/"+cpythonBinary, "/config/opencode/plugins/count-deepseek-tokens/count_tokens.py")
 	if tokenizerErr != nil {
 		t.Fatalf("mounted DeepSeek tokenizer failed (err=%v): %s", tokenizerErr, tokenizerOut)
 	}

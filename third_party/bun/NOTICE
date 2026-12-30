@@ -1,14 +1,11 @@
-Bun v1.4.5 is licensed under the MIT License (see LICENSE, copied verbatim
-from https://raw.githubusercontent.com/oven-sh/bun/bun-v1.4.5/LICENSE.md).
+Bun is licensed under the MIT License (see LICENSE, copied verbatim from the
+upstream `LICENSE.md` at the pinned release).
 
-Project:         https://github.com/oven-sh/bun
-Release:         https://github.com/oven-sh/bun/releases/tag/bun-v1.4.5
-Archive:         https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-linux-aarch64.zip
-SHA-256:         18656a3bf0ea5641f5796ae4213b75255579a70a0fded2f337933785568cdf84
-Binary:          bun-linux-aarch64/bun
-Binary SHA-256:  04778f1f42399a69d086853e9c7af4acf574b2f21a43d0dc673853d8b84a2923
+Project: https://github.com/oven-sh/bun
 
-The archive hash was verified against the official bun-v1.4.5 SHASUMS256.txt
-and the GitHub release asset digest. The archive is fetched and verified at
-build time and is not committed to this repository. The pinned asset is the
-glibc linux/aarch64 build used as an execution tool; it is not the musl asset.
+The pinned release version, archive and binary URLs, and SHA-256 hashes are
+recorded in pin.json. The archive hash matches the upstream release's official
+SHASUMS256.txt and GitHub release asset digest. The archive is fetched and
+verified at build time and is not committed to this repository. The pinned
+asset is the glibc linux/aarch64 build used as an execution tool; it is not the
+musl asset.

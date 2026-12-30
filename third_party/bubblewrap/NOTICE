@@ -1,18 +1,18 @@
-bubblewrap 0.12.0 is licensed under LGPL-2.1-or-later (see LICENSE).
+bubblewrap is licensed under LGPL-2.1-or-later (see LICENSE).
 
 The pinned Debian bookworm arm64 packages are distributed by the Debian
-Project:
+Project; exact package versions, hashes, and source URLs are recorded in
+pin.json:
 
-- bubblewrap 0.12.0-1~deb12u1 (Debian security pool; upstream
-  https://github.com/containers/bubblewrap), LGPL-2.1-or-later;
-- libcap2 1:2.66-4+deb12u3+b1 (upstream
+- bubblewrap (upstream https://github.com/containers/bubblewrap),
+  LGPL-2.1-or-later;
+- libcap2 (upstream
   https://www.kernel.org/pub/linux/libs/security/linux-privs/libcap2/),
   BSD-3-Clause or GPL-2.0;
-- libselinux1 3.4-1+b6 (upstream
+- libselinux1 (upstream
   https://github.com/SELinuxProject/selinux), public domain;
-- libpcre2-8-0 10.42-1 (upstream
-  https://github.com/PCRE2Project/pcre2), BSD-3-Clause with the binary
-  library-like packages exception.
+- libpcre2-8-0 (upstream https://github.com/PCRE2Project/pcre2),
+  BSD-3-Clause with the binary library-like packages exception.
 
 The packages are used only for the test environment and are not installed in
 the deployed images. See the Debian copyright files packaged with each .deb for

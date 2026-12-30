@@ -1,20 +1,3 @@
-// Command convert turns the Mozilla NSS certdata.txt file into a trust-filtered
-// PEM bundle that is safe to use as a TLS server-auth CA store.
-//
-// Usage:
-//
-//	convert <certdata.txt> <ca-certificates.crt>
-//
-// A certificate is included only when all of the following hold:
-//
-//   - a matching trust object exists and its CKA_TRUST_SERVER_AUTH value is
-//     CKT_NSS_TRUSTED_DELEGATOR (CKT_NSS_NOT_TRUSTED and CKT_NSS_MUST_VERIFY_TRUST
-//     are excluded, so email-only or code-signing-only roots do not leak in);
-//   - the certificate is not marked with a server-distrust-after date
-//     (CKA_NSS_SERVER_DISTRUST_AFTER), which means it must no longer be used for
-//     server authentication;
-//   - the certificate parses as X.509 and its BasicConstraints assert CA:TRUE,
-//     which drops non-CA leaf entries.
 package main
 
 import (
@@ -28,7 +11,6 @@ import (
 	"strings"
 )
 
-// certificate is a parsed CKO_CERTIFICATE object from certdata.txt.
 type certificate struct {
 	label               string
 	value               []byte
@@ -37,7 +19,6 @@ type certificate struct {
 	serverDistrustAfter bool
 }
 
-// trust is a parsed CKO_NSS_TRUST object from certdata.txt.
 type trust struct {
 	issuer          []byte
 	serial          []byte
@@ -45,7 +26,6 @@ type trust struct {
 	emailProtection string
 }
 
-// object is one attribute block accumulated while scanning certdata.txt.
 type object struct {
 	class string
 	attrs map[string]string
@@ -60,9 +40,6 @@ func newObject(class string) *object {
 	}
 }
 
-// parseCertdata reads every object in certdata.txt and returns the certificate
-// and trust records. Unknown objects (such as the builtin root list marker) are
-// ignored.
 func parseCertdata(data []byte) ([]certificate, []trust, error) {
 	scanner := bufio.NewScanner(bytes.NewReader(data))
 	scanner.Buffer(make([]byte, 0, 64*1024), 8*1024*1024)
@@ -133,8 +110,6 @@ func parseCertdata(data []byte) ([]certificate, []trust, error) {
 	return splitObjects(objects)
 }
 
-// readOctalBlock consumes the lines of a MULTILINE_OCTAL attribute up to the
-// terminating END line and decodes the backslash-octal escapes into bytes.
 func readOctalBlock(scanner *bufio.Scanner, name string) ([]byte, error) {
 	var encoded strings.Builder
 	for scanner.Scan() {
@@ -147,8 +122,6 @@ func readOctalBlock(scanner *bufio.Scanner, name string) ([]byte, error) {
 	return nil, fmt.Errorf("certdata.txt: unterminated MULTILINE_OCTAL for %q", name)
 }
 
-// decodeOctal converts a run of \NNN octal escapes into raw bytes. Characters
-// outside an escape are ignored, matching the NSS file format.
 func decodeOctal(s string) []byte {
 	out := make([]byte, 0, len(s)/4)
 	for i := 0; i < len(s); i++ {
@@ -172,8 +145,6 @@ func decodeOctal(s string) []byte {
 	return out
 }
 
-// splitObjects projects the raw attribute blocks onto certificate and trust
-// records, ignoring every other class.
 func splitObjects(objects []*object) ([]certificate, []trust, error) {
 	var certs []certificate
 	var trusts []trust
@@ -207,13 +178,10 @@ func unquote(value string) string {
 	return value
 }
 
-// trustKey identifies the trust record that belongs to a certificate.
 func trustKey(issuer, serial []byte) string {
 	return hex.EncodeToString(issuer) + "\x00" + hex.EncodeToString(serial)
 }
 
-// permitsServerAuth reports whether the trust record authorises this
-// certificate as a server-authentication CA root.
 func permitsServerAuth(cert certificate, tr trust, hasTrust bool) bool {
 	if !hasTrust {
 		return false
@@ -224,7 +192,6 @@ func permitsServerAuth(cert certificate, tr trust, hasTrust bool) bool {
 	return tr.serverAuth == "CKT_NSS_TRUSTED_DELEGATOR"
 }
 
-// Convert parses certdata.txt bytes and returns the trust-filtered PEM bundle.
 func Convert(data []byte) ([]byte, error) {
 	certs, trusts, err := parseCertdata(data)
 	if err != nil {

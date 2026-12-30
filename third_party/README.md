@@ -5,18 +5,19 @@ Vendored source code and third-party integration points live here.
 Prefer normal Bazel module dependencies in `MODULE.bazel`. When source must be
 vendored, add a `BUILD.bazel` beside it and define explicitly loaded targets.
 
-The `opencode` package pins the official prebuilt v2.6.7 linux-arm64 release
-archive and binary. The `gh` package pins the GitHub CLI v2.108.0 linux-arm64
-release archive and stripped binary. The `browse` package pins the `@opencode/browse-linux-arm64`
-v0.5.1 npm tarball and native linux-arm64 relay/MCP binary. The `bubblewrap`
-package pins the test-only Debian bookworm arm64 bubblewrap packages and
-shared-library closure used by `//tools/bwrap`. The earlier source build is preserved under
+The `opencode` package pins the official prebuilt linux-arm64 release archive
+and binary. The `gh` package pins the GitHub CLI linux-arm64 release archive
+and stripped binary. The `browse` package pins the `@opencode/browse-linux-arm64`
+npm tarball and native linux-arm64 relay/MCP binary. The `bubblewrap` package
+pins the test-only Debian bookworm arm64 bubblewrap packages and shared-library
+closure used by `//tools/bwrap`. The earlier source build is preserved under
 `third_party/opencode/source_build/` with `manual` targets; `bun` pins the Bun
 execution toolchain used by that preserved source build. The
 `magic-context-dashboard` package pins the Magic Context repository commit
-`599f095d31bf8d38c479057794337db349852652` as a source-only archive for the
-serve-only dashboard build. See each package's `README.md` and `NOTICE` for
-provenance, verification, and update steps.
+recorded in its `pin.json` as a source-only archive for the serve-only dashboard
+build. See each package's `README.md`, `NOTICE`, and `pin.json` for
+provenance, verification, and update steps; pinned versions, URLs, and hashes
+live in each `pin.json`.
 
 ## Verification
 

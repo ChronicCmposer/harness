@@ -1,0 +1,9 @@
+{
+  "name": "linters_rust_aarch64",
+  "language": "rust",
+  "arch": "aarch64",
+  "version": "0.1.3",
+  "url": "https://github.com/ChronicCmposer/linters/releases/download/v0.1.3/linters-rust-linux-aarch64-v0.1.3.tar.gz",
+  "sha256": "5ec86f935a6040cf6657e92b652421baa8a5ae2e45f715b0dfe850e251bb0cf9",
+  "strip_prefix": "linters-rust-linux-aarch64"
+}

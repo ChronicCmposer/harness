@@ -1,7 +1,7 @@
 # brave-search-mcp
 
-Pinned source dependency for `@brave/brave-search-mcp-server@2.2.0` (MIT) and
-its complete runtime dependency closure.
+Pinned source dependency for `@brave/brave-search-mcp-server` (MIT) and its
+complete runtime dependency closure.
 
 ## Pinning and staging
 
@@ -33,11 +33,11 @@ MCP initialization. `BRAVE_API_KEY` comes from the runtime environment.
 `//third_party/brave-search-mcp:runtime_test` stages the bundle and pinned
 OpenCode binary in a bubblewrap root with `PATH=/nonexistent`, no Node binary,
 and `--unshare-net`, sends a JSON-RPC `initialize` request, and asserts the
-response reports `brave-search-mcp-server` version `2.2.0`.
+response reports the pinned `brave-search-mcp-server` version.
 
 ## License and provenance
 
 The server is MIT (`LICENSE`, copied verbatim from the pinned upstream
 tarball). `NOTICE` records upstream provenance and the bundle contract;
-`THIRD_PARTY_NOTICES` lists every pinned package with version, declared
-license, URL, and SHA-256.
+`THIRD_PARTY_NOTICES` lists every pinned package with its declared license;
+versions, URLs, and SHA-256 digests are recorded in `pin.json`.

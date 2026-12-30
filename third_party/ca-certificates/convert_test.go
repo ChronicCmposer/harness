@@ -15,8 +15,6 @@ import (
 	"time"
 )
 
-// fixtureEntry describes one certificate/trust pair for the generated
-// certdata.txt fixture.
 type fixtureEntry struct {
 	label               string
 	der                 []byte
@@ -128,8 +126,6 @@ type madeCertificate struct {
 	serial []byte
 }
 
-// makeCertificate creates a self-signed certificate for the fixture and returns
-// the raw issuer/serial bytes shared by its certificate and trust objects.
 func makeCertificate(label string, isCA bool) (madeCertificate, error) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -160,7 +156,6 @@ func makeCertificate(label string, isCA bool) (madeCertificate, error) {
 	}, nil
 }
 
-// buildCertdata renders fixture entries into the NSS certdata.txt text format.
 func buildCertdata(entries []fixtureEntry) string {
 	var b strings.Builder
 	b.WriteString("# fixture certdata.txt\nBEGINDATA\n")

@@ -1,15 +1,10 @@
-CPython 3.15.3 is licensed under the PSF License Agreement (see LICENSE).
+CPython is licensed under the PSF License Agreement (see LICENSE).
 
 This package pins a prebuilt binary distribution produced by astral-sh/python-build-standalone.
 
-Project:                 https://github.com/astral-sh/python-build-standalone
-Release:                 20261215
-CPython:                 3.15.3
-Archive:                 https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.15.3+20261215-aarch64-unknown-linux-musl-lto+static-full.tar.zst
-SHA-256:                 9fe4d42eec0584efe9910cd1a89265b6f99b0351c122e3c919a4a75589ea6493
-Interpreter:             bin/python3.15 (ELF aarch64, statically linked, musl)
-Binary SHA-256:          2dd182eec591407b1c2e9270adb2050ac098d3f8fc86ae9dda11507d5ce6ad64
-Stripped binary SHA-256: f8b7a3bd41b9a90d55d9fbf109e93a4d5f55793ccb400ff5eed693d922a8d3f5
+Project: https://github.com/astral-sh/python-build-standalone
+The pinned CPython version, release tag, upstream asset URL, and archive,
+binary, and stripped-binary SHA-256 hashes are recorded in pin.json.
 
 The archive is fetched at build time and verified against the pinned SHA-256;
 it is not committed to this repository. The extracted interpreter is verified
@@ -22,12 +17,12 @@ This package exposes the trimmed runtime targets
 :cpython_runtime_tar) plus the static embedding targets
 (//third_party/cpython:python_headers and :libpython). The fetched standard
 library is pruned to the Option C allowlist while retaining the versioned
-config directory and include/python3.15, and the image packages only
-/usr/bin/python3.15 and /usr/lib/python3.15/...; upstream pip/site-packages
-and Tcl/Tk support files are not packaged.
+config directory and versioned include directory, and the image packages only
+the pinned interpreter path and its versioned stdlib tree; upstream
+pip/site-packages and Tcl/Tk support files are not packaged.
 
-LICENSE is extracted verbatim from python/install/lib/python3.15/LICENSE.txt in
-that archive.
+LICENSE is extracted verbatim from the standard-library license file in the
+pinned archive.
 
 The interpreter statically links musl libc and embeds OpenSSL, zlib, expat,
 libmpdec, and libffi. The exposed static libpython link closure also uses the

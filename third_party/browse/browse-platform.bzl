@@ -1,5 +1,5 @@
 def _unsupported_platform_impl(ctx):
-    fail("//third_party/browse:browse is only pinned for linux/aarch64 (v0.5.1); this host/target is unsupported. Add a platform-specific pin before consuming browse here.")
+    fail("//third_party/browse:browse is only pinned for linux/aarch64; this host/target is unsupported. See //third_party/browse:pin.json for the pinned version and add a platform-specific pin before consuming browse here.")
 
 unsupported_platform = rule(
     implementation = _unsupported_platform_impl,

@@ -1,11 +1,11 @@
 {
   "name": "magic-context-dashboard",
-  "version": "599f095d31bf8d38c479057794337db349852652",
-  "upstream": "https://github.com/cortexkit/magic-context/archive/599f095d31bf8d38c479057794337db349852652.tar.gz",
-  "sha256": "6269847319c8ea40ad9f7653c3351b6c098996083992db5d2e299da396238684",
+  "version": "297e32f13a6d19af84f854084a335f992e5cdce3",
+  "upstream": "https://github.com/cortexkit/magic-context/archive/297e32f13a6d19af84f854084a335f992e5cdce3.tar.gz",
+  "sha256": "8400311329d5bb52809a78b6dd8d6cc4ed47a5dd1989f5c7f4cef50de5667aef",
   "owner_repo": "cortexkit/magic-context",
-  "asset": "599f095d31bf8d38c479057794337db349852652.tar.gz",
+  "asset": "297e32f13a6d19af84f854084a335f992e5cdce3.tar.gz",
   "source_only": true,
-  "strip_prefix": "magic-context-599f095d31bf8d38c479057794337db349852652",
+  "strip_prefix": "magic-context-297e32f13a6d19af84f854084a335f992e5cdce3",
   "license": "MIT"
 }

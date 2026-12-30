@@ -1,6 +1,7 @@
-# PCRE2 10.50
+# PCRE2
 
-Source-vendored PCRE2 10.50 (BSD-3-Clause), built as a static 8-bit library
+Source-vendored PCRE2 (BSD-3-Clause) from the pinned source in `pin.json`,
+built as a static 8-bit library
 (`libpcre2-8.a`) with Unicode support and the SLJIT JIT enabled.
 
 The repository rule downloads the pinned GitHub release tarball and installs

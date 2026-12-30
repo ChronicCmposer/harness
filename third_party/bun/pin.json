@@ -1,11 +1,11 @@
 {
   "name": "bun",
-  "version": "1.4.5",
-  "upstream": "https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-linux-aarch64.zip",
-  "sha256": "18656a3bf0ea5641f5796ae4213b75255579a70a0fded2f337933785568cdf84",
+  "version": "1.5.0",
+  "upstream": "https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-linux-aarch64.zip",
+  "sha256": "24f0230bcb70747cf48920197a22ba4e057d67636381a3a764b6a77f7062f159",
   "owner_repo": "oven-sh/bun",
   "asset": "bun-linux-aarch64.zip",
   "binary": "bun",
-  "binary_sha256": "04778f1f42399a69d086853e9c7af4acf574b2f21a43d0dc673853d8b84a2923",
+  "binary_sha256": "7f88e16aa5cf5a683d25b6896d10f1c9bd3d3c060055f668c309904da4d04a29",
   "strip_prefix": "bun-linux-aarch64"
 }

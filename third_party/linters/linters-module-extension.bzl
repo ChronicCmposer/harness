@@ -7,7 +7,7 @@ never renders an overlay BUILD file.
 """
 
 _HEX_DIGITS = "0123456789abcdef"
-_LANGUAGES = ["c", "rust", "starlark"]
+_LANGUAGES = ["c", "go", "rust", "starlark"]
 _ARCHES = ["x86_64", "aarch64"]
 
 

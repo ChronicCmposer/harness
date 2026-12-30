@@ -1,11 +1,3 @@
-// Verifies that the rootfs BusyBox applet table and the /bin/<applet> symlinks
-// come from the same canonical APPLETS data: busybox --list must equal the
-// tar's bin/<applet> -> /bin/busybox symlink set, with 401 applets and no sh
-// applet.
-//
-// This is the Go port of the former rootfs_applets_test.sh. It extracts
-// bin/busybox from the tar into a temp dir so it can execute the real binary,
-// and compares its applet list against the tar's symlink set.
 package main
 
 import (
@@ -58,9 +50,6 @@ func TestRootfsApplets(t *testing.T) {
 		t.Fatalf("bin/sh must not point at busybox")
 	}
 
-	// busybox --list is emitted in sorted order, and the shell compared it
-	// directly against the sorted symlink list, so preserve that order
-	// sensitivity rather than comparing unordered sets.
 	sort.Strings(symlinks)
 	if diff := orderedDiff(symlinks, applets); diff != "" {
 		t.Fatalf("busybox --list and rootfs busybox symlinks differ:\n%s", diff)
@@ -73,7 +62,6 @@ func TestRootfsApplets(t *testing.T) {
 		"bin/git-remote-https must be a symlink to /bin/git-remote-http")
 }
 
-// splitLines returns the non-empty lines of s.
 func splitLines(s string) []string {
 	var lines []string
 	for _, line := range strings.Split(s, "\n") {
@@ -93,8 +81,6 @@ func containsLine(lines []string, want string) bool {
 	return false
 }
 
-// orderedDiff renders the difference between two ordered slices in unified
-// diff style, preserving the shell diff's order sensitivity.
 func orderedDiff(want, got []string) string {
 	common := 0
 	for common < len(want) && common < len(got) && want[common] == got[common] {
@@ -111,8 +97,6 @@ func orderedDiff(want, got []string) string {
 	return b.String()
 }
 
-// busyboxSymlinkApplets returns the applet names whose tar entry is exactly
-// bin/<applet> -> /bin/busybox.
 func busyboxSymlinkApplets(t *testing.T, tarPath string) []string {
 	t.Helper()
 	var applets []string
@@ -146,7 +130,6 @@ func requireRootfsSymlink(t *testing.T, headers map[string]*tar.Header, path, ta
 	}
 }
 
-// extractBusybox extracts bin/busybox into root.
 func extractBusybox(t *testing.T, tarPath, root string) {
 	t.Helper()
 	f, err := os.Open(tarPath)
@@ -186,7 +169,6 @@ func extractBusybox(t *testing.T, tarPath, root string) {
 	}
 }
 
-// tarHeaders yields one header per entry of a possibly gzipped tar.
 func tarHeaders(t *testing.T, tarPath string) []*tar.Header {
 	t.Helper()
 	f, err := os.Open(tarPath)
@@ -210,7 +192,6 @@ func tarHeaders(t *testing.T, tarPath string) []*tar.Header {
 	return headers
 }
 
-// rootfsTarReader strips gzip when the file starts with the gzip magic bytes.
 func rootfsTarReader(t *testing.T, f *os.File, tarPath string) io.Reader {
 	t.Helper()
 	magic := make([]byte, 2)
@@ -231,8 +212,6 @@ func rootfsTarReader(t *testing.T, f *os.File, tarPath string) io.Reader {
 	return f
 }
 
-// testArgs returns the positional arguments Bazel injected before any
-// testing flags.
 func testArgs(argv []string) []string {
 	var args []string
 	for _, arg := range argv {
@@ -244,8 +223,6 @@ func testArgs(argv []string) []string {
 	return args
 }
 
-// resolveTestPath maps a runfiles-relative path to an absolute path using the
-// Bazel test-runfiles environment, mirroring third_party/verifier.go.
 func resolveTestPath(t *testing.T, path string) string {
 	t.Helper()
 	if filepath.IsAbs(path) {

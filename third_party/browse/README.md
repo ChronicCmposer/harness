@@ -1,10 +1,10 @@
 # browse
 
-This package pins and downloads the native linux-arm64 `browse v0.5.1` binary
-published as the npm package `@opencode/browse-linux-arm64@0.5.1`. It does not
-build Browse from source or vendor the archive bytes; Bazel fetches the pinned
-npm tarball at build time and verifies both the archive and the extracted
-binary against `pin.json`.
+This package pins and downloads the native linux-arm64 `browse` binary
+published as the npm package `@opencode/browse-linux-arm64`. It does not build
+Browse from source or vendor the archive bytes; Bazel fetches the pinned npm
+tarball at build time and verifies both the archive and the extracted binary
+against `pin.json`.
 
 ## Supported entrypoint
 
@@ -21,18 +21,10 @@ at analysis time when built explicitly.
 
 ## Prebuilt pin
 
-`pin.json` is the single source of truth for the release archive:
-
-- version `0.5.1`, asset `browse-linux-arm64-0.5.1.tgz`, owner/repo
-  `anomalyco/browse`;
-- upstream
-  `https://registry.npmjs.org/@opencode/browse-linux-arm64/-/browse-linux-arm64-0.5.1.tgz`;
-- archive sha256
-  `88bb50c73d80fe380b2730d3aa42b1707e8c7f85e27a7d165c5fde2cf98f5ea3`;
-- extracted binary `browse` with binary sha256
-  `7b76fe774d8798b5aad465d01f2b43e48d8c21d6bba4cd7d56bef55070a6b442`;
-- `strip_prefix` `package/bin` (the npm tarball stores the binary at
-  `package/bin/browse` and the license at `package/LICENSE`).
+`pin.json` is the single source of truth for the release archive; it records
+the version, asset name, owner/repo, upstream URL, archive and binary SHA-256
+hashes, binary name, and `strip_prefix` (`package/bin`; the npm tarball stores
+the binary at `package/bin/browse` and the license at `package/LICENSE`).
 
 `browse-module-extension.bzl` exposes the `browse` module extension used in
 `MODULE.bazel`. It downloads and extracts the verified npm tarball, verifies
@@ -62,11 +54,11 @@ Edit `pin.json` and update `version`, `upstream`, `sha256`, `asset`, `binary`,
 `binary_sha256`, and `strip_prefix` together. `sha256` pins the npm tarball;
 `binary_sha256` pins the extracted binary named by `binary`. There is no
 overlay file: the module extension constructs the external `BUILD.bazel` in
-code from `pin.json`. Update this README, `NOTICE`, and the Browse pin fixture
-in `third_party/verifier_test.go` alongside the pin.
+code from `pin.json`. Update the Browse pin fixture in
+`third_party/verifier_test.go` alongside the pin.
 
 ## License and provenance
 
-browse v0.5.1 is MIT-licensed (see `LICENSE` and `NOTICE`). See the upstream
+browse is MIT-licensed (see `LICENSE` and `NOTICE`). See the upstream
 repository (https://github.com/anomalyco/browse) for the full source and
 release provenance.

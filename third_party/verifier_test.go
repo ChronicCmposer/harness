@@ -8,9 +8,6 @@ import (
 	"testing"
 )
 
-// baseExtension is a realistic module extension whose fetch call is supplied by
-// the __IMPL__ placeholder. It satisfies every non-fetch check (module_extension,
-// repository_rule, pin read/decode, generated BUILD install, pin reference).
 const baseExtension = `"""Test module extension."""
 
 _PIN = Label("//third_party/test:pin.json")
@@ -263,10 +260,6 @@ test = module_extension(implementation = _test_impl)
 	}
 }
 
-// TestVerifyExecutableRequirement exercises the pin-driven executable rule end
-// to end: only a pin that declares a binary field requires executable = True on
-// its bare ctx.download(...) calls. Raw-file/patch downloads (no binary) must
-// be accepted without an executable bit.
 func TestVerifyExecutableRequirement(t *testing.T) {
 	const downloadWithoutExecutable = `    ctx.download(
         url = pin["upstream"],
@@ -397,20 +390,16 @@ func TestCheckExtensionGeneratedBuilds(t *testing.T) {
 	differentLiteralImportpath := strings.Replace(validSyntaxRenderer,
 		`importpath = "go.starlark.net/syntax"`, `importpath = "totally.wrong/syntax"`, 1)
 
-	// F1-R1: non-literal BUILD path handling.
 	concatenatedBuildInstall := `    ctx.file("syntax" + "/BUILD.bazel", _render_syntax_build_file())`
 	opaqueBuildInstall := `    subdir = "syntax"
     ctx.file(subdir + "/BUILD.bazel", _render_syntax_build_file())`
 
-	// F1-R2: nested subdir BUILD install.
 	nestedBuildInstall := `    if True:
         ctx.file("syntax/BUILD.bazel", _render_syntax_build_file())`
 
-	// F1-R3: non-literal srcs.
 	nonLiteralSrcs := strings.Replace(validSyntaxRenderer, syntaxSrcsBlock, `    srcs = some_var,`, 1)
 	literalListSrcs := strings.Replace(validSyntaxRenderer, syntaxSrcsBlock, `    srcs = ["syntax.go"],`, 1)
 
-	// F1-R4: visibility must be structural, not textual.
 	commentVisibility := validSyntaxRenderer
 	commentVisibility = strings.Replace(commentVisibility,
 		`package(default_visibility = ["//visibility:public"])`,
@@ -432,10 +421,8 @@ package(default_visibility = ["//visibility:private"])`, 1)
 		`package(default_visibility = ["//visibility:public"])`,
 		`package(default_visibility = ["//visibility:private"])`, 1)
 
-	// F1-R5: subdir ctx.template.
 	subdirTemplateInstall := `    ctx.template("syntax/BUILD.bazel", "x")`
 
-	// F1-R7: test-exclusion matching against concrete candidates.
 	coarseExcludeSrcs := strings.Replace(validSyntaxRenderer, syntaxSrcsBlock, `    srcs = glob(
         ["**/*.go"],
         exclude = ["*_test.go"],
@@ -449,7 +436,6 @@ package(default_visibility = ["//visibility:private"])`, 1)
         exclude = ["**/*_test.go"],
     ),`, 1)
 
-	// F1-R8: a comment containing a comma must not corrupt named args.
 	commentArgs := strings.Replace(validSyntaxRenderer,
 		`    name = "syntax",`,
 		`    name = "syntax",  # library name, canonical`, 1)
@@ -611,9 +597,6 @@ package(default_visibility = ["//visibility:private"])`, 1)
 	}
 }
 
-// extensionWithRootBuild replaces the root BUILD renderer body and the root
-// ctx.file install so tests can exercise native_binary detection on arbitrary
-// generated BUILD text.
 func extensionWithRootBuild(template, install string) string {
 	src := extensionSource(archiveFetch, "")
 	start := strings.Index(src, "def _render_build_file(binary):")
@@ -682,9 +665,6 @@ native_binary (
 	}
 }
 
-// TestCheckExtensionDeclarationsIgnoreCommentsAndStrings proves that the
-// required module_extension/repository_rule declarations are detected via the
-// AST, so mention only inside a comment or string literal does not satisfy them.
 func TestCheckExtensionDeclarationsIgnoreCommentsAndStrings(t *testing.T) {
 	src := `"""Test module extension."""
 
@@ -722,10 +702,6 @@ def _test_archive_impl(ctx):
 	}
 }
 
-// TestCheckExtensionMultiParamRenderer proves the static evaluator accepts a
-// renderer that takes more than one parameter, provided every %s argument names
-// one of those parameters. The cpython extension uses this form
-// (_render_build_file(binary, lib_dir)).
 func TestCheckExtensionMultiParamRenderer(t *testing.T) {
 	const multiParam = `"""Test module extension."""
 
@@ -781,9 +757,6 @@ test = module_extension(
 	}
 }
 
-// TestCheckExtensionRenderArgMustBeParam rejects a formatting argument that is
-// not among the renderer's parameters, so multi-parameter support does not let
-// arbitrary expressions through.
 func TestCheckExtensionRenderArgMustBeParam(t *testing.T) {
 	const badArg = `"""Test module extension."""
 
@@ -837,7 +810,7 @@ test = module_extension(
 func pinObject() map[string]interface{} {
 	return map[string]interface{}{
 		"name":          "starlark-go",
-		"version":       "d911e04ae5514dc526e6f45db140f55134d9de14",
+		"version":       "0.0.0",
 		"upstream":      "https://example.com/starlark-go.tar.gz",
 		"sha256":        strings.Repeat("a", 64),
 		"owner_repo":    "google/starlark-go",
@@ -1011,55 +984,54 @@ func TestCheckPin(t *testing.T) {
 	}
 }
 
-// TestCheckPinAcceptedRepositoryPins pins the exact shapes of the six
-// repository pins. The live files are exercised by
-// //third_party:third_party_verification; these in-package cases keep the
-// accepted-pin contract visible beside checkPin.
 func TestCheckPinAcceptedRepositoryPins(t *testing.T) {
+	sha := strings.Repeat("a", 64)
+	binarySha := strings.Repeat("b", 64)
+	strippedSha := strings.Repeat("c", 64)
 	pins := map[string]string{
 		"deepseek-harness": `{
   "name": "deepseek-harness",
-  "version": "0.2.3-alpha.3",
-  "upstream": "https://files.pythonhosted.org/packages/89/b5/1db551ffead3e52557b4911a3005ff50f57e95dd6b8f6408ea4360742ff3/deepseek_harness_runtime_bin-0.2.3a3-py3-none-manylinux_2_28_aarch64.whl",
-  "sha256": "93614ef2c0cf26cf812e98538739f6703cb96e45071508d39fbc26dbf99a9a97",
-  "owner_repo": "deepseek-ai/deepseek-harness",
-  "asset": "deepseek_harness_runtime_bin-0.2.3a3-py3-none-manylinux_2_28_aarch64.whl",
-  "binary": "deepseek-harness-sdk-runtime-linux-arm64",
-  "binary_sha256": "4cc34ecb2815e9dfcff4ae8ef93eaf06cb758e2b80329dd3c49b13d125589d6e",
-  "strip_prefix": "deepseek_harness_runtime/runtime"
+  "version": "0.0.0",
+  "upstream": "https://example.com/deepseek-harness-0.0.0.whl",
+  "sha256": "` + sha + `",
+  "owner_repo": "example/deepseek-harness",
+  "asset": "deepseek-harness-0.0.0.whl",
+  "binary": "deepseek-harness-runtime",
+  "binary_sha256": "` + binarySha + `",
+  "strip_prefix": "runtime"
 }`,
 		"nativelink": `{
   "name": "nativelink",
-  "version": "1.9.3",
-  "upstream": "https://github.com/TraceMachina/nativelink/releases/download/v1.9.3/nativelink-1.9.3-aarch64-unknown-linux-musl.tar.gz",
-  "sha256": "ca830e18307565f9818d76ae26c1da3bcfc9de7cd9660975055d456cb269eda5",
-  "owner_repo": "TraceMachina/nativelink",
-  "asset": "nativelink-1.9.3-aarch64-unknown-linux-musl.tar.gz",
+  "version": "0.0.0",
+  "upstream": "https://example.com/nativelink-0.0.0.tar.gz",
+  "sha256": "` + sha + `",
+  "owner_repo": "example/nativelink",
+  "asset": "nativelink-0.0.0.tar.gz",
   "binary": "nativelink",
-  "binary_sha256": "ab0042a2e51ec468666426d3562f9609ddc43c997c9a5fe8ad4cf5e2e2ab4f09",
+  "binary_sha256": "` + binarySha + `",
   "strip_prefix": ""
 }`,
 		"browse": `{
   "name": "browse",
-  "version": "0.5.1",
-  "upstream": "https://registry.npmjs.org/@opencode/browse-linux-arm64/-/browse-linux-arm64-0.5.1.tgz",
-  "sha256": "88bb50c73d80fe380b2730d3aa42b1707e8c7f85e27a7d165c5fde2cf98f5ea3",
-  "owner_repo": "anomalyco/browse",
-  "asset": "browse-linux-arm64-0.5.1.tgz",
+  "version": "0.0.0",
+  "upstream": "https://example.com/browse-0.0.0.tgz",
+  "sha256": "` + sha + `",
+  "owner_repo": "example/browse",
+  "asset": "browse-0.0.0.tgz",
   "binary": "browse",
-  "binary_sha256": "7b76fe774d8798b5aad465d01f2b43e48d8c21d6bba4cd7d56bef55070a6b442",
+  "binary_sha256": "` + binarySha + `",
   "strip_prefix": "package/bin"
 }`,
 		"opencode": `{
   "name": "opencode",
-  "version": "2.6.7",
-  "upstream": "https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-linux-arm64.tar.gz",
-  "sha256": "0dfa90d9c80b232d017b6d14432306e47ed491eb9e99efdf2a8c2b4e261ee184",
-  "owner_repo": "anomalyco/opencode",
-  "asset": "opencode-linux-arm64.tar.gz",
+  "version": "0.0.0",
+  "upstream": "https://example.com/opencode-0.0.0.tar.gz",
+  "sha256": "` + sha + `",
+  "owner_repo": "example/opencode",
+  "asset": "opencode-0.0.0.tar.gz",
   "binary": "opencode",
-  "binary_sha256": "1eeba81d810fff55f6cfbbacbeb566ee8b39c542b21650137000879294643634",
-  "stripped_binary_sha256": "eb9f89d44b82f596c30508d82bb3b58f0e441ceb8fd228c75e9052d7154ce1ee",
+  "binary_sha256": "` + binarySha + `",
+  "stripped_binary_sha256": "` + strippedSha + `",
   "strip_prefix": ""
 }`,
 		"template": `{
@@ -1073,13 +1045,13 @@ func TestCheckPinAcceptedRepositoryPins(t *testing.T) {
 }`,
 		"starlark-go": `{
   "name": "starlark-go",
-  "version": "d911e04ae5514dc526e6f45db140f55134d9de14",
-  "upstream": "https://github.com/google/starlark-go/archive/d911e04ae5514dc526e6f45db140f55134d9de14.tar.gz",
-  "sha256": "45269443108dab9957ec03f381fe2c4265b689de6df5418a690be17c97ac96ca",
-  "owner_repo": "google/starlark-go",
-  "asset": "d911e04ae5514dc526e6f45db140f55134d9de14.tar.gz",
+  "version": "0.0.0",
+  "upstream": "https://example.com/starlark-go-0.0.0.tar.gz",
+  "sha256": "` + sha + `",
+  "owner_repo": "example/starlark-go",
+  "asset": "starlark-go-0.0.0.tar.gz",
   "source_only": true,
-  "strip_prefix": "starlark-go-d911e04ae5514dc526e6f45db140f55134d9de14"
+  "strip_prefix": "starlark-go-0.0.0"
 }`,
 	}
 
@@ -1265,9 +1237,6 @@ name = "{not-a-token}"
 	}
 }
 
-// TestValidateGeneratedBuildParseFailureMessage checks that a {{...}} token in
-// a comment cannot mask the real syntax error, while a code-level token on a
-// parse failure is still reported as unresolved.
 func TestValidateGeneratedBuildParseFailureMessage(t *testing.T) {
 	commentToken := `package(default_visibility = ["//visibility:public"])
 # {{name}}
@@ -1402,11 +1371,11 @@ func TestValidateGoLibraryAST(t *testing.T) {
 func vendoredPinObject() map[string]interface{} {
 	return map[string]interface{}{
 		"name":         "opencode-magic-context",
-		"version":      "0.49.125",
-		"upstream":     "https://registry.npmjs.org/@cortexkit/opencode-magic-context/-/opencode-magic-context-0.49.125.tgz",
+		"version":      "0.0.0",
+		"upstream":     "https://example.com/opencode-magic-context-0.0.0.tgz",
 		"sha256":       strings.Repeat("a", 64),
 		"owner_repo":   "cortexkit/magic-context",
-		"asset":        "opencode-magic-context-0.49.125.tgz",
+		"asset":        "opencode-magic-context-0.0.0.tgz",
 		"source_only":  true,
 		"strip_prefix": "package",
 		"shipping": map[string]interface{}{
@@ -1427,7 +1396,7 @@ func vendoredPinObject() map[string]interface{} {
 		"runtime_packages": []interface{}{
 			map[string]interface{}{
 				"name":   "zod",
-				"url":    "https://registry.npmjs.org/zod/-/zod-4.1.8.tgz",
+				"url":    "https://example.com/zod-0.0.0.tgz",
 				"sha256": strings.Repeat("c", 64),
 				"dest":   "node_modules/zod",
 				"mode":   "full",

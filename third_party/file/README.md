@@ -1,7 +1,8 @@
 # file / libmagic
 
-Source-vendored [file(1)](https://www.astron.com/charles_software/) 5.48
-(BSD-style), built as a static `file` binary plus static libmagic.
+Source-vendored [file(1)](https://www.astron.com/charles_software/)
+(BSD-style), built as a static `file` binary plus static libmagic from the
+pinned source in `pin.json`.
 
 The pinned tarball ships the `magic/Magdir/**` source rules but not a compiled
 `magic.mgc`. The repository rule installs two committed configure/make outputs:

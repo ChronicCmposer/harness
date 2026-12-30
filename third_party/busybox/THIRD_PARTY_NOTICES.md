@@ -1,7 +1,8 @@
 # Third-party notices: busybox
 
 This package source-vendors the BusyBox source tree from
-[`git.busybox.net/busybox`](https://git.busybox.net/busybox), release 1.38.0.
+[`git.busybox.net/busybox`](https://git.busybox.net/busybox) at the release
+pinned in `pin.json`.
 
 ## License
 
@@ -15,7 +16,7 @@ The BusyBox source tree includes one separately-sourced, differently-licensed
 third-party component:
 
 - The bzip2 applet under `archival/libarchive/bz/`, based on lightly-modified
-  bzip2 1.0.4 source distributed under a BSD-style license. The text is at
+  bzip2 source distributed under a BSD-style license. The text is at
   `archival/libarchive/bz/LICENSE`.
 
 Individual files in the BusyBox tree may also carry their own GPLv2-or-later or

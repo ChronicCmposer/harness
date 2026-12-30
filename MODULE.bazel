@@ -593,12 +593,20 @@ use_repo(
 linters = use_extension("//third_party/linters:linters-module-extension.bzl", "linters")
 linters.archive(name = "linters_c_aarch64", pin = "//third_party/linters:pin_c_aarch64.json")
 linters.archive(name = "linters_c_x86_64", pin = "//third_party/linters:pin_c_x86_64.json")
+linters.archive(name = "linters_go_aarch64", pin = "//third_party/linters:pin_go_aarch64.json")
+linters.archive(name = "linters_go_x86_64", pin = "//third_party/linters:pin_go_x86_64.json")
+linters.archive(name = "linters_rust_aarch64", pin = "//third_party/linters:pin_rust_aarch64.json")
+linters.archive(name = "linters_rust_x86_64", pin = "//third_party/linters:pin_rust_x86_64.json")
 linters.archive(name = "linters_starlark_aarch64", pin = "//third_party/linters:pin_starlark_aarch64.json")
 linters.archive(name = "linters_starlark_x86_64", pin = "//third_party/linters:pin_starlark_x86_64.json")
 use_repo(
     linters,
     "linters_c_aarch64",
     "linters_c_x86_64",
+    "linters_go_aarch64",
+    "linters_go_x86_64",
+    "linters_rust_aarch64",
+    "linters_rust_x86_64",
     "linters_starlark_aarch64",
     "linters_starlark_x86_64",
 )
@@ -617,6 +625,12 @@ starlark_files(name = "starlark_lint_files")
 
 c_no_comments_targets = use_repo_rule("@linters_c_aarch64//:rules/c/discover.bzl", "c_no_comments_targets_repo")
 c_no_comments_targets(name = "c_no_comments_targets")
+
+go_lint_files = use_repo_rule("@linters_go_aarch64//:rules/go/discover.bzl", "go_files_repo")
+go_lint_files(name = "go_lint_files")
+
+rust_no_comments_targets = use_repo_rule("@linters_rust_aarch64//:rules/rust/discover.bzl", "rust_no_comments_targets")
+rust_no_comments_targets(name = "rust_no_comments_targets")
 
 go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk")
 go_sdk.download(version = "1.27.4")

@@ -1,6 +1,7 @@
-# Third-party notices: NativeLink v1.9.3
+# Third-party notices: NativeLink
 
-NativeLink is **not** uniformly licensed.
+NativeLink is **not** uniformly licensed. The pinned version, release URL, and
+hashes are recorded in `pin.json`.
 
 ## Functional Source License
 
@@ -9,7 +10,7 @@ Apache 2.0 future grant (`FSL-1.1-Apache-2.0`). It is source-available, not
 OSI open source today, and each release converts to Apache-2.0 two years after
 that release.
 
-- License: https://github.com/TraceMachina/nativelink/blob/v1.9.3/LICENSE
+- License: https://github.com/TraceMachina/nativelink/blob/main/LICENSE
 - Licensing overview: https://docs.nativelink.com/reference/oss-and-enterprise
 
 ## Business Source License modules
@@ -32,4 +33,4 @@ The prebuilt binary embeds third-party Rust crates. Upstream is the authority
 for the complete dependency set and the corresponding license texts; this
 notice deliberately does not invent a transitive dependency list.
 
-- Source and release: https://github.com/TraceMachina/nativelink/tree/v1.9.3
+- Source and release: https://github.com/TraceMachina/nativelink

@@ -1,18 +1,15 @@
 # bun
 
-This package pins the Bun 1.4.5 linux/aarch64 glibc release archive from
+This package pins the Bun linux/aarch64 glibc release archive from
 `oven-sh/bun` as recorded in `pin.json`. It does not vendor the archive bytes;
 Bazel downloads the release zip from the pinned URL, verifies `sha256`, extracts
 it with Bazel-native extraction, and re-downloads the extracted binary from its
 local file path with `binary_sha256` verification. No shell, host unzip/tar, or
 network access is used inside a build action.
 
-The pinned artifact is `bun-linux-aarch64.zip` from
-https://github.com/oven-sh/bun/releases/tag/bun-v1.4.5, whose SHA-256 matches
-the official `SHASUMS256.txt`:
-
-- archive SHA-256: `18656a3bf0ea5641f5796ae4213b75255579a70a0fded2f337933785568cdf84`
-- extracted `bun-linux-aarch64/bun` SHA-256: `04778f1f42399a69d086853e9c7af4acf574b2f21a43d0dc673853d8b84a2923`
+The pinned artifact version, release URL, asset name, archive SHA-256, and
+extracted binary SHA-256 are recorded in `pin.json`; the archive SHA-256
+matches the official upstream `SHASUMS256.txt`.
 
 ## Targets and toolchain
 
@@ -25,8 +22,8 @@ the official `SHASUMS256.txt`:
   platforms without constraining the target platform.
 - `bun_toolchain` returns `ToolchainInfo(bun = ctx.executable.bun)`.
 - `//third_party/bun:bun_version_smoke` resolves the toolchain from a Bazel
-  action, runs `bun --version` in the sandbox, and asserts output `1.4.5`. Its
-  output file contains the observed version.
+  action, runs `bun --version` in the sandbox, and asserts the output matches
+  the pin's expected version. Its output file contains the observed version.
 
 Verify the pin, generated repository, and toolchain with:
 
@@ -47,12 +44,13 @@ glibc exec platform.
 ## Bumping the pin
 
 Edit `pin.json` and update `version`, `upstream`, `sha256`, `asset`, `binary`,
-`binary_sha256`, and `strip_prefix` together, and update `expected_version` in
-`BUILD.bazel`. Verify the archive hash against the release's official
-`SHASUMS256.txt` and the extracted binary hash against the archive contents.
+`binary_sha256`, and `strip_prefix` together. The version smoke target reads the
+expected version from `pin.json`. Verify the archive hash against the release's
+official `SHASUMS256.txt` and the extracted binary hash against the archive
+contents.
 
 ## License and provenance
 
-Bun 1.4.5 is MIT-licensed; its upstream `LICENSE.md` (copied verbatim as
+Bun is MIT-licensed; its upstream `LICENSE.md` (copied verbatim as
 `LICENSE`) records the statically linked JavaScriptCore/WebKit and library
 licenses. The local `NOTICE` records archive and binary provenance.

@@ -5,7 +5,7 @@ Bundled local embedding model for `@cortexkit/opencode-magic-context`.
 | Field | Value |
 | --- | --- |
 | Model | `Xenova/all-MiniLM-L6-v2` |
-| Pinned commit | `751bff37182d3f1213fa05d7196b954e230abad9` |
+| Pinned commit | recorded in `pin.json` |
 | Pipeline | `feature-extraction`, 384-dimensional output |
 | Bundled dtype | **q8 only** (`onnx/model_quantized.onnx`) |
 | License | Apache-2.0 (declared by the model card) |

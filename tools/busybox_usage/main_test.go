@@ -12,7 +12,6 @@ import (
 
 const (
 	testUsage = "hello\x00world\x00"
-	// bzip2 -1 of testUsage with the leading "BZ" removed.
 	testPackedHex = "6831314159265359a942cccf00000241804000064490802000310c0821a369080723ae878bb9229c284854a1666780"
 )
 
