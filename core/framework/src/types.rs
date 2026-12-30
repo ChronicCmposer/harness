@@ -195,6 +195,18 @@ impl SyntheticEvent {
             self.text
         )
     }
+
+    pub fn frame_json(&self) -> String {
+        let quote = |value: &str| Value::String(value.to_owned()).to_string();
+        format!(
+            "{{\"id\":{},\"source\":{},\"kind\":{},\"text\":{},\"metadata\":{}}}",
+            quote(&self.id),
+            quote(&self.source),
+            quote(&self.kind),
+            quote(&self.text),
+            self.metadata
+        )
+    }
 }
 
 fn required_event_string(object: &serde_json::Map<String, Value>, field: &str) -> Result<String, String> {

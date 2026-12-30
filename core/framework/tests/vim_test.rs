@@ -19,7 +19,7 @@ fn theme(ansi: bool) -> Theme {
         g: 255,
         b: 255,
     };
-    Theme::from_colors(white, white, white, white, ansi)
+    Theme::from_colors(white, white, white, white, white, ansi)
 }
 
 fn type_text(core: &mut EditorCore, text: &str) {

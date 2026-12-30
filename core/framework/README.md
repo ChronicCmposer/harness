@@ -43,7 +43,7 @@ shared native Rust session runtime and terminal presentation modules:
 | Module | Role |
 | --- | --- |
 | `theme` | `Color`, `StyleRole`, `Theme`, `ColorSettings`, `ColorProbe`, `#RRGGBB` parsing, xterm-256 quantization, `Theme::from_config` over shared `CommonConfig`, `Theme::from_settings` over explicit `ColorSettings`, `Theme::from_colors`, terminal color capability checks, and TTY detection |
-| `render` | `PromptMode`, section-framed `Renderer` for prompt, thinking, agent response, tool call, tool result, error, and stats output, plus `reverse_video` |
+| `render` | `PromptMode`, section-framed `Renderer` for prompt, thinking, agent response, tool call, tool result, error, stats, and notification-block output, plus `reverse_video` |
 | `stats` | `SessionStats`, `TokenTotals`, `ToolAggregate`, assistant/tool step lines, context-pruning lines, and session summary formatting |
 | `input` | `ReadOutcome`, `LineInput`, `MemoryInput`, `StdinInput` with TTY/secret reading, non-TTY polling, shutdown handling, and `decode_line` |
 | `keys` | `KeyEvent`, `KeyDecoder`, escape/paste timeouts, bracketed-paste and Kitty protocol constants, bounded CSI/paste limits, and `normalize_newlines` |
@@ -71,15 +71,38 @@ and `//core/framework:session_test` (the last uses mock tools and loopback SSE s
 identifier/source/kind fields, unknown fields fail, and errors are stable non-secret messages
 prefixed `invalid external message frame: `.
 
-The provider hooks into the REPL loop and the shared line inputs. `IdlePollResult` lets
-`LineInput::read_line_with_idle` poll at the existing ~100 ms editor and non-TTY waits, and
-the REPL also polls before prompting, so injected and TTY editors can deliver a pending frame
-without a user line. The session never polls during an active model turn, skips polling on
-shutdown, and does not drain frames in one-shot mode. One synthetic message runs per new model
-turn, oldest first in provider order. A successful turn calls `acknowledge` with the original
-stable message ID; cancelled or failed turns leave the message pending and pause external
-polling until a later user turn succeeds. Provider errors are redacted and end the session
-with exit code `1`, as do acknowledge errors.
+The provider is connected to the interactive REPL through an
+`ExternalNotificationSource` installed as the agent step-notification source.
+One-shot sessions never install that source and never call `next_message`,
+`acknowledge`, or wake binding. At the top of every agent loop iteration, before cancellation
+checks, context projection, or the model request, the source drains all
+currently pending provider frames into one oldest-first batch. A repeated
+already-delivered-unacknowledged ID ends collection without duplicating it, and
+a callback error stages the valid frames already read before returning a
+redacted error. Every notification stays a distinct `SyntheticEvent`; each is
+shown through the observer as a notification block and injected as its own
+synthetic message before the next projection and model request.
+
+`Agent::run_notification_turn` starts a notification-only turn whose first
+pending synthetic message begins the turn and whose remaining batch messages
+are injected into that same active turn. When a user line starts the turn,
+notifications already pending are injected into that user turn's first model
+step, so a pending user prompt and pending notifications share one request.
+Batches are acknowledged only after the model step that first includes those
+messages completes successfully. A failed step keeps the injected messages in
+history without re-injecting them, continues polling, and acknowledges those
+IDs on the next successful step that includes them; ordinary user-turn rollback
+is unchanged when no injected notifications exist. Provider and acknowledgement
+errors are redacted and end the session with exit code `1`.
+
+The REPL idle path uses `LineInput::read_line_with_idle` at the existing
+~100 ms editor and non-TTY waits. When a notification triggers an idle wake,
+the whole pending batch is promoted through a notification-only turn. When a
+non-TTY stdin line is already ready together with the wake descriptor, the line
+is read first and its user turn includes the pending notifications in the
+first model step. Injected line inputs without an idle wait include pending
+notifications in the next user turn or process them before exiting on EOF.
+Shutdown skips polling.
 
 A provider can replace the 100 ms idle poll with an event-driven wait by implementing
 `bind_wake(&mut self, wake_fd: libc::c_int) -> Result<bool, String>` and returning `Ok(true)`.
@@ -364,15 +387,15 @@ and tracked signal state when the call returns.
   template set `reasoning_effort`, they must match.
 - `config_file` owns the shared JSON config file surface: common fields `apiToken`, `baseUrl`,
   `model`, `systemPrompt`, `contextWindowTokens`, `reservedOutputTokens`, `safetyMarginTokens`,
-  `maxToolOutputBytes`, `maxToolRounds`, `textColor`, `thinkingTextColor`, `toolCallColor`, and
-  `agentResponseColor` with camelCase keys, strict unknown-field rejection through a host extension
-  allowlist (`parse_config_object`), shared field parsers, and common
+  `maxToolOutputBytes`, `maxToolRounds`, `textColor`, `thinkingTextColor`, `toolCallColor`,
+  `agentResponseColor`, and `notificationColor` with camelCase keys, strict unknown-field rejection
+  through a host extension allowlist (`parse_config_object`), shared field parsers, and common
   endpoint/model/color/limit/budget validation helpers. Color fields accept case-insensitive
   `#RRGGBB` hex values and reject invalid input with the field name; defaults are `#ffffff`,
-  `#b0b0b0`, `#ffffff`, and `#ffffff`. Defaults for the other fields match the harness schema
-  (`minicpm5-2b`, `131072`, `8192`, `64`, `16384`, `16`). Parsing, serialization, bootstrap writes,
-  and `CommonConfig::Debug` include all four color fields; `CommonConfig::Debug` redacts `apiToken`
-  and validation errors never include token values.
+  `#b0b0b0`, `#ffffff`, `#ffffff`, and `#ffffff`. Defaults for the other fields match the harness
+  schema (`minicpm5-2b`, `131072`, `8192`, `64`, `16384`, `16`). Parsing, serialization, bootstrap
+  writes, and `CommonConfig::Debug` include all five color fields; `CommonConfig::Debug` redacts
+  `apiToken` and validation errors never include token values.
 - Path resolution is parameterized by application directory name: `config_path_from(app_dir, xdg,
   home)` uses `$XDG_CONFIG_HOME/<app>/config.json`, then `$HOME/.config/<app>/config.json`;
   `config_path_with_override_from`/`config_path_with_override` select an explicit `--config`-style

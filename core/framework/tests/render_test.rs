@@ -10,6 +10,7 @@ fn plain_theme() -> Theme {
         Color::parse("#b0b0b0").unwrap(),
         Color::parse("#ffffff").unwrap(),
         Color::parse("#ffffff").unwrap(),
+        Color::parse("#ffffff").unwrap(),
         false,
     )
 }
@@ -20,6 +21,7 @@ fn colored_theme() -> Theme {
         Color::parse("#ff0000").unwrap(),
         Color::parse("#0000ff").unwrap(),
         Color::parse("#00ff00").unwrap(),
+        Color::parse("#ff00ff").unwrap(),
         true,
     )
 }
@@ -158,8 +160,50 @@ fn off_tty_output_contains_no_escape_codes() {
     renderer.tool_result("body").unwrap();
     renderer.error("bad").unwrap();
     renderer.stats("stats").unwrap();
+    renderer
+        .notification("update ready", "2026-12-29T06:58:54Z", "{\"id\":\"n1\"}")
+        .unwrap();
     let output = String::from_utf8(renderer.into_inner()).unwrap();
     assert!(!output.contains('\x1b'));
+}
+
+#[test]
+fn notification_block_renders_banner_and_compact_frame_as_one_section() {
+    let mut renderer = Renderer::new(Vec::new(), plain_theme());
+    renderer.agent_response("before").unwrap();
+    renderer
+        .notification("lights updated", "2026-12-29T06:58:54Z", "{\"id\":\"n1\"}")
+        .unwrap();
+    renderer
+        .notification("second notice", "2026-12-29T06:59:00Z", "{\"id\":\"n2\"}")
+        .unwrap();
+    renderer.agent_response("after").unwrap();
+    assert_eq!(
+        String::from_utf8(renderer.into_inner()).unwrap(),
+        concat!(
+            "before\n\n",
+            "[notification] lights updated · 2026-12-29T06:58:54Z\n",
+            "{\"id\":\"n1\"}\n",
+            "[notification] second notice · 2026-12-29T06:59:00Z\n",
+            "{\"id\":\"n2\"}\n",
+            "\nafter",
+        )
+    );
+}
+
+#[test]
+fn notification_block_uses_notification_role_in_ansi_output() {
+    let mut renderer = Renderer::new(Vec::new(), colored_theme());
+    renderer
+        .notification("lights updated", "2026-12-29T06:58:54Z", "{\"id\":\"n1\"}")
+        .unwrap();
+    assert_eq!(
+        String::from_utf8(renderer.into_inner()).unwrap(),
+        concat!(
+            "\x1b[38;5;201m[notification] lights updated · 2026-12-29T06:58:54Z\x1b[0m\n",
+            "\x1b[38;5;201m{\"id\":\"n1\"}\x1b[0m\n",
+        )
+    );
 }
 
 #[test]

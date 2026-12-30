@@ -108,7 +108,7 @@ become tool error results and policy panics deny the call.
 session runtime (theme, renderer, stats, editor/REPL, one-shot mode,
 redaction, observer tee, and graceful/forced shutdown). It uses the same
 strict `CommonConfig` JSON schema as `libharness_agent_new`, including the
-four color fields and budget limits.
+five color fields and budget limits.
 
 - `options` and `out_exit_code` must be non-null; `out_exit_code` is set to
   `0` before setup. A completed session returns `LIBHARNESS_STATUS_OK` with
@@ -181,25 +181,37 @@ four color fields and budget limits.
   values, and invalid UTF-8 from the callback are rejected with stable
   non-secret errors prefixed `invalid external message frame: ` and never echo
   frame values.
-- The hook is idle-only and REPL-only. The session polls before prompting and
-  at the existing ~100 ms input waits for both the TTY editor and non-TTY or
-  injected line input, without requiring a user line. It never polls during an
-  active model turn and never drains frames in one-shot mode. One message is
-  delivered per new model turn, oldest first in host source order; after a
-  successful turn the ack callback runs and the next idle turn may deliver the
-  next message. Failed model turns keep the message pending and pause external
-  polling until a later user turn succeeds; a host error from the next callback
-  is reported as an input error and ends the session with status `1`. Shutdown
-  skips polling.
-- Synthetic frames become their own conversation turn with additive origin
-  metadata (`origin = "external"`), the host `source`, `kind`, stable `id`, and
-  `metadata`, rendered as a user-role prompt labeled explicitly as a synthetic
-  event, never as a normal user instruction:
+- The hook is idle-only and interactive-REPL-only. The TTY editor and non-TTY
+  stdin poll at the existing ~100 ms idle waits or when the optional wake
+  descriptor is signaled. At a wake with notifications, the session starts a
+  notification-only turn and promotes the whole pending batch at its first
+  step; `external_message_next` is called repeatedly until it returns `null`, a
+  duplicate already-delivered-unacknowledged ID, or an error, in host source
+  order. When a non-TTY stdin line and pending notifications are both ready at
+  an idle boundary, the line is read first and the notifications join that
+  user turn's first model step. An injected `io.read_line` callback has no idle
+  wait, so pending frames join the next user turn or are processed before the
+  EOF exit. The hook never polls during an active model turn and never calls
+  `external_message_next`, `external_message_ack`, or the wake bind callback in
+  one-shot mode. Shutdown skips polling.
+- The ack callback runs for every delivered ID only after the model step that
+  first includes those synthetic messages succeeds, oldest first.
+  A failed model step keeps the injected messages in history without
+  re-injecting them, continues polling, and acknowledges them on the next
+  successful step that includes them. A host error from `next` or `ack` is
+  reported as an input error and ends the session with status `1`; a partial
+  ack failure keeps the failed IDs for retry on the next successful step.
+- Synthetic frames are injected as distinct messages and rendered as a user-role
+  prompt labeled explicitly as a synthetic event, never as a normal user
+  instruction:
   `[synthetic_event origin="external" source="..." kind="..." id="..." metadata={...}]\n<text>\n[/synthetic_event]`.
-  Existing user, assistant, and tool rendering is unchanged. The session
-  redacts its configured secrets from the ID, source, kind, text, and metadata
-  before adding the turn to history or rendering it; the original ID is still
-  used for acknowledgement.
+  Before the model step that includes a batch, each notification also prints a
+  banner `[notification] <redacted text> · <completed_at UTC>` followed by the
+  compact full frame, styled with `notificationColor` when the renderer has ANSI
+  enabled. Existing user, assistant, and tool rendering is unchanged. The
+  session redacts its configured secrets from the ID, source, kind, text, and
+  metadata before adding the message to history or rendering it; the original
+  ID is still used for acknowledgement.
 
 Session setup (config, tools, program label, prompt, secrets, theme check,
 and initial-context validation) completes before the runtime starts, so setup

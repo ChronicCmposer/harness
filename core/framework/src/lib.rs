@@ -15,8 +15,8 @@ pub mod transport;
 pub use framework_core::{cancel, config, config_file, error, types, wire};
 
 pub use agent::{
-    Agent, AgentBuilder, DEFAULT_MAX_TOOL_ROUNDS, TurnReport, default_max_parallel_tools,
-    validate_initial_context,
+    Agent, AgentBuilder, DEFAULT_MAX_TOOL_ROUNDS, StepNotification, StepNotificationSource,
+    TurnReport, default_max_parallel_tools, validate_initial_context,
 };
 pub use budget::{
     ContextBudget, DEFAULT_MAX_TOOL_OUTPUT_BYTES, DEFAULT_SAFETY_MARGIN_TOKENS,

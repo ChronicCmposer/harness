@@ -1016,7 +1016,8 @@ fn config_load_reads_explicit_path_and_returns_common_config_json() {
                 "textColor": "#ffffff",
                 "thinkingTextColor": "#b0b0b0",
                 "toolCallColor": "#ffffff",
-                "agentResponseColor": "#ffffff"
+                "agentResponseColor": "#ffffff",
+                "notificationColor": "#ffffff"
             })
         );
     }
@@ -1045,6 +1046,7 @@ fn config_load_applies_defaults_and_rejects_malformed_or_invalid_config() {
     assert_eq!(document["thinkingTextColor"], "#b0b0b0");
     assert_eq!(document["toolCallColor"], "#ffffff");
     assert_eq!(document["agentResponseColor"], "#ffffff");
+    assert_eq!(document["notificationColor"], "#ffffff");
 
     let malformed = temp.path().join("malformed.json");
     fs::write(&malformed, "{not json").expect("write malformed");
@@ -2158,7 +2160,8 @@ fn session_repl_injected_io_colors_tool_lines_stats_summary_and_observer_tee() {
         "textColor": "#ff0000",
         "thinkingTextColor": "#ff0000",
         "toolCallColor": "#00ff00",
-        "agentResponseColor": "#0000ff"
+        "agentResponseColor": "#0000ff",
+        "notificationColor": "#ff00ff"
     })
     .to_string();
     let config_c = c_string(&config_text);
@@ -2839,11 +2842,9 @@ fn external_session_options(
 }
 
 #[test]
-fn session_external_message_callbacks_deliver_one_frame_and_acknowledge() {
-    let (base_url, captured) = spawn_server(vec![
-        ResponseSpec::sse(text_events("external handled", "stop")),
-        ResponseSpec::sse(text_events("line handled", "stop")),
-    ]);
+fn session_external_message_callbacks_share_pending_user_turn_and_ack_batch() {
+    let (base_url, captured) =
+        spawn_server(vec![ResponseSpec::sse(text_events("combined handled", "stop"))]);
     let config_text = config_json(&base_url, "secret-token");
     let config_c = c_string(&config_text);
     let tools_c = c_string("[]");
@@ -2851,6 +2852,7 @@ fn session_external_message_callbacks_deliver_one_frame_and_acknowledge() {
     let io = session_io();
     let state = Box::new(SessionTestState::new());
     state.push_external_frame(&external_frame("evt-1", "job completed"));
+    state.push_external_frame(&external_frame("evt-2", "second job completed"));
     state.push_read(SessionRead::Line("next line".to_owned()));
     let mut options =
         external_session_options(config_c.as_ptr(), tools_c.as_ptr(), program_c.as_ptr());
@@ -2861,24 +2863,100 @@ fn session_external_message_callbacks_deliver_one_frame_and_acknowledge() {
     assert_eq!(exit_code, 0, "{error:?}");
     assert!(error.is_none());
     let stdout = state.stdout();
-    assert!(stdout.contains("external handled"), "{stdout}");
-    assert!(stdout.contains("line handled"), "{stdout}");
+    assert!(stdout.contains("combined handled"), "{stdout}");
+    assert!(stdout.contains("[notification] job completed"), "{stdout}");
+    assert!(stdout.contains("[notification] second job completed"), "{stdout}");
     assert!(state.stderr().is_empty(), "{}", state.stderr());
-    assert_eq!(state.external_acks_snapshot(), vec!["evt-1"]);
+    assert_eq!(state.external_acks_snapshot(), vec!["evt-1", "evt-2"]);
     let requests = captured.lock().expect("captured lock");
-    assert_eq!(requests.len(), 2);
-    let first_messages = requests[0].json()["messages"].as_array().expect("messages").clone();
-    let first_content = first_messages
-        .last()
-        .and_then(|message| message["content"].as_str())
-        .expect("first content");
-    assert!(first_content.starts_with("[synthetic_event "), "{first_content}");
-    assert!(first_content.contains("origin=\"external\""), "{first_content}");
-    assert!(first_content.contains("job_id"), "{first_content}");
-    assert!(first_content.contains("job completed"), "{first_content}");
-    let second_messages = requests[1].json()["messages"].to_string();
-    assert!(second_messages.contains("evt-1"), "{second_messages}");
-    assert!(second_messages.contains("next line"), "{second_messages}");
+    assert_eq!(requests.len(), 1);
+    let messages = requests[0].json()["messages"]
+        .as_array()
+        .expect("messages")
+        .clone();
+    assert_eq!(messages.len(), 4);
+    assert_eq!(messages[1]["content"], "next line");
+    for (index, id) in ["evt-1", "evt-2"].iter().enumerate() {
+        let content = messages[index + 2]["content"].as_str().expect("content");
+        assert!(content.starts_with("[synthetic_event "), "{content}");
+        assert!(content.contains("origin=\"external\""), "{content}");
+        assert!(content.contains(&format!("id=\"{id}\"")), "{content}");
+        assert!(content.contains("job completed"), "{content}");
+    }
+}
+
+#[test]
+fn session_external_message_callbacks_deliver_idle_batch_before_eof_exit() {
+    let (base_url, captured) = spawn_server(vec![ResponseSpec::sse(text_events(
+        "idle batch handled",
+        "stop",
+    ))]);
+    let config_text = config_json(&base_url, "secret-token");
+    let config_c = c_string(&config_text);
+    let tools_c = c_string("[]");
+    let program_c = c_string("external-test");
+    let io = session_io();
+    let state = Box::new(SessionTestState::new());
+    state.push_external_frame(&external_frame("evt-idle-1", "idle first"));
+    state.push_external_frame(&external_frame("evt-idle-2", "idle second"));
+    let mut options =
+        external_session_options(config_c.as_ptr(), tools_c.as_ptr(), program_c.as_ptr());
+    options.io = &io;
+    options.user_data = session_user_data(&state);
+    let (status, exit_code, error) = run_session_call(&options);
+    assert_eq!(status, LIBHARNESS_STATUS_OK, "{error:?}");
+    assert_eq!(exit_code, 0, "{error:?}");
+    assert!(error.is_none());
+    let stdout = state.stdout();
+    assert!(stdout.contains("idle batch handled"), "{stdout}");
+    assert!(stdout.contains("[notification] idle first"), "{stdout}");
+    assert!(stdout.contains("[notification] idle second"), "{stdout}");
+    assert!(state.stderr().is_empty(), "{}", state.stderr());
+    assert_eq!(
+        state.external_acks_snapshot(),
+        vec!["evt-idle-1", "evt-idle-2"]
+    );
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 1);
+    let messages = requests[0].json()["messages"].to_string();
+    assert!(messages.contains("evt-idle-1"), "{messages}");
+    assert!(messages.contains("evt-idle-2"), "{messages}");
+}
+
+#[test]
+fn session_external_message_callbacks_are_not_polled_in_one_shot_mode() {
+    let (base_url, captured) =
+        spawn_server(vec![ResponseSpec::sse(text_events("one shot handled", "stop"))]);
+    let config_text = config_json(&base_url, "secret-token");
+    let config_c = c_string(&config_text);
+    let tools_c = c_string("[]");
+    let program_c = c_string("external-test");
+    let prompt_c = c_string("hello one shot");
+    let io = session_io();
+    let state = Box::new(SessionTestState::new());
+    state.push_external_frame(&external_frame("evt-one-shot", "must not poll"));
+    let mut options =
+        external_session_options(config_c.as_ptr(), tools_c.as_ptr(), program_c.as_ptr());
+    options.io = &io;
+    options.user_data = session_user_data(&state);
+    options.one_shot_prompt = prompt_c.as_ptr();
+    options.external_message_wake = Some(session_external_wake_callback);
+    let (status, exit_code, error) = run_session_call(&options);
+    assert_eq!(status, LIBHARNESS_STATUS_OK, "{error:?}");
+    assert_eq!(exit_code, 0, "{error:?}");
+    assert!(error.is_none());
+    let stdout = state.stdout();
+    assert!(stdout.contains("one shot handled"), "{stdout}");
+    assert!(!stdout.contains("[notification]"), "{stdout}");
+    assert!(state.stderr().is_empty(), "{}", state.stderr());
+    assert!(state.external_acks_snapshot().is_empty());
+    assert_eq!(session_lock(&state.external_frames).len(), 1);
+    assert!(session_lock(&state.external_wake_fd).is_none());
+    let requests = captured.lock().expect("captured lock");
+    assert_eq!(requests.len(), 1);
+    let body = requests[0].json()["messages"].to_string();
+    assert!(body.contains("hello one shot"), "{body}");
+    assert!(!body.contains("evt-one-shot"), "{body}");
 }
 
 #[test]

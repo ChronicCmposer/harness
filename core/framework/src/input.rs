@@ -245,28 +245,29 @@ impl StdinInput {
                 }
                 continue;
             }
+            if descriptors[0].revents & libc::POLLNVAL != 0 {
+                return ReadOutcome::Error("poll stdin: invalid file descriptor".to_owned());
+            }
+            let stdin_ready = descriptors[0].revents != 0;
             if count == 2 && descriptors[1].revents != 0 {
                 drain_wake_fd(descriptors[1].fd);
                 if shutdown.is_cancelled() {
                     return ReadOutcome::Shutdown;
                 }
-                if let Some(poll) = poll.as_deref_mut() {
-                    match poll() {
-                        IdlePollResult::Continue => {}
-                        IdlePollResult::ExternalMessage(event) => {
-                            return ReadOutcome::ExternalMessage(event);
+                if !stdin_ready {
+                    if let Some(poll) = poll.as_deref_mut() {
+                        match poll() {
+                            IdlePollResult::Continue => {}
+                            IdlePollResult::ExternalMessage(event) => {
+                                return ReadOutcome::ExternalMessage(event);
+                            }
+                            IdlePollResult::Error(message) => return ReadOutcome::Error(message),
                         }
-                        IdlePollResult::Error(message) => return ReadOutcome::Error(message),
                     }
-                }
-                if descriptors[0].revents == 0 {
                     continue;
                 }
             }
-            if descriptors[0].revents & libc::POLLNVAL != 0 {
-                return ReadOutcome::Error("poll stdin: invalid file descriptor".to_owned());
-            }
-            if descriptors[0].revents == 0 {
+            if !stdin_ready {
                 continue;
             }
             let mut chunk = [0u8; 512];

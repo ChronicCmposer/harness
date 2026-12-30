@@ -16,6 +16,7 @@ pub struct ColorSettings {
     pub thinking: String,
     pub tool_call: String,
     pub agent_response: String,
+    pub notification_color: String,
 }
 
 impl ColorSettings {
@@ -25,6 +26,7 @@ impl ColorSettings {
             thinking: config.thinking_text_color.clone(),
             tool_call: config.tool_call_color.clone(),
             agent_response: config.agent_response_color.clone(),
+            notification_color: config.notification_color.clone(),
         }
     }
 }
@@ -40,6 +42,7 @@ pub const DEFAULT_TEXT_COLOR: &str = "#ffffff";
 pub const DEFAULT_THINKING_TEXT_COLOR: &str = "#b0b0b0";
 pub const DEFAULT_TOOL_CALL_COLOR: &str = "#ffffff";
 pub const DEFAULT_AGENT_RESPONSE_COLOR: &str = "#ffffff";
+pub const DEFAULT_NOTIFICATION_COLOR: &str = "#ffffff";
 
 pub const COMMON_CONFIG_FIELDS: &[&str] = &[
     "apiToken",
@@ -55,6 +58,7 @@ pub const COMMON_CONFIG_FIELDS: &[&str] = &[
     "thinkingTextColor",
     "toolCallColor",
     "agentResponseColor",
+    "notificationColor",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -110,6 +114,7 @@ pub struct CommonConfig {
     pub thinking_text_color: String,
     pub tool_call_color: String,
     pub agent_response_color: String,
+    pub notification_color: String,
 }
 
 impl fmt::Debug for CommonConfig {
@@ -129,6 +134,7 @@ impl fmt::Debug for CommonConfig {
             .field("thinking_text_color", &self.thinking_text_color)
             .field("tool_call_color", &self.tool_call_color)
             .field("agent_response_color", &self.agent_response_color)
+            .field("notification_color", &self.notification_color)
             .finish()
     }
 }
@@ -149,6 +155,7 @@ impl CommonConfig {
             thinking_text_color: DEFAULT_THINKING_TEXT_COLOR.to_owned(),
             tool_call_color: DEFAULT_TOOL_CALL_COLOR.to_owned(),
             agent_response_color: DEFAULT_AGENT_RESPONSE_COLOR.to_owned(),
+            notification_color: DEFAULT_NOTIFICATION_COLOR.to_owned(),
         }
     }
 
@@ -203,6 +210,11 @@ impl CommonConfig {
                 "agentResponseColor",
                 DEFAULT_AGENT_RESPONSE_COLOR,
             )?,
+            notification_color: optional_string(
+                object,
+                "notificationColor",
+                DEFAULT_NOTIFICATION_COLOR,
+            )?,
         })
     }
 
@@ -245,6 +257,7 @@ fn validate_common_config(config: CommonConfig) -> Result<CommonConfig, ConfigEr
     validate_color(&config.thinking_text_color, "thinkingTextColor")?;
     validate_color(&config.tool_call_color, "toolCallColor")?;
     validate_color(&config.agent_response_color, "agentResponseColor")?;
+    validate_color(&config.notification_color, "notificationColor")?;
     validate_limits(config.safety_margin_tokens, config.max_tool_rounds)?;
     validate_context_budget(
         config.context_window_tokens,
@@ -302,6 +315,10 @@ fn serialize_common_config(config: &CommonConfig) -> Result<String, ConfigError>
     object.insert(
         "agentResponseColor".to_owned(),
         Value::String(config.agent_response_color.clone()),
+    );
+    object.insert(
+        "notificationColor".to_owned(),
+        Value::String(config.notification_color.clone()),
     );
     let mut json = serde_json::to_string_pretty(&Value::Object(object))
         .map_err(|error| ConfigError::new(format!("encode config: {error}")))?;

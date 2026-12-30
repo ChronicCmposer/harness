@@ -19,7 +19,7 @@ use crate::tokenizer::{
 use crate::tools::ToolRegistry;
 use crate::transport::HttpClient;
 use crate::types::{
-    ContextPruning, SyntheticEvent, ToolCall, ToolDefinition, ToolResult, TurnOutcome,
+    ChatMessage, ContextPruning, SyntheticEvent, ToolCall, ToolDefinition, ToolResult, TurnOutcome,
     UsageMetadata,
 };
 use crate::wire::{ChatRequestInput, SESSION_HEADER, build_chat_request, build_headers, new_session_id};
@@ -73,6 +73,35 @@ pub struct TurnReport {
     pub pruning: ContextPruning,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StepNotification {
+    event: SyntheticEvent,
+    ack_id: String,
+}
+
+impl StepNotification {
+    pub fn new(event: SyntheticEvent, ack_id: impl Into<String>) -> Self {
+        Self {
+            event,
+            ack_id: ack_id.into(),
+        }
+    }
+
+    pub fn event(&self) -> &SyntheticEvent {
+        &self.event
+    }
+
+    pub fn ack_id(&self) -> &str {
+        &self.ack_id
+    }
+}
+
+pub trait StepNotificationSource {
+    fn poll_notifications(&mut self) -> Result<Vec<StepNotification>, String>;
+
+    fn acknowledge_notification(&mut self, ack_id: &str) -> Result<(), String>;
+}
+
 struct NoopObserver;
 
 impl Observer for NoopObserver {}
@@ -114,6 +143,7 @@ pub struct AgentBuilder {
     cancellation: CancellationToken,
     observer: Option<Box<dyn Observer>>,
     policy: Option<Box<dyn ToolPolicy>>,
+    step_notifications: Option<Box<dyn StepNotificationSource>>,
     max_tool_rounds: usize,
     max_parallel_tools: usize,
     session_header: Option<(String, String)>,
@@ -142,6 +172,14 @@ impl AgentBuilder {
 
     pub fn with_policy(mut self, policy: impl ToolPolicy + 'static) -> Self {
         self.policy = Some(Box::new(policy));
+        self
+    }
+
+    pub fn with_step_notifications(
+        mut self,
+        source: impl StepNotificationSource + 'static,
+    ) -> Self {
+        self.step_notifications = Some(Box::new(source));
         self
     }
 
@@ -219,6 +257,8 @@ impl AgentBuilder {
             cancellation: self.cancellation,
             observer,
             policy,
+            step_notifications: self.step_notifications,
+            delivered_notifications: Vec::new(),
             max_tool_rounds: self.max_tool_rounds,
             max_parallel_tools: self.max_parallel_tools,
             session_header: Some(session_header),
@@ -231,6 +271,7 @@ impl AgentBuilder {
 enum TurnPrompt {
     User(String),
     Synthetic(SyntheticEvent),
+    Notifications,
 }
 
 pub struct Agent {
@@ -243,6 +284,8 @@ pub struct Agent {
     cancellation: CancellationToken,
     observer: Box<dyn Observer>,
     policy: Box<dyn ToolPolicy>,
+    step_notifications: Option<Box<dyn StepNotificationSource>>,
+    delivered_notifications: Vec<StepNotification>,
     max_tool_rounds: usize,
     max_parallel_tools: usize,
     session_header: Option<(String, String)>,
@@ -277,6 +320,7 @@ impl Agent {
             cancellation: CancellationToken::new(),
             observer: None,
             policy: None,
+            step_notifications: None,
             max_tool_rounds: DEFAULT_MAX_TOOL_ROUNDS,
             max_parallel_tools: default_max_parallel_tools(),
             session_header: None,
@@ -338,27 +382,110 @@ impl Agent {
         self.run_prompt(TurnPrompt::Synthetic(event))
     }
 
+    pub fn run_notification_turn(&mut self) -> Result<TurnReport, AgentError> {
+        self.run_prompt(TurnPrompt::Notifications)
+    }
+
     fn run_prompt(&mut self, prompt: TurnPrompt) -> Result<TurnReport, AgentError> {
         if self.cancellation.is_cancelled() {
             return Err(AgentError::cancelled());
         }
         let history_snapshot = self.history.clone();
-        match self.run_prompt_inner(prompt) {
+        let mut injected_this_turn = Vec::new();
+        match self.run_prompt_inner(prompt, &mut injected_this_turn) {
             Ok(report) => {
                 self.completed_turns += 1;
                 Ok(report)
             }
             Err(error) => {
                 self.history = history_snapshot;
+                for event in injected_this_turn {
+                    self.history.append_synthetic(event)?;
+                }
                 Err(error)
             }
         }
     }
 
-    fn run_prompt_inner(&mut self, prompt: TurnPrompt) -> Result<TurnReport, AgentError> {
+    fn poll_notifications(&mut self) -> Result<Vec<StepNotification>, AgentError> {
+        let Some(source) = self.step_notifications.as_mut() else {
+            return Ok(Vec::new());
+        };
+        let batch = source
+            .poll_notifications()
+            .map_err(AgentError::external_message)?;
+        let mut accepted = Vec::new();
+        for notification in batch {
+            if self
+                .delivered_notifications
+                .iter()
+                .any(|delivered| delivered.ack_id() == notification.ack_id())
+            {
+                continue;
+            }
+            if accepted
+                .iter()
+                .any(|queued: &StepNotification| queued.ack_id() == notification.ack_id())
+            {
+                continue;
+            }
+            accepted.push(notification);
+        }
+        Ok(accepted)
+    }
+
+    fn acknowledge_included_notifications(
+        &mut self,
+        messages: &[ChatMessage],
+    ) -> Result<(), AgentError> {
+        let included: Vec<usize> = self
+            .delivered_notifications
+            .iter()
+            .enumerate()
+            .filter(|(_, notification)| {
+                messages.iter().any(|message| match message {
+                    ChatMessage::SyntheticEvent { event } => event == notification.event(),
+                    _ => false,
+                })
+            })
+            .map(|(index, _)| index)
+            .collect();
+        let mut acknowledged = Vec::new();
+        let mut first_error = None;
+        for index in included {
+            let ack_id = self.delivered_notifications[index].ack_id().to_owned();
+            let result = match self.step_notifications.as_mut() {
+                Some(source) => source.acknowledge_notification(&ack_id),
+                None => Ok(()),
+            };
+            match result {
+                Ok(()) => acknowledged.push(index),
+                Err(message) => {
+                    if first_error.is_none() {
+                        first_error = Some(message);
+                    }
+                }
+            }
+        }
+        for index in acknowledged.into_iter().rev() {
+            self.delivered_notifications.remove(index);
+        }
+        match first_error {
+            Some(message) => Err(AgentError::acknowledge(message)),
+            None => Ok(()),
+        }
+    }
+
+    fn run_prompt_inner(
+        &mut self,
+        prompt: TurnPrompt,
+        injected_this_turn: &mut Vec<SyntheticEvent>,
+    ) -> Result<TurnReport, AgentError> {
+        let mut notifications_turn = matches!(prompt, TurnPrompt::Notifications);
         match prompt {
             TurnPrompt::User(content) => self.history.append_user(content)?,
             TurnPrompt::Synthetic(event) => self.history.append_synthetic(event)?,
+            TurnPrompt::Notifications => {}
         }
         let system_prompt = (!self.config.system_prompt.is_empty())
             .then(|| self.config.system_prompt.clone());
@@ -369,6 +496,31 @@ impl Agent {
         let mut tool_calls_handled = 0usize;
         let mut turn_usage = UsageMetadata::default();
         loop {
+            let batch = self.poll_notifications()?;
+            if notifications_turn && batch.is_empty() {
+                return Err(AgentError::external_message(
+                    "notification turn started without pending notifications",
+                ));
+            }
+            if !batch.is_empty() {
+                for notification in &batch {
+                    self.observer.on_notification(notification.event());
+                }
+                self.delivered_notifications.extend(batch.iter().cloned());
+                let mut injections = batch.as_slice();
+                if notifications_turn {
+                    let first = &batch[0];
+                    self.history.append_synthetic(first.event().clone())?;
+                    injected_this_turn.push(first.event().clone());
+                    injections = &batch[1..];
+                    notifications_turn = false;
+                }
+                for notification in injections {
+                    self.history
+                        .inject_synthetic(notification.event().clone())?;
+                    injected_this_turn.push(notification.event().clone());
+                }
+            }
             if self.cancellation.is_cancelled() {
                 return Err(AgentError::cancelled());
             }
@@ -413,6 +565,7 @@ impl Agent {
             }
             self.history.append_assistant(&outcome.message)?;
             self.observer.on_turn_finished(&outcome.metadata);
+            self.acknowledge_included_notifications(&projection.input.messages)?;
             if !has_tool_calls {
                 return Ok(TurnReport {
                     outcome,

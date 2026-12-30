@@ -1,6 +1,6 @@
 use framework::{
-    AssistantMessage, ChatMessage, FunctionCall, ToolCall, ToolChoice, ToolDefinition, ToolResult,
-    TurnMetadata, TurnOutcome, UsageMetadata,
+    AssistantMessage, ChatMessage, FunctionCall, SyntheticEvent, ToolCall, ToolChoice,
+    ToolDefinition, ToolResult, TurnMetadata, TurnOutcome, UsageMetadata,
 };
 use serde_json::{Value, json};
 
@@ -187,4 +187,24 @@ fn usage_and_turn_outcomes_aggregate_defaults() {
     assert_eq!(outcome.message.content, "");
     assert!(outcome.message.reasoning_content.is_none());
     assert!(outcome.message.tool_calls.is_empty());
+}
+
+#[test]
+fn synthetic_event_frame_json_is_compact_round_trippable_and_escaped() {
+    let event = SyntheticEvent::new(
+        "evt-1",
+        "scheduler",
+        "job \"done\"",
+        "line one\nline two",
+        json!({"completed_at": "2026-12-29T06:58:54Z", "nested": {"ok": true}}),
+    )
+    .expect("event");
+
+    let frame = event.frame_json();
+    assert_eq!(
+        frame,
+        "{\"id\":\"evt-1\",\"source\":\"scheduler\",\"kind\":\"job \\\"done\\\"\",\"text\":\"line one\\nline two\",\"metadata\":{\"completed_at\":\"2026-12-29T06:58:54Z\",\"nested\":{\"ok\":true}}}"
+    );
+    assert!(!frame.contains('\n'));
+    assert_eq!(SyntheticEvent::parse_frame_json(&frame), Ok(event));
 }

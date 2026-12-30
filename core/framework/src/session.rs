@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::env;
 use std::fmt;
 use std::io::{self, Write};
@@ -8,8 +8,9 @@ use std::time::{Duration, Instant};
 
 use framework::{
     Agent, AgentConfig, AgentError, BuildInfo, BuildInfoTool, ContextBudget, ContextPruning,
-    EndpointConfig, ModelOptions, Observer, PendingToolCall, SyntheticEvent, ToolDecision,
-    ToolPolicy, ToolRegistry, ToolResult, TurnMetadata, TurnReport, UsageMetadata,
+    EndpointConfig, ModelOptions, Observer, PendingToolCall, StepNotification,
+    StepNotificationSource, SyntheticEvent, ToolDecision, ToolPolicy, ToolRegistry, ToolResult,
+    TurnMetadata, TurnReport, UsageMetadata,
 };
 use framework_core::{CancellationToken, CommonConfig};
 use serde_json::{Map, Value, json};
@@ -94,6 +95,136 @@ pub trait ExternalMessageProvider {
     fn bind_wake(&mut self, wake_fd: libc::c_int) -> Result<bool, String> {
         let _ = wake_fd;
         Ok(false)
+    }
+}
+
+#[derive(Clone)]
+pub struct ExternalMessageHandle {
+    provider: Rc<RefCell<Box<dyn ExternalMessageProvider>>>,
+}
+
+impl ExternalMessageHandle {
+    pub fn new(provider: impl ExternalMessageProvider + 'static) -> Self {
+        Self::from_boxed(Box::new(provider))
+    }
+
+    fn from_boxed(provider: Box<dyn ExternalMessageProvider>) -> Self {
+        Self {
+            provider: Rc::new(RefCell::new(provider)),
+        }
+    }
+
+    pub fn next_message(&self) -> Result<Option<SyntheticEvent>, String> {
+        self.provider.borrow_mut().next_message()
+    }
+
+    pub fn acknowledge(&self, message_id: &str) -> Result<(), String> {
+        self.provider.borrow_mut().acknowledge(message_id)
+    }
+
+    pub fn bind_wake(&self, wake_fd: libc::c_int) -> Result<bool, String> {
+        self.provider.borrow_mut().bind_wake(wake_fd)
+    }
+}
+
+pub struct ExternalNotificationSource {
+    provider: ExternalMessageHandle,
+    redactor: Redactor,
+    unacked: HashSet<String>,
+    staged: Vec<StepNotification>,
+}
+
+impl ExternalNotificationSource {
+    pub fn new(provider: ExternalMessageHandle, redactor: Redactor) -> Self {
+        Self {
+            provider,
+            redactor,
+            unacked: HashSet::new(),
+            staged: Vec::new(),
+        }
+    }
+
+    fn stage(&mut self, batch: Vec<StepNotification>) {
+        for notification in &batch {
+            self.unacked.insert(notification.ack_id().to_owned());
+        }
+        self.staged.extend(batch);
+    }
+
+    fn collect_into_staged(&mut self) -> Result<bool, String> {
+        let mut batch = Vec::new();
+        let mut batch_ids = HashSet::new();
+        loop {
+            match self.provider.next_message() {
+                Ok(Some(event)) => {
+                    let original_id = event.id().to_owned();
+                    if self.unacked.contains(&original_id)
+                        || !batch_ids.insert(original_id.clone())
+                    {
+                        break;
+                    }
+                    let redacted = match redact_synthetic_event(&self.redactor, &event) {
+                        Ok(redacted) => redacted,
+                        Err(message) => {
+                            self.stage(batch);
+                            return Err(self.redactor.redact(&message));
+                        }
+                    };
+                    batch.push(StepNotification::new(redacted, original_id));
+                }
+                Ok(None) => break,
+                Err(message) => {
+                    self.stage(batch);
+                    return Err(self.redactor.redact(&message));
+                }
+            }
+        }
+        let found = !batch.is_empty();
+        self.stage(batch);
+        Ok(found)
+    }
+
+    pub fn prefetch(&mut self) -> Result<Option<SyntheticEvent>, String> {
+        if self.staged.is_empty() {
+            self.collect_into_staged()?;
+        }
+        Ok(self
+            .staged
+            .first()
+            .map(|notification| notification.event().clone()))
+    }
+}
+
+impl StepNotificationSource for ExternalNotificationSource {
+    fn poll_notifications(&mut self) -> Result<Vec<StepNotification>, String> {
+        if self.staged.is_empty() {
+            self.collect_into_staged()?;
+        }
+        Ok(std::mem::take(&mut self.staged))
+    }
+
+    fn acknowledge_notification(&mut self, ack_id: &str) -> Result<(), String> {
+        match self.provider.acknowledge(ack_id) {
+            Ok(()) => {
+                self.unacked.remove(ack_id);
+                Ok(())
+            }
+            Err(message) => Err(self.redactor.redact(&message)),
+        }
+    }
+}
+
+struct SessionNotificationSource {
+    inner: Rc<RefCell<ExternalNotificationSource>>,
+}
+
+impl StepNotificationSource for SessionNotificationSource {
+    fn poll_notifications(&mut self) -> Result<Vec<StepNotification>, String> {
+        self.inner.borrow_mut().poll_notifications()
+    }
+
+    fn acknowledge_notification(&mut self, ack_id: &str) -> Result<(), String> {
+        self.inner.borrow_mut().acknowledge_notification(ack_id)
     }
 }
 
@@ -415,6 +546,27 @@ impl<W: Write> Observer for UiObserver<W> {
         });
         ui.emit_tee(EVENT_CONTEXT_PRUNED, payload);
     }
+
+    fn on_notification(&mut self, event: &SyntheticEvent) {
+        let mut ui = self.ui.borrow_mut();
+        ui.flush_streams();
+        let text = ui.redactor.redact(event.text());
+        let completed_at = ui.redactor.redact(&notification_completed_at(event));
+        let frame = ui.redactor.redact(&event.frame_json());
+        let result = ui.renderer.notification(&text, &completed_at, &frame);
+        ui.record_io(result);
+    }
+}
+
+fn notification_completed_at(event: &SyntheticEvent) -> String {
+    let Ok(metadata) = serde_json::from_str::<Value>(event.metadata_json()) else {
+        return String::new();
+    };
+    metadata
+        .get("completed_at")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned()
 }
 
 fn parse_tool_display_args(raw: &str) -> Value {
@@ -476,8 +628,8 @@ struct Session<W: Write> {
     ui: Rc<RefCell<UiState<W>>>,
     cancellation: CancellationToken,
     redactor: Redactor,
-    external_messages: Option<Box<dyn ExternalMessageProvider>>,
-    external_paused: bool,
+    external_messages: Option<ExternalMessageHandle>,
+    notification_source: Option<Rc<RefCell<ExternalNotificationSource>>>,
     wake: Option<WakePipe>,
 }
 
@@ -492,6 +644,7 @@ impl<W: Write + 'static> Session<W> {
         redactor: Redactor,
         observer_tee: Option<Box<dyn ObserverTee>>,
         external_messages: Option<Box<dyn ExternalMessageProvider>>,
+        interactive_repl: bool,
     ) -> Result<Self, SessionError> {
         let endpoint = EndpointConfig::new(config.base_url.clone(), config.api_token.clone());
         let model = ModelOptions::new(config.model.clone());
@@ -512,23 +665,38 @@ impl<W: Write + 'static> Session<W> {
             ui: Rc::clone(&ui),
         };
         let cancellation = CancellationToken::new();
-        let agent = Agent::builder(agent_config, budget)
+        let external_messages = external_messages.map(ExternalMessageHandle::from_boxed);
+        let notification_source = if interactive_repl {
+            external_messages.as_ref().map(|handle| {
+                Rc::new(RefCell::new(ExternalNotificationSource::new(
+                    handle.clone(),
+                    redactor.clone(),
+                )))
+            })
+        } else {
+            None
+        };
+        let mut builder = Agent::builder(agent_config, budget)
             .with_registry(registry)
             .with_policy(BoxedPolicy(policy))
             .with_observer(observer)
             .with_cancellation_token(cancellation.clone())
-            .with_max_tool_rounds(config.max_tool_rounds)
-            .build()
-            .map_err(|error| {
-                SessionError::new(redactor.redact(&format!("assemble agent: {error}")))
-            })?;
+            .with_max_tool_rounds(config.max_tool_rounds);
+        if let Some(source) = &notification_source {
+            builder = builder.with_step_notifications(SessionNotificationSource {
+                inner: Rc::clone(source),
+            });
+        }
+        let agent = builder.build().map_err(|error| {
+            SessionError::new(redactor.redact(&format!("assemble agent: {error}")))
+        })?;
         Ok(Self {
             agent,
             ui,
             cancellation,
             redactor,
             external_messages,
-            external_paused: false,
+            notification_source,
             wake: None,
         })
     }
@@ -562,7 +730,7 @@ impl<W: Write + 'static> Session<W> {
     }
 
     fn bind_external_wake(&mut self) -> Result<(), String> {
-        let Some(provider) = self.external_messages.as_mut() else {
+        let Some(provider) = self.external_messages.clone() else {
             return Ok(());
         };
         let pipe = WakePipe::new()
@@ -599,63 +767,26 @@ impl<W: Write + 'static> Session<W> {
     }
 
     fn poll_external_message(&mut self) -> IdlePollResult {
-        if self.external_paused || self.cancellation.is_cancelled() {
+        if self.cancellation.is_cancelled() {
             return IdlePollResult::Continue;
         }
-        let result = match self.external_messages.as_mut() {
-            Some(provider) => provider.next_message(),
-            None => return IdlePollResult::Continue,
+        let Some(source) = self.notification_source.as_ref() else {
+            return IdlePollResult::Continue;
         };
+        let result = source.borrow_mut().prefetch();
         match result {
             Ok(Some(event)) => IdlePollResult::ExternalMessage(Box::new(event)),
             Ok(None) => IdlePollResult::Continue,
-            Err(message) => IdlePollResult::Error(format!(
-                "external message: {}",
-                self.redactor.redact(&message)
-            )),
-        }
-    }
-
-    fn run_external_turn(&mut self, event: SyntheticEvent) -> ExternalTurnResult {
-        let original_id = event.id().to_owned();
-        let redacted = match redact_synthetic_event(&self.redactor, &event) {
-            Ok(event) => event,
             Err(message) => {
-                return ExternalTurnResult::Rejected(self.redactor.redact(&message));
+                IdlePollResult::Error(format!("external message: {}", self.redactor.redact(&message)))
             }
-        };
-        match self.agent.run_synthetic_turn(redacted) {
-            Ok(_) => {
-                self.record_turn();
-                let result = match self.external_messages.as_mut() {
-                    Some(provider) => provider.acknowledge(&original_id),
-                    None => Ok(()),
-                };
-                match result {
-                    Ok(()) => ExternalTurnResult::Completed,
-                    Err(message) => ExternalTurnResult::AcknowledgeFailed(
-                        self.redactor.redact(&message),
-                    ),
-                }
-            }
-            Err(error) => ExternalTurnResult::Failed(error),
         }
     }
 
-    fn pause_external_polling(&mut self) {
-        self.external_paused = true;
+    fn run_notification_turn(&mut self) -> Result<TurnReport, AgentError> {
+        self.agent.run_notification_turn()
     }
 
-    fn resume_external_polling(&mut self) {
-        self.external_paused = false;
-    }
-}
-
-enum ExternalTurnResult {
-    Completed,
-    Failed(AgentError),
-    AcknowledgeFailed(String),
-    Rejected(String),
 }
 
 fn redact_synthetic_event(
@@ -812,9 +943,9 @@ fn parse_repl_command(line: &str) -> Option<ReplCommand> {
     }
 }
 
-fn continue_after_external_turn<W, E>(
+fn finish_turn<W, E>(
     session: &mut Session<W>,
-    event: SyntheticEvent,
+    result: Result<TurnReport, AgentError>,
     err: &mut E,
     options: &SessionOptions,
     program_label: &str,
@@ -826,11 +957,10 @@ where
     W: Write + 'static,
     E: Write,
 {
-    let result = session.run_external_turn(event);
     let _ = session.end_section();
     match result {
-        ExternalTurnResult::Completed => true,
-        ExternalTurnResult::Failed(error) => {
+        Ok(_report) => session.record_turn(),
+        Err(error) => {
             if error.is_cancelled() || options.shutdown.is_shutting_down() {
                 if error.is_cancelled() {
                     options.shutdown.request_graceful();
@@ -842,32 +972,28 @@ where
                     program_label,
                     redactor,
                 );
-                false
-            } else {
-                write_error_line(err, redactor, &format!("{program_label}: {error}"));
-                session.pause_external_polling();
-                true
+                return false;
+            }
+            write_error_line(err, redactor, &format!("{program_label}: {error}"));
+            if matches!(
+                error,
+                AgentError::ExternalMessage { .. } | AgentError::Acknowledge { .. }
+            ) {
+                *exit_code = 1;
+                return false;
             }
         }
-        ExternalTurnResult::AcknowledgeFailed(message) => {
-            write_error_line(
-                err,
-                redactor,
-                &format!("{program_label}: acknowledge external message: {message}"),
-            );
-            *exit_code = 1;
-            false
-        }
-        ExternalTurnResult::Rejected(message) => {
-            write_error_line(
-                err,
-                redactor,
-                &format!("{program_label}: external message: {message}"),
-            );
-            *exit_code = 1;
-            false
-        }
     }
+    if let Some(io_error) = session.io_error() {
+        write_error_line(
+            err,
+            redactor,
+            &format!("{program_label}: write output: {io_error}"),
+        );
+        *exit_code = 1;
+        return false;
+    }
+    true
 }
 
 fn run_repl<R, W, E>(
@@ -898,29 +1024,6 @@ where
             );
             break;
         }
-        match session.poll_external_message() {
-            IdlePollResult::Continue => {}
-            IdlePollResult::ExternalMessage(event) => {
-                if !continue_after_external_turn(
-                    session,
-                    *event,
-                    err,
-                    options,
-                    program_label,
-                    redactor,
-                    shutdown_notice_emitted,
-                    &mut exit_code,
-                ) {
-                    break;
-                }
-                continue;
-            }
-            IdlePollResult::Error(message) => {
-                write_error_line(err, redactor, &format!("{program_label}: {message}"));
-                exit_code = 1;
-                break;
-            }
-        }
         if !input.renders_prompt() {
             if let Err(error) = session.prompt(PromptMode::Insert) {
                 write_error_line(
@@ -947,10 +1050,11 @@ where
             let _ = session.end_section();
         }
         match outcome {
-            ReadOutcome::ExternalMessage(event) => {
-                if !continue_after_external_turn(
+            ReadOutcome::ExternalMessage(_) => {
+                let result = session.run_notification_turn();
+                if !finish_turn(
                     session,
-                    *event,
+                    result,
                     err,
                     options,
                     program_label,
@@ -960,7 +1064,6 @@ where
                 ) {
                     break;
                 }
-                continue;
             }
             ReadOutcome::Line(line) => {
                 match parse_repl_command(&line) {
@@ -986,45 +1089,50 @@ where
                     continue;
                 }
                 let result = session.run_turn(line);
-                let _ = session.end_section();
-                match result {
-                    Ok(_report) => {
-                        session.record_turn();
-                        session.resume_external_polling();
-                    }
-                    Err(error) => {
-                        if error.is_cancelled() || options.shutdown.is_shutting_down() {
-                            if error.is_cancelled() {
-                                options.shutdown.request_graceful();
-                            }
-                            write_shutdown_notice(
-                                err,
-                                shutdown_notice_emitted,
-                                &options.shutdown,
-                                program_label,
-                                redactor,
-                            );
-                            break;
-                        }
-                        write_error_line(
-                            err,
-                            redactor,
-                            &format!("{program_label}: {error}"),
-                        );
-                    }
-                }
-                if let Some(io_error) = session.io_error() {
-                    write_error_line(
-                        err,
-                        redactor,
-                        &format!("{program_label}: write output: {io_error}"),
-                    );
-                    exit_code = 1;
+                if !finish_turn(
+                    session,
+                    result,
+                    err,
+                    options,
+                    program_label,
+                    redactor,
+                    shutdown_notice_emitted,
+                    &mut exit_code,
+                ) {
                     break;
                 }
             }
             ReadOutcome::Eof => {
                 let _ = session.end_section();
+                loop {
+                    match session.poll_external_message() {
+                        IdlePollResult::Continue => break,
+                        IdlePollResult::ExternalMessage(_) => {
+                            let result = session.run_notification_turn();
+                            if !finish_turn(
+                                session,
+                                result,
+                                err,
+                                options,
+                                program_label,
+                                redactor,
+                                shutdown_notice_emitted,
+                                &mut exit_code,
+                            ) {
+                                break;
+                            }
+                        }
+                        IdlePollResult::Error(message) => {
+                            write_error_line(
+                                err,
+                                redactor,
+                                &format!("{program_label}: {message}"),
+                            );
+                            exit_code = 1;
+                            break;
+                        }
+                    }
+                }
                 break;
             }
             ReadOutcome::Shutdown => {
@@ -1189,6 +1297,7 @@ where
         return 130;
     }
     let mut shutdown_notice_emitted = options.shutdown.is_shutting_down();
+    let interactive_repl = one_shot_prompt.is_none();
     let mut session = match Session::new(
         &config,
         registry,
@@ -1199,6 +1308,7 @@ where
         redactor.clone(),
         observer_tee,
         external_messages,
+        interactive_repl,
     ) {
         Ok(session) => session,
         Err(error) => {
@@ -1207,15 +1317,17 @@ where
             return 1;
         }
     };
-    if let Err(message) = session.bind_external_wake() {
-        let _ = writeln!(
-            err,
-            "{}: {}",
-            redactor.redact(&program_label),
-            redactor.redact(&message)
-        );
-        let _ = err.flush();
-        return 1;
+    if interactive_repl {
+        if let Err(message) = session.bind_external_wake() {
+            let _ = writeln!(
+                err,
+                "{}: {}",
+                redactor.redact(&program_label),
+                redactor.redact(&message)
+            );
+            let _ = err.flush();
+            return 1;
+        }
     }
     let cancellation = session.cancellation_token().clone();
     let wake_write_fd = session.wake_write_fd();

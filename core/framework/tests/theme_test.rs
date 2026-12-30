@@ -41,6 +41,7 @@ fn default_role_mapping_uses_expected_config_colors() {
     assert_eq!(theme.color(StyleRole::Thinking), color("#b0b0b0"));
     assert_eq!(theme.color(StyleRole::AgentResponse), color("#ffffff"));
     assert_eq!(theme.color(StyleRole::ToolCall), color("#ffffff"));
+    assert_eq!(theme.color(StyleRole::Notification), color("#ffffff"));
     for role in [
         StyleRole::Prompt,
         StyleRole::Text,
@@ -61,11 +62,13 @@ fn custom_colors_map_by_role() {
     config.thinking_text_color = "#ff0000".to_owned();
     config.tool_call_color = "#0000ff".to_owned();
     config.agent_response_color = "#00ff00".to_owned();
+    config.notification_color = "#ffff00".to_owned();
     let theme = Theme::from_config(&config, true).expect("theme");
     assert_eq!(theme.color(StyleRole::Text), color("#000000"));
     assert_eq!(theme.color(StyleRole::Thinking), color("#ff0000"));
     assert_eq!(theme.color(StyleRole::ToolCall), color("#0000ff"));
     assert_eq!(theme.color(StyleRole::AgentResponse), color("#00ff00"));
+    assert_eq!(theme.color(StyleRole::Notification), color("#ffff00"));
     assert_eq!(theme.color(StyleRole::Prompt), color("#000000"));
     assert_eq!(theme.color(StyleRole::ToolResult), color("#000000"));
 }
@@ -75,7 +78,7 @@ fn theme_rejects_invalid_config_colors_with_field_context() {
     let base = CommonConfig::with_required("tok".to_owned(), "https://example.com".to_owned())
         .validate()
         .expect("valid config");
-    let cases: [(&str, fn(&mut CommonConfig)); 4] = [
+    let cases: [(&str, fn(&mut CommonConfig)); 5] = [
         ("textColor", |config| config.text_color = "nope".to_owned()),
         ("thinkingTextColor", |config| {
             config.thinking_text_color = "nope".to_owned()
@@ -85,6 +88,9 @@ fn theme_rejects_invalid_config_colors_with_field_context() {
         }),
         ("agentResponseColor", |config| {
             config.agent_response_color = "nope".to_owned()
+        }),
+        ("notificationColor", |config| {
+            config.notification_color = "nope".to_owned()
         }),
     ];
     for (field, mutate) in cases {
@@ -105,6 +111,7 @@ fn ansi_prefix_and_style_are_emitted_only_when_enabled() {
         color("#b0b0b0"),
         color("#ffffff"),
         color("#ffffff"),
+        color("#ffffff"),
         false,
     );
     assert!(!plain.ansi_enabled());
@@ -119,6 +126,7 @@ fn ansi_prefix_and_style_are_emitted_only_when_enabled() {
         color("#ff0000"),
         color("#0000ff"),
         color("#00ff00"),
+        color("#ff00ff"),
         true,
     );
     assert!(colored.ansi_enabled());
@@ -126,6 +134,7 @@ fn ansi_prefix_and_style_are_emitted_only_when_enabled() {
     assert_eq!(colored.prefix(StyleRole::Thinking), "\x1b[38;5;196m");
     assert_eq!(colored.prefix(StyleRole::ToolCall), "\x1b[38;5;21m");
     assert_eq!(colored.prefix(StyleRole::AgentResponse), "\x1b[38;5;46m");
+    assert_eq!(colored.prefix(StyleRole::Notification), "\x1b[38;5;201m");
     assert_eq!(
         colored.style(StyleRole::Thinking, "abc"),
         "\x1b[38;5;196mabc\x1b[0m"

@@ -1,5 +1,5 @@
 use crate::policy::PendingToolCall;
-use crate::types::{ContextPruning, ToolResult, TurnMetadata};
+use crate::types::{ContextPruning, SyntheticEvent, ToolResult, TurnMetadata};
 
 pub trait Observer {
     fn on_text_delta(&mut self, _delta: &str) {}
@@ -13,4 +13,6 @@ pub trait Observer {
     fn on_turn_finished(&mut self, _metadata: &TurnMetadata) {}
 
     fn on_context_pruned(&mut self, _pruning: &ContextPruning) {}
+
+    fn on_notification(&mut self, _event: &SyntheticEvent) {}
 }
