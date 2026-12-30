@@ -624,7 +624,7 @@
     },
     "//third_party/cpython:cpython-module-extension.bzl%cpython": {
       "general": {
-        "bzlTransitiveDigest": "5WU9m7HYMnycY+sw/EmiPgDJDVEwmc4jUf220QBqqmA=",
+        "bzlTransitiveDigest": "xsaISV6mGTkCJHwhaQ5r6+0XKxFMhY/oveK6NiZmpOs=",
         "usagesDigest": "AjUuJQSehAUVc8R7eqBYdHmd8y8wq4mF5q6WXqk1SEw=",
         "recordedInputs": [],
         "generatedRepoSpecs": {

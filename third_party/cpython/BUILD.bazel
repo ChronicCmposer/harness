@@ -50,6 +50,16 @@ alias(
 )
 
 alias(
+    name = "version_rs",
+    actual = select({
+        ":linux_aarch64": "@cpython//:version.rs",
+        "//conditions:default": ":unsupported_platform",
+    }),
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)
+
+alias(
     name = "runtime_files",
     actual = select({
         ":linux_aarch64": "@cpython//:runtime_files",

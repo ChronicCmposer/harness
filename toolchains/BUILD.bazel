@@ -1,3 +1,4 @@
+load("@cpython//:version.bzl", "PYTHON_VERSION_MAJOR", "PYTHON_VERSION_MINOR", "PYTHON_VERSION_MICRO")
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_python//python:py_runtime.bzl", "py_runtime")
 load("@rules_python//python:py_runtime_pair.bzl", "py_runtime_pair")
@@ -10,28 +11,28 @@ alias(
 )
 
 py_runtime(
-    name = "python_3_15_3_linux_aarch64_musl_runtime",
+    name = "python_linux_aarch64_musl_runtime",
     interpreter = "//third_party/cpython:interpreter",
     files = ["//third_party/cpython:runtime_files"],
     python_version = "PY3",
     implementation_name = "cpython",
     interpreter_version_info = {
-        "major": "3",
-        "minor": "15",
-        "micro": "3",
+        "major": PYTHON_VERSION_MAJOR,
+        "minor": PYTHON_VERSION_MINOR,
+        "micro": PYTHON_VERSION_MICRO,
     },
     visibility = ["//visibility:public"],
 )
 
 py_runtime_pair(
-    name = "python_3_15_3_linux_aarch64_musl_runtime_pair",
-    py3_runtime = ":python_3_15_3_linux_aarch64_musl_runtime",
+    name = "python_linux_aarch64_musl_runtime_pair",
+    py3_runtime = ":python_linux_aarch64_musl_runtime",
     visibility = ["//visibility:public"],
 )
 
 toolchain(
-    name = "python_3_15_3_linux_aarch64_musl_toolchain",
-    toolchain = ":python_3_15_3_linux_aarch64_musl_runtime_pair",
+    name = "python_linux_aarch64_musl_toolchain",
+    toolchain = ":python_linux_aarch64_musl_runtime_pair",
     toolchain_type = "@rules_python//python:toolchain_type",
     target_compatible_with = [
         "@platforms//os:linux",

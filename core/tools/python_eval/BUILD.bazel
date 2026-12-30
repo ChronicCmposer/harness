@@ -16,9 +16,13 @@ cc_library(
 rust_library(
     name = "config",
     srcs = ["src/config.rs"],
+    compile_data = ["//third_party/cpython:version_rs"],
     crate_name = "python_eval_config",
     crate_root = "src/config.rs",
     edition = "2024",
+    rustc_env = {
+        "PYTHON_EVAL_CONFIG_VERSION_RS": "$(execpath //third_party/cpython:version_rs)",
+    },
 )
 
 rust_library(

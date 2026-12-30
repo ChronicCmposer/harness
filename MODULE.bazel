@@ -775,4 +775,4 @@ register_toolchains("//third_party/bun:bun_linux_aarch64")
 register_toolchains("@llvm_toolchains//:linux_aarch64_to_linux_aarch64")
 register_toolchains("@default_rust_toolchains//rustc:default_linux_aarch64_to_non_bpf_targets_1_92_0")
 
-register_toolchains("//toolchains:python_3_15_3_linux_aarch64_musl_toolchain")
+register_toolchains("//toolchains:python_linux_aarch64_musl_toolchain")
