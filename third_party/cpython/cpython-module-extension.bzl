@@ -45,6 +45,7 @@ the generated filegroups cannot expose the relocatable install tree.
 
 _PIN = Label("//third_party/cpython:pin.json")
 _HEX_DIGITS = "0123456789abcdef"
+_DIGITS = "0123456789"
 _WHITESPACE = " \t\r\n"
 _BINARY_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-"
 _STDLIB_PACKAGES = [
@@ -223,6 +224,19 @@ def _strip_tool_path(ctx):
         )
     return resolved
 
+def _python_version_parts(pin):
+    version = pin["version"].split("+")[0]
+    parts = version.split(".")
+    if len(parts) != 3:
+        fail("third_party/cpython/pin.json: version %r is not major.minor.micro" % pin["version"])
+    for part in parts:
+        if part == "":
+            fail("third_party/cpython/pin.json: version %r has an empty component" % pin["version"])
+        for ch in part.elems():
+            if ch not in _DIGITS:
+                fail("third_party/cpython/pin.json: version %r has a non-numeric component" % pin["version"])
+    return parts
+
 def _versioned_lib_version(pin):
     version = pin["version"].split("+")[0]
     parts = version.split(".")
@@ -265,6 +279,11 @@ load("@rules_cc//cc:cc_import.bzl", "cc_import")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:public"])
+
+exports_files(
+    ["version.bzl", "version.rs"],
+    visibility = ["//visibility:public"],
+)
 
 filegroup(
     name = "interpreter",
@@ -562,6 +581,8 @@ stdlib_archive(
 
 def _cpython_archive_impl(ctx):
     pin = _parse_pin(ctx)
+    version_parts = _python_version_parts(pin)
+    version = "%s.%s.%s" % (version_parts[0], version_parts[1], version_parts[2])
 
     ctx.download_and_extract(
         url = pin["upstream"],
@@ -622,6 +643,18 @@ def _cpython_archive_impl(ctx):
     config_prefix = "config-%s-" % lib_version
     _prune_stdlib(ctx, lib_dir, config_prefix, include_dir, libpython_path)
 
+    ctx.file(
+        "version.bzl",
+        """PYTHON_VERSION = "%s"
+PYTHON_VERSION_MAJOR = "%s"
+PYTHON_VERSION_MINOR = "%s"
+PYTHON_VERSION_MICRO = "%s"
+""" % (version, version_parts[0], version_parts[1], version_parts[2]),
+    )
+    ctx.file(
+        "version.rs",
+        'pub const SUPPORTED_VERSION: &str = "%s";\n' % version,
+    )
     ctx.file(
         "BUILD.bazel",
         _render_build_file(

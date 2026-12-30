@@ -6,6 +6,16 @@ use std::path::{Path, PathBuf};
 use python_eval::{PythonEval, PythonEvalConfig, SUPPORTED_VERSION};
 use serde_json::Value;
 
+fn version_tuple_repr() -> String {
+    format!(
+        "({})",
+        SUPPORTED_VERSION
+            .split('.')
+            .collect::<Vec<_>>()
+            .join(", ")
+    )
+}
+
 const ALLOWED_MODULES: &[&str] = &[
     "math",
     "cmath",
@@ -330,7 +340,10 @@ fn restriction_policy() {
     );
     assert_eq!(
         facades,
-        "((3, 15, 3), 'linux', 'int', True, True, True, True, True, True, True, True)"
+        format!(
+            "({}, 'linux', 'int', True, True, True, True, True, True, True, True)",
+            version_tuple_repr()
+        )
     );
 
     let io_probe = result_repr(

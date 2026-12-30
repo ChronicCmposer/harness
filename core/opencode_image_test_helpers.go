@@ -19,6 +19,29 @@ const (
 	modelLinkRel = "/data/models/Xenova/all-MiniLM-L6-v2"
 )
 
+type pinData struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+	Binary  string `json:"binary"`
+}
+
+func readPin(t *testing.T, name string) pinData {
+	t.Helper()
+	var pin pinData
+	readJSONFile(t, resolveTestPath(t, filepath.Join("third_party", name, "pin.json")), &pin)
+	if pin.Name == "" || pin.Version == "" {
+		t.Fatalf("third_party/%s/pin.json is missing name or version: %+v", name, pin)
+	}
+	return pin
+}
+
+func pinBinary(pin pinData) string {
+	if pin.Binary != "" {
+		return pin.Binary
+	}
+	return pin.Name
+}
+
 func findTransformersBundle(distDir string) (string, error) {
 	var found string
 	err := filepath.WalkDir(distDir, func(path string, d os.DirEntry, err error) error {

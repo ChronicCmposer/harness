@@ -1,13 +1,17 @@
-"""Asserts the selected Bazel Python toolchain is the pinned CPython 3.15.3."""
+"""Asserts the Bazel Python toolchain matches the pinned CPython version."""
 
 import gzip  # noqa: F401  # stdlib import must succeed
+import json
 import sys
 import tarfile  # noqa: F401  # stdlib import must succeed
 import zlib  # noqa: F401  # stdlib import must succeed
 
 
 def main():
-    assert sys.version_info[:3] == (3, 15, 3), sys.version_info[:3]
+    with open(sys.argv[1], encoding="utf-8") as handle:
+        pinned = json.load(handle)["version"].split("+", 1)[0]
+    expected = tuple(int(part) for part in pinned.split("."))
+    assert sys.version_info[:3] == expected, (sys.version_info[:3], expected)
     print("Python %d.%d.%d" % sys.version_info[:3])
 
 

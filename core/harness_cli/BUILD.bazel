@@ -112,6 +112,7 @@ rust_test(
         ":harness_cli_lib",
         "//core/framework:framework",
         "//core/framework:framework_session",
+        "//core/tools/python_eval:config",
         "//third_party/serde_json:serde_json",
     ],
 )
@@ -128,6 +129,7 @@ rust_test(
     edition = "2024",
     deps = [
         ":harness_cli_core",
+        "//core/tools/python_eval:config",
         "//third_party/serde_json:serde_json",
     ],
 )

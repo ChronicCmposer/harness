@@ -12,8 +12,8 @@ use std::time::Duration;
 
 use framework::CancellationToken;
 
-use crate::PythonEvalConfig;
 use crate::ffi;
+use crate::{PythonEvalConfig, SUPPORTED_VERSION};
 
 const POISON_GRACE: Duration = Duration::from_millis(250);
 const WORKER_THREAD_NAME: &str = "python-eval";
@@ -523,10 +523,10 @@ fn initialize_interpreter(archive_path: &CString) -> Result<(), String> {
         return Err(message);
     }
     let version = unsafe { CStr::from_ptr(ffi::Py_GetVersion()) }.to_string_lossy();
-    if !version.starts_with("3.15.3") {
+    if !version.starts_with(SUPPORTED_VERSION) {
         unsafe { ffi::Py_FinalizeEx() };
         return Err(format!(
-            "embedded CPython version '{version}' does not match supported version 3.15.3"
+            "embedded CPython version '{version}' does not match supported version {SUPPORTED_VERSION}"
         ));
     }
     Ok(())

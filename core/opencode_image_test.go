@@ -12,8 +12,6 @@ import (
 
 var (
 	threadsRe = regexp.MustCompile(`(?m)^THREADS=2$`)
-	versionRe = regexp.MustCompile(`opencode v2\.6\.7`)
-	pythonRe  = regexp.MustCompile(`Python 3\.15`)
 )
 
 func TestOpencodeImage(t *testing.T) {
@@ -34,6 +32,26 @@ func TestOpencodeImage(t *testing.T) {
 	}
 	imageDir := resolveTestPath(t, imageArgs[3])
 	bwrap := resolveTestPath(t, imageArgs[4])
+
+	opencodePin := readPin(t, "opencode")
+	direnvPin := readPin(t, "direnv")
+	browsePin := readPin(t, "browse")
+	ghPin := readPin(t, "gh")
+	cpythonPin := readPin(t, "cpython")
+	ytdlpPin := readPin(t, "yt-dlp")
+	bunPin := readPin(t, "bun")
+	pythonBinary := pinBinary(cpythonPin)
+	if !strings.HasPrefix(pythonBinary, "python") {
+		t.Fatalf("cpython pin binary %q is not named python<tag>", pythonBinary)
+	}
+	pythonTag := strings.TrimPrefix(pythonBinary, "python")
+	pythonSitePackages := "/usr/lib/python" + pythonTag + "/site-packages"
+	pythonSitePackagesRel := strings.TrimPrefix(pythonSitePackages, "/")
+	bunVersionParts := strings.SplitN(bunPin.Version, ".", 2)
+	if len(bunVersionParts) != 2 {
+		t.Fatalf("bun pin version %q is not dotted", bunPin.Version)
+	}
+	bunMajor := bunVersionParts[0] + "."
 
 	root := t.TempDir()
 	for _, layer := range layers {
@@ -68,8 +86,8 @@ func TestOpencodeImage(t *testing.T) {
 		}
 	}
 
-	if _, err := os.Stat(filepath.Join(root, "usr/bin/python3.15")); err != nil {
-		t.Fatalf("CPython runtime /usr/bin/python3.15 is missing from the image: %v", err)
+	if _, err := os.Stat(filepath.Join(root, "usr/bin", pythonBinary)); err != nil {
+		t.Fatalf("CPython runtime /usr/bin/%s is missing from the image: %v", pythonBinary, err)
 	}
 	pythonLink := filepath.Join(root, "usr/bin/python3")
 	linkInfo, err := os.Lstat(pythonLink)
@@ -77,14 +95,14 @@ func TestOpencodeImage(t *testing.T) {
 		t.Fatalf("/usr/bin/python3 must be a symlink: %v (mode=%v)", err, linkInfo.Mode())
 	}
 	pythonLinkTarget, err := os.Readlink(pythonLink)
-	if err != nil || pythonLinkTarget != "/usr/bin/python3.15" {
-		t.Fatalf("/usr/bin/python3 symlink target = %q, want /usr/bin/python3.15 (%v)", pythonLinkTarget, err)
+	if err != nil || pythonLinkTarget != "/usr/bin/"+pythonBinary {
+		t.Fatalf("/usr/bin/python3 symlink target = %q, want /usr/bin/%s (%v)", pythonLinkTarget, pythonBinary, err)
 	}
 	if _, err := os.Stat(filepath.Join(root, "usr/bin/yt-dlp")); err != nil {
 		t.Fatalf("/usr/bin/yt-dlp is missing from the image: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(root, "usr/lib/python3.15/site-packages/yt_dlp/__init__.py")); err != nil {
-		t.Fatalf("pinned yt_dlp package is missing from /usr/lib/python3.15/site-packages: %v", err)
+	if _, err := os.Stat(filepath.Join(root, pythonSitePackagesRel, "yt_dlp", "__init__.py")); err != nil {
+		t.Fatalf("pinned yt_dlp package is missing from %s: %v", pythonSitePackages, err)
 	}
 	for _, nodePath := range []string{"bin/node", "usr/bin/node"} {
 		if _, err := os.Stat(filepath.Join(root, nodePath)); err == nil {
@@ -209,23 +227,23 @@ func TestOpencodeImage(t *testing.T) {
 	}
 
 	versionOut, versionErr := runBwrap(t, bwrap, root, "/bin/opencode", "--version")
-	if !versionRe.MatchString(versionOut) {
-		t.Fatalf("/bin/opencode --version did not report v2.6.7 (err=%v): %s", versionErr, versionOut)
+	if !strings.Contains(versionOut, "opencode v"+opencodePin.Version) {
+		t.Fatalf("/bin/opencode --version did not report opencode v%s (err=%v): %s", opencodePin.Version, versionErr, versionOut)
 	}
 
 	direnvOut, direnvErr := runBwrap(t, bwrap, root, "/bin/direnv", "version")
-	if got := strings.TrimSpace(direnvOut); got != "2.38.2" {
-		t.Fatalf("/bin/direnv version = %q, want 2.38.2 (err=%v)", got, direnvErr)
+	if got := strings.TrimSpace(direnvOut); got != direnvPin.Version {
+		t.Fatalf("/bin/direnv version = %q, want %s (err=%v)", got, direnvPin.Version, direnvErr)
 	}
 
 	browseOut, browseErr := runBwrap(t, bwrap, root, "/bin/browse", "--version")
-	if got := strings.TrimSpace(browseOut); got != "0.5.2" {
-		t.Fatalf("/bin/browse --version = %q, want 0.5.2 (err=%v)", got, browseErr)
+	if got := strings.TrimSpace(browseOut); got != browsePin.Version {
+		t.Fatalf("/bin/browse --version = %q, want %s (err=%v)", got, browsePin.Version, browseErr)
 	}
 
 	ghOut, ghErr := runBwrap(t, bwrap, root, "/bin/gh", "--version")
-	if !strings.Contains(ghOut, "gh version 2.108.0 (2026-12-16)") {
-		t.Fatalf("/bin/gh --version did not report gh version 2.108.0 (2026-12-16) (err=%v): %s", ghErr, ghOut)
+	if !strings.Contains(ghOut, "gh version "+ghPin.Version+" (") {
+		t.Fatalf("/bin/gh --version did not report gh version %s (err=%v): %s", ghPin.Version, ghErr, ghOut)
 	}
 	if err := os.MkdirAll(filepath.Join(root, "config", "gh"), 0o755); err != nil {
 		t.Fatalf("create test /config/gh directory: %v", err)
@@ -238,37 +256,37 @@ func TestOpencodeImage(t *testing.T) {
 		t.Fatalf("/bin/gh config get editor = %q, want test-editor (err=%v)", got, ghConfigErr)
 	}
 
-	pythonOut, pythonErr := runBwrap(t, bwrap, root, "/usr/bin/python3.15", "--version")
-	if !pythonRe.MatchString(pythonOut) {
-		t.Fatalf("/usr/bin/python3.15 --version did not report Python 3.15 (err=%v): %s", pythonErr, pythonOut)
+	pythonOut, pythonErr := runBwrap(t, bwrap, root, "/usr/bin/"+pythonBinary, "--version")
+	if !strings.Contains(pythonOut, "Python "+pythonTag) {
+		t.Fatalf("/usr/bin/%s --version did not report Python %s (err=%v): %s", pythonBinary, pythonTag, pythonErr, pythonOut)
 	}
 
 	imagePath := "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 	python3Out, python3Err := runBwrap(t, bwrap, root, "/usr/bin/python3", "--version")
-	if !pythonRe.MatchString(python3Out) {
-		t.Fatalf("/usr/bin/python3 did not resolve to Python 3.15 (err=%v): %s", python3Err, python3Out)
+	if !strings.Contains(python3Out, "Python "+pythonTag) {
+		t.Fatalf("/usr/bin/python3 did not resolve to Python %s (err=%v): %s", pythonTag, python3Err, python3Out)
 	}
 
 	purelibOut, purelibErr := runBwrap(t, bwrap, root,
 		"--setenv", "PYTHONDONTWRITEBYTECODE", "1",
 		"/usr/bin/python3", "-c", `import sysconfig; print(sysconfig.get_path("purelib"))`)
-	if got := strings.TrimSpace(purelibOut); got != "/usr/lib/python3.15/site-packages" {
-		t.Fatalf("/usr/bin/python3 purelib = %q, want /usr/lib/python3.15/site-packages (err=%v)", got, purelibErr)
+	if got := strings.TrimSpace(purelibOut); got != pythonSitePackages {
+		t.Fatalf("/usr/bin/python3 purelib = %q, want %s (err=%v)", got, pythonSitePackages, purelibErr)
 	}
 
 	importOut, importErr := runBwrap(t, bwrap, root,
 		"--setenv", "PYTHONDONTWRITEBYTECODE", "1",
 		"/usr/bin/python3", "-c", `import yt_dlp; print(yt_dlp.__file__)`)
-	if got := strings.TrimSpace(importOut); got != "/usr/lib/python3.15/site-packages/yt_dlp/__init__.py" {
-		t.Fatalf("yt_dlp import path = %q, want /usr/lib/python3.15/site-packages/yt_dlp/__init__.py (err=%v)", got, importErr)
+	if got := strings.TrimSpace(importOut); got != pythonSitePackages+"/yt_dlp/__init__.py" {
+		t.Fatalf("yt_dlp import path = %q, want %s/yt_dlp/__init__.py (err=%v)", got, pythonSitePackages, importErr)
 	}
 
 	ytdlpVersionOut, ytdlpVersionErr := runBwrap(t, bwrap, root,
 		"--setenv", "PATH", imagePath,
 		"--setenv", "PYTHONDONTWRITEBYTECODE", "1",
 		"/usr/bin/yt-dlp", "--version")
-	if got := strings.TrimSpace(ytdlpVersionOut); got != "2026.12.12" {
-		t.Fatalf("/usr/bin/yt-dlp --version = %q, want 2026.12.12 (err=%v)", got, ytdlpVersionErr)
+	if got := strings.TrimSpace(ytdlpVersionOut); got != ytdlpPin.Version {
+		t.Fatalf("/usr/bin/yt-dlp --version = %q, want %s (err=%v)", got, ytdlpPin.Version, ytdlpVersionErr)
 	}
 
 	ytdlpHelpOut, ytdlpHelpErr := runBwrap(t, bwrap, root,
@@ -294,7 +312,7 @@ func TestOpencodeImage(t *testing.T) {
 		"--setenv", "PATH", imagePath,
 		"--setenv", "PYTHONDONTWRITEBYTECODE", "1",
 		"/usr/bin/python3", "-c", `from yt_dlp.utils._jsruntime import BunJsRuntime; info = BunJsRuntime().info; print("NONE" if info is None else f"{info.name} {info.version} {info.supported}")`)
-	if got := strings.TrimSpace(bunRuntimeOut); !strings.HasPrefix(got, "bun 1.") || !strings.HasSuffix(got, " True") {
+	if got := strings.TrimSpace(bunRuntimeOut); !strings.HasPrefix(got, "bun "+bunMajor) || !strings.HasSuffix(got, " True") {
 		t.Fatalf("yt-dlp did not discover bun as a supported JavaScript runtime: %q (err=%v)", got, bunRuntimeErr)
 	}
 
@@ -305,5 +323,5 @@ func TestOpencodeImage(t *testing.T) {
 		t.Fatalf("image PATH unexpectedly resolves node: %q (err=%v)", got, nodeWhichErr)
 	}
 
-	t.Logf("image smoke test passed: %s", versionRe.FindString(versionOut))
+	t.Logf("image smoke test passed: %s", strings.TrimSpace(versionOut))
 }
