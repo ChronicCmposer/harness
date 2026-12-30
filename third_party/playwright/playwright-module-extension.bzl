@@ -1,7 +1,7 @@
 """Module extension for the pinned Playwright npm client packages.
 
-pin.json is the single source of truth for the `playwright@1.65.1` and
-`playwright-core@1.65.1` tarballs (URL, lowercase SHA-256, node_modules
+pin.json is the single source of truth for the pinned `playwright` and
+`playwright-core` tarballs (URL, lowercase SHA-256, node_modules
 destination, and entry point for each). The extension downloads and verifies
 each tarball at fetch time, extracts the package trees under node_modules, and
 generates the external repository's BUILD.bazel from code. No npm, bun, or any

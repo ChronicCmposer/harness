@@ -1,8 +1,9 @@
 # glibc-userland
 
-Minimal glibc runtime for the `opencode_image`. The pinned OpenCode release
-asset is dynamically linked against glibc, so the scratch image needs a loader
-and C/C++ runtime before `/bin/opencode` can `execve`.
+Minimal glibc runtime for the `opencode_image` and `harness_image`. The pinned
+OpenCode release asset and the DeepSeek harness wheel binary are dynamically
+linked against glibc, so the scratch images need a loader and C/C++ runtime
+before `/bin/opencode` or `/bin/harness` can `execve`.
 
 Pinned Debian bookworm arm64 packages (`pin.json` is the source of truth for package versions, URLs, and hashes; libc6 is from the Debian security pool):
 
@@ -19,7 +20,7 @@ This exceeds the minimum glibc and C++ runtime requirements of the pinned
 SHA-256, and unpacks it with `dpkg-deb -x` (falling back to `ar` + `tar`). The
 generated external BUILD exposes the extracted files as concrete targets
 (`@glibc_userland//:lib/aarch64-linux-gnu/libc.so.6`, ...); `//core` maps them
-into the image with an explicit `pkg_tar(files = {...})`.
+into the images with explicit `pkg_tar(files = {...})` maps.
 
 ## Host tooling
 

@@ -1852,7 +1852,7 @@
     },
     "//third_party/onnxruntime-node:onnxruntime-node-module-extension.bzl%onnxruntime_node": {
       "general": {
-        "bzlTransitiveDigest": "HOeUEbBOadWloAGFZ/YNn9/sB/ibEWQfQIC6qB/jJjg=",
+        "bzlTransitiveDigest": "kdOwQelUB7PsGnHZlGbBdppV8DlccXqEJVDfHLydF9E=",
         "usagesDigest": "ReH2k+0oPm+1h3dDqNvWfb3fLJ3LF7SziiMULDMxCto=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -1882,7 +1882,7 @@
     },
     "//third_party/opencode-magic-context:opencode-magic-context-module-extension.bzl%opencode_magic_context": {
       "general": {
-        "bzlTransitiveDigest": "hKkOCj1Kl+5KUrZ1I9atoSIO+/GG96jHbZiL563iKH4=",
+        "bzlTransitiveDigest": "FqbDKyAFK/IXgdTzDJu52vPwN1Muar9HcP0emi2sTgc=",
         "usagesDigest": "hog8jCHcLUwmhF/mPYFfqSFcz1CQXEUpc3T3p7nTw9Q=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
@@ -2048,7 +2048,7 @@
     },
     "//third_party/playwright:playwright-module-extension.bzl%playwright": {
       "general": {
-        "bzlTransitiveDigest": "/PGbR8JOLIfI4+lZFT4Cl2lHO0SGCV+UJSm4WzhL1Zw=",
+        "bzlTransitiveDigest": "B0rMIxCSl6oHdhiM9K84R5P9hdu9rZ7v0WmmjFiGrT0=",
         "usagesDigest": "irKW/Ha7x/5CH/Mia9HMMse+/LO4lFHA6G07yCin3RQ=",
         "recordedInputs": [],
         "generatedRepoSpecs": {

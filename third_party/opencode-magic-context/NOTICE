@@ -6,9 +6,9 @@ Project: https://github.com/cortexkit/magic-context
 License: MIT (see LICENSE)
 
 This tree is vendored, not built. Bazel extracts the pinned npm tarball
-verbatim — including both published build trees, `dist/` (v1, ~141 files) and
-`dist/v2/` (OpenCode-2 lane, ~285 files), plus `src/`, `index.js`, `tui.js`,
-and `package.json` — applies the P1/P2/P3/P4 patches in place, and extracts the
+verbatim — including both published build trees, `dist/` (v1) and
+`dist/v2/` (OpenCode-2 lane), plus `src/`, `index.js`, `tui.js`,
+`THIRD_PARTY_NOTICES.md`, and `package.json` — applies the P1/P2/P3/P4 patches in place, and extracts the
 complete pinned runtime `node_modules/` closure. No bundler, package manager,
 or Bun toolchain is involved.
 
@@ -55,6 +55,6 @@ Build provenance
 ----------------
 The pinned base tarball URL, version, and base SHA-256 are recorded in pin.json.
 
-Patches P1/P2/P3/P4 are applied in place to every shipped file carrying the
-anchor, in both `dist/` and `dist/v2/`; the exact targets, anchors, and
-replacements are recorded in pin.json.
+Patches P1/P2/P3/P4 are applied in place to the shipped `dist/v2/` files that
+carry each anchor; the exact targets, anchors, and replacements are recorded in
+pin.json.

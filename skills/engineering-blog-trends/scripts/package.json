@@ -6,8 +6,5 @@
   "type": "module",
   "scripts": {
     "collect": "node collect.mjs"
-  },
-  "dependencies": {
-    "playwright": "1.65.1"
   }
 }

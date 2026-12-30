@@ -26,8 +26,9 @@ the type-only `.d.ts`/`.d.ts.map` files, rewrites `package.json` so
 `main`/`exports["."]` resolve to `dist/v2/server.js` (with no `./tui` export and
 `oc-plugin: ["server"]`), applies each patch to the v2 transformer files (each
 anchor must match exactly once), extracts the pinned runtime packages into
-`node_modules/`, and copies LICENSE/NOTICE. Nothing is bundled or recompiled;
-there is no Bun toolchain and no `bun build`.
+`node_modules/`, and supplies the vendored LICENSE/NOTICE alongside the
+upstream `THIRD_PARTY_NOTICES.md`. Nothing is bundled or recompiled; there is
+no Bun toolchain and no `bun build`.
 
 `//third_party/opencode-magic-context:plugin` is a filegroup over the v2-only
 staged tree, consumed by the image tar under the plugin root.
