@@ -1,6 +1,6 @@
 ---
 status: in-progress
-phase: 5
+phase: 6
 updated: 2026-12-31
 ---
 
@@ -422,28 +422,69 @@ Phase 5 evidence (2026-12-31):
 - Review with `code-review` found no defects; the Harness defect log records
   `No defects found.` and what was checked.
 
-## Phase 6: `libmcp` static archive, README, and archive verification [PENDING]
+## Phase 6: `libmcp` static archive, README, and archive verification [COMPLETE]
 
 Implementation skills: `code-philosophy`, `api-contracts-philosophy`,
 `testing-philosophy`. Review skill: `code-review`.
 Depends on: Phases 3–5.
 Defect log: Harness defects (`D-06-NN`).
 
-- [ ] 6.1 Add stripped static archive target (`libmcp.a`), header export, and
+- [x] 6.1 Add stripped static archive target (`libmcp.a`), header export, and
   repository README for `core/framework/libmcp`; ensure stripped output has no
   debug sections while retaining linkable `libmcp_*` symbols.
-- [ ] 6.2 Add root `pkg_tar` target `libmcp_linux_aarch64_musl` with
+- [x] 6.2 Add root `pkg_tar` target `libmcp_linux_aarch64_musl` with
   `package_file_name = "libmcp-linux-aarch64-musl.tar.gz"` and exact members
   `lib/libmcp.a`, `include/libmcp.h`, `BUILD-INFO.txt` (no README), target
   compatibility with linux/aarch64/musl and public visibility.
-- [ ] 6.3 Add a hermetic archive test verifying exact membership/modes, no
+- [x] 6.3 Add a hermetic archive test verifying exact membership/modes, no
   README, static AArch64 ELF/archive linkage, symbol presence, and header
   presence; do not add a link target depending on libpython.
-- [ ] 6.4 Run focused builds/tests, comment lints, review with `code-review`,
+- [x] 6.4 Run focused builds/tests, comment lints, review with `code-review`,
   log defects, and update all plan copies.
 
 Phase prompt: implement only Phase 6, verify, review, classify/log defects, and
 report exact commands/results; stop if the gate fails.
+
+Phase 6 evidence (2026-12-31):
+
+- Added `//core/framework/libmcp:libmcp_static` (`rust_static_library`) and
+  `//core/framework/libmcp:libmcp_stripped` (`strip_archive` producing
+  `libmcp.a` through pinned `llvm-strip --strip-unneeded`); kept
+  `//core/framework/libmcp:include/libmcp.h` exported and left the static
+  target free of `framework`/`libharness` dependencies.
+- Added root `//:libmcp_build_info` and `//:libmcp_linux_aarch64_musl` `pkg_tar`
+  with `package_file_name = "libmcp-linux-aarch64-musl.tar.gz"`, public
+  visibility, linux/aarch64/musl compatibility, mode `0644`, and exact members
+  `lib/libmcp.a`, `include/libmcp.h`, `BUILD-INFO.txt` with no README.
+- Added hermetic `//tools/libmcp_archive:archive_test` covering exact
+  membership/modes, content equality, no README, header declarations, ar
+  archive and AArch64 ELF relocatable members, absence of `.debug*` sections,
+  required defined global `libmcp_*` symbols, and two-line manifest shape; it
+  is a pure Go test with no libpython link dependency. Updated
+  `core/framework/libmcp/README.md` with archive layout, stripping, provenance,
+  static linking, and verification details without dependency, crate, or tool
+  version numbers.
+- Verification passed: `bazel build
+  //:libmcp_linux_aarch64_musl //core/framework/libmcp/... --jobs=1`;
+  `bazel test //tools/libmcp_archive:archive_test --jobs=1
+  --nocache_test_results --test_output=errors` passed 1/1; `bazel test
+  //core/framework/libmcp:libmcp_unit_test //core/framework/libmcp:libmcp_test
+  --jobs=1 --nocache_test_results --test_output=errors` passed 2/2;
+  `bazel test //tools/lint/rust:no_comments //tools/lint/c:no_comments
+  //tools/lint/starlark:no_comments //tools/lint/go:no_comments --jobs=1
+  --nocache_test_results --test_output=errors` passed 4/4; `bazel build
+  //core/framework/... --jobs=1` passed; `bazel test
+  //tools/libharness_archive:archive_test --jobs=1 --nocache_test_results
+  --test_output=errors` passed 1/1; `bazel run
+  //tools/lint/libpython_link:check --jobs=1` reported 5 allowed targets;
+  archive listing confirmed only the three files plus directory entries at mode
+  `0644`; deps query confirmed no `framework`/`libharness` dependency;
+  ownership/modes are `999:992`, directories `0770`, files `0660`;
+  `git diff --check` is clean; no dependency, crate, or tool version numbers
+  were added to README or docs; the pre-existing modified
+  `docs/defects/2026-12-26-libharness.md` was preserved.
+- Review with `code-review` found no defects; the Harness defect log records
+  `No defects found.` and what was checked.
 
 ## Phase 7: `core/framework/libmcp-opencode` — DNS-SD resolver and discovery lifecycle [PENDING]
 
