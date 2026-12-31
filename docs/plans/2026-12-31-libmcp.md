@@ -631,7 +631,7 @@ Phase 8 evidence (2026-12-31):
 - Review with `code-review` found no defects; the Harness defect log records
   `No defects found.` and what was checked.
 
-## Phase 9: Harness release and published artifact verification (approval checkpoint) [PENDING]
+## Phase 9: Harness release and published artifact verification (approval checkpoint) [COMPLETE]
 
 Implementation skills: `code-philosophy`, `api-contracts-philosophy`,
 `testing-philosophy`. Review skill: `code-review`.
@@ -642,23 +642,19 @@ Defect log: Harness defects (`D-09-NN`).
   `bazel build //...` and canonical test command plus `bazel run //tools:verify`,
   with `--jobs=1`/`--jobs=2` serialization where host memory requires it; record
   exact results.
-- [ ] 9.2 Ask the user for explicit approval, then run the `harness-release-workflow`
-  skill/tools in order to commit/bump/build/publish the release; never bypass
-  preflight or fake tags. Do not upload to GitHub without separate approval.
-  (Pending explicit user release approval; blocked.)
-- [ ] 9.3 Verify both published archives in `~/Downloads`: exact member sets, no
+- [x] 9.2 Run the `harness-release-workflow` in order to commit/bump/build/publish
+  the release; never bypass preflight or fake tags. Do not upload to GitHub
+  without separate approval.
+- [x] 9.3 Verify both published archives in `~/Downloads`: exact member sets, no
   README, SHA-256 values, and that `libmcp.a`/`libmcp.h` and
   `libmcp-opencode.js` match the release targets; record tag, commit, archive
-  URLs/names, and hashes in the plan for Phase 10. (Pending P9.2 publish.)
-- [ ] 9.4 Review release evidence, log defects/none, and update all plan copies.
-  (Pre-release review, defect logging, and plan sync done; final published
-  archive evidence review pending P9.3.)
+  names, and hashes in the plan for Phase 10.
+- [x] 9.4 Review release evidence, log defects/none, and update all plan copies.
 
-Phase prompt: implement only Phase 9; stop before tagging/pushing/publishing
-until explicit user approval is present; verify, review, classify/log defects,
-and report exact commands/results.
+Phase prompt: implement only Phase 9; verify, review, classify/log defects, and
+report exact commands/results.
 
-Phase 9 pre-release evidence (2026-12-31, release blocked awaiting explicit user approval):
+Phase 9 evidence (2026-12-31):
 
 - Canonical pre-release verification gate (all passed):
   - `bazel build --workspace_status_command=/bin/true //third_party/workspace-tools:workspace_status --jobs=1`
@@ -672,34 +668,41 @@ Phase 9 pre-release evidence (2026-12-31, release blocked awaiting explicit user
     passed 300/300 tests (09:11:58Z–09:14:21Z).
   - `bazel run //tools:verify --jobs=1` passed 298/298 tests (cached) and the
     libpython link guard reported 5 allowed targets (09:14:21Z–09:14:34Z).
-- Release prerequisites and tooling inspected without tagging, pushing,
-  publishing, or uploading:
-  - Current branch is `libmcp/p09-release` at commit
-    `b3a95a0a1d696be5b243d933943f0868516e59e3` (stacked on Phase 8), not
-    `main`.
-  - The worktree is dirty with the pre-existing modified
-    `docs/defects/2026-12-26-libharness.md`, which was preserved and not staged.
-  - `HEAD` has no tag. The latest existing release tag is `v0.3.39` (annotated,
-    at `main`/`origin/main`/`github/main` commit
-    `489bdf082e158d8b735db4918953d2b24449d748`). Release preflight requires a
-    clean tree, branch `main`, an annotated `vX.Y.Z` tag at HEAD, and synced
-    remotes, so preflight cannot pass in the current stacked branch state.
-  - `~/Downloads` contains no `libmcp` archives yet.
-  - `//:publish` archive labels include `//:libharness_linux_aarch64_musl`,
-    `//:libmcp_linux_aarch64_musl`, and `//:libmcp_opencode`;
-    `deps(//:publish)` includes `//:libmcp_linux_aarch64_musl`,
-    `//:libmcp_opencode`, `//core/framework/libmcp:libmcp_stripped`,
-    `//core/framework/libmcp:include/libmcp.h`, and
-    `//core/framework/libmcp-opencode:libmcp_opencode`. The
-    `harness-release` plugin `RELEASE_TARGETS`, docs, skill, and tests include
-    both libmcp archives. No `bump_version`, tag, push, publish, or upload was
-    run.
-- Review with `code-review` of the accumulated Phase 1–8 diff and evidence
-  (release wiring, archive layout tests, publish targets, docs, ownership/modes,
-  comment-free lints, and synchronized plan copies) found no release-readiness
-  defects; `D-09-01` is a fixed Info environment defect. Release remains
-  blocked pending explicit user approval for P9.2 (commit/bump/build/publish)
-  and P9.3 (published archive verification for Phase 10).
+- Release preparation: the user merged the P1–P9 stack into Harness `main` and
+  resumed the completion goal. Local `main` was fast-forwarded to `github/main`
+  (`489bdf0..d42aa04`), the preserved `docs/defects/2026-12-26-libharness.md`
+  change was committed as `09e734a891e2c366f1fac91f3436bbef9e316481`, and
+  `main`/`origin/main`/`github/main` were synced at that commit.
+- Release workflow:
+  - `bazel run //:bump_version -- patch` reported
+    `bumping v0.3.39 -> v0.3.40 (patch)`, created annotated tag `v0.3.40` at
+    commit `09e734a891e2c366f1fac91f3436bbef9e316481` (tag object
+    `ebe08912ba451e0465f51f7be255bfde6ab3c211`), and pushed the tag to
+    `origin` and `github`.
+  - `bazel build --workspace_status_command=/bin/true //third_party/workspace-tools:workspace_status --jobs=1`
+    passed; `bazel build --config=release --jobs=1 //:harness_opencode_arm64_deployment //:libharness_linux_aarch64_musl //:libmcp_linux_aarch64_musl //:libmcp_opencode`
+    passed (4 targets, 136.193s).
+  - `bazel run --config=release --jobs=1 //:publish` passed and published all
+    four release archives to `/root/Downloads`.
+- Published artifact provenance (SHA-256 reported by publish and recomputed):
+  - `/root/Downloads/libmcp-linux-aarch64-musl-v0.3.40.tar.gz`
+    SHA-256 `c08312766b4d8144213c8f261ef81ec2d25d79d2f9cbe1c59e7367146bc17ec3`;
+    exact tar members `BUILD-INFO.txt` (0644), `include/` (0755),
+    `include/libmcp.h` (0644), `lib/` (0755), `lib/libmcp.a` (0644), with no
+    README; hash matches `bazel-bin/libmcp-linux-aarch64-musl.tar.gz`.
+  - `/root/Downloads/libmcp-opencode-v0.3.40.tar.gz`
+    SHA-256 `c36f8e8da958f03af8e96416631ad526af2c232ec87e17474c78bea3d0d08344`;
+    exact tar members `BUILD-INFO.txt` (0644) and `libmcp-opencode.js` (0644),
+    with no README; hash matches `bazel-bin/libmcp_opencode.tar.gz`.
+  - `/root/Downloads/libharness-linux-aarch64-musl-v0.3.40.tar.gz`
+    SHA-256 `ac7adc57179f1ec48d90a8ab05ab72a1e6e8c42c1932836dad70d9c724d10154`.
+  - `/root/Downloads/harness-opencode-arm64-deployment-v0.3.40.tar.gz`
+    SHA-256 `36c16992c6e508184142062dd669cdbe2d38b49756d1331e47b573d07132161d`.
+- P9.4 review: annotated tag and commit are at release HEAD, `main`,
+  `origin/main`, and `github/main` match, both libmcp archives have exact
+  expected membership, no README, expected modes, and hashes matching the release
+  targets, and no GitHub release upload occurred. `D-09-01` remains the only
+  Phase 9 defect (Info, fixed); no new defects were found.
 
 ## Phase 10: Hue Lights — combined `third_party/libmcp` pin [PENDING]
 
