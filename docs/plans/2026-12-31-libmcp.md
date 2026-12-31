@@ -1,6 +1,6 @@
 ---
 status: in-progress
-phase: 9
+phase: 10
 updated: 2026-12-31
 ---
 
@@ -704,32 +704,71 @@ Phase 9 evidence (2026-12-31):
   targets, and no GitHub release upload occurred. `D-09-01` remains the only
   Phase 9 defect (Info, fixed); no new defects were found.
 
-## Phase 10: Hue Lights — combined `third_party/libmcp` pin [PENDING]
+## Phase 10: Hue Lights — combined `third_party/libmcp` pin [COMPLETE]
 
 Implementation skills: `code-philosophy`, `api-contracts-philosophy`,
 `testing-philosophy`. Review skill: `code-review`.
 Depends on: Phase 9 published Harness release.
 Defect log: Hue Lights defects (`D-10-NN`).
 
-- [ ] 10.1 Create `third_party/libmcp/` with combined `pin.json` for `library`
+- [x] 10.1 Create `third_party/libmcp/` with combined `pin.json` for `library`
   and `opencode` entries (upstream URLs, archive SHA-256, relative member paths
   and member SHA-256, strip prefixes, owner_repo/asset metadata).
-- [ ] 10.2 Implement `libmcp-module-extension.bzl` validation (required fields,
+- [x] 10.2 Implement `libmcp-module-extension.bzl` validation (required fields,
   lowercase-hex checksums, https URLs, asset/basename matching, relative paths)
   and download/extract both archives; render `libmcp` cc_library/cc_import and
   `libmcp_opencode` file target.
-- [ ] 10.3 Add `third_party/libmcp/BUILD.bazel` public aliases
+- [x] 10.3 Add `third_party/libmcp/BUILD.bazel` public aliases
   `//third_party/libmcp:libmcp` and `//third_party/libmcp:libmcp_opencode`,
   export pin/extension files, register in `MODULE.bazel`, and add third-party
   verifier/pin-overlay coverage for both archives/members.
-- [ ] 10.4 Verify `@libmcp//:libmcp`, `@libmcp//:libmcp_opencode`, checksum
+- [x] 10.4 Verify `@libmcp//:libmcp`, `@libmcp//:libmcp_opencode`, checksum
   tamper failures, `bazel test //third_party:third_party_verification --jobs=1 --nocache_test_results --test_output=errors`,
   and `bazel build //third_party/libmcp/... --jobs=1`.
-- [ ] 10.5 Review with `code-review`, log defects, and update all plan copies
+- [x] 10.5 Review with `code-review`, log defects, and update all plan copies
   (no version numbers added to Hue README/docs).
 
 Phase prompt: implement only Phase 10, verify, review, classify/log defects, and
 report exact commands/results; stop if the gate fails.
+
+Phase 10 evidence (2026-12-31):
+
+- Added `third_party/libmcp/pin.json` as one combined pin with `library` and
+  `opencode` entries holding the published Harness release asset URLs and
+  checksums, strip prefixes, owner_repo/asset metadata, and relative member
+  paths plus per-member SHA-256 values.
+- Added `third_party/libmcp/libmcp-module-extension.bzl`: validates required
+  fields, lowercase-hex checksums, https URLs, owner_repo shape, asset/basename
+  matching, and relative strip-prefix/member paths (rejecting absolute,
+  backslash, dot, dot-dot, and empty components); downloads and extracts both
+  archives with Bazel-native rules, verifies each member with a Bazel-native
+  file-URL download checksum, deletes staging directories, and renders
+  `@libmcp//:libmcp` (`cc_import`/`cc_library` with `include/libmcp.h`) and
+  `@libmcp//:libmcp_opencode` (filegroup).
+- Added `third_party/libmcp/BUILD.bazel` exporting the pin/extension and public
+  aliases `//third_party/libmcp:libmcp` and `//third_party/libmcp:libmcp_opencode`;
+  registered the extension and `use_repo` in `MODULE.bazel`; updated
+  `MODULE.bazel.lock`; added a version-free `third_party/README.md` paragraph;
+  extended `third_party/verifier.go` and `third_party/verifier_test.go` with
+  combined-pin validation and 24 positive/negative cases.
+- Verification passed:
+  `bazel build //third_party/libmcp/... --jobs=1` (2 targets);
+  `bazel build @libmcp//:libmcp @libmcp//:libmcp_opencode --jobs=1` (2 targets);
+  `bazel query '//third_party/libmcp:all'` returned both public aliases;
+  `bazel test //third_party:third_party_verification --jobs=1 --nocache_test_results --test_output=errors`
+  passed 129/129 including `//third_party:verify_libmcp`;
+  `bazel test //third_party:verifier_test //third_party:pin_overlay_test --jobs=1 --nocache_test_results --test_output=errors`
+  passed 2/2; `bazel test //tools/lint/... --jobs=1 --nocache_test_results --test_output=errors`
+  passed 3/3; `git diff --check` clean. Real checksum tamper runs (each exit 1,
+  restored pin rebuilt) failed on the library archive, the opencode archive, the
+  library binary member, and the opencode file member; a negative absolute
+  member-path pin failed with the relative-path validation error.
+- `code-review` found and fixed three Low defects (`D-10-01` deterministic
+  duplicate-member diagnostics, `D-10-02` verifier path-component validation
+  parity, `D-10-03` verifier combined-pin name parity); no open Critical or High
+  defects remain. Comment-free sources, `999:992` ownership, `0660` files, and
+  `0770` directories were verified; no push, tag, publish, deploy, or service
+  restart occurred.
 
 ## Phase 11: Hue Lights — migrate `core/mcp` server runtime to `libmcp` C ABI [PENDING]
 
