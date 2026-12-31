@@ -1,0 +1,11 @@
+{
+  "name": "if_addrs",
+  "version": "0.15.0",
+  "upstream": "https://static.crates.io/crates/if-addrs/if-addrs-0.15.0.crate",
+  "sha256": "c0a05c691e1fae256cf7013d99dad472dc52d5543322761f83ec8d47eab40d2b",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "if-addrs-0.15.0.crate",
+  "source_only": true,
+  "strip_prefix": "if-addrs-0.15.0",
+  "license": "MIT OR BSD-3-Clause"
+}

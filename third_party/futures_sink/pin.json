@@ -1,0 +1,11 @@
+{
+  "name": "futures_sink",
+  "version": "0.3.34",
+  "upstream": "https://static.crates.io/crates/futures-sink/futures-sink-0.3.34.crate",
+  "sha256": "1944426bf7d03f1d14f708785e4b33efd750b36d48a157b836b3efc15ede8e1d",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "futures-sink-0.3.34.crate",
+  "source_only": true,
+  "strip_prefix": "futures-sink-0.3.34",
+  "license": "MIT OR Apache-2.0"
+}

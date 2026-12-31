@@ -1,0 +1,11 @@
+{
+  "name": "tokio_stream",
+  "version": "0.1.19",
+  "upstream": "https://static.crates.io/crates/tokio-stream/tokio-stream-0.1.19.crate",
+  "sha256": "a3d06f0b082ba57c26b79407372e57cf2a1e28124f78e9479fe80322cf53420b",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "tokio-stream-0.1.19.crate",
+  "source_only": true,
+  "strip_prefix": "tokio-stream-0.1.19",
+  "license": "MIT"
+}

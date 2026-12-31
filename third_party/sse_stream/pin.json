@@ -1,0 +1,11 @@
+{
+  "name": "sse_stream",
+  "version": "0.2.6",
+  "upstream": "https://static.crates.io/crates/sse-stream/sse-stream-0.2.6.crate",
+  "sha256": "c25ac7aff0abd1dbc474536e40416e1102c7dd9bfba0b9861c6d357f835dcfb4",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "sse-stream-0.2.6.crate",
+  "source_only": true,
+  "strip_prefix": "sse-stream-0.2.6",
+  "license": "MIT OR Apache-2.0"
+}

@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "futures_io-module-extension.bzl",
+])
+
+alias(
+    name = "futures_io",
+    actual = "@futures_io//:futures_io",
+)

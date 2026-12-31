@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "sse_stream-module-extension.bzl",
+])
+
+alias(
+    name = "sse_stream",
+    actual = "@sse_stream//:sse_stream",
+)

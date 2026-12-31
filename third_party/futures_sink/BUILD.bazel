@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "futures_sink-module-extension.bzl",
+])
+
+alias(
+    name = "futures_sink",
+    actual = "@futures_sink//:futures_sink",
+)

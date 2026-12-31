@@ -1,0 +1,11 @@
+{
+  "name": "rand",
+  "version": "0.10.5",
+  "upstream": "https://static.crates.io/crates/rand/rand-0.10.5.crate",
+  "sha256": "c3c39e495a89562f371647a166266ac5e2e5e1734a9961edbf41222eab2697d7",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "rand-0.10.5.crate",
+  "source_only": true,
+  "strip_prefix": "rand-0.10.5",
+  "license": "MIT OR Apache-2.0"
+}

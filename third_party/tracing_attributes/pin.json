@@ -1,0 +1,11 @@
+{
+  "name": "tracing_attributes",
+  "version": "0.1.32",
+  "upstream": "https://static.crates.io/crates/tracing-attributes/tracing-attributes-0.1.32.crate",
+  "sha256": "a1bf18edb3c3149ac77584ae2b04ad490ff938f9acf35a61296cf105509fef64",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "tracing-attributes-0.1.32.crate",
+  "source_only": true,
+  "strip_prefix": "tracing-attributes-0.1.32",
+  "license": "MIT"
+}

@@ -85,7 +85,7 @@ rust_library(
     name = "futures_task",
     srcs = glob(["src/**/*.rs"]),
     compile_data = glob(["**"], exclude = ["src/**/*.rs", "BUILD.bazel"]),
-    crate_features = ["alloc"],
+    crate_features = ["alloc", "default", "std"],
     crate_name = "futures_task",
     edition = "2018",
     rustc_flags = [

@@ -1,0 +1,11 @@
+{
+  "name": "futures_executor",
+  "version": "0.3.34",
+  "upstream": "https://static.crates.io/crates/futures-executor/futures-executor-0.3.34.crate",
+  "sha256": "031b47cf1a3c6cc8bc2fc76cd437f521619387907d469316e7c0bc278f1f5432",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "futures-executor-0.3.34.crate",
+  "source_only": true,
+  "strip_prefix": "futures-executor-0.3.34",
+  "license": "MIT OR Apache-2.0"
+}

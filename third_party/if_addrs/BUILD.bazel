@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "if_addrs-module-extension.bzl",
+])
+
+alias(
+    name = "if_addrs",
+    actual = "@if_addrs//:if_addrs",
+)

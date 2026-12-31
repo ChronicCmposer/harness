@@ -1,0 +1,11 @@
+{
+  "name": "tokio_util",
+  "version": "0.7.20",
+  "upstream": "https://static.crates.io/crates/tokio-util/tokio-util-0.7.20.crate",
+  "sha256": "e464cf451ba96ebfc6f9b6542f17ee8b8956e33f1e40d9690624e59d7a7f8a4b",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "tokio-util-0.7.20.crate",
+  "source_only": true,
+  "strip_prefix": "tokio-util-0.7.20",
+  "license": "MIT"
+}

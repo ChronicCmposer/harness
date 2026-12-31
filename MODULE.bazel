@@ -132,6 +132,10 @@ bytes = use_extension("//third_party/bytes:bytes-module-extension.bzl", "bytes")
 bytes.archive(name = "bytes")
 use_repo(bytes, "bytes")
 
+chacha20 = use_extension("//third_party/chacha20:chacha20-module-extension.bzl", "chacha20")
+chacha20.archive(name = "chacha20")
+use_repo(chacha20, "chacha20")
+
 chrono = use_extension("//third_party/chrono:chrono-module-extension.bzl", "chrono")
 chrono.archive(name = "chrono")
 use_repo(chrono, "chrono")
@@ -196,6 +200,10 @@ fastrand = use_extension("//third_party/fastrand:fastrand-module-extension.bzl",
 fastrand.archive(name = "fastrand")
 use_repo(fastrand, "fastrand")
 
+flume = use_extension("//third_party/flume:flume-module-extension.bzl", "flume")
+flume.archive(name = "flume")
+use_repo(flume, "flume")
+
 foldhash = use_extension("//third_party/foldhash:foldhash-module-extension.bzl", "foldhash")
 foldhash.archive(name = "foldhash")
 use_repo(foldhash, "foldhash")
@@ -212,6 +220,10 @@ form_urlencoded = use_extension("//third_party/form_urlencoded:form_urlencoded-m
 form_urlencoded.archive(name = "form_urlencoded")
 use_repo(form_urlencoded, "form_urlencoded")
 
+futures = use_extension("//third_party/futures:futures-module-extension.bzl", "futures")
+futures.archive(name = "futures")
+use_repo(futures, "futures")
+
 futures_channel = use_extension("//third_party/futures_channel:futures_channel-module-extension.bzl", "futures_channel")
 futures_channel.archive(name = "futures_channel")
 use_repo(futures_channel, "futures_channel")
@@ -219,6 +231,22 @@ use_repo(futures_channel, "futures_channel")
 futures_core = use_extension("//third_party/futures_core:futures_core-module-extension.bzl", "futures_core")
 futures_core.archive(name = "futures_core")
 use_repo(futures_core, "futures_core")
+
+futures_executor = use_extension("//third_party/futures_executor:futures_executor-module-extension.bzl", "futures_executor")
+futures_executor.archive(name = "futures_executor")
+use_repo(futures_executor, "futures_executor")
+
+futures_io = use_extension("//third_party/futures_io:futures_io-module-extension.bzl", "futures_io")
+futures_io.archive(name = "futures_io")
+use_repo(futures_io, "futures_io")
+
+futures_macro = use_extension("//third_party/futures_macro:futures_macro-module-extension.bzl", "futures_macro")
+futures_macro.archive(name = "futures_macro")
+use_repo(futures_macro, "futures_macro")
+
+futures_sink = use_extension("//third_party/futures_sink:futures_sink-module-extension.bzl", "futures_sink")
+futures_sink.archive(name = "futures_sink")
+use_repo(futures_sink, "futures_sink")
 
 futures_task = use_extension("//third_party/futures_task:futures_task-module-extension.bzl", "futures_task")
 futures_task.archive(name = "futures_task")
@@ -328,6 +356,10 @@ idna_adapter = use_extension("//third_party/idna_adapter:idna_adapter-module-ext
 idna_adapter.archive(name = "idna_adapter")
 use_repo(idna_adapter, "idna_adapter")
 
+if_addrs = use_extension("//third_party/if_addrs:if_addrs-module-extension.bzl", "if_addrs")
+if_addrs.archive(name = "if_addrs")
+use_repo(if_addrs, "if_addrs")
+
 indexmap = use_extension("//third_party/indexmap:indexmap-module-extension.bzl", "indexmap")
 indexmap.archive(name = "indexmap")
 use_repo(indexmap, "indexmap")
@@ -367,6 +399,10 @@ use_repo(matchit, "matchit")
 md5 = use_extension("//third_party/md5:md5-module-extension.bzl", "md5")
 md5.archive(name = "md5")
 use_repo(md5, "md5")
+
+mdns_sd = use_extension("//third_party/mdns_sd:mdns_sd-module-extension.bzl", "mdns_sd")
+mdns_sd.archive(name = "mdns_sd")
+use_repo(mdns_sd, "mdns_sd")
 
 mime = use_extension("//third_party/mime:mime-module-extension.bzl", "mime")
 mime.archive(name = "mime")
@@ -431,6 +467,14 @@ use_repo(proc_macro2, "proc_macro2")
 quote = use_extension("//third_party/quote:quote-module-extension.bzl", "quote")
 quote.archive(name = "quote")
 use_repo(quote, "quote")
+
+rand = use_extension("//third_party/rand:rand-module-extension.bzl", "rand")
+rand.archive(name = "rand")
+use_repo(rand, "rand")
+
+rand_core = use_extension("//third_party/rand_core:rand_core-module-extension.bzl", "rand_core")
+rand_core.archive(name = "rand_core")
+use_repo(rand_core, "rand_core")
 
 ref_cast = use_extension("//third_party/ref_cast:ref_cast-module-extension.bzl", "ref_cast")
 ref_cast.archive(name = "ref_cast")
@@ -516,6 +560,18 @@ socket2 = use_extension("//third_party/socket2:socket2-module-extension.bzl", "s
 socket2.archive(name = "socket2")
 use_repo(socket2, "socket2")
 
+socket_pktinfo = use_extension("//third_party/socket_pktinfo:socket_pktinfo-module-extension.bzl", "socket_pktinfo")
+socket_pktinfo.archive(name = "socket_pktinfo")
+use_repo(socket_pktinfo, "socket_pktinfo")
+
+spin = use_extension("//third_party/spin:spin-module-extension.bzl", "spin")
+spin.archive(name = "spin")
+use_repo(spin, "spin")
+
+sse_stream = use_extension("//third_party/sse_stream:sse_stream-module-extension.bzl", "sse_stream")
+sse_stream.archive(name = "sse_stream")
+use_repo(sse_stream, "sse_stream")
+
 stable_deref_trait = use_extension("//third_party/stable_deref_trait:stable_deref_trait-module-extension.bzl", "stable_deref_trait")
 stable_deref_trait.archive(name = "stable_deref_trait")
 use_repo(stable_deref_trait, "stable_deref_trait")
@@ -572,6 +628,14 @@ tokio_native_tls = use_extension("//third_party/tokio_native_tls:tokio_native_tl
 tokio_native_tls.archive(name = "tokio_native_tls")
 use_repo(tokio_native_tls, "tokio_native_tls")
 
+tokio_stream = use_extension("//third_party/tokio_stream:tokio_stream-module-extension.bzl", "tokio_stream")
+tokio_stream.archive(name = "tokio_stream")
+use_repo(tokio_stream, "tokio_stream")
+
+tokio_util = use_extension("//third_party/tokio_util:tokio_util-module-extension.bzl", "tokio_util")
+tokio_util.archive(name = "tokio_util")
+use_repo(tokio_util, "tokio_util")
+
 tower = use_extension("//third_party/tower:tower-module-extension.bzl", "tower")
 tower.archive(name = "tower")
 use_repo(tower, "tower")
@@ -591,6 +655,10 @@ use_repo(tower_service, "tower_service")
 tracing = use_extension("//third_party/tracing:tracing-module-extension.bzl", "tracing")
 tracing.archive(name = "tracing")
 use_repo(tracing, "tracing")
+
+tracing_attributes = use_extension("//third_party/tracing_attributes:tracing_attributes-module-extension.bzl", "tracing_attributes")
+tracing_attributes.archive(name = "tracing_attributes")
+use_repo(tracing_attributes, "tracing_attributes")
 
 tracing_core = use_extension("//third_party/tracing_core:tracing_core-module-extension.bzl", "tracing_core")
 tracing_core.archive(name = "tracing_core")
@@ -627,6 +695,10 @@ use_repo(utf8_iter, "utf8_iter")
 utf_types = use_extension("//third_party/utf_types:utf_types-module-extension.bzl", "utf_types")
 utf_types.archive(name = "utf_types")
 use_repo(utf_types, "utf_types")
+
+uuid = use_extension("//third_party/uuid:uuid-module-extension.bzl", "uuid")
+uuid.archive(name = "uuid")
+use_repo(uuid, "uuid")
 
 want = use_extension("//third_party/want:want-module-extension.bzl", "want")
 want.archive(name = "want")

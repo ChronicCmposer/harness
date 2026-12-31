@@ -1,0 +1,11 @@
+{
+  "name": "uuid",
+  "version": "1.26.1",
+  "upstream": "https://static.crates.io/crates/uuid/uuid-1.26.1.crate",
+  "sha256": "2ef6dac1e96601b4fb3acccccff2139741fcb757cb9a36089bf5be91cfb285ce",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "uuid-1.26.1.crate",
+  "source_only": true,
+  "strip_prefix": "uuid-1.26.1",
+  "license": "Apache-2.0 OR MIT"
+}
