@@ -1,0 +1,11 @@
+{
+  "name": "ref_cast_impl",
+  "version": "1.0.27",
+  "upstream": "https://static.crates.io/crates/ref-cast-impl/ref-cast-impl-1.0.27.crate",
+  "sha256": "92ecd8964f8453721699a1ed72037b0db49ce2f5a5138486ee89bed6f67cdf3a",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "ref-cast-impl-1.0.27.crate",
+  "source_only": true,
+  "strip_prefix": "ref-cast-impl-1.0.27",
+  "license": "MIT OR Apache-2.0"
+}

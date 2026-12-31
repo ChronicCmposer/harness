@@ -1,0 +1,11 @@
+{
+  "name": "indexmap",
+  "version": "2.15.0",
+  "upstream": "https://static.crates.io/crates/indexmap/indexmap-2.15.0.crate",
+  "sha256": "79f7d9f3c5adb32b20c91a75e49ba642d67cf8a0c3df7432e685f2bfefa14b78",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "indexmap-2.15.0.crate",
+  "source_only": true,
+  "strip_prefix": "indexmap-2.15.0",
+  "license": "Apache-2.0 OR MIT"
+}

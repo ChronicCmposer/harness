@@ -109,6 +109,7 @@ rust_library(
     crate_features = [
         "std",
         "result",
+        "rc",
     ],
     crate_name = "serde_core",
     crate_root = "src/lib.rs",

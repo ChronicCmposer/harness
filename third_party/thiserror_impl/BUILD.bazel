@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "thiserror_impl-module-extension.bzl",
+])
+
+alias(
+    name = "thiserror_impl",
+    actual = "@thiserror_impl//:thiserror_impl",
+)

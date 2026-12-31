@@ -1,0 +1,11 @@
+{
+  "name": "serde_derive_internals",
+  "version": "0.30.0",
+  "upstream": "https://static.crates.io/crates/serde_derive_internals/serde_derive_internals-0.30.0.crate",
+  "sha256": "f852137cce035d6a4df67ccce505ff6b3e9fd3a10e3e52b24dc71e650bb1a9bd",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "serde_derive_internals-0.30.0.crate",
+  "source_only": true,
+  "strip_prefix": "serde_derive_internals-0.30.0",
+  "license": "MIT OR Apache-2.0"
+}

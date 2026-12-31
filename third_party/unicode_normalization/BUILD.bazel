@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "unicode_normalization-module-extension.bzl",
+])
+
+alias(
+    name = "unicode_normalization",
+    actual = "@unicode_normalization//:unicode_normalization",
+)

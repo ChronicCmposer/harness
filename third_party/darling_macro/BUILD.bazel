@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "darling_macro-module-extension.bzl",
+])
+
+alias(
+    name = "darling_macro",
+    actual = "@darling_macro//:darling_macro",
+)

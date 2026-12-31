@@ -1,6 +1,6 @@
 ---
-status: not-started
-phase: 1
+status: in-progress
+phase: 2
 updated: 2026-12-31
 ---
 
@@ -132,31 +132,51 @@ Cross-repository rules:
   contract tests pass (`P13`).
 - Final gates: canonical build/test/verify pass in both repositories (`P14`).
 
-## Phase 1: Harness pin — `rmcp` protocol and schema closure [PENDING]
+## Phase 1: Harness pin — `rmcp` protocol and schema closure [COMPLETE]
 
 Implementation skills: `code-philosophy`, `internal-logic-philosophy`,
 `api-contracts-philosophy`, `testing-philosophy`. Review skill: `code-review`.
 Depends on: nothing.
 Defect log: Harness `.ralph/20261231T041523Z-libmcp/defects.md` (`D-01-NN`).
 
-- [ ] 1.1 Inspect Harness `third_party/README.md`, existing crate pin layout
+- [x] 1.1 Inspect Harness `third_party/README.md`, existing crate pin layout
   (`pin.json`, module extension, static `_render_build_file`), `MODULE.bazel`
   wiring, and the Hue Lights pins as reference for `rmcp` protocol/schema
   support crates.
-- [ ] 1.2 Add or update Harness per-crate pins for the `rmcp` protocol/schema
+- [x] 1.2 Add or update Harness per-crate pins for the `rmcp` protocol/schema
   support closure (including `rmcp`, macros/schema/derive crates and required
   shared pins) with SHA-256 provenance, overlays/patches where needed, and no
   build-script execution.
-- [ ] 1.3 Register every new extension/repo in `MODULE.bazel`; update
+- [x] 1.3 Register every new extension/repo in `MODULE.bazel`; update
   `third_party/README.md` without adding dependency/tool versions to repository
   documentation.
-- [ ] 1.4 Build the new crate targets and run
+- [x] 1.4 Build the new crate targets and run
   `bazel test //third_party:third_party_verification --jobs=1 --nocache_test_results --test_output=errors`
   plus the relevant verifier/overlay tests.
-- [ ] 1.5 Review with `code-review`, log defects, and update all plan copies.
+- [x] 1.5 Review with `code-review`, log defects, and update all plan copies.
 
 Phase prompt: implement only Phase 1, verify, review, classify/log defects, and
 report exact commands/results; stop if the gate fails.
+
+Phase 1 evidence (2026-12-31):
+
+- Pins added for the `rmcp` protocol/schema support closure: `rmcp`,
+  `rmcp_macros`, `pastey`, `schemars`, `schemars_derive`, `dyn_clone`,
+  `ref_cast`, `ref_cast_impl`, `serde_derive_internals`, `thiserror`,
+  `thiserror_impl`, `unicode_general_category`, `darling`, `darling_core`,
+  `darling_macro`, `ident_case`, `strsim`, `jiff`, `jiff_core`, `indexmap`,
+  `equivalent`, `unicode_normalization`, and `tinyvec`. Shared `serde` and
+  `serde_core` pins now enable their `rc` feature for `rmcp`.
+- Every new extension/repo is registered in `MODULE.bazel`; `third_party/README.md`
+  lists the new crates and overlay/patch helpers without dependency or tool
+  version numbers.
+- Verification passed: `bazel build --jobs=1` for all new crate targets;
+  `bazel test //third_party:third_party_verification //third_party:verifier_test //third_party:pin_overlay_test //tools/lint/starlark:no_comments //tools/lint/rust:no_comments --jobs=1 --nocache_test_results --test_output=errors`
+  passed all 202 tests.
+- `MODULE.bazel.lock` changes are generated extension entries and updated
+  digests for the changed `serde`/`serde_core` extensions.
+- Review with `code-review` found no defects; the Harness defect log records
+  what was checked.
 
 ## Phase 2: Harness pin — `rmcp` runtime and `mdns_sd` closure [PENDING]
 

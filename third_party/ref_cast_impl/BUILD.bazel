@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "ref_cast_impl-module-extension.bzl",
+])
+
+alias(
+    name = "ref_cast_impl",
+    actual = "@ref_cast_impl//:ref_cast_impl",
+)

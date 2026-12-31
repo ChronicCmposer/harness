@@ -1,9 +1,14 @@
 load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
+load(":pin_overlay_test.bzl", "pin_overlay_test_suite")
 load(":verify.bzl", "third_party_verify_all")
 
 package(default_visibility = ["//visibility:public"])
 
-exports_files(["README.md"])
+exports_files([
+    "README.md",
+    "pin_overlay.bzl",
+    "pin_overlay_test.bzl",
+])
 
 filegroup(
     name = "tool_pins",
@@ -58,6 +63,9 @@ third_party_verify_all(
         "serde": {"extra_srcs": ["patches/serde_private_include.patch", "overlays/private.rs"]},
         "serde_core": {"extra_srcs": ["patches/serde_core_private_include.patch", "overlays/private.rs"]},
         "serde_json": {"extra_srcs": ["patches/serde_json_private_include.patch", "overlays/private.rs"]},
+        "ref_cast": {"extra_srcs": ["patches/ref_cast_private_include.patch", "overlays/private.rs"]},
+        "thiserror": {"extra_srcs": ["patches/thiserror_private_include.patch", "overlays/private.rs"]},
+        "unicode_general_category": {"extra_srcs": ["overlays/category.rs"]},
         "cpufeatures": {"extra_srcs": ["patches/cpufeatures_feature_cfg_aarch64.patch", "patches/cpufeatures_feature_cfg_x86.patch", "overlays/feature_cfg.rs"]},
         "rustversion": {"extra_srcs": ["patches/rustversion_version_include.patch", "overlays/version_build.rs"]},
         "libsqlite3_sys": {"extra_srcs": ["patches/libsqlite3_sys_bindgen_include.patch"]},
@@ -77,3 +85,4 @@ third_party_verify_all(
     },
 )
 
+pin_overlay_test_suite(name = "pin_overlay_test")

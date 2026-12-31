@@ -1,0 +1,12 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "unicode_general_category-module-extension.bzl",
+    "overlays/category.rs",
+])
+
+alias(
+    name = "unicode_general_category",
+    actual = "@unicode_general_category//:unicode_general_category",
+)

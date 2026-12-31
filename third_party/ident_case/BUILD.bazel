@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "ident_case-module-extension.bzl",
+])
+
+alias(
+    name = "ident_case",
+    actual = "@ident_case//:ident_case",
+)

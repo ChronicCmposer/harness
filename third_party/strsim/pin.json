@@ -1,0 +1,11 @@
+{
+  "name": "strsim",
+  "version": "0.11.1",
+  "upstream": "https://static.crates.io/crates/strsim/strsim-0.11.1.crate",
+  "sha256": "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "strsim-0.11.1.crate",
+  "source_only": true,
+  "strip_prefix": "strsim-0.11.1",
+  "license": "MIT"
+}
