@@ -1,6 +1,6 @@
 ---
 status: in-progress
-phase: 10
+phase: 13
 updated: 2026-12-31
 ---
 
@@ -935,7 +935,7 @@ Phase 12 evidence (2026-12-31):
   tag, publish, deploy, or service restart occurred; the local commit was made
   only after verification.
 
-## Phase 13: Hue Lights — migrate OpenCode plugin to `libmcp-opencode` [PENDING]
+## Phase 13: Hue Lights — migrate OpenCode plugin to `libmcp-opencode` [COMPLETE]
 
 Implementation skills: `code-philosophy`, `internal-logic-philosophy`,
 `api-contracts-philosophy`, `concurrency-philosophy`, `testing-philosophy`.
@@ -943,26 +943,69 @@ Review skill: `code-review`.
 Depends on: Phase 10 and Phase 12.
 Defect log: Hue Lights defects (`D-13-NN`).
 
-- [ ] 13.1 Replace Hue's duplicated DNS-SD resolver and discovery lifecycle with
+- [x] 13.1 Replace Hue's duplicated DNS-SD resolver and discovery lifecycle with
   the published `//third_party/libmcp:libmcp_opencode` bundle/module; keep Hue
   constants (`hue-lights`, `_hue-lights-mcp._tcp.local.`, `Hue Lights MCP`,
   expected TXT `path=/mcp`/`v=1`, loopback `buildUrl`) and automation/session
   behavior in `core/opencode-plugin/hue-lights-mcp/`.
-- [ ] 13.2 Adapt the plugin Bazel/`opencode_bundle` wiring so the Hue entrypoint
+- [x] 13.2 Adapt the plugin Bazel/`opencode_bundle` wiring so the Hue entrypoint
   consumes the pinned shared bundle (for example a verified Bun alias/import
   path) while producing the same installable `index.js`; keep deployment path
   `/var/lib/opencode/plugins/hue-lights-mcp/index.js` unchanged.
-- [ ] 13.3 Preserve context-hook automation instruction, per-session automation
+- [x] 13.3 Preserve context-hook automation instruction, per-session automation
   name/cleanup, event contract fixture, and reload scope cleanup; update Bun
   tests (`plugin`, `automation`, `contract`, bundle tests) and remove obsolete
   resolver/discovery tests or retarget them to the shared library tests.
-- [ ] 13.4 Verify `bazel build //core/opencode-plugin/hue-lights-mcp/... --jobs=1`,
+- [x] 13.4 Verify `bazel build //core/opencode-plugin/hue-lights-mcp/... --jobs=1`,
   focused Bun/bundle tests with `--nocache_test_results --test_output=errors`,
   comment lints, review with `code-review`, log defects, and update all plan
   copies.
 
 Phase prompt: implement only Phase 13, verify, review, classify/log defects, and
 report exact commands/results; stop if the gate fails.
+
+Phase 13 evidence (2026-12-31):
+
+- P13.1: `core/opencode-plugin/hue-lights-mcp/discovery.ts` is thin Hue
+  configuration around the pinned shared `libmcp-opencode` factory imported as
+  `libmcp-opencode`; it keeps the Hue server name `hue-lights`, service type
+  `_hue-lights-mcp._tcp.local.`, instance `Hue Lights MCP`, expected TXT
+  `path=/mcp`/`v=1`, and validated loopback URL `http://127.0.0.1:<port>/mcp`.
+  Hue's duplicated DNS-SD resolver and discovery lifecycle (`resolver.ts`, the
+  old `discovery.ts` lifecycle, and their obsolete tests) were removed;
+  `index.ts` composes the shared factory plugin with the preserved context-hook
+  automation instruction and `session.deleted` cleanup.
+- P13.2: `tools/dot-opencode/bundle.bzl` adds an optional `aliases` attribute to
+  `opencode_bundle` that generates a deterministic Bun tsconfig override
+  mapping a module specifier to the single file produced by a label (failing
+  analysis otherwise) and passes it as an action input. The Hue plugin maps
+  `libmcp-opencode` to the pinned `//third_party/libmcp:libmcp_opencode` bundle
+  and still produces `index.js`; the release plugin and deployment path
+  `/var/lib/opencode/plugins/hue-lights-mcp/index.js` are unchanged.
+- P13.3: `automation.ts` automation name/instruction/cleanup behavior is
+  unchanged; `index.ts` preserves the context hook, per-session automation
+  checks, `session.deleted` subscription, a single scope cleanup for discovery,
+  hook, and event state, and the server registration flow. `plugin.test.ts`
+  covers discovery config identity/TXT/loopback URL, URL-change reloads, and
+  cleanup; `automation.test.ts`, `contract.test.ts` (committed server event
+  fixture and Hue discovery identity), and bundle tests were updated; obsolete
+  resolver and discovery lifecycle tests were removed in favor of the shared
+  library tests, and `bun_test.go` supplies the pinned shared bundle through a
+  generated tsconfig override.
+- Verification passed: `bazel build --workspace_status_command=/bin/true
+  //third_party/workspace-tools:workspace_status --jobs=1`;
+  `bazel build //core/opencode-plugin/hue-lights-mcp/... --jobs=1` (4 targets);
+  `bazel test //core/opencode-plugin/hue-lights-mcp/... --jobs=1
+  --nocache_test_results --test_output=errors` passed 2/2;
+  `bazel test //tools/lint/... --jobs=1 --nocache_test_results --test_output=errors`
+  passed 3/3;
+  `bazel test //tools/dot-opencode/... //tools/release:deployment_archive_test --jobs=1 --nocache_test_results --test_output=errors`
+  passed 4/4; `git diff --check` clean.
+- `code-review` found no defects; comment-free sources, owner:group `999:992`
+  with mode `0660`, documentation without dependency or tool version numbers,
+  and unchanged deployment path were verified; no push, tag, publish, deploy,
+  or service restart occurred; the local commit was made only after
+  verification.
 
 ## Phase 14: Cross-repo end-to-end verification, documentation, and plan close [PENDING]
 
