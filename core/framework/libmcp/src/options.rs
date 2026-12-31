@@ -8,8 +8,8 @@ use std::time::Duration;
 use serde_json::Value;
 
 use crate::error::ApiError;
-use crate::events::{EventDefinitions, parse_events_json};
-use crate::ffi::{EventReplayCallback, LibmcpServerOptions};
+use crate::events::{CallbackReplayExecutor, EventDefinitions, parse_events_json};
+use crate::ffi::LibmcpServerOptions;
 use crate::tools::{CallbackGate, CallbackToolExecutor, ToolDefinition, parse_tools_json};
 
 pub const DEFAULT_BIND_ADDRESS: &str = "127.0.0.1";
@@ -33,8 +33,7 @@ pub struct ServerConfig {
     pub tools: Vec<ToolDefinition>,
     pub executor: Option<Arc<CallbackToolExecutor>>,
     pub events: EventDefinitions,
-    #[allow(dead_code)]
-    pub event_replay: EventReplayCallback,
+    pub event_replay: Option<Arc<CallbackReplayExecutor>>,
     pub mdns: Option<MdnsConfig>,
     pub max_concurrent_tool_calls: usize,
     pub shutdown_timeout: Duration,
@@ -75,6 +74,13 @@ pub unsafe fn parse_options(
     });
     let events_text = unsafe { optional_utf8(options.events_json, "options.events_json") }?;
     let events = parse_events_json(events_text.as_deref())?;
+    let event_replay = options.event_replay.map(|callback| {
+        Arc::new(CallbackReplayExecutor::new(
+            callback,
+            options.user_data,
+            Arc::clone(&gate),
+        ))
+    });
     let mdns = parse_mdns_options(options)?;
     let max_concurrent_tool_calls = if options.max_concurrent_tool_calls == 0 {
         DEFAULT_MAX_CONCURRENT_TOOL_CALLS
@@ -101,7 +107,7 @@ pub unsafe fn parse_options(
         tools,
         executor,
         events,
-        event_replay: options.event_replay,
+        event_replay,
         mdns,
         max_concurrent_tool_calls,
         shutdown_timeout: Duration::from_millis(u64::from(shutdown_timeout_ms)),

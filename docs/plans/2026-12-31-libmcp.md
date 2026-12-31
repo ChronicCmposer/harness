@@ -1,6 +1,6 @@
 ---
 status: in-progress
-phase: 4
+phase: 5
 updated: 2026-12-31
 ---
 
@@ -346,7 +346,7 @@ Phase 4 evidence (2026-12-31):
 - Review with `code-review` found one fixed Low test-fixture defect (`D-04-01`);
   no open Critical or High defects remain.
 
-## Phase 5: `libmcp` MCP Events engine, publish, and replay callback [PENDING]
+## Phase 5: `libmcp` MCP Events engine, publish, and replay callback [COMPLETE]
 
 Implementation skills: `code-philosophy`, `internal-logic-philosophy`,
 `api-contracts-philosophy`, `concurrency-philosophy`, `testing-philosophy`.
@@ -354,26 +354,73 @@ Review skill: `code-review`.
 Depends on: Phase 3.
 Defect log: Harness defects (`D-05-NN`).
 
-- [ ] 5.1 Implement `events_json` parsing/validation (required fields, duplicate
+- [x] 5.1 Implement `events_json` parsing/validation (required fields, duplicate
   rejection, delivery default/validation, bounded strings) and `publish_event`
   record validation (`eventId`, `name`, `timestamp`, `data`, `cursor`; unknown
   fields rejected; registered-name requirement).
-- [ ] 5.2 Implement MCP Events extension capability and custom JSON-RPC
+- [x] 5.2 Implement MCP Events extension capability and custom JSON-RPC
   handling for `events/list` and `events/stream`: pagination shape, subscription
   filtering/matching, bounded per-subscription buffers with overflow
   termination, heartbeats, cancellation, cleanup, and typed request keys.
-- [ ] 5.3 Implement the optional replay callback contract, validation of
+- [x] 5.3 Implement the optional replay callback contract, validation of
   returned ordered events/status (`truncated`, active cursor, `hasMore`), and
   empty replay with no callback; keep host storage out of libmcp.
-- [ ] 5.4 Add hermetic raw JSON-RPC and loopback C ABI tests for definitions,
+- [x] 5.4 Add hermetic raw JSON-RPC and loopback C ABI tests for definitions,
   records, matching, replay, truncation, queue bounds, cancellation, cleanup,
   and publish-after-stop behavior; exercise concurrent callbacks and bounded
   stop.
-- [ ] 5.5 Run focused build/tests, comment lints, review with `code-review`, log
+- [x] 5.5 Run focused build/tests, comment lints, review with `code-review`, log
   defects, and update all plan copies.
 
 Phase prompt: implement only Phase 5, verify, review, classify/log defects, and
 report exact commands/results; stop if the gate fails.
+
+Phase 5 evidence (2026-12-31):
+
+- Implemented the generic Events engine in `core/framework/libmcp/src/events.rs`:
+  `events_json` definitions validation (`name`, `description`, object
+  `inputSchema`, optional object `payloadSchema`, delivery default `["push"]`,
+  duplicate names rejected, bounded strings/schemas/entry count), bounded
+  publish record parsing (`eventId`, `name`, `timestamp`, object `data`,
+  optional `cursor` defaulting to `eventId`, unknown fields and unregistered
+  names rejected), live fanout with top-level JSON-equal argument filtering,
+  bounded per-subscription queues and subscriber count with overflow
+  termination, heartbeats, typed JSON-RPC request-key cancellation, shutdown
+  and disconnect cleanup, `events/list`/`events/stream` request validation and
+  notification parameter builders, and replay status validation (ordered
+  records, `truncated`, active cursor matching the last event, `hasMore`
+  requiring an advancing cursor, duplicate id/cursor rejection, page and event
+  bounds).
+- Wired `libmcp_server_publish_event` to parse and publish validated records to
+  live matching streams and report `RUNTIME` when not running; kept event
+  definitions in the server config.
+- Wired the optional host replay callback with the settled C prototype in
+  `core/framework/libmcp/src/ffi.rs`/`include/libmcp.h`, executed under the
+  callback gate on blocking workers, copying borrowed strings before returning
+  and containing panics; host storage/retention/dedup/ordering stays host-side;
+  no callback yields empty replay and live events only. Added
+  `io.modelcontextprotocol/events` capability advertisement and custom
+  `events/list`/`events/stream` JSON-RPC handling with `active`, `event`,
+  `heartbeat`, and `terminated` notifications carrying subscription-id metadata
+  in `core/framework/libmcp/src/server.rs`.
+- Added deterministic unit and C ABI tests covering definitions validation,
+  publish validation, stream matching, bounded queues/overflow termination,
+  heartbeats, cancellation, disconnect cleanup, replay pagination/status
+  validation, empty replay, no-callback live-only behavior, callback failures,
+  concurrent replay callbacks, and bounded stop; updated
+  `core/framework/libmcp/README.md` with the Events engine and replay contract.
+- Verification passed: `bazel build //core/framework/libmcp/... --jobs=1`;
+  `bazel test //core/framework/libmcp:libmcp_unit_test //core/framework/libmcp:libmcp_test --jobs=1 --nocache_test_results --test_output=errors`
+  passed 2/2 (20 unit tests and 16 C ABI tests);
+  `bazel test //tools/lint/rust:no_comments //tools/lint/c:no_comments //tools/lint/starlark:no_comments --jobs=1 --nocache_test_results --test_output=errors`
+  passed 3/3; `bazel build //core/framework/... --jobs=1` passed;
+  `bazel run //tools/lint/libpython_link:check --jobs=1` reported 5 allowed
+  targets; `git diff --check` is clean; ownership/modes are `999:992`,
+  directories `0770`, files `0660`; no dependency, crate, or tool version
+  numbers were added to README or docs; the pre-existing modified
+  `docs/defects/2026-12-26-libharness.md` was preserved.
+- Review with `code-review` found no defects; the Harness defect log records
+  `No defects found.` and what was checked.
 
 ## Phase 6: `libmcp` static archive, README, and archive verification [PENDING]
 
