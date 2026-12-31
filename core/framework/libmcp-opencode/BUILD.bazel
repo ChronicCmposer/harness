@@ -1,0 +1,30 @@
+load("@rules_go//go:def.bzl", "go_test")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files(glob(["*.ts"]))
+
+filegroup(
+    name = "sources",
+    srcs = glob(["*.ts"]),
+)
+
+go_test(
+    name = "bun_test",
+    srcs = [
+        "bun_test.go",
+        "helpers_test.go",
+    ],
+    args = [
+        "$(rootpath //third_party/bun:bun_bin)",
+        "$(rootpath :resolver.test.ts)",
+        "$(rootpath :discovery.test.ts)",
+    ],
+    data = [
+        ":discovery.test.ts",
+        ":resolver.test.ts",
+        ":sources",
+        "//third_party/bun:bun_bin",
+    ],
+    pure = "on",
+)

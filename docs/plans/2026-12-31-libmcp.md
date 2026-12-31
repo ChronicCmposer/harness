@@ -1,6 +1,6 @@
 ---
 status: in-progress
-phase: 6
+phase: 7
 updated: 2026-12-31
 ---
 
@@ -486,7 +486,7 @@ Phase 6 evidence (2026-12-31):
 - Review with `code-review` found no defects; the Harness defect log records
   `No defects found.` and what was checked.
 
-## Phase 7: `core/framework/libmcp-opencode` — DNS-SD resolver and discovery lifecycle [PENDING]
+## Phase 7: `core/framework/libmcp-opencode` — DNS-SD resolver and discovery lifecycle [COMPLETE]
 
 Implementation skills: `code-philosophy`, `internal-logic-philosophy`,
 `api-contracts-philosophy`, `concurrency-philosophy`, `testing-philosophy`.
@@ -494,22 +494,57 @@ Review skill: `code-review`.
 Depends on: nothing for compilation; runs after Phase 6 in sequence.
 Defect log: Harness defects (`D-07-NN`).
 
-- [ ] 7.1 Create `core/framework/libmcp-opencode/` TypeScript package with
+- [x] 7.1 Create `core/framework/libmcp-opencode/` TypeScript package with
   Bazel targets and README; keep the package free of Hue-specific constants.
-- [ ] 7.2 Implement the `node:dgram` DNS-SD resolver querying PTR/SRV/TXT/A
+- [x] 7.2 Implement the `node:dgram` DNS-SD resolver querying PTR/SRV/TXT/A
   records with bounded timeout and parsed service result (IPv4 addresses, port,
   TXT entries); reject malformed/truncated responses.
-- [ ] 7.3 Implement `ServiceDiscovery` retry/refresh lifecycle with abort,
+- [x] 7.3 Implement `ServiceDiscovery` retry/refresh lifecycle with abort,
   generation guard, scheduler seam, URL-change callback, and deterministic
   cleanup on stop/reload.
-- [ ] 7.4 Add Bun tests (through the pinned Bun Go test harness) with fake
+- [x] 7.4 Add Bun tests (through the pinned Bun Go test harness) with fake
   DNS/dgram seams covering parsing, timeout, retry until found, refresh,
   URL changes, abort, generation races, and cleanup; keep tests deterministic.
-- [ ] 7.5 Run focused build/tests, comment lints, review with `code-review`, log
+- [x] 7.5 Run focused build/tests, comment lints, review with `code-review`, log
   defects, and update all plan copies.
 
 Phase prompt: implement only Phase 7, verify, review, classify/log defects, and
 report exact commands/results; stop if the gate fails.
+
+Phase 7 evidence (2026-12-31):
+
+- Created `core/framework/libmcp-opencode/` with `BUILD.bazel`, `README.md`,
+  `index.ts`, `scheduler.ts`, `resolver.ts`, `discovery.ts`, deterministic Bun
+  tests (`resolver.test.ts`, `discovery.test.ts`, `test_support.ts`), and the
+  pinned Bun Go test harness (`bun_test.go`, `helpers_test.go`); the package is
+  a reusable library with no side-effectful plugin, no Hue constants, and no
+  dependency or tool version numbers in documentation.
+- Implemented the `node:dgram` DNS-SD resolver (`resolveMdnsService`) with
+  PTR/SRV/TXT/A packet parsing and encoding, compressed-name and pointer-loop
+  handling, malformed/truncated packet rejection, case-insensitive name
+  matching with trailing-dot normalization, expected TXT subset matching,
+  resolved IPv4 address collection, bounded timeout/attempts with an injectable
+  timer scheduler, abort handling, socket factory seam, and an injectable
+  loopback/query policy (`DEFAULT_MDNS_QUERY_POLICY`).
+- Implemented `ServiceDiscovery` with retry until first match, periodic refresh,
+  URL-change callbacks, idempotent start/stop, abort of in-flight resolution,
+  generation guard, deterministic timer cleanup, callback-failure retry, and
+  scheduler seam.
+- Added deterministic fake-socket/fake-scheduler Bun tests covering resolver
+  parsing and malformed packets, injected query policy, matching and TXT
+  validation, timeout/attempt bounds, abort, retry, refresh, URL changes,
+  generation races, callback failure, and cleanup.
+- Verification passed: bootstrap
+  `bazel build --workspace_status_command=/bin/true //third_party/workspace-tools:workspace_status --jobs=1`;
+  `bazel build //core/framework/libmcp-opencode/... --jobs=1`;
+  `bazel test //core/framework/libmcp-opencode:bun_test --jobs=1 --nocache_test_results --test_output=errors`
+  passed; `bazel test //tools/lint/starlark:no_comments //tools/lint/go:no_comments //tools/lint/c:no_comments //tools/lint/rust:no_comments --jobs=1 --nocache_test_results --test_output=errors`
+  passed 4/4; `git diff --cached --check` is clean; ownership/modes are
+  `999:992`, directories `0770`, files `0660`; no Hue service identity, name,
+  TXT, or automation constants; the pre-existing modified
+  `docs/defects/2026-12-26-libharness.md` was preserved.
+- Review with `code-review` found one fixed Low lifecycle defect (`D-07-01`);
+  no open Critical or High defects remain.
 
 ## Phase 8: `libmcp-opencode` plugin factory, JS bundle, archive, and release wiring [PENDING]
 
