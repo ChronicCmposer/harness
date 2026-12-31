@@ -1,6 +1,6 @@
 ---
 status: in-progress
-phase: 2
+phase: 3
 updated: 2026-12-31
 ---
 
@@ -226,7 +226,7 @@ Phase 2 evidence (2026-12-31):
 - Review with `code-review` found no defects; the Harness defect log records
   what was checked.
 
-## Phase 3: `core/framework/libmcp` — Rust core, C ABI, lifecycle, health, tool bridge [PENDING]
+## Phase 3: `core/framework/libmcp` — Rust core, C ABI, lifecycle, health, tool bridge [COMPLETE]
 
 Implementation skills: `code-philosophy`, `internal-logic-philosophy`,
 `api-contracts-philosophy`, `concurrency-philosophy`, `testing-philosophy`.
@@ -234,29 +234,60 @@ Review skill: `code-review`.
 Depends on: Phase 2.
 Defect log: Harness defects (`D-03-NN`).
 
-- [ ] 3.1 Create `core/framework/libmcp/` with Rust source, `include/libmcp.h`,
+- [x] 3.1 Create `core/framework/libmcp/` with Rust source, `include/libmcp.h`,
   Bazel targets, and README. Keep `libmcp` standalone with no dependency on
   `framework`/`libharness`; reuse only generic owned code and third-party crates.
-- [ ] 3.2 Implement the C ABI contract exactly: opaque handle, status codes,
+- [x] 3.2 Implement the C ABI contract exactly: opaque handle, status codes,
   structured non-secret error JSON, `libmcp_string_free` (null-safe), options
   validation/defaults, panic containment, `new`/`start`/`stop`/`free`,
   `publish_event` validation stub until Phase 5, and port accessor/return.
-- [ ] 3.3 Implement the server runtime: Tokio multi-thread runtime, loopback
+- [x] 3.3 Implement the server runtime: Tokio multi-thread runtime, loopback
   bind/default port 0, Hyper HTTP/1 accept loop, body limit, rmcp stateless
   Streamable HTTP at `/mcp`, `GET /health`, request cancellation/body bounds,
   bounded shutdown/drain, no callbacks after free, and the tool bridge with
   OpenAI-to-MCP definition conversion plus executor callback on blocking workers
   under `max_concurrent_tool_calls`.
-- [ ] 3.4 Add deterministic Rust/C ABI tests using loopback clients and
+- [x] 3.4 Add deterministic Rust/C ABI tests using loopback clients and
   in-process fake tools: validation/defaults, malformed args, lifecycle,
   callbacks, `_meta` passthrough, result content/isError/no structuredContent,
   concurrency bound, health readiness, shutdown, and panic containment.
-- [ ] 3.5 Run `bazel build //core/framework/libmcp/... --jobs=1`, focused tests
+- [x] 3.5 Run `bazel build //core/framework/libmcp/... --jobs=1`, focused tests
   with `--nocache_test_results --test_output=errors`, comment lints, review
   with `code-review`, log defects, and update all plan copies.
 
 Phase prompt: implement only Phase 3, verify, review, classify/log defects, and
 report exact commands/results; stop if the gate fails.
+
+Phase 3 evidence (2026-12-31):
+
+- Created `core/framework/libmcp/` (`BUILD.bazel`, `README.md`,
+  `include/libmcp.h`, `src/{c_api,error,events,ffi,lib,options,server,tools}.rs`,
+  `tests/libmcp_test.rs`) as a standalone crate depending only on pinned
+  third-party crates; no `framework` or `libharness` dependency.
+- Implemented the fixed `libmcp_server_options` struct and C ABI
+  (`new`/`start`/`port`/`stop`/`publish_event`/`free`/`string_free`), status
+  codes and structured error JSON, option defaults and validation, panic
+  containment, null-safe frees, port return/accessor, and the running-only
+  `publish_event` validation stub.
+- Implemented the Tokio/Hyper runtime, loopback bind with ephemeral port,
+  stateless Streamable HTTP at `/mcp` via rmcp, `GET /health`, request body
+  bounds, request cancellation, bounded shutdown/drain, a callback gate that
+  prevents callbacks after `free`, OpenAI-to-MCP tool conversion, blocking
+  executor workers under `max_concurrent_tool_calls`, full `_meta` passthrough,
+  single text content results with `isError` and no `structuredContent`, and
+  executor error/panic containment.
+- Verification passed: `bazel build //core/framework/libmcp/... --jobs=1`;
+  `bazel test //core/framework/libmcp/... --jobs=1 --nocache_test_results --test_output=errors`
+  passed both test targets (`libmcp_test`, `libmcp_unit_test`);
+  `bazel test //tools/lint/rust:no_comments //tools/lint/c:no_comments //tools/lint/starlark:no_comments --jobs=1 --nocache_test_results --test_output=errors`
+  passed all three lints; `bazel run //tools/lint/libpython_link:check --jobs=1`
+  reported 5 allowed targets and no new disallowed link target;
+  `bazel build //core/framework/... --jobs=1` passed; ownership/modes are
+  `999:992`, directories `0770`, files `0660`; no dependency, crate, or tool
+  version numbers were added to README or docs.
+- Review with `code-review` found no defects; the Harness defect log records
+  what was checked.
+
 
 ## Phase 4: `libmcp` mDNS advertisement [PENDING]
 
