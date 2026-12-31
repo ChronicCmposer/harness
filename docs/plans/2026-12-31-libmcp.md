@@ -775,7 +775,7 @@ Phase 10 evidence (2026-12-31):
   `0770` directories were verified; no push, tag, publish, deploy, or service
   restart occurred.
 
-## Phase 11: Hue Lights — migrate `core/mcp` server runtime to `libmcp` C ABI [PENDING]
+## Phase 11: Hue Lights — migrate `core/mcp` server runtime to `libmcp` C ABI [COMPLETE]
 
 Implementation skills: `code-philosophy`, `internal-logic-philosophy`,
 `api-contracts-philosophy`, `concurrency-philosophy`, `testing-philosophy`.
@@ -783,28 +783,80 @@ Review skill: `code-review`.
 Depends on: Phase 10.
 Defect log: Hue Lights defects (`D-11-NN`).
 
-- [ ] 11.1 Add small Rust FFI declarations/wrappers in `core/mcp` for the
+- [x] 11.1 Add small Rust FFI declarations/wrappers in `core/mcp` for the
   published `libmcp.h` contract and link `//third_party/libmcp:libmcp`; keep
   Hue-specific CLI, env validation, bridge resolution, scheduler owner lock,
   state paths, bootstrap seeding, and shutdown ordering in Hue code.
-- [ ] 11.2 Replace Hue's generic HTTP listener/server/tool bridge/mDNS
+- [x] 11.2 Replace Hue's generic HTTP listener/server/tool bridge/mDNS
   implementation with libmcp `new`/`start`/`stop`/`free`: supply OpenAI-style
   Hue `core/tools` definitions, executor callback using existing Hue tool
   execution/redaction/outcome envelope and full `_meta` origin stamping,
   `max_concurrent_tool_calls = 1`, service record (`_hue-lights-mcp._tcp`,
   instance `Hue Lights MCP`, TXT `path=/mcp` `v=1`), and loopback/port defaults.
-- [ ] 11.3 Remove or retire `core/mcp/src/advertisement.rs` and generic server
+- [x] 11.3 Remove or retire `core/mcp/src/advertisement.rs` and generic server
   runtime code no longer owned by Hue; retain Hue-specific modules; add `/health`
   behavior through libmcp and keep the systemd unit process-liveness-only.
-- [ ] 11.4 Update `core/mcp` tests (including `mcp_test`, `advertisement_test`,
+- [x] 11.4 Update `core/mcp` tests (including `mcp_test`, `advertisement_test`,
   `e2e_test`) for the C ABI lifecycle, health readiness, mDNS identity/TXT/port,
   tool list/call parity and `_meta`, no secret leaks, and preserve existing Hue
   server behavior; build `//core/mcp:hue-lights-mcp` statically and run focused
   tests `--jobs=1 --nocache_test_results --test_output=errors`.
-- [ ] 11.5 Review with `code-review`, log defects, and update all plan copies.
+- [x] 11.5 Review with `code-review`, log defects, and update all plan copies.
 
 Phase prompt: implement only Phase 11, verify, review, classify/log defects, and
 report exact commands/results; stop if the gate fails.
+
+Phase 11 evidence (2026-12-31):
+
+- Added `core/mcp/src/libmcp.rs` with small Rust FFI declarations/wrappers for
+  the published `libmcp.h` status values, options, tool executor and event
+  replay callbacks, and `new`/`start`/`port`/`stop`/`publish_event`/`free` and
+  string-free calls; `//core/mcp:hue_mcp` links the published
+  `//third_party/libmcp:libmcp` target through normal Rust dependencies.
+- Added deterministic `-Cmetadata=huemcp` in `.bazelrc` so Hue crate symbols do
+  not collide with the prebuilt static `libmcp` archive; the accepted trade-off
+  is a repository-wide Rust metadata salt that keeps the C ABI archive
+  link-compatible without `--allow-multiple-definition`.
+- Replaced the generic server runtime in `core/mcp/src/server.rs` with libmcp
+  `new`/`start`/`stop`/`free`: Hue supplies JSON tool definitions from
+  `hue_tools::tool_definitions`, an executor callback preserving
+  `execute_json_with_job_origin`, full `_meta` origin parsing,
+  `BridgeTrustConfig::redact`, and the existing outcome envelope, plus
+  `max_concurrent_tool_calls = 1`, loopback `127.0.0.1` and port defaults,
+  `/health` provided by libmcp, and the service record identity (`_hue-lights-mcp._tcp`
+  service type, `Hue Lights MCP` instance, host name, `path=/mcp` and `v=1` TXT)
+  in `core/mcp/src/service.rs`; deleted `core/mcp/src/advertisement.rs` and
+  retired generic HTTP listener/tool-bridge/mDNS protocol code.
+- Preserved startup fail-fast ordering (bridge resolution, state paths, loopback
+  preflight bind held through logger/harness startup, notifier startup, then
+  libmcp bind/health/mDNS start) and shutdown ordering (notifier stop, libmcp
+  stop, harness shutdown) with callback state kept alive across stop/free; the
+  preflight bind is released just before libmcp starts and a residual bind race
+  fails cleanly through libmcp bind error normalization. Hue scheduler
+  notification store, redaction, event record construction, origin routing, and
+  replay planning remain in Hue code and are bridged through libmcp event
+  definitions, publish, and replay callbacks; callback results use thread-local
+  owned strings with unwind guards.
+- Updated `core/mcp/tests/mcp_test.rs`, `advertisement_test.rs`, `e2e_test.rs`,
+  `events_test.rs`, and `notifier_test.rs` for libmcp lifecycle, `/health`
+  readiness, resource release, service identity/TXT, tool list/call parity,
+  `_meta` origin stamping, no secret leaks, and existing Hue behavior.
+- Verification passed:
+  `bazel build //core/mcp/... --jobs=1` (15 targets);
+  `bazel test //core/mcp/... --jobs=1 --nocache_test_results --test_output=errors`
+  passed 7/7 (`advertisement_test`, `cli_test`, `e2e_test`, `events_test`,
+  `image_test`, `mcp_test`, `notifier_test`);
+  `bazel test //tools/lint/... --jobs=1 --nocache_test_results --test_output=errors`
+  passed 3/3; `git diff --check` clean. `//core/mcp:hue-lights-mcp` builds as a
+  static stripped binary and `//core/mcp:image_test` verifies the static
+  AArch64 executable and scratch image.
+- `code-review` found and fixed `D-11-01` duplicate Rust runtime symbols from
+  linking the prebuilt `libmcp` archive, `D-11-02` startup ordering/mDNS
+  readiness, `D-11-03` stop retry semantics in the FFI wrapper, and `D-11-04`
+  event test heartbeat contract mismatch; no open Critical or High defects
+  remain. Comment-free sources, `999:992` ownership, `0660` files, and `0770`
+  directories were verified; no push, tag, publish, deploy, or service restart
+  occurred; the local commit was made only after verification.
 
 ## Phase 12: Hue Lights — migrate scheduler events, notifier, and replay to `libmcp` [PENDING]
 
