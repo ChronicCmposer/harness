@@ -1,6 +1,6 @@
 ---
 status: in-progress
-phase: 7
+phase: 8
 updated: 2026-12-31
 ---
 
@@ -546,7 +546,7 @@ Phase 7 evidence (2026-12-31):
 - Review with `code-review` found one fixed Low lifecycle defect (`D-07-01`);
   no open Critical or High defects remain.
 
-## Phase 8: `libmcp-opencode` plugin factory, JS bundle, archive, and release wiring [PENDING]
+## Phase 8: `libmcp-opencode` plugin factory, JS bundle, archive, and release wiring [COMPLETE]
 
 Implementation skills: `code-philosophy`, `internal-logic-philosophy`,
 `api-contracts-philosophy`, `concurrency-philosophy`, `testing-philosophy`.
@@ -554,28 +554,82 @@ Review skill: `code-review`.
 Depends on: Phases 6 and 7.
 Defect log: Harness defects (`D-08-NN`).
 
-- [ ] 8.1 Implement `createMcpDiscoveryPlugin` with the settled required/optional
+- [x] 8.1 Implement `createMcpDiscoveryPlugin` with the settled required/optional
   options/defaults, immediate synchronous `ctx.mcp.transform` registration with
   mutable URL, scope-owned background discovery loop, initial retry until found,
   periodic re-resolve, `ctx.mcp.reload()` on URL change, and cleanup returning
   from setup/reload; rely on supplied `buildUrl` for address/path policy.
-- [ ] 8.2 Export the factory and reusable helpers from the package entrypoint;
+- [x] 8.2 Export the factory and reusable helpers from the package entrypoint;
   add mocked-context Bun tests for options defaults, registration, URL update,
   reload on change, retry, cleanup, and no Hue constants.
-- [ ] 8.3 Bundle with `opencode_bundle` and pinned Bun into
+- [x] 8.3 Bundle with `opencode_bundle` and pinned Bun into
   `libmcp-opencode.js`; add root `pkg_tar` target `libmcp_opencode` with
   `package_file_name = "libmcp-opencode.tar.gz"` containing only
   `libmcp-opencode.js` and `BUILD-INFO.txt` (no README), plus bundle/archive
   tests.
-- [ ] 8.4 Add `//:libmcp_linux_aarch64_musl` and `//:libmcp_opencode` to
+- [x] 8.4 Add `//:libmcp_linux_aarch64_musl` and `//:libmcp_opencode` to
   `//:publish` and to `tools/dot-opencode/plugins/harness-release` targets,
   docs/skill/tests; stage with `bazel run //tools/dot-opencode:stage` if the
   active session needs updated tools.
-- [ ] 8.5 Run focused build/tests, comment lints, review with `code-review`, log
+- [x] 8.5 Run focused build/tests, comment lints, review with `code-review`, log
   defects, and update all plan copies.
 
 Phase prompt: implement only Phase 8, verify, review, classify/log defects, and
 report exact commands/results; stop if the gate fails.
+
+Phase 8 evidence (2026-12-31):
+
+- Implemented `createMcpDiscoveryPlugin(options)` in
+  `core/framework/libmcp-opencode/plugin.ts` with required `serverName`,
+  `serviceType`, `instanceName`, and `buildUrl(service)`, optional `expectedTxt`
+  (default `{}`), `lookupTimeoutMs` (1000), `retryIntervalMs` (2000), and
+  `refreshIntervalMs` (30000), plus deterministic `scheduler` and
+  `resolveService` seams. The module has no default export and no import-time
+  side effects; each `setup(ctx)` owns independent state, validates options and
+  `ctx.mcp`, registers the transform immediately with a mutable URL (removing
+  the server when unavailable), retries until discovery succeeds, refreshes
+  periodically, updates the URL and calls `ctx.mcp.reload()` only on change,
+  keeps the previous URL and retries when reload fails, and returns an
+  idempotent cleanup that stops timers, aborts an in-flight lookup, and disposes
+  the transform registration. The library contains no Hue constants, service
+  identity, automation, or session behavior.
+- Exported the factory and reusable helpers from
+  `core/framework/libmcp-opencode/index.ts`; added deterministic Bun tests in
+  `plugin.test.ts` with mocked context, automation, scheduler, and discovery
+  seams covering option defaults/validation, immediate registration, retry and
+  refresh intervals, URL updates and reloads, reload-failure rollback, cleanup,
+  repeated cleanup, multiple setups, and no default plugin or automation side
+  effects.
+- Added `//core/framework/libmcp-opencode:libmcp_opencode` through the existing
+  `opencode_bundle` rule with pinned Bun, `bun build` Node ESM output
+  `libmcp-opencode.js`, and external `node:dgram` (no esbuild dependency or
+  toolchain and no npm dependency). Added `//:libmcp_opencode` `pkg_tar` with
+  `package_file_name = "libmcp-opencode.tar.gz"` containing only
+  `libmcp-opencode.js` and `BUILD-INFO.txt` (no README) at mode 0644, plus
+  `bundle_test` and `//tools/libmcp_archive:opencode_archive_test` membership,
+  mode, content, manifest, export, and no-Hue-constant checks.
+- Added `//:libmcp_linux_aarch64_musl` and `//:libmcp_opencode` to
+  `//:publish`, `tools/dot-opencode/plugins/harness-release` targets, tool
+  descriptions, README, workflow skill, and tests; updated root and package
+  READMEs without dependency, crate, or tool version numbers. No tag, push,
+  release, or publish was run.
+- Verification passed:
+  `bazel build --workspace_status_command=/bin/true //third_party/workspace-tools:workspace_status --jobs=1`;
+  `bazel build //core/framework/libmcp-opencode/... //:libmcp_opencode //tools/libmcp_archive:all //core/framework/... //tools/dot-opencode/... --jobs=1`;
+  `bazel test //core/framework/libmcp-opencode:bun_test //core/framework/libmcp-opencode:bundle_test //tools/libmcp_archive:opencode_archive_test //tools/dot-opencode/... --jobs=1 --nocache_test_results --test_output=errors`
+  passed 6/6;
+  `bazel test //tools/libmcp_archive:archive_test //third_party:third_party_verification --jobs=1 --nocache_test_results --test_output=errors`
+  passed 217/217;
+  `bazel test //tools/lint/starlark:no_comments //tools/lint/go:no_comments //tools/lint/c:no_comments //tools/lint/rust:no_comments --jobs=1 --nocache_test_results --test_output=errors`
+  passed 4/4; `bazel run //tools/lint/libpython_link:check --jobs=1`
+  reported 5 allowed targets; `bazel query 'deps(//:publish)'` includes both
+  libmcp targets; a Python tarfile listing confirmed `BUILD-INFO.txt` and
+  `libmcp-opencode.js` only at mode 0644 with no README; new and changed
+  TypeScript files were scanned and are comment-free; `git diff --check` is
+  clean; ownership/modes are `999:992`, directories `0770`, files `0660`; the
+  pre-existing modified `docs/defects/2026-12-26-libharness.md` was preserved.
+- Review with `code-review` found no defects; the Harness defect log records
+  `No defects found.` and what was checked.
 
 ## Phase 9: Harness release and published artifact verification (approval checkpoint) [PENDING]
 

@@ -45,7 +45,10 @@ checks, and host paths. The static C ABI archive is built at
 `//:libharness_linux_aarch64_musl` (`libharness-linux-aarch64-musl.tar.gz`) and
 published as `libharness-linux-aarch64-musl-vX.Y.Z.tar.gz`; see
 `core/framework/libharness/README.md` for its layout, C ABI, and static link
-flags. See `docs/opencode-config-migration.md` for the global config inventory,
+flags. The `libmcp` static library archive is built at
+`//:libmcp_linux_aarch64_musl` and the `libmcp-opencode` plugin bundle archive
+at `//:libmcp_opencode`; see their package READMEs for layout and API details.
+See `docs/opencode-config-migration.md` for the global config inventory,
 migration/omission decisions, runtime/secrets contract, and known limitations.
 
 Targeted runtime checks:
@@ -114,7 +117,7 @@ branch `main`, an annotated `vX.Y.Z` tag at HEAD, and matching `main` and tag
 refs on every configured remote:
 
 ```sh
-bazel build --config=release //:harness_opencode_arm64_deployment //:libharness_linux_aarch64_musl
+bazel build --config=release //:harness_opencode_arm64_deployment //:libharness_linux_aarch64_musl //:libmcp_linux_aarch64_musl //:libmcp_opencode
 ```
 
 The canonical release publish invocation is:
@@ -124,9 +127,9 @@ bazel run --config=release //:publish
 ```
 
 `//:publish` runs the pinned strict `publish` tool over the OpenCode
-deployment archive and the libharness archive. It verifies provenance and target
-freshness before copying versioned archives to `~/Downloads` and printing
-SHA-256 checksums. Plain
+deployment archive and the libharness, libmcp, and libmcp-opencode archives. It
+verifies provenance and target freshness before copying versioned archives to
+`~/Downloads` and printing SHA-256 checksums. Plain
 `bazel run //:publish` uses the default build configuration, which is
 unstamped (`GIT_TAG=v0.0.0` and a 40-zero commit); it can publish an unstamped
 artifact and must not be used as the release invocation. Publish preflight

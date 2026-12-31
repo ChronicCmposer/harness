@@ -116,11 +116,25 @@ pkg_tar(
     visibility = ["//visibility:public"],
 )
 
+pkg_tar(
+    name = "libmcp_opencode",
+    extension = "tar.gz",
+    files = {
+        "//core/framework/libmcp-opencode:libmcp_opencode": "libmcp-opencode.js",
+        ":libmcp_build_info": "BUILD-INFO.txt",
+    },
+    mode = "0644",
+    package_file_name = "libmcp-opencode.tar.gz",
+    visibility = ["//visibility:public"],
+)
+
 publish(
     name = "publish",
     archives = [
         "//:harness_opencode_arm64_deployment",
         "//:libharness_linux_aarch64_musl",
+        "//:libmcp_linux_aarch64_musl",
+        "//:libmcp_opencode",
     ],
 )
 
