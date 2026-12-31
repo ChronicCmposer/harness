@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "futures_macro-module-extension.bzl",
+])
+
+alias(
+    name = "futures_macro",
+    actual = "@futures_macro//:futures_macro",
+)

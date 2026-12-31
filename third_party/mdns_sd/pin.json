@@ -1,0 +1,11 @@
+{
+  "name": "mdns_sd",
+  "version": "0.23.1",
+  "upstream": "https://static.crates.io/crates/mdns-sd/mdns-sd-0.23.1.crate",
+  "sha256": "8f8b7c8adf0f20ef79dcd97e3d53ef9b733ed47496611a9abbccd2f8fd4eeaef",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "mdns-sd-0.23.1.crate",
+  "source_only": true,
+  "strip_prefix": "mdns-sd-0.23.1",
+  "license": "Apache-2.0 OR MIT"
+}

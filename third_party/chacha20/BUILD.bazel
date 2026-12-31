@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "chacha20-module-extension.bzl",
+])
+
+alias(
+    name = "chacha20",
+    actual = "@chacha20//:chacha20",
+)

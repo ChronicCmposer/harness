@@ -1,0 +1,11 @@
+{
+  "name": "futures_macro",
+  "version": "0.3.34",
+  "upstream": "https://static.crates.io/crates/futures-macro/futures-macro-0.3.34.crate",
+  "sha256": "9fb9654ba8355388abeb8dcb4fc62f511300867002afc858860463bdd9fe0c44",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "futures-macro-0.3.34.crate",
+  "source_only": true,
+  "strip_prefix": "futures-macro-0.3.34",
+  "license": "MIT OR Apache-2.0"
+}

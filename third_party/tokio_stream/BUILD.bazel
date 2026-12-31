@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "tokio_stream-module-extension.bzl",
+])
+
+alias(
+    name = "tokio_stream",
+    actual = "@tokio_stream//:tokio_stream",
+)

@@ -85,6 +85,7 @@ rust_library(
     name = "getrandom",
     srcs = glob(["src/**/*.rs"]),
     compile_data = glob(["**"], exclude = ["src/**/*.rs", "BUILD.bazel"]),
+    crate_features = ["std", "sys_rng"],
     crate_name = "getrandom",
     edition = "2024",
     rustc_flags = [
@@ -101,6 +102,7 @@ rust_library(
     deps = [
         "@cfg_if//:cfg_if",
         "@libc//:libc",
+        "@rand_core//:rand_core",
     ],
     version = "%s",
 )

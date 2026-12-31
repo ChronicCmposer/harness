@@ -178,25 +178,53 @@ Phase 1 evidence (2026-12-31):
 - Review with `code-review` found no defects; the Harness defect log records
   what was checked.
 
-## Phase 2: Harness pin — `rmcp` runtime and `mdns_sd` closure [PENDING]
+## Phase 2: Harness pin — `rmcp` runtime and `mdns_sd` closure [COMPLETE]
 
 Implementation skills: `code-philosophy`, `internal-logic-philosophy`,
 `api-contracts-philosophy`, `testing-philosophy`. Review skill: `code-review`.
 Depends on: Phase 1.
 Defect log: Harness defects (`D-02-NN`).
 
-- [ ] 2.1 Enumerate the remaining `rmcp` runtime closure and `mdns_sd` closure,
+- [x] 2.1 Enumerate the remaining `rmcp` runtime closure and `mdns_sd` closure,
   reusing/updating compatible shared Harness pins (`tokio`, `hyper`, `serde`,
   `tracing`, `futures`, `syn`, `indexmap`, etc.).
-- [ ] 2.2 Add/update per-crate pins and register their extensions/repos; keep
+- [x] 2.2 Add/update per-crate pins and register their extensions/repos; keep
   every crate build-scriptless and comment-free.
-- [ ] 2.3 Verify `bazel build @rmcp//:rmcp @mdns_sd//:mdns_sd --jobs=1`, the
+- [x] 2.3 Verify `bazel build @rmcp//:rmcp @mdns_sd//:mdns_sd --jobs=1`, the
   third-party gate, and any affected existing Harness build/tests.
-- [ ] 2.4 Inspect `MODULE.bazel.lock` as generated state, review with
+- [x] 2.4 Inspect `MODULE.bazel.lock` as generated state, review with
   `code-review`, log defects, and update all plan copies.
 
 Phase prompt: implement only Phase 2, verify, review, classify/log defects, and
 report exact commands/results; stop if the gate fails.
+
+Phase 2 evidence (2026-12-31):
+
+- Enumerated and pinned the remaining `rmcp` runtime closure and the
+  `mdns_sd` closure. New per-crate pins: `futures`, `futures_executor`,
+  `futures_io`, `futures_sink`, `futures_macro`, `rand`, `rand_core`,
+  `chacha20`, `uuid`, `sse_stream`, `tokio_stream`, `tokio_util`,
+  `tracing_attributes`, `mdns_sd`, `flume`, `if_addrs`, `socket_pktinfo`, and
+  `spin`. Shared pins updated: `rmcp` enables the server-side runtime feature
+  set and deps; `futures_channel`, `futures_core`, `futures_task`, and
+  `futures_util` enable the features and deps required by the `futures` meta
+  crate; `getrandom` enables `std` and `sys_rng` with `rand_core`; `tracing`
+  enables `attributes` and `tracing-attributes` with `tracing_attributes`.
+  Every pin remains source-only, build-scriptless, and comment-free.
+- Registered every new extension/repo in `MODULE.bazel`; `third_party/README.md`
+  lists the new crates and documents the changed shared-pin features without
+  adding version numbers to documentation.
+- Verification passed: `bazel build @rmcp//:rmcp @mdns_sd//:mdns_sd --jobs=1`;
+  `bazel test //third_party:third_party_verification //third_party:verifier_test //third_party:pin_overlay_test //tools/lint/starlark:no_comments //tools/lint/rust:no_comments --jobs=1 --nocache_test_results --test_output=errors`
+  passed all 220 tests; affected existing builds
+  `bazel build //third_party/axum:axum //third_party/reqwest:reqwest //third_party/tower:tower //third_party/magic-context-dashboard:dashboard //third_party/getrandom:getrandom //third_party/futures_channel:futures_channel //third_party/futures_core:futures_core //third_party/futures_task:futures_task //third_party/futures_util:futures_util //third_party/tracing:tracing //third_party/rmcp:rmcp //third_party/mdns_sd:mdns_sd --jobs=1`
+  and `bazel test //third_party/magic-context-dashboard:dashboard_test --jobs=1 --nocache_test_results --test_output=errors`
+  passed; `bazel run //tools/lint/libpython_link:check` passed with 5 allowed
+  targets.
+- `MODULE.bazel.lock` changes are generated extension entries and updated
+  digests for the changed and new extensions only.
+- Review with `code-review` found no defects; the Harness defect log records
+  what was checked.
 
 ## Phase 3: `core/framework/libmcp` — Rust core, C ABI, lifecycle, health, tool bridge [PENDING]
 

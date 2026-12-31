@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "tokio_util-module-extension.bzl",
+])
+
+alias(
+    name = "tokio_util",
+    actual = "@tokio_util//:tokio_util",
+)

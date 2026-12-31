@@ -85,16 +85,17 @@ rust_library(
     name = "futures_channel",
     srcs = glob(["src/**/*.rs"]),
     compile_data = glob(["**"], exclude = ["src/**/*.rs", "BUILD.bazel"]),
-    crate_features = ["alloc", "std"],
+    crate_features = ["alloc", "default", "futures-sink", "sink", "std"],
     crate_name = "futures_channel",
     edition = "2018",
     rustc_flags = [
         "--cap-lints=allow",
-        '--check-cfg=cfg(feature, values("alloc","cfg-target-has-atomic","default","sink","std","unstable"))',
+        '--check-cfg=cfg(feature, values("alloc","cfg-target-has-atomic","default","futures-sink","sink","std","unstable"))',
         "--check-cfg=cfg(test)",
     ],
     deps = [
         "@futures_core//:futures_core",
+        "@futures_sink//:futures_sink",
     ],
     version = "%s",
 )

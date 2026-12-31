@@ -1,0 +1,11 @@
+{
+  "name": "socket_pktinfo",
+  "version": "0.4.3",
+  "upstream": "https://static.crates.io/crates/socket-pktinfo/socket-pktinfo-0.4.3.crate",
+  "sha256": "ebed71a43801aa9e62b6d9a28c5b22802537920532af04b57138973e82961d26",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "socket-pktinfo-0.4.3.crate",
+  "source_only": true,
+  "strip_prefix": "socket-pktinfo-0.4.3",
+  "license": "MIT"
+}

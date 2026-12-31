@@ -1,0 +1,11 @@
+{
+  "name": "futures_io",
+  "version": "0.3.34",
+  "upstream": "https://static.crates.io/crates/futures-io/futures-io-0.3.34.crate",
+  "sha256": "53c0fa8157de1303bfffdaa1cc2a673bfffb60102f76b0ef4441659124373fed",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "futures-io-0.3.34.crate",
+  "source_only": true,
+  "strip_prefix": "futures-io-0.3.34",
+  "license": "MIT OR Apache-2.0"
+}

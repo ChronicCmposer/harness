@@ -1,0 +1,11 @@
+{
+  "name": "chacha20",
+  "version": "0.10.2",
+  "upstream": "https://static.crates.io/crates/chacha20/chacha20-0.10.2.crate",
+  "sha256": "65c35e4b699c7e15ccbe7ee35c005e4fc0a278d22238a2857e6ce2dadeda1b06",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "chacha20-0.10.2.crate",
+  "source_only": true,
+  "strip_prefix": "chacha20-0.10.2",
+  "license": "MIT OR Apache-2.0"
+}

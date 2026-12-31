@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "mdns_sd-module-extension.bzl",
+])
+
+alias(
+    name = "mdns_sd",
+    actual = "@mdns_sd//:mdns_sd",
+)
