@@ -858,7 +858,7 @@ Phase 11 evidence (2026-12-31):
   directories were verified; no push, tag, publish, deploy, or service restart
   occurred; the local commit was made only after verification.
 
-## Phase 12: Hue Lights — migrate scheduler events, notifier, and replay to `libmcp` [PENDING]
+## Phase 12: Hue Lights — migrate scheduler events, notifier, and replay to `libmcp` [COMPLETE]
 
 Implementation skills: `code-philosophy`, `internal-logic-philosophy`,
 `api-contracts-philosophy`, `concurrency-philosophy`, `testing-philosophy`.
@@ -866,26 +866,74 @@ Review skill: `code-review`.
 Depends on: Phase 11.
 Defect log: Hue Lights defects (`D-12-NN`).
 
-- [ ] 12.1 Supply the Hue event type definition
+- [x] 12.1 Supply the Hue event type definition
   (`hue.scheduled_job.finished`, delivery push, input schema `{session_id}`, and
   payload schema) through libmcp `events_json`; remove Hue's generic Events
   protocol/custom JSON-RPC implementation.
-- [ ] 12.2 Retain Hue's scheduler notification store/notifier/replay planning
+- [x] 12.2 Retain Hue's scheduler notification store/notifier/replay planning
   as host code; publish notifications through `libmcp_server_publish_event`
   (eventId/cursor = notification ID, redaction/size bounds, metadata, origin
   session routing) and adapt replay through the libmcp replay callback preserving
   pending+delivered retention, cursor truncation `active`/`truncated`, and
   no-origin acknowledgement without an event.
-- [ ] 12.3 Update `core/mcp` tests (`events_test`, `notifier_test`, `e2e_test`)
+- [x] 12.3 Update `core/mcp` tests (`events_test`, `notifier_test`, `e2e_test`)
   to cover event definitions, stream matching, publish, replay, truncation,
   concurrency/callback thread-safety, cleanup, and scheduler end-to-end flow via
   loopback TLS bridge fixtures.
-- [ ] 12.4 Build/test `//core/mcp/... --jobs=1 --nocache_test_results --test_output=errors`,
+- [x] 12.4 Build/test `//core/mcp/... --jobs=1 --nocache_test_results --test_output=errors`,
   run comment lints, review with `code-review`, log defects, and update all
   plan copies.
 
 Phase prompt: implement only Phase 12, verify, review, classify/log defects, and
 report exact commands/results; stop if the gate fails.
+
+Phase 12 evidence (2026-12-31):
+
+- P12.1: `core/mcp/src/events.rs` supplies the single
+  `hue.scheduled_job.finished` definition (push delivery, `{session_id}` input
+  schema, and top-level payload schema) to libmcp through `events_json`;
+  `core/mcp/src/server.rs` passes it at startup and keeps no generic Events hub,
+  stream framing, or custom JSON-RPC implementation (the pre-migration hub and
+  JSON-RPC code was removed; only Hue-specific event record construction,
+  bounds, redaction, origin extraction, and replay planning remain).
+- P12.2: Hue host code retains the scheduler notification store, notifier wake
+  loop, redacted bounded frame construction, replay planning, pending/delivered
+  retention, and cursor truncation. Valid-origin notifications publish through
+  `libmcp_server_publish_event` with event ID and cursor equal to the scheduler
+  notification ID, bounded metadata/text/data, session payload routing, and no
+  secret leakage; no-origin and malformed-origin notifications are acknowledged
+  without emitting an event. Replay is adapted through the libmcp replay
+  callback with `events` plus `status` cursor/truncated/hasMore fields and
+  acknowledges only returned pending notification IDs. Accepted trade-off:
+  libmcp publish reports acceptance rather than a subscriber count, so
+  acknowledgement follows an accepted publish while both pending and delivered
+  notifications remain retained for replay; notifier publish/build failures are
+  surfaced with redacted diagnostics instead of being swallowed, and not-ready
+  startup states stay pending without error noise.
+- P12.3: `core/mcp/tests/events_test.rs` continues to cover event definitions,
+  committed fixture stream messages, matching-session filtering, publish,
+  replay, pruned-cursor truncation, live-after-replay, cancellation, and
+  disconnect cleanup, and adds concurrent multi-stream replay, cancellation, and
+  shutdown listener cleanup coverage. `core/mcp/tests/notifier_test.rs` covers
+  routing, redaction/size bounds, replay planning, wake/shutdown, concurrent
+  store reads, and adds not-ready retry and concurrent replay/notifier thread
+  safety coverage. `core/mcp/tests/e2e_test.rs` covers the scheduler end-to-end
+  flow through loopback TLS bridge fixtures (tool call, event delivery, payload
+  contract, replay, truncation, no-origin acknowledgement, no leaks) and checks
+  the live `events/list` definition.
+- Verification passed: `bazel build //core/mcp/... --jobs=1` (15 targets);
+  `bazel test //core/mcp:events_test //core/mcp:notifier_test //core/mcp:e2e_test --jobs=1 --nocache_test_results --test_output=errors`
+  passed 3/3; `bazel test //core/mcp/... --jobs=1 --nocache_test_results --test_output=errors`
+  passed 7/7; `bazel test //tools/lint/... --jobs=1 --nocache_test_results --test_output=errors`
+  passed 3/3; `git diff --check` clean.
+- `code-review` found and fixed `D-12-01` swallowed publish/build errors and
+  dead pre-libmcp sink contract, `D-12-02` duplicated event record JSON shaping
+  between publish and replay, and `D-12-03` missing explicit concurrency,
+  not-ready retry, and cleanup coverage; no open Critical or High defects remain.
+  Changed sources are comment-free with owner:group `999:992` and mode `0660`;
+  documentation adds no dependency, crate, or tool version numbers; no push,
+  tag, publish, deploy, or service restart occurred; the local commit was made
+  only after verification.
 
 ## Phase 13: Hue Lights — migrate OpenCode plugin to `libmcp-opencode` [PENDING]
 
