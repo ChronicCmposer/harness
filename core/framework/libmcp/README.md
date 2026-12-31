@@ -20,8 +20,8 @@ optional event configuration through JSON strings.
   in-flight work within the configured timeout, and reports a runtime error if
   the timeout expires.
 - `libmcp_server_publish_event(server, record_json, out_error_json)` validates a
-  bounded event record while the server is running. Event delivery is currently
-  a validation stub.
+  bounded event record while the server is running and fans it out to matching
+  live event streams. A server that is not running returns `RUNTIME`.
 - `libmcp_server_free(server)` closes the server, waits for active host
   callbacks to leave, and releases the handle. It accepts null.
 - `libmcp_string_free(text)` releases strings returned through `out_error_json`;
@@ -44,7 +44,9 @@ Strings are copied during `libmcp_server_new`.
 - `tools_json`: required OpenAI-style function tool array; `"[]"` is valid.
 - `tool_executor`: required when `tools_json` is non-empty.
 - `events_json`: optional event definition array.
-- `event_replay`: optional host replay callback.
+- `event_replay`: optional host replay callback, `int (*)(void *user_data,
+  const char *request_json, const char **out_result_json, const char
+  **out_error_message)`.
 - `mdns_*`: host-supplied service type, instance name, host name, and TXT JSON;
   a null or empty service type disables mDNS.
 - `user_data`: passed to executor and replay callbacks.
@@ -98,6 +100,51 @@ advertisement.
 Hermetic tests use an advertiser seam and need no network. An opt-in live
 advertisement check runs when `LIBMCP_LIVE_MDNS=1` is set in the test
 environment.
+
+## Events engine
+
+`events_json` entries have `name`, `description`, `delivery`, `inputSchema`,
+and optional `payloadSchema`. Names and descriptions are non-empty, bounded
+strings; `inputSchema` is a required object; `payloadSchema` is an optional
+object when present; delivery entries must be supported modes and default to
+`["push"]`; duplicate names and unknown fields are rejected with `CONFIG`.
+
+`libmcp_server_publish_event` accepts a bounded object with `eventId`, `name`,
+`timestamp`, `data`, and optional `cursor`. Required fields are non-empty and
+bounded, `data` is an object, unknown fields are rejected, `cursor` defaults to
+`eventId`, and `name` must be registered. Invalid records return
+`INVALID_ARGUMENT`.
+
+The server advertises the `io.modelcontextprotocol/events` capability with the
+registered event type names. `events/list` returns `resultType` `complete` and
+the registered event definitions. `events/stream` accepts `name`, `arguments`,
+optional `cursor`, and optional `maxAgeMs`. Subscription arguments match every
+key and value at the top level of event `data` with JSON equality; an empty
+arguments object matches all events of that name.
+
+A stream starts with `notifications/events/active` carrying the active cursor,
+`truncated`, `heartbeatMs`, and `_meta`. Live and replayed events use
+`notifications/events/event` with `eventId`, `name`, `timestamp`, `data`,
+`cursor`, and `_meta`. Heartbeats use `notifications/events/heartbeat` with the
+last cursor and `_meta`. Stream notifications carry
+`io.modelcontextprotocol/subscriptionId` equal to the request id.
+
+Each stream has a bounded queue and a bounded subscriber count. Queue overflow
+terminates the stream with `notifications/events/terminated` and an error. A
+JSON-RPC `notifications/cancelled` request cancels the matching stream by typed
+request key and returns `202`; client disconnect removes the subscription and
+suppresses later delivery. Server shutdown cancels all active streams.
+
+The optional `event_replay` callback receives a request object with `name`,
+`arguments`, `cursor`, and `maxAgeMs`, and returns either a non-zero status with
+an error message or a result object with `events` and `status`. The status
+object requires `cursor`, `truncated`, and `hasMore`. `libmcp` copies borrowed
+callback strings before returning, validates every returned record and status
+field, requires the active cursor to match the last returned event, requires
+`hasMore` to carry a cursor that advances, rejects duplicate event ids and
+cursors across pages, and bounds pages and total replayed events. The host owns
+storage, retention, deduplication, and ordering. Without a callback, replay is
+empty and streams serve live events only.
 
 ## Verification
 

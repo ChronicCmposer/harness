@@ -9,7 +9,7 @@ use serde_json::json;
 use crate::error::{
     ApiError, STATUS_CONFIG, STATUS_INVALID_ARGUMENT, STATUS_OK, STATUS_PANIC, STATUS_RUNTIME,
 };
-use crate::events::{EventDefinitions, validate_publish_record};
+use crate::events::{EventDefinitions, parse_event_record};
 use crate::ffi::LibmcpServerOptions;
 use crate::options::{ServerConfig, parse_options, required_utf8};
 use crate::server::{self, RunningServer};
@@ -199,19 +199,16 @@ unsafe fn publish_event_ffi(
     }
     let record = unsafe { required_utf8(record_json, "record_json") }?;
     let server = unsafe { &*server };
-    {
-        let guard = lock_state(server);
-        match &*guard {
-            ServerState::Running(_) => {}
-            ServerState::Created(_) => {
-                return Err(ApiError::runtime("server is not running"));
-            }
-            ServerState::Stopped => {
-                return Err(ApiError::runtime("server is stopped"));
-            }
+    let guard = lock_state(server);
+    match &*guard {
+        ServerState::Running(running) => {
+            let record = parse_event_record(&record, &server.events)?;
+            running.publish_event(record);
+            Ok(())
         }
+        ServerState::Created(_) => Err(ApiError::runtime("server is not running")),
+        ServerState::Stopped => Err(ApiError::runtime("server is stopped")),
     }
-    validate_publish_record(&record, &server.events)
 }
 
 #[unsafe(no_mangle)]

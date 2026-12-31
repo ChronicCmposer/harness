@@ -1,5 +1,6 @@
+use std::collections::VecDeque;
 use std::ffi::{CStr, CString};
-use std::io::{Read, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::os::raw::{c_char, c_int, c_void};
 use std::ptr;
@@ -325,6 +326,438 @@ fn publish_event(server: *mut LibmcpServer, record: &str) -> Result<(), (c_int, 
     } else {
         Err((status, error))
     }
+}
+
+
+struct SseClient {
+    reader: BufReader<TcpStream>,
+    chunked: bool,
+    pending: Vec<u8>,
+}
+
+impl SseClient {
+    fn open(port: u16, body: &Value) -> Self {
+        let payload = body.to_string();
+        let method = body["method"].as_str().unwrap_or_default();
+        let request = format!(
+            "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nMCP-Protocol-Version: {PROTOCOL_VERSION}\r\nMcp-Method: {method}\r\nContent-Length: {}\r\n\r\n{}",
+            payload.len(),
+            payload
+        );
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).expect("connect MCP server");
+        stream
+            .set_read_timeout(Some(Duration::from_secs(10)))
+            .expect("read timeout");
+        stream.write_all(request.as_bytes()).expect("write stream request");
+        stream.flush().expect("flush stream request");
+        let mut reader = BufReader::new(stream);
+        let mut status = String::new();
+        reader.read_line(&mut status).expect("read status line");
+        assert!(
+            status.starts_with("HTTP/1.1 200"),
+            "unexpected stream status: {status}"
+        );
+        let mut chunked = false;
+        loop {
+            let mut header = String::new();
+            reader.read_line(&mut header).expect("read stream header");
+            let trimmed = header.trim_end_matches(['\r', '\n']);
+            if trimmed.is_empty() {
+                break;
+            }
+            if trimmed.to_ascii_lowercase().starts_with("transfer-encoding:")
+                && trimmed.to_ascii_lowercase().contains("chunked")
+            {
+                chunked = true;
+            }
+        }
+        Self {
+            reader,
+            chunked,
+            pending: Vec::new(),
+        }
+    }
+
+    fn read_more(&mut self) -> bool {
+        if self.chunked {
+            let mut line = String::new();
+            match self.reader.read_line(&mut line) {
+                Ok(0) | Err(_) => return false,
+                Ok(_) => {}
+            }
+            let trimmed = line.trim();
+            let size_text = trimmed.split(';').next().unwrap_or_default();
+            let size = match usize::from_str_radix(size_text, 16) {
+                Ok(size) => size,
+                Err(_) => return false,
+            };
+            if size == 0 {
+                return false;
+            }
+            let mut chunk = vec![0_u8; size];
+            if self.reader.read_exact(&mut chunk).is_err() {
+                return false;
+            }
+            self.pending.extend_from_slice(&chunk);
+            let mut crlf = [0_u8; 2];
+            let _ = self.reader.read_exact(&mut crlf);
+            true
+        } else {
+            let mut buffer = [0_u8; 4096];
+            match self.reader.read(&mut buffer) {
+                Ok(0) | Err(_) => false,
+                Ok(count) => {
+                    self.pending.extend_from_slice(&buffer[..count]);
+                    true
+                }
+            }
+        }
+    }
+
+    fn next_message(&mut self) -> Option<Value> {
+        loop {
+            if let Some(frame) = take_sse_frame(&mut self.pending) {
+                let frame = String::from_utf8_lossy(&frame).into_owned();
+                let mut data = String::new();
+                for line in frame.lines() {
+                    if let Some(rest) = line.strip_prefix("data:") {
+                        if !data.is_empty() {
+                            data.push('\n');
+                        }
+                        data.push_str(rest.trim_start());
+                    }
+                }
+                if data.is_empty() {
+                    continue;
+                }
+                return Some(serde_json::from_str(&data).unwrap_or_else(|error| {
+                    panic!("invalid SSE JSON: {error}: {data}")
+                }));
+            }
+            if !self.read_more() {
+                return None;
+            }
+        }
+    }
+
+    fn expect_message(&mut self) -> Value {
+        self.next_message().expect("expected SSE message")
+    }
+}
+
+fn take_sse_frame(pending: &mut Vec<u8>) -> Option<Vec<u8>> {
+    let mut line_start = 0;
+    let mut index = 0;
+    while index < pending.len() {
+        if pending[index] == b'\n' {
+            let mut content_end = index;
+            if content_end > line_start && pending[content_end - 1] == b'\r' {
+                content_end -= 1;
+            }
+            if content_end == line_start {
+                let frame = pending[..line_start].to_vec();
+                pending.drain(..=index);
+                return Some(frame);
+            }
+            line_start = index + 1;
+        }
+        index += 1;
+    }
+    None
+}
+
+fn stream_body(id: u64, name: &str, arguments: Value) -> Value {
+    json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "method": "events/stream",
+        "params": {
+            "name": name,
+            "arguments": arguments,
+            "_meta": metadata("stream")
+        }
+    })
+}
+
+fn stream_body_with_replay(
+    id: u64,
+    name: &str,
+    arguments: Value,
+    cursor: &str,
+    max_age_ms: u64,
+) -> Value {
+    json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "method": "events/stream",
+        "params": {
+            "name": name,
+            "arguments": arguments,
+            "cursor": cursor,
+            "maxAgeMs": max_age_ms,
+            "_meta": metadata("stream-replay")
+        }
+    })
+}
+
+fn cancel_request_status(port: u16, request_id: u64) -> u16 {
+    let body = json!({
+        "jsonrpc": "2.0",
+        "method": "notifications/cancelled",
+        "params": {"requestId": request_id},
+    })
+    .to_string();
+    let request = format!(
+        "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\nMCP-Protocol-Version: {PROTOCOL_VERSION}\r\nMcp-Method: notifications/cancelled\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{}",
+        body.len(),
+        body
+    );
+    let (head, _) = raw_http(port, request.as_bytes());
+    head.split_whitespace()
+        .nth(1)
+        .and_then(|code| code.parse::<u16>().ok())
+        .unwrap_or(0)
+}
+
+#[derive(Clone)]
+enum ReplayResponse {
+    Success(Value),
+    Failure { status: c_int, message: String },
+}
+
+struct ReplayState {
+    calls: Mutex<Vec<Value>>,
+    responses: Mutex<VecDeque<ReplayResponse>>,
+    returned: Mutex<Vec<CString>>,
+}
+
+impl ReplayState {
+    fn new(responses: Vec<ReplayResponse>) -> Self {
+        Self {
+            calls: Mutex::new(Vec::new()),
+            responses: Mutex::new(VecDeque::from(responses)),
+            returned: Mutex::new(Vec::new()),
+        }
+    }
+
+    fn push(&self, response: ReplayResponse) {
+        self.responses
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .push_back(response);
+    }
+
+    fn calls(&self) -> Vec<Value> {
+        self.calls
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone()
+    }
+}
+
+unsafe extern "C-unwind" fn test_replay_callback(
+    user_data: *mut c_void,
+    request_json: *const c_char,
+    out_result_json: *mut *const c_char,
+    out_error_message: *mut *const c_char,
+) -> c_int {
+    let state = unsafe { &*(user_data as *const ReplayState) };
+    let request = unsafe { CStr::from_ptr(request_json) }
+        .to_str()
+        .unwrap_or_default()
+        .to_owned();
+    let parsed: Value = serde_json::from_str(&request).unwrap_or(Value::Null);
+    state
+        .calls
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .push(parsed);
+    let response = state
+        .responses
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .pop_front()
+        .unwrap_or(ReplayResponse::Failure {
+            status: 1,
+            message: "no scripted replay response".to_owned(),
+        });
+    unsafe {
+        *out_result_json = ptr::null();
+        *out_error_message = ptr::null();
+    }
+    match response {
+        ReplayResponse::Success(value) => {
+            let text = CString::new(value.to_string()).expect("result CString");
+            let pointer = text.as_ptr();
+            state
+                .returned
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .push(text);
+            unsafe { *out_result_json = pointer };
+            0
+        }
+        ReplayResponse::Failure { status, message } => {
+            let text = CString::new(message).expect("error CString");
+            let pointer = text.as_ptr();
+            state
+                .returned
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .push(text);
+            unsafe { *out_error_message = pointer };
+            status
+        }
+    }
+}
+
+fn replay_callback() -> EventReplayCallback {
+    Some(test_replay_callback as unsafe extern "C-unwind" fn(_, _, _, _) -> _)
+}
+
+fn new_server_with_replay(
+    events_json: &str,
+    replay: EventReplayCallback,
+    user_data: *mut c_void,
+    shutdown_ms: u32,
+) -> *mut LibmcpServer {
+    let tools = CString::new("[]").expect("tools");
+    let events = CString::new(events_json).expect("events");
+    let mut options = options_for(
+        tools.as_ptr(),
+        events.as_ptr(),
+        user_data,
+        None,
+        0,
+        shutdown_ms,
+    );
+    options.event_replay = replay;
+    let mut server = ptr::null_mut();
+    let mut error = ptr::null_mut();
+    let status = unsafe { libmcp_server_new(&options, &mut server, &mut error) };
+    assert_eq!(status, STATUS_OK, "{}", take_json(error));
+    assert!(!server.is_null());
+    server
+}
+
+
+struct BlockingReplayState {
+    active: AtomicUsize,
+    max_active: AtomicUsize,
+    returned: Mutex<Vec<CString>>,
+    progress: (Mutex<Progress>, Condvar),
+}
+
+impl BlockingReplayState {
+    fn new() -> Self {
+        Self {
+            active: AtomicUsize::new(0),
+            max_active: AtomicUsize::new(0),
+            returned: Mutex::new(Vec::new()),
+            progress: (
+                Mutex::new(Progress {
+                    started: 0,
+                    released: false,
+                }),
+                Condvar::new(),
+            ),
+        }
+    }
+
+    fn release(&self) {
+        let (lock, cv) = &self.progress;
+        let mut progress = lock.lock().unwrap_or_else(|p| p.into_inner());
+        progress.released = true;
+        cv.notify_all();
+    }
+
+    fn wait_started(&self, expected: usize) {
+        let (lock, cv) = &self.progress;
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let mut progress = lock.lock().unwrap_or_else(|p| p.into_inner());
+        while progress.started < expected {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            assert!(!remaining.is_zero(), "timed out waiting for replay callback");
+            let (next, _) = cv
+                .wait_timeout(progress, remaining)
+                .unwrap_or_else(|p| p.into_inner());
+            progress = next;
+        }
+    }
+}
+
+struct ReplayActiveGuard<'a>(&'a AtomicUsize);
+
+impl Drop for ReplayActiveGuard<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+unsafe extern "C-unwind" fn blocking_replay_callback(
+    user_data: *mut c_void,
+    request_json: *const c_char,
+    out_result_json: *mut *const c_char,
+    out_error_message: *mut *const c_char,
+) -> c_int {
+    let state = unsafe { &*(user_data as *const BlockingReplayState) };
+    let active = state.active.fetch_add(1, Ordering::SeqCst) + 1;
+    state.max_active.fetch_max(active, Ordering::SeqCst);
+    let _active = ReplayActiveGuard(&state.active);
+    let _ = unsafe { CStr::from_ptr(request_json) };
+    {
+        let (lock, cv) = &state.progress;
+        let mut progress = lock.lock().unwrap_or_else(|p| p.into_inner());
+        progress.started += 1;
+        cv.notify_all();
+        while !progress.released {
+            let (next, _) = cv
+                .wait_timeout(progress, Duration::from_millis(20))
+                .unwrap_or_else(|p| p.into_inner());
+            progress = next;
+        }
+    }
+    let result = CString::new(
+        json!({
+            "events": [],
+            "status": {"cursor": null, "truncated": false, "hasMore": false}
+        })
+        .to_string(),
+    )
+    .expect("result CString");
+    let pointer = result.as_ptr();
+    state
+        .returned
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .push(result);
+    unsafe {
+        *out_result_json = pointer;
+        *out_error_message = ptr::null();
+    }
+    0
+}
+
+fn blocking_replay() -> EventReplayCallback {
+    Some(blocking_replay_callback as unsafe extern "C-unwind" fn(_, _, _, _) -> _)
+}
+
+fn sample_events_json() -> String {
+    json!([
+        {
+            "name": "light_changed",
+            "description": "light state changed",
+            "inputSchema": {"type": "object"},
+            "payloadSchema": {"type": "object"}
+        },
+        {
+            "name": "job_finished",
+            "description": "job finished",
+            "delivery": ["push"],
+            "inputSchema": {"type": "object"}
+        }
+    ])
+    .to_string()
 }
 
 fn raw_http(port: u16, request: &[u8]) -> (String, Vec<u8>) {
@@ -1058,4 +1491,370 @@ fn live_mdns_advertisement_is_opt_in() {
     assert!(found, "advertised mDNS service was not resolved");
     stop_server(server).expect("stop");
     unsafe { libmcp_server_free(server) };
+}
+
+#[test]
+fn events_capability_list_and_definition_validation() {
+    for invalid in [
+        "[{\"name\":\"a\",\"description\":\"d\"}]",
+        "[{\"name\":\"a\",\"inputSchema\":{}}]",
+        "[{\"name\":\"a\",\"description\":\"d\",\"inputSchema\":[]}]",
+        "[{\"name\":\"a\",\"description\":\"d\",\"inputSchema\":{},\"extra\":1}]",
+        "[{\"name\":\"a\",\"description\":\"d\",\"delivery\":\"push\",\"inputSchema\":{}}]",
+        "[{\"name\":\"a\",\"description\":\"d\",\"delivery\":[\"poll\"],\"inputSchema\":{}}]",
+        "[{\"name\":\"a\",\"description\":\"d\",\"inputSchema\":{}},{\"name\":\"a\",\"description\":\"e\",\"inputSchema\":{}}]",
+    ] {
+        let result = new_server_with("[]", Some(invalid), ptr::null_mut(), None, 0, 0);
+        let (status, error) = result.expect_err("invalid events rejected");
+        assert_eq!(status, STATUS_CONFIG, "{invalid}");
+        assert_error(&error, STATUS_CONFIG, "config");
+    }
+
+    let events = sample_events_json();
+    let server = new_server_with("[]", Some(&events), ptr::null_mut(), None, 0, 0).expect("new");
+    let port = start_server(server).expect("start");
+
+    let discover = mcp_call(port, "server/discover", json!({"_meta": metadata("discover")}));
+    assert_eq!(
+        discover["result"]["capabilities"]["extensions"]["io.modelcontextprotocol/events"],
+        json!({"events": {"types": ["light_changed", "job_finished"]}}),
+        "{discover}"
+    );
+
+    let list = mcp_call(port, "events/list", json!({"_meta": metadata("events-list")}));
+    assert_eq!(
+        list["result"],
+        json!({
+            "resultType": "complete",
+            "events": [
+                {
+                    "name": "light_changed",
+                    "description": "light state changed",
+                    "delivery": ["push"],
+                    "inputSchema": {"type": "object"},
+                    "payloadSchema": {"type": "object"}
+                },
+                {
+                    "name": "job_finished",
+                    "description": "job finished",
+                    "delivery": ["push"],
+                    "inputSchema": {"type": "object"}
+                }
+            ]
+        }),
+        "{list}"
+    );
+
+    let unknown = mcp_call(
+        port,
+        "events/stream",
+        json!({
+            "name": "missing",
+            "arguments": {},
+            "_meta": metadata("unknown")
+        }),
+    );
+    assert_eq!(unknown["error"]["code"], json!(-32023), "{unknown}");
+    let bad_cursor = mcp_call(
+        port,
+        "events/stream",
+        json!({
+            "name": "light_changed",
+            "arguments": {},
+            "cursor": 5,
+            "_meta": metadata("bad-cursor")
+        }),
+    );
+    assert_eq!(bad_cursor["error"]["code"], json!(-32602), "{bad_cursor}");
+    let list_bad_cursor = mcp_call(
+        port,
+        "events/list",
+        json!({"cursor": "missing", "_meta": metadata("bad-list")}),
+    );
+    assert_eq!(
+        list_bad_cursor["error"]["code"],
+        json!(-32602),
+        "{list_bad_cursor}"
+    );
+
+    stop_server(server).expect("stop");
+    unsafe { libmcp_server_free(server) };
+}
+
+#[test]
+fn events_stream_live_filters_and_cancels_without_replay_callback() {
+    let events = sample_events_json();
+    let server = new_server_with("[]", Some(&events), ptr::null_mut(), None, 0, 0).expect("new");
+    let port = start_server(server).expect("start");
+    let mut stream = SseClient::open(
+        port,
+        &stream_body(5, "light_changed", json!({"light": "a"})),
+    );
+    let active = stream.expect_message();
+    assert_eq!(active["method"], json!("notifications/events/active"), "{active}");
+    assert_eq!(active["params"]["cursor"], json!(null));
+    assert_eq!(active["params"]["truncated"], json!(false));
+    assert_eq!(active["params"]["heartbeatMs"], json!(30_000));
+    assert_eq!(
+        active["params"]["_meta"]["io.modelcontextprotocol/subscriptionId"],
+        json!(5)
+    );
+
+    let nonmatching = json!({
+        "eventId": "evt-other",
+        "name": "light_changed",
+        "timestamp": "2026-12-31T12:00:00.000Z",
+        "data": {"light": "b"}
+    })
+    .to_string();
+    publish_event(server, &nonmatching).expect("publish nonmatching");
+    let matching = json!({
+        "eventId": "evt-a",
+        "name": "light_changed",
+        "timestamp": "2026-12-31T12:00:01.000Z",
+        "data": {"light": "a"},
+        "cursor": "cur-a"
+    })
+    .to_string();
+    publish_event(server, &matching).expect("publish matching");
+    let event = stream.expect_message();
+    assert_eq!(event["method"], json!("notifications/events/event"), "{event}");
+    assert_eq!(event["params"]["eventId"], json!("evt-a"));
+    assert_eq!(event["params"]["name"], json!("light_changed"));
+    assert_eq!(event["params"]["timestamp"], json!("2026-12-31T12:00:01.000Z"));
+    assert_eq!(event["params"]["data"], json!({"light": "a"}));
+    assert_eq!(event["params"]["cursor"], json!("cur-a"));
+    assert_eq!(
+        event["params"]["_meta"]["io.modelcontextprotocol/subscriptionId"],
+        json!(5)
+    );
+
+    assert_eq!(cancel_request_status(port, 5), 202);
+    let cancelled = stream.expect_message();
+    assert_eq!(cancelled["error"]["code"], json!(-32800), "{cancelled}");
+
+    let mut wildcard = SseClient::open(port, &stream_body(6, "light_changed", json!({})));
+    let wildcard_active = wildcard.expect_message();
+    assert_eq!(wildcard_active["method"], json!("notifications/events/active"));
+    let default_cursor = json!({
+        "eventId": "evt-default",
+        "name": "light_changed",
+        "timestamp": "2026-12-31T12:00:02.000Z",
+        "data": {"other": true}
+    })
+    .to_string();
+    publish_event(server, &default_cursor).expect("publish default cursor");
+    let wildcard_event = wildcard.expect_message();
+    assert_eq!(wildcard_event["params"]["eventId"], json!("evt-default"));
+    assert_eq!(wildcard_event["params"]["cursor"], json!("evt-default"));
+    assert_eq!(cancel_request_status(port, 6), 202);
+    let wildcard_cancelled = wildcard.expect_message();
+    assert_eq!(wildcard_cancelled["error"]["code"], json!(-32800));
+
+    let (head, _) = health(port);
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+    stop_server(server).expect("stop");
+    unsafe { libmcp_server_free(server) };
+}
+
+#[test]
+fn events_stream_replay_callback_paginates_and_validates_status() {
+    let events = sample_events_json();
+    let state = Arc::new(ReplayState::new(vec![
+        ReplayResponse::Success(json!({
+            "events": [{
+                "eventId": "evt-1",
+                "name": "job_finished",
+                "timestamp": "2026-12-31T12:00:00.000Z",
+                "data": {"session_id": "s1", "description": "first"},
+                "cursor": "c1"
+            }],
+            "status": {"cursor": "c1", "truncated": true, "hasMore": true}
+        })),
+        ReplayResponse::Success(json!({
+            "events": [{
+                "eventId": "evt-2",
+                "name": "job_finished",
+                "timestamp": "2026-12-31T12:00:01.000Z",
+                "data": {"session_id": "s1", "description": "second"},
+                "cursor": "c2"
+            }],
+            "status": {"cursor": "c2", "truncated": false, "hasMore": false}
+        })),
+    ]));
+    let user_data = Arc::into_raw(Arc::clone(&state)) as *mut c_void;
+    let server = new_server_with_replay(&events, replay_callback(), user_data, 0);
+    let port = start_server(server).expect("start");
+
+    let mut stream = SseClient::open(
+        port,
+        &stream_body_with_replay(
+            11,
+            "job_finished",
+            json!({"session_id": "s1"}),
+            "old",
+            5_000,
+        ),
+    );
+    let active = stream.expect_message();
+    assert_eq!(active["method"], json!("notifications/events/active"), "{active}");
+    assert_eq!(active["params"]["cursor"], json!("c2"));
+    assert_eq!(active["params"]["truncated"], json!(true));
+    assert_eq!(active["params"]["heartbeatMs"], json!(30_000));
+    assert_eq!(
+        active["params"]["_meta"]["io.modelcontextprotocol/subscriptionId"],
+        json!(11)
+    );
+    let first = stream.expect_message();
+    assert_eq!(first["method"], json!("notifications/events/event"), "{first}");
+    assert_eq!(first["params"]["eventId"], json!("evt-1"));
+    assert_eq!(first["params"]["cursor"], json!("c1"));
+    assert_eq!(first["params"]["data"]["session_id"], json!("s1"));
+    let second = stream.expect_message();
+    assert_eq!(second["params"]["eventId"], json!("evt-2"));
+    assert_eq!(second["params"]["cursor"], json!("c2"));
+
+    let calls = state.calls();
+    assert_eq!(calls.len(), 2);
+    assert_eq!(
+        calls[0],
+        json!({
+            "name": "job_finished",
+            "arguments": {"session_id": "s1"},
+            "cursor": "old",
+            "maxAgeMs": 5000
+        })
+    );
+    assert_eq!(calls[1]["cursor"], json!("c1"));
+    assert_eq!(cancel_request_status(port, 11), 202);
+    let cancelled = stream.expect_message();
+    assert_eq!(cancelled["error"]["code"], json!(-32800), "{cancelled}");
+
+    state.push(ReplayResponse::Success(json!({
+        "events": [],
+        "status": {"cursor": null, "truncated": false, "hasMore": true}
+    })));
+    let invalid = mcp_call(
+        port,
+        "events/stream",
+        json!({
+            "name": "job_finished",
+            "arguments": {"session_id": "s1"},
+            "_meta": metadata("invalid-replay")
+        }),
+    );
+    assert_eq!(invalid["error"]["code"], json!(-32603), "{invalid}");
+    assert!(
+        invalid["error"]["message"]
+            .as_str()
+            .expect("message")
+            .contains("invalid event replay"),
+        "{invalid}"
+    );
+
+    state.push(ReplayResponse::Failure {
+        status: 1,
+        message: "host replay unavailable".to_owned(),
+    });
+    let failed = mcp_call(
+        port,
+        "events/stream",
+        json!({
+            "name": "job_finished",
+            "arguments": {"session_id": "s1"},
+            "_meta": metadata("failed-replay")
+        }),
+    );
+    assert_eq!(failed["error"]["code"], json!(-32603), "{failed}");
+    assert!(
+        failed["error"]["message"]
+            .as_str()
+            .expect("message")
+            .contains("host replay unavailable"),
+        "{failed}"
+    );
+
+    let (head, _) = health(port);
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+    stop_server(server).expect("stop");
+    unsafe { libmcp_server_free(server) };
+    unsafe { drop(Arc::from_raw(user_data as *const ReplayState)) };
+}
+
+#[test]
+fn replay_callbacks_run_concurrently_and_stop_is_bounded() {
+    let events = sample_events_json();
+    let state = Arc::new(BlockingReplayState::new());
+    let user_data = Arc::into_raw(Arc::clone(&state)) as *mut c_void;
+    let server = new_server_with_replay(
+        &events,
+        blocking_replay(),
+        user_data,
+        200,
+    );
+    let port = start_server(server).expect("start");
+
+    let first_port = port;
+    let first = thread::spawn(move || {
+        SseClient::open(
+            first_port,
+            &stream_body(14, "job_finished", json!({"session_id": "s1"})),
+        )
+    });
+    let second_port = port;
+    let second = thread::spawn(move || {
+        SseClient::open(
+            second_port,
+            &stream_body(15, "job_finished", json!({"session_id": "s2"})),
+        )
+    });
+    state.wait_started(2);
+    assert_eq!(state.max_active.load(Ordering::SeqCst), 2);
+    state.release();
+    let mut first = first.join().expect("first stream");
+    let mut second = second.join().expect("second stream");
+    let first_active = first.expect_message();
+    let second_active = second.expect_message();
+    assert_eq!(first_active["method"], json!("notifications/events/active"));
+    assert_eq!(second_active["method"], json!("notifications/events/active"));
+    assert_eq!(cancel_request_status(port, 14), 202);
+    let first_cancelled = first.expect_message();
+    assert_eq!(first_cancelled["error"]["code"], json!(-32800));
+    assert_eq!(cancel_request_status(port, 15), 202);
+    let second_cancelled = second.expect_message();
+    assert_eq!(second_cancelled["error"]["code"], json!(-32800));
+    stop_server(server).expect("stop");
+    unsafe { libmcp_server_free(server) };
+    unsafe { drop(Arc::from_raw(user_data as *const BlockingReplayState)) };
+
+    let state = Arc::new(BlockingReplayState::new());
+    let user_data = Arc::into_raw(Arc::clone(&state)) as *mut c_void;
+    let server = new_server_with_replay(
+        &events,
+        blocking_replay(),
+        user_data,
+        150,
+    );
+    let port = start_server(server).expect("start");
+    let stream_port = port;
+    let stream = thread::spawn(move || {
+        SseClient::open(
+            stream_port,
+            &stream_body(16, "job_finished", json!({"session_id": "s3"})),
+        )
+    });
+    state.wait_started(1);
+    let started = Instant::now();
+    let (status, error) = stop_server(server).expect_err("shutdown times out");
+    assert!(started.elapsed() < Duration::from_secs(3));
+    assert_eq!(status, STATUS_RUNTIME);
+    assert_error(&error, STATUS_RUNTIME, "runtime");
+    assert!(error["error"]["message"]
+        .as_str()
+        .expect("message")
+        .contains("timed out"));
+    state.release();
+    let _ = stream.join();
+    unsafe { libmcp_server_free(server) };
+    unsafe { drop(Arc::from_raw(user_data as *const BlockingReplayState)) };
 }

@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::convert::Infallible;
 use std::future::Future;
 use std::net::SocketAddr;
@@ -16,11 +17,12 @@ use hyper::service::service_fn;
 use hyper_util::rt::TokioIo;
 use rmcp::RoleServer;
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorCode, ErrorData,
-    Implementation, ListToolsResult, PaginatedRequestParams, ProtocolVersion, ServerCapabilities,
-    ServerConfig as McpServerConfig, Tool,
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, CustomNotification,
+    CustomRequest, CustomResult, ErrorCode, ErrorData, Implementation, ListToolsResult,
+    PaginatedRequestParams, ProtocolVersion, ServerCapabilities, ServerConfig as McpServerConfig,
+    ServerNotification, Tool,
 };
-use rmcp::service::RequestContext;
+use rmcp::service::{Peer, RequestContext};
 use rmcp::transport::streamable_http_server::session::never::NeverSessionManager;
 use rmcp::transport::{StreamableHttpServerConfig, StreamableHttpService};
 use rmcp::ServerHandler;
@@ -33,6 +35,14 @@ use tower_service::Service;
 
 use crate::advertisement::{Advertisement, Advertiser, MdnsAdvertiser, ServiceRecord};
 use crate::error::ApiError;
+use crate::events::{
+    CallbackReplayExecutor, EVENT_CANCELLED_CODE, EVENTS_ACTIVE_METHOD, EVENTS_EVENT_METHOD,
+    EVENTS_EXTENSION, EVENTS_HEARTBEAT_METHOD, EVENTS_LIST_METHOD, EVENTS_STREAM_METHOD,
+    EVENTS_TERMINATED_METHOD, EventRecord, EventsHub, HEARTBEAT_INTERVAL_MS, StreamRequest,
+    SubscribeError, SubscriptionTermination, TOO_MANY_SUBSCRIBERS_CODE, active_params,
+    cancellation_request_id, event_params, heartbeat_interval, heartbeat_params,
+    parse_events_stream_params, request_key_from_request_id, run_replay, terminated_params,
+};
 use crate::options::ServerConfig;
 use crate::tools::{CallbackGate, CallbackToolExecutor, ToolDefinition, ToolOutcome};
 
@@ -49,6 +59,7 @@ pub struct RunningServer {
     close_cancel: CancellationToken,
     ready: Arc<AtomicBool>,
     gate: Arc<CallbackGate>,
+    events: EventsHub,
     runtime: Option<tokio::runtime::Runtime>,
     accept_task: Option<JoinHandle<()>>,
     advertisement: Option<Box<dyn Advertisement>>,
@@ -57,6 +68,15 @@ pub struct RunningServer {
 impl RunningServer {
     pub fn port(&self) -> u16 {
         self.port
+    }
+
+    pub fn publish_event(&self, record: EventRecord) -> usize {
+        self.events.publish(record)
+    }
+
+    #[cfg(test)]
+    fn events(&self) -> EventsHub {
+        self.events.clone()
     }
 
     pub fn stop(mut self) -> Result<(), ApiError> {
@@ -71,6 +91,7 @@ impl RunningServer {
         }
         self.accept_cancel.cancel();
         let advertisement_error = self.unregister_advertisement();
+        self.events.shutdown();
         let mut timed_out = close_gate && !self.gate.wait_for_zero(Some(remaining(deadline)));
         self.close_cancel.cancel();
         let mut task_error = None;
@@ -117,6 +138,7 @@ impl Drop for RunningServer {
         self.ready.store(false, Ordering::SeqCst);
         self.accept_cancel.cancel();
         self.close_cancel.cancel();
+        self.events.shutdown();
         let _ = self.unregister_advertisement();
         if let Some(runtime) = self.runtime.take() {
             runtime.shutdown_timeout(Duration::from_millis(0));
@@ -136,6 +158,20 @@ pub fn start_with_advertiser(
     config: ServerConfig,
     gate: Arc<CallbackGate>,
     advertiser: &dyn Advertiser,
+) -> Result<RunningServer, ApiError> {
+    start_with_advertiser_and_heartbeat(
+        config,
+        gate,
+        advertiser,
+        Duration::from_millis(HEARTBEAT_INTERVAL_MS),
+    )
+}
+
+pub fn start_with_advertiser_and_heartbeat(
+    config: ServerConfig,
+    gate: Arc<CallbackGate>,
+    advertiser: &dyn Advertiser,
+    heartbeat: Duration,
 ) -> Result<RunningServer, ApiError> {
     let timeout = config.shutdown_timeout;
     let max_request_body_bytes = config.max_request_body_bytes;
@@ -165,11 +201,15 @@ pub fn start_with_advertiser(
     let accept_cancel = CancellationToken::new();
     let close_cancel = CancellationToken::new();
     let ready = Arc::new(AtomicBool::new(false));
+    let events = EventsHub::new(config.events.clone());
     let handler = McpHandler {
         tools: Arc::new(tools),
         executor: config.executor,
         semaphore: Arc::new(Semaphore::new(config.max_concurrent_tool_calls)),
         close_cancel: close_cancel.clone(),
+        events: events.clone(),
+        replay: config.event_replay.clone(),
+        heartbeat,
     };
     let streamable_config = StreamableHttpServerConfig::default()
         .with_legacy_session_mode(false)
@@ -190,6 +230,7 @@ pub fn start_with_advertiser(
         max_request_body_bytes,
         accept_cancel.clone(),
         close_cancel.clone(),
+        events.clone(),
     ));
     let mut running = RunningServer {
         port: local_addr.port(),
@@ -198,6 +239,7 @@ pub fn start_with_advertiser(
         close_cancel,
         ready,
         gate,
+        events,
         runtime: Some(runtime),
         accept_task: Some(accept_task),
         advertisement: None,
@@ -223,11 +265,22 @@ struct McpHandler {
     executor: Option<Arc<CallbackToolExecutor>>,
     semaphore: Arc<Semaphore>,
     close_cancel: CancellationToken,
+    events: EventsHub,
+    replay: Option<Arc<CallbackReplayExecutor>>,
+    heartbeat: Duration,
 }
 
 impl ServerHandler for McpHandler {
     fn get_info(&self) -> McpServerConfig {
-        let capabilities = ServerCapabilities::builder().enable_tools().build();
+        let mut extensions = BTreeMap::new();
+        let extension = self.events.definitions().extension_value();
+        if let Some(object) = extension.as_object() {
+            extensions.insert(EVENTS_EXTENSION.to_owned(), object.clone());
+        }
+        let capabilities = ServerCapabilities::builder()
+            .enable_tools()
+            .enable_extensions_with(extensions)
+            .build();
         McpServerConfig::new(capabilities)
             .with_server_info(Implementation::new(SERVER_NAME, SERVER_VERSION))
             .with_protocol_version(ProtocolVersion::V_2026_07_28)
@@ -245,6 +298,31 @@ impl ServerHandler for McpHandler {
         std::future::ready(Ok(ListToolsResult::with_all_items(
             self.tools.as_ref().clone(),
         )))
+    }
+
+    fn on_custom_request(
+        &self,
+        request: CustomRequest,
+        context: RequestContext<RoleServer>,
+    ) -> impl Future<Output = Result<CustomResult, ErrorData>> + Send + '_ {
+        let events = self.events.clone();
+        let replay = self.replay.clone();
+        let heartbeat = self.heartbeat;
+        async move {
+            match request.method.as_str() {
+                EVENTS_LIST_METHOD => events.evaluate_events_list(request.params.as_ref()),
+                EVENTS_STREAM_METHOD => {
+                    let stream_request =
+                        parse_events_stream_params(request.params.as_ref(), events.definitions())?;
+                    stream_events(events, replay, stream_request, context, heartbeat).await
+                }
+                _ => Err(ErrorData::new(
+                    ErrorCode::METHOD_NOT_FOUND,
+                    "Method not found",
+                    None,
+                )),
+            }
+        }
     }
 
     fn call_tool(
@@ -305,6 +383,128 @@ impl ServerHandler for McpHandler {
     }
 }
 
+async fn send_event_notification(
+    peer: &Peer<RoleServer>,
+    method: &str,
+    params: Value,
+) -> Result<(), ErrorData> {
+    let notification =
+        ServerNotification::CustomNotification(CustomNotification::new(method, Some(params)));
+    peer.send_notification(notification)
+        .await
+        .map_err(|error| {
+            ErrorData::internal_error(format!("event notification failed: {error}"), None)
+        })
+}
+
+async fn stream_events(
+    events: EventsHub,
+    replay: Option<Arc<CallbackReplayExecutor>>,
+    request: StreamRequest,
+    context: RequestContext<RoleServer>,
+    heartbeat: Duration,
+) -> Result<CustomResult, ErrorData> {
+    let subscription_id = context.id.clone().into_json_value();
+    let request_key = request_key_from_request_id(&subscription_id);
+    let mut subscription = events
+        .subscribe(request.clone(), request_key)
+        .map_err(|error| match error {
+            SubscribeError::TooManySubscribers => ErrorData::new(
+                ErrorCode(TOO_MANY_SUBSCRIBERS_CODE),
+                "too many event streams",
+                None,
+            ),
+        })?;
+    let definitions = events.definitions().clone();
+    let replay_request = request.clone();
+    let plan = tokio::task::spawn_blocking(move || {
+        run_replay(replay.as_deref(), &definitions, &replay_request)
+    })
+    .await
+    .map_err(|error| {
+        ErrorData::internal_error(format!("event replay task failed: {error}"), None)
+    })?
+    .map_err(|message| {
+        ErrorData::internal_error(format!("event replay failed: {message}"), None)
+    })?;
+    let cursor = plan.cursor.clone();
+    let truncated = plan.truncated;
+    events.replay(subscription.id(), truncated, &plan.events);
+    let interval = heartbeat_interval(heartbeat);
+    let heartbeat_ms = interval.as_millis() as u64;
+    let active = active_params(
+        cursor.as_deref(),
+        truncated,
+        heartbeat_ms,
+        &subscription_id,
+    );
+    send_event_notification(&context.peer, EVENTS_ACTIVE_METHOD, active).await?;
+    let mut receiver = subscription
+        .take_receiver()
+        .ok_or_else(|| ErrorData::internal_error("event stream receiver unavailable", None))?;
+    let mut heartbeat_tick = tokio::time::interval(interval);
+    heartbeat_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    heartbeat_tick.tick().await;
+    let mut last_cursor = cursor;
+    let cancel = subscription.cancel_token();
+    loop {
+        tokio::select! {
+            biased;
+            _ = cancel.cancelled() => {
+                match subscription.termination() {
+                    SubscriptionTermination::Cancelled => {
+                        return Err(ErrorData::new(
+                            ErrorCode(EVENT_CANCELLED_CODE),
+                            "Request cancelled",
+                            None,
+                        ));
+                    }
+                    _ => {
+                        let terminated = terminated_params(&subscription_id);
+                        let _ = send_event_notification(
+                            &context.peer,
+                            EVENTS_TERMINATED_METHOD,
+                            terminated,
+                        )
+                        .await;
+                        return Err(ErrorData::internal_error("event stream terminated", None));
+                    }
+                }
+            }
+            _ = context.ct.cancelled() => {
+                return Err(ErrorData::new(
+                    ErrorCode(EVENT_CANCELLED_CODE),
+                    "Request cancelled",
+                    None,
+                ));
+            }
+            maybe = receiver.recv() => {
+                match maybe {
+                    Some(record) => {
+                        last_cursor = Some(record.cursor().to_owned());
+                        let params = event_params(&record, &subscription_id);
+                        send_event_notification(&context.peer, EVENTS_EVENT_METHOD, params).await?;
+                    }
+                    None => {
+                        let terminated = terminated_params(&subscription_id);
+                        let _ = send_event_notification(
+                            &context.peer,
+                            EVENTS_TERMINATED_METHOD,
+                            terminated,
+                        )
+                        .await;
+                        return Err(ErrorData::internal_error("event stream terminated", None));
+                    }
+                }
+            }
+            _ = heartbeat_tick.tick() => {
+                let params = heartbeat_params(last_cursor.as_deref(), &subscription_id);
+                send_event_notification(&context.peer, EVENTS_HEARTBEAT_METHOD, params).await?;
+            }
+        }
+    }
+}
+
 fn response(
     status: StatusCode,
     content_type: &'static str,
@@ -326,6 +526,7 @@ async fn handle_request(
     service: &mut McpService,
     ready: Arc<AtomicBool>,
     max_request_body_bytes: usize,
+    events: &EventsHub,
 ) -> Result<Response<BoxBody<Bytes, Infallible>>, Infallible> {
     if request.uri().path() == "/health" {
         if request.method() != Method::GET {
@@ -351,6 +552,13 @@ async fn handle_request(
         Ok(collected) => collected.to_bytes(),
         Err(_) => return Ok(text_response(StatusCode::PAYLOAD_TOO_LARGE, "payload too large")),
     };
+    if let Some(request_key) = cancellation_request_id(&collected) {
+        events.cancel_request(&request_key);
+        return Ok(Response::builder()
+            .status(StatusCode::ACCEPTED)
+            .body(Full::new(Bytes::new()).boxed())
+            .unwrap_or_else(|_| Response::new(Full::new(Bytes::new()).boxed())));
+    }
     let rebuilt = Request::from_parts(parts, Full::new(collected));
     service.call(rebuilt).await
 }
@@ -361,6 +569,7 @@ async fn handle_connection(
     ready: Arc<AtomicBool>,
     max_request_body_bytes: usize,
     close_cancel: CancellationToken,
+    events: EventsHub,
 ) {
     let io = TokioIo::new(stream);
     let connection = http1::Builder::new().serve_connection(
@@ -368,8 +577,9 @@ async fn handle_connection(
         service_fn(move |request| {
             let mut service = service.clone();
             let ready = Arc::clone(&ready);
+            let events = events.clone();
             async move {
-                handle_request(request, &mut service, ready, max_request_body_bytes).await
+                handle_request(request, &mut service, ready, max_request_body_bytes, &events).await
             }
         }),
     );
@@ -390,6 +600,7 @@ async fn accept_loop(
     max_request_body_bytes: usize,
     accept_cancel: CancellationToken,
     close_cancel: CancellationToken,
+    events: EventsHub,
 ) {
     let mut connections = JoinSet::new();
     loop {
@@ -404,6 +615,7 @@ async fn accept_loop(
                             Arc::clone(&ready),
                             max_request_body_bytes,
                             close_cancel.clone(),
+                            events.clone(),
                         ));
                     }
                     Err(_) => {
@@ -427,7 +639,7 @@ mod tests {
     use std::thread;
 
     use crate::error::STATUS_RUNTIME;
-    use crate::events::EventDefinitions;
+    use crate::events::{EventDefinitions, parse_events_json};
     use crate::options::{MdnsConfig, ServerConfig};
 
     struct FakeState {
@@ -567,18 +779,158 @@ mod tests {
     }
 
     fn test_config(mdns: Option<MdnsConfig>) -> ServerConfig {
+        test_config_with_events(mdns, EventDefinitions::default())
+    }
+
+    fn test_config_with_events(mdns: Option<MdnsConfig>, events: EventDefinitions) -> ServerConfig {
         ServerConfig {
             bind_address: "127.0.0.1".parse().expect("loopback"),
             port: 0,
             tools: Vec::new(),
             executor: None,
-            events: EventDefinitions::default(),
+            events,
             event_replay: None,
             mdns,
             max_concurrent_tool_calls: 1,
             shutdown_timeout: Duration::from_millis(2000),
             max_request_body_bytes: 1024 * 1024,
         }
+    }
+
+    fn read_until_contains(
+        stream: &mut TcpStream,
+        buffer: &mut Vec<u8>,
+        needle: &str,
+    ) -> String {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            let text = String::from_utf8_lossy(buffer).to_string();
+            if text.contains(needle) {
+                return text;
+            }
+            assert!(Instant::now() < deadline, "timed out waiting for {needle}: {text}");
+            let mut chunk = [0_u8; 4096];
+            match stream.read(&mut chunk) {
+                Ok(0) => panic!("stream ended before {needle}: {text}"),
+                Ok(count) => buffer.extend_from_slice(&chunk[..count]),
+                Err(error)
+                    if error.kind() == std::io::ErrorKind::WouldBlock
+                        || error.kind() == std::io::ErrorKind::TimedOut => {}
+                Err(error) => panic!("stream read failed: {error}"),
+            }
+        }
+    }
+
+    fn open_event_stream(port: u16, id: u64, name: &str) -> TcpStream {
+        let body = serde_json::json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "method": crate::events::EVENTS_STREAM_METHOD,
+            "params": {
+                "name": name,
+                "arguments": {},
+                "_meta": {
+                    "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                    "io.modelcontextprotocol/clientCapabilities": {},
+                    "io.modelcontextprotocol/clientInfo": {"name": "server-test", "version": "1.0"}
+                }
+            }
+        })
+        .to_string();
+        let request = format!(
+            "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nMCP-Protocol-Version: 2026-07-28\r\nMcp-Method: events/stream\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{}",
+            body.len(),
+            body
+        );
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).expect("connect");
+        stream
+            .set_read_timeout(Some(Duration::from_millis(50)))
+            .expect("read timeout");
+        stream.write_all(request.as_bytes()).expect("write request");
+        stream.flush().expect("flush request");
+        stream
+    }
+
+    fn wait_for_subscribers(events: &EventsHub, expected: usize) {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < deadline {
+            if events.subscriber_count() == expected {
+                return;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(events.subscriber_count(), expected);
+    }
+
+    #[test]
+    fn event_stream_heartbeat_cancellation_and_disconnect_cleanup() {
+        let definitions = parse_events_json(Some(
+            &serde_json::json!([
+                {
+                    "name": "ping",
+                    "description": "ping event",
+                    "inputSchema": {"type": "object"}
+                }
+            ])
+            .to_string(),
+        ))
+        .expect("definitions");
+        let advertiser = FakeAdvertiser::new();
+        let gate = Arc::new(CallbackGate::new());
+        let running = start_with_advertiser_and_heartbeat(
+            test_config_with_events(None, definitions),
+            gate,
+            &advertiser,
+            Duration::from_millis(30),
+        )
+        .expect("start");
+        let port = running.port();
+        let events = running.events();
+        let mut first = open_event_stream(port, 7, "ping");
+        let mut buffer = Vec::new();
+        let active = read_until_contains(&mut first, &mut buffer, "notifications/events/active");
+        assert!(active.contains("\"heartbeatMs\":30"), "{active}");
+        let heartbeat =
+            read_until_contains(&mut first, &mut buffer, "notifications/events/heartbeat");
+        assert!(heartbeat.contains("notifications/events/active"), "{heartbeat}");
+        wait_for_subscribers(&events, 1);
+        drop(first);
+        wait_for_subscribers(&events, 0);
+
+        let mut second = open_event_stream(port, 8, "ping");
+        let mut buffer = Vec::new();
+        read_until_contains(&mut second, &mut buffer, "notifications/events/active");
+        wait_for_subscribers(&events, 1);
+        let cancel_body = serde_json::json!({
+            "jsonrpc": "2.0",
+            "method": "notifications/cancelled",
+            "params": {"requestId": 8}
+        })
+        .to_string();
+        let request = format!(
+            "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\nMCP-Protocol-Version: 2026-07-28\r\nMcp-Method: notifications/cancelled\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{}",
+            cancel_body.len(),
+            cancel_body
+        );
+        let mut cancel_stream = TcpStream::connect(("127.0.0.1", port)).expect("connect");
+        cancel_stream
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .expect("timeout");
+        cancel_stream
+            .write_all(request.as_bytes())
+            .expect("write cancel");
+        let mut response = Vec::new();
+        cancel_stream.read_to_end(&mut response).expect("read cancel");
+        assert!(
+            String::from_utf8_lossy(&response).starts_with("HTTP/1.1 202"),
+            "{}",
+            String::from_utf8_lossy(&response)
+        );
+        let cancelled = read_until_contains(&mut second, &mut buffer, "-32800");
+        assert!(cancelled.contains("Request cancelled"), "{cancelled}");
+        wait_for_subscribers(&events, 0);
+        drop(second);
+        running.stop().expect("stop");
     }
 
     #[test]
