@@ -9,6 +9,7 @@ exports_files([
 ])
 
 _LIB_SOURCES = [
+    "src/advertisement.rs",
     "src/c_api.rs",
     "src/error.rs",
     "src/events.rs",
@@ -25,6 +26,7 @@ _LIB_DEPS = [
     "//third_party/http_body_util:http_body_util",
     "//third_party/hyper:hyper",
     "//third_party/hyper_util:hyper_util",
+    "//third_party/mdns_sd:mdns_sd",
     "//third_party/rmcp:rmcp",
     "//third_party/serde_json:serde_json",
     "//third_party/tokio:tokio",
@@ -60,6 +62,7 @@ rust_test(
     size = "small",
     deps = [
         ":libmcp",
+        "//third_party/mdns_sd:mdns_sd",
         "//third_party/serde_json:serde_json",
     ],
 )

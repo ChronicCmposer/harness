@@ -925,3 +925,137 @@ fn oversized_request_body_is_rejected() {
     stop_server(server).expect("stop");
     unsafe { libmcp_server_free(server) };
 }
+
+#[test]
+fn mdns_config_validation_and_disabled_behaviour() {
+    let tools = CString::new("[]").expect("tools");
+    let service = CString::new("_custom-mcp._tcp.local.").expect("service");
+    let instance = CString::new("Custom Instance").expect("instance");
+    let host = CString::new("custom-host.local.").expect("host");
+
+    let disabled = CString::new("").expect("empty");
+    let mut options = options_for(tools.as_ptr(), ptr::null(), ptr::null_mut(), None, 0, 0);
+    options.mdns_service_type = disabled.as_ptr();
+    options.mdns_instance_name = ptr::null();
+    options.mdns_host_name = ptr::null();
+    options.mdns_txt_json = ptr::null();
+    let mut server = ptr::null_mut();
+    let mut error = ptr::null_mut();
+    let status = unsafe { libmcp_server_new(&options, &mut server, &mut error) };
+    assert_eq!(status, STATUS_OK);
+    assert!(take_json(error).is_null());
+    let port = start_server(server).expect("start with mdns disabled");
+    let (head, _) = health(port);
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+    stop_server(server).expect("stop");
+    unsafe { libmcp_server_free(server) };
+
+    let mut options = options_for(tools.as_ptr(), ptr::null(), ptr::null_mut(), None, 0, 0);
+    options.mdns_service_type = service.as_ptr();
+    let mut server = ptr::null_mut();
+    let mut error = ptr::null_mut();
+    let status = unsafe { libmcp_server_new(&options, &mut server, &mut error) };
+    assert_eq!(status, STATUS_CONFIG);
+    assert!(server.is_null());
+    assert_error(&take_json(error), STATUS_CONFIG, "config");
+
+    let bad_service = CString::new("custom._tcp.local.").expect("bad service");
+    let mut options = options_for(tools.as_ptr(), ptr::null(), ptr::null_mut(), None, 0, 0);
+    options.mdns_service_type = bad_service.as_ptr();
+    options.mdns_instance_name = instance.as_ptr();
+    options.mdns_host_name = host.as_ptr();
+    let mut server = ptr::null_mut();
+    let mut error = ptr::null_mut();
+    let status = unsafe { libmcp_server_new(&options, &mut server, &mut error) };
+    assert_eq!(status, STATUS_CONFIG);
+    assert!(server.is_null());
+    assert_error(&take_json(error), STATUS_CONFIG, "config");
+
+    let bad_txt = CString::new("[1]").expect("bad txt");
+    let mut options = options_for(tools.as_ptr(), ptr::null(), ptr::null_mut(), None, 0, 0);
+    options.mdns_service_type = service.as_ptr();
+    options.mdns_instance_name = instance.as_ptr();
+    options.mdns_host_name = host.as_ptr();
+    options.mdns_txt_json = bad_txt.as_ptr();
+    let mut server = ptr::null_mut();
+    let mut error = ptr::null_mut();
+    let status = unsafe { libmcp_server_new(&options, &mut server, &mut error) };
+    assert_eq!(status, STATUS_CONFIG);
+    assert!(server.is_null());
+    assert_error(&take_json(error), STATUS_CONFIG, "config");
+
+    let bad_utf8 = b"bad\xff\0";
+    let mut options = options_for(tools.as_ptr(), ptr::null(), ptr::null_mut(), None, 0, 0);
+    options.mdns_service_type = bad_utf8.as_ptr().cast::<c_char>();
+    let mut server = ptr::null_mut();
+    let mut error = ptr::null_mut();
+    let status = unsafe { libmcp_server_new(&options, &mut server, &mut error) };
+    assert_eq!(status, STATUS_INVALID_ARGUMENT);
+    assert!(server.is_null());
+    assert_error(&take_json(error), STATUS_INVALID_ARGUMENT, "invalid_argument");
+
+    let mut options = options_for(tools.as_ptr(), ptr::null(), ptr::null_mut(), None, 0, 0);
+    options.mdns_service_type = service.as_ptr();
+    options.mdns_instance_name = instance.as_ptr();
+    options.mdns_host_name = host.as_ptr();
+    let mut server = ptr::null_mut();
+    let mut error = ptr::null_mut();
+    let status = unsafe { libmcp_server_new(&options, &mut server, &mut error) };
+    assert_eq!(status, STATUS_OK);
+    assert!(take_json(error).is_null());
+    unsafe { libmcp_server_free(server) };
+}
+
+#[test]
+fn live_mdns_advertisement_is_opt_in() {
+    if std::env::var("LIBMCP_LIVE_MDNS").ok().as_deref() != Some("1") {
+        return;
+    }
+    let service_type = "_libmcp-live._tcp.local.";
+    let tools = CString::new("[]").expect("tools");
+    let service = CString::new(service_type).expect("service");
+    let instance = CString::new("libmcp live test").expect("instance");
+    let host = CString::new("libmcp-live-test.local.").expect("host");
+    let txt = CString::new("{\"path\":\"/mcp\",\"v\":\"1\"}").expect("txt");
+    let mut options = options_for(tools.as_ptr(), ptr::null(), ptr::null_mut(), None, 0, 0);
+    options.mdns_service_type = service.as_ptr();
+    options.mdns_instance_name = instance.as_ptr();
+    options.mdns_host_name = host.as_ptr();
+    options.mdns_txt_json = txt.as_ptr();
+    let mut server = ptr::null_mut();
+    let mut error = ptr::null_mut();
+    let status = unsafe { libmcp_server_new(&options, &mut server, &mut error) };
+    assert_eq!(status, STATUS_OK);
+    assert!(take_json(error).is_null());
+    let port = start_server(server).expect("start with mdns enabled");
+    let browser = mdns_sd::ServiceDaemon::new().expect("browser daemon");
+    let receiver = browser.browse(service_type).expect("browse");
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let mut found = false;
+    while Instant::now() < deadline {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        match receiver.recv_timeout(remaining) {
+            Ok(mdns_sd::ServiceEvent::ServiceResolved(info)) => {
+                let properties = info.get_properties();
+                if info.get_port() == port
+                    && info.get_fullname().ends_with(service_type)
+                    && properties.len() == 2
+                    && properties.get_property_val_str("path") == Some("/mcp")
+                    && properties.get_property_val_str("v") == Some("1")
+                {
+                    found = true;
+                    break;
+                }
+            }
+            Ok(_) => {}
+            Err(_) => break,
+        }
+    }
+    let _ = browser.stop_browse(service_type);
+    if let Ok(shutdown) = browser.shutdown() {
+        let _ = shutdown.recv_timeout(Duration::from_secs(2));
+    }
+    assert!(found, "advertised mDNS service was not resolved");
+    stop_server(server).expect("stop");
+    unsafe { libmcp_server_free(server) };
+}

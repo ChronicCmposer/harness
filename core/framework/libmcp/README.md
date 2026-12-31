@@ -45,8 +45,8 @@ Strings are copied during `libmcp_server_new`.
 - `tool_executor`: required when `tools_json` is non-empty.
 - `events_json`: optional event definition array.
 - `event_replay`: optional host replay callback.
-- `mdns_*`: service type, instance name, host name, and TXT JSON; a null or
-  empty service type disables mDNS.
+- `mdns_*`: host-supplied service type, instance name, host name, and TXT JSON;
+  a null or empty service type disables mDNS.
 - `user_data`: passed to executor and replay callbacks.
 - `max_concurrent_tool_calls`: zero selects one concurrent callback.
 - `shutdown_timeout_ms`: zero selects a bounded default drain timeout.
@@ -79,6 +79,25 @@ as tool errors.
 `libmcp_server_free` closes the callback gate, stops accepting new callbacks,
 waits for active callbacks to leave, and only then releases the handle, so host
 callbacks are never invoked after `free` returns.
+
+## mDNS advertisement
+
+When `mdns_service_type` is non-null and non-empty, `libmcp_server_new`
+validates the service type, instance name, host name, and TXT JSON. Malformed
+values return `CONFIG`. `libmcp` contains no application identity or secret
+fields: the service record comes from the host options, and the TXT record
+contains only the supplied entries.
+
+`libmcp_server_start` binds the listener, marks it ready, and only then
+registers the service with the actual bound address and port. A registration
+failure stops the listener and returns a structured `RUNTIME` error.
+`libmcp_server_stop` and `libmcp_server_free` unregister the service and shut
+down the advertiser with bounded waits. A null or empty service type skips
+advertisement.
+
+Hermetic tests use an advertiser seam and need no network. An opt-in live
+advertisement check runs when `LIBMCP_LIVE_MDNS=1` is set in the test
+environment.
 
 ## Verification
 

@@ -1,3 +1,4 @@
+mod advertisement;
 mod c_api;
 mod error;
 mod events;
