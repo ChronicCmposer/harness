@@ -1882,7 +1882,7 @@
     },
     "//third_party/opencode-magic-context:opencode-magic-context-module-extension.bzl%opencode_magic_context": {
       "general": {
-        "bzlTransitiveDigest": "FqbDKyAFK/IXgdTzDJu52vPwN1Muar9HcP0emi2sTgc=",
+        "bzlTransitiveDigest": "IW9WwCLOJOz7ckkolTKtAbupQH87PRsTXYTyfq+3cVM=",
         "usagesDigest": "hog8jCHcLUwmhF/mPYFfqSFcz1CQXEUpc3T3p7nTw9Q=",
         "recordedInputs": [],
         "generatedRepoSpecs": {

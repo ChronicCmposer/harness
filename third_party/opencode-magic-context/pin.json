@@ -104,6 +104,12 @@
       "target": "dist/v2/context-xx08qa5s.js",
       "find": "    ...config.memory.enabled ? {\n      ...createCtxMemoryTools({\n        ...project,\n        ...rustToolBackends ? { rustToolBackends } : {}\n      }),\n      ...createDreamerMemoryTools({\n        ...project,\n        ...rustToolBackends ? { rustToolBackends } : {}\n      })\n    } : {}",
       "replace": "    ...config.memory.enabled ? {\n      ...createCtxMemoryTools({\n        ...project,\n        ...rustToolBackends ? { rustToolBackends } : {}\n      }),\n      ...(isDreamerRunnable(config) ? createDreamerMemoryTools({\n        ...project,\n        ...rustToolBackends ? { rustToolBackends } : {}\n      }) : {})\n    } : {}"
+    },
+    {
+      "id": "P5",
+      "target": "dist/v2/server-kyz45cry.js",
+      "find": "    for (const entry of entries) {\n      if (entryPath === root && linkedEntries && markerRemoved && entry === STORAGE_PERMISSIONS_MARKER)\n        continue;\n      visit(join(entryPath, entry));\n    }",
+      "replace": "    for (const entry of entries) {\n      if (entryPath === root && linkedEntries && markerRemoved && entry === STORAGE_PERMISSIONS_MARKER)\n        continue;\n      if (entryPath === root && !isStorageEntryName(entry))\n        continue;\n      visit(join(entryPath, entry));\n    }"
     }
   ],
   "runtime_packages": [
