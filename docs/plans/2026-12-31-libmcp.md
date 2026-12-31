@@ -1,6 +1,6 @@
 ---
-status: in-progress
-phase: 13
+status: complete
+phase: 14
 updated: 2026-12-31
 ---
 
@@ -1007,7 +1007,7 @@ Phase 13 evidence (2026-12-31):
   or service restart occurred; the local commit was made only after
   verification.
 
-## Phase 14: Cross-repo end-to-end verification, documentation, and plan close [PENDING]
+## Phase 14: Cross-repo end-to-end verification, documentation, and plan close [COMPLETE]
 
 Implementation skills: `code-philosophy`, `api-contracts-philosophy`,
 `testing-philosophy`. Review skill: `code-review`.
@@ -1015,23 +1015,23 @@ Depends on: Phases 1–13.
 Defect logs: Harness defects (`D-14-NN` for Harness-side findings) and Hue
 Lights defects (`D-14-NN` for Hue-side findings).
 
-- [ ] 14.1 Run consolidated hermetic end-to-end coverage across both repos: C ABI
+- [x] 14.1 Run consolidated hermetic end-to-end coverage across both repos: C ABI
   lifecycle/tools/health/mDNS/events/replay, Hue `core/mcp` e2e via loopback
   bridge fixtures, Hue plugin discovery/automation contract tests, and both
   release archive membership tests; document any opt-in live checks (Hue live
   bridge/MCP/OpenCode automation) as separate manual checks not in default gate.
-- [ ] 14.2 Sync repository docs in both repos (`core/framework/README.md`,
+- [x] 14.2 Sync repository docs in both repos (`core/framework/README.md`,
   `core/framework/libmcp/README.md`, `core/framework/libmcp-opencode/README.md`,
   Harness release README/skill, Hue `core/mcp/README.md`, Hue plugin README,
   `third_party/README.md`, deploy docs as affected); keep versions only in pins
   and avoid new dependency/tool version numbers in Hue docs.
-- [ ] 14.3 Run canonical Harness verification: `bazel build //...`, canonical
+- [x] 14.3 Run canonical Harness verification: `bazel build //...`, canonical
   tests `bazel test //third_party/... //core/... //tools/... //deploy/... //plugins/...`,
   and `bazel run //tools:verify` (use serial jobs where needed; record results).
-- [ ] 14.4 Run canonical Hue Lights verification: `bazel build //...`, canonical
+- [x] 14.4 Run canonical Hue Lights verification: `bazel build //...`, canonical
   tests `bazel test //third_party/... //core/... //tools/... --jobs=1`, and
   `bazel run //tools:verify`; record exact results and any environment blocks.
-- [ ] 14.5 Audit both repos: changed file ownership/modes, comment-free sources,
+- [x] 14.5 Audit both repos: changed file ownership/modes, comment-free sources,
   no shell scripts/new link targets depending libpython, no secrets in tests/logs,
   no unintended files; review full diff with `code-review`, append final defect
   findings to both defect logs, set plan status/phase to complete, and present
@@ -1039,6 +1039,83 @@ Lights defects (`D-14-NN` for Hue-side findings).
 
 Phase prompt: implement only Phase 14 closeout; verify both repositories, review,
 classify/log defects, update all plan copies, and report exact commands/results.
+
+Phase 14 evidence (2026-12-31):
+
+- P14.1: Consolidated hermetic coverage passed in both repositories. Harness
+  `//core/framework/libmcp:libmcp_test` covers C ABI validation/defaults,
+  lifecycle/health/readiness/shutdown, tools/list and `_meta` bridge, result
+  shape and panic containment, mDNS validation and disabled behaviour, events
+  capability/list/live streams/cancellation, and replay callback pagination and
+  concurrency; `//tools/libmcp_archive:archive_test` and
+  `//tools/libmcp_archive:opencode_archive_test` pass exact release archive
+  membership/modes/provenance (no README);
+  `//core/framework/libmcp-opencode:bun_test` and `:bundle_test` cover
+  discovery/plugin factory tests and bundle exports. Hue
+  `//core/mcp:e2e_test` covers the loopback TLS bridge fixture, tool-surface
+  equality, mDNS identity, redaction/no secret leak, session origin stamping,
+  scheduled-job firing and `hue.scheduled_job.finished` delivery, replay,
+  truncation, and no-origin acknowledgement;
+  `//core/opencode-plugin/hue-lights-mcp:bun_test` covers plugin discovery/TXT/
+  loopback URL/reload and automation/contract tests, and `:bundle_test` covers
+  bundle membership/constants. All above targets ran in the canonical test
+  gates recorded below. Opt-in live checks remain manual and outside the
+  default gate: Harness `LIBMCP_LIVE_MDNS=1`
+  (`//core/framework/libmcp:libmcp_test` command in its README); Hue
+  `HUE_MCP_LIVE_MDNS=1` (`//core/mcp:e2e_test` command in `core/mcp/README.md`),
+  `HUE_LIVE_BRIDGE=1`/`HUE_LIVE_MUTATE=1` live bridge checks, and the live
+  OpenCode automation flow in `core/opencode-plugin/hue-lights-mcp/README.md`.
+- P14.2: Synchronized documentation in both repos. Harness
+  `core/framework/README.md` now documents the standalone `libmcp` and
+  `libmcp-opencode` deliverables and their independence from `framework` and
+  `libharness`; `core/framework/libmcp/README.md` records the explicit manual
+  `LIBMCP_LIVE_MDNS=1` command outside the default gate;
+  `core/framework/libmcp-opencode/README.md`, Harness release README/skill,
+  root README, and deploy README were reviewed and already match the archive
+  layout, publish wiring, and mock-only test policy. Hue `core/mcp/README.md`
+  now documents the `libmcp` FFI boundary and runtime ownership, libmcp
+  listener/mDNS registration lifecycle, and the explicit manual live mDNS
+  command; Hue plugin README, deploy README, and release tooling README were
+  reviewed for shared-bundle consumption and the unchanged deployment path;
+  `third_party/README.md` documents `core/mcp` linking
+  `//third_party/libmcp:libmcp` and the plugin consuming
+  `//third_party/libmcp:libmcp_opencode`, with the combined pin verification
+  command; `tools/dot-opencode/README.md` documents the `opencode_bundle`
+  `aliases` override. No new dependency, crate, or tool version numbers were
+  added to Hue documentation; versions stay only in `pin.json` and pinned
+  configuration.
+- P14.3: Harness canonical verification passed: `bazel build //... --jobs=1`
+  (700 targets, 18 actions); `bazel test //third_party/... //core/... //tools/...
+  //deploy/... //plugins/... --jobs=1 --nocache_test_results --test_output=errors`
+  passed 300/300; `bazel run //tools:verify --jobs=1` exited 0 with the
+  libpython link guard reporting 5 allowed targets, `bazel build //...`
+  success, and 298/298 tests passing (all cached after the canonical test run).
+- P14.4: Hue Lights canonical verification passed: `bazel build //... --jobs=1`
+  (366 targets, 150 actions); `bazel test //third_party/... //core/...
+  //tools/... --jobs=1 --nocache_test_results --test_output=errors` passed
+  180/180; `bazel run //tools:verify --jobs=1` exited 0 with `bazel build //...`
+  success and 180/180 tests passing (cached after the canonical test run). No
+  environment-blocked canonical command for this phase.
+- P14.5: Audit passed in both repos. Changed Hue files use owner:group
+  `999:992` with files `0660` and directories `0770`; the P10-P13
+  root-owned/0644 files and `third_party/libmcp/` were normalized (`D-14-01`);
+  Harness changed docs and all plan/defect copies use `999:992`/`0660`.
+  Comment-free source lints passed (`//tools/lint/c:no_comments`,
+  `//tools/lint/starlark:no_comments` in Hue; C, Go, Rust, and Starlark comment
+  lints in Harness); `//tools/lint:no_sh` passed in both; no `WORKSPACE` exists
+  in either repo; the Harness libpython link guard reported 5 allowed targets
+  and no new link target; no secrets were found in tests/logs; no unintended
+  files were added. `code-review` on the Phase 14 diff and migration audit
+  found only Low findings (`D-14-01` in Harness defect log for the
+  `core/framework` documentation gap; `D-14-01` ownership/modes and `D-14-02`
+  Hue documentation sync in Hue Lights defect log), all fixed; no open
+  Critical or High defect remains. All four plan copies are synchronized with
+  `status: complete`, `phase: 14`, and this evidence; the local commits were
+  made only after verification. Remaining steps require explicit
+  user/orchestrator action: push the Hue branch, open/append the stacked PR
+  with `Fixes #32`, create the Hue stack PR, and later run any separately
+  approved Hue release/live checks; no push, tag, publish, deploy, service
+  restart, or GitHub release upload was performed.
 
 ## Notes
 

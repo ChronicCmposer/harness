@@ -12,6 +12,21 @@ extensions, and command-line binaries.
 The turn loop and all callbacks are blocking. One `Agent` owns one conversation and runs on one host
 thread; an agent is neither `Send` nor safe to call concurrently. There is no async runtime.
 
+## Standalone deliverables
+
+Two standalone packages under this directory build and publish independently
+of `framework` and `libharness`:
+
+- `libmcp`: a C ABI MCP server runtime with a Rust core and a thin C ABI
+  static archive covering the stateless Streamable HTTP `/mcp` endpoint,
+  `GET /health`, tool bridge, mDNS advertisement, MCP Events engine, and
+  replay callback; see `core/framework/libmcp/README.md`.
+- `libmcp-opencode`: a reusable OpenCode plugin library for mDNS DNS-SD
+  discovery and URL lifecycle; see `core/framework/libmcp-opencode/README.md`.
+
+The `libmcp` runtime has no dependency on `framework` or `libharness`, and each
+package publishes only the release archive members documented in its README.
+
 ## Modules and public surface
 
 | Module | Role |

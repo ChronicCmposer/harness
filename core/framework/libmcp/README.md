@@ -123,9 +123,12 @@ failure stops the listener and returns a structured `RUNTIME` error.
 down the advertiser with bounded waits. A null or empty service type skips
 advertisement.
 
-Hermetic tests use an advertiser seam and need no network. An opt-in live
-advertisement check runs when `LIBMCP_LIVE_MDNS=1` is set in the test
-environment.
+Hermetic tests use an advertiser seam and need no network. The opt-in live
+advertisement check is a manual check outside the default gate:
+
+```sh
+bazel test //core/framework/libmcp:libmcp_test --jobs=1 --nocache_test_results --test_output=errors --test_env=LIBMCP_LIVE_MDNS=1
+```
 
 ## Events engine
 
