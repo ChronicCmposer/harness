@@ -6,10 +6,13 @@ filegroup(
     srcs = [
         "//third_party/cpufeatures:overlays/feature_cfg.rs",
         "//third_party/magic-context-dashboard:overlay/main.rs",
+        "//third_party/ref_cast:overlays/private.rs",
         "//third_party/rustversion:overlays/version_build.rs",
         "//third_party/serde:overlays/private.rs",
         "//third_party/serde_core:overlays/private.rs",
         "//third_party/serde_json:overlays/private.rs",
+        "//third_party/thiserror:overlays/private.rs",
+        "//third_party/unicode_general_category:overlays/category.rs",
     ],
 )
 

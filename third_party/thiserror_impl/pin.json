@@ -1,0 +1,11 @@
+{
+  "name": "thiserror_impl",
+  "version": "2.0.21",
+  "upstream": "https://static.crates.io/crates/thiserror-impl/thiserror-impl-2.0.21.crate",
+  "sha256": "fe5197923287db20a58125f0bc85c062f7f2c892de97b18c356f9efb14b28524",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "thiserror-impl-2.0.21.crate",
+  "source_only": true,
+  "strip_prefix": "thiserror-impl-2.0.21",
+  "license": "MIT OR Apache-2.0"
+}

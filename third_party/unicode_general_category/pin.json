@@ -1,0 +1,11 @@
+{
+  "name": "unicode_general_category",
+  "version": "1.1.0",
+  "upstream": "https://static.crates.io/crates/unicode-general-category/unicode-general-category-1.1.0.crate",
+  "sha256": "0b993bddc193ae5bd0d623b49ec06ac3e9312875fdae725a975c51db1cc1677f",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "unicode-general-category-1.1.0.crate",
+  "source_only": true,
+  "strip_prefix": "unicode-general-category-1.1.0",
+  "license": "Apache-2.0"
+}

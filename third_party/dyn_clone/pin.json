@@ -1,0 +1,11 @@
+{
+  "name": "dyn_clone",
+  "version": "1.0.20",
+  "upstream": "https://static.crates.io/crates/dyn-clone/dyn-clone-1.0.20.crate",
+  "sha256": "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "dyn-clone-1.0.20.crate",
+  "source_only": true,
+  "strip_prefix": "dyn-clone-1.0.20",
+  "license": "MIT OR Apache-2.0"
+}

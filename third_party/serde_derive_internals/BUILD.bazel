@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "serde_derive_internals-module-extension.bzl",
+])
+
+alias(
+    name = "serde_derive_internals",
+    actual = "@serde_derive_internals//:serde_derive_internals",
+)

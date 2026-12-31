@@ -1,0 +1,11 @@
+{
+  "name": "jiff_core",
+  "version": "1.1.1",
+  "upstream": "https://static.crates.io/crates/jiff-core/jiff-core-1.1.1.crate",
+  "sha256": "b1f918f02a7e79250969f68b51dd20caaf737427f9d48d66067690338cbce62c",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "jiff-core-1.1.1.crate",
+  "source_only": true,
+  "strip_prefix": "jiff-core-1.1.1",
+  "license": "Unlicense OR MIT"
+}

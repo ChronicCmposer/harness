@@ -1,0 +1,11 @@
+{
+  "name": "schemars",
+  "version": "1.2.3",
+  "upstream": "https://static.crates.io/crates/schemars/schemars-1.2.3.crate",
+  "sha256": "ab508826f74a77ca9d5aba6ff19b522583ee3eaf28a19384ff3d0e5835fadf6e",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "schemars-1.2.3.crate",
+  "source_only": true,
+  "strip_prefix": "schemars-1.2.3",
+  "license": "MIT"
+}

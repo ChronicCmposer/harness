@@ -1,0 +1,11 @@
+{
+  "name": "schemars_derive",
+  "version": "1.2.3",
+  "upstream": "https://static.crates.io/crates/schemars_derive/schemars_derive-1.2.3.crate",
+  "sha256": "e1c3a92094fa7d61aa124645844facb6b554dfc797136d0f5fd1f890e2bffc69",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "schemars_derive-1.2.3.crate",
+  "source_only": true,
+  "strip_prefix": "schemars_derive-1.2.3",
+  "license": "MIT"
+}

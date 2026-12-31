@@ -1,0 +1,11 @@
+{
+  "name": "unicode_normalization",
+  "version": "0.1.26",
+  "upstream": "https://static.crates.io/crates/unicode-normalization/unicode-normalization-0.1.26.crate",
+  "sha256": "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "unicode-normalization-0.1.26.crate",
+  "source_only": true,
+  "strip_prefix": "unicode-normalization-0.1.26",
+  "license": "(MIT OR Apache-2.0) AND Unicode-3.0"
+}

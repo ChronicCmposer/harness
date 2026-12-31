@@ -1,0 +1,11 @@
+{
+  "name": "darling_core",
+  "version": "0.24.1",
+  "upstream": "https://static.crates.io/crates/darling_core/darling_core-0.24.1.crate",
+  "sha256": "6837e2cf7485aaae18f86181d2f0e9a7ed297a025e220aeabf63fdebd3a2ddff",
+  "owner_repo": "rust-lang/crates.io",
+  "asset": "darling_core-0.24.1.crate",
+  "source_only": true,
+  "strip_prefix": "darling_core-0.24.1",
+  "license": "MIT"
+}

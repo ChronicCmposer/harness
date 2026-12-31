@@ -1,0 +1,13 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "thiserror-module-extension.bzl",
+    "patches/thiserror_private_include.patch",
+    "overlays/private.rs",
+])
+
+alias(
+    name = "thiserror",
+    actual = "@thiserror//:thiserror",
+)

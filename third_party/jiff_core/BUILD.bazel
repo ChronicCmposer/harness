@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "jiff_core-module-extension.bzl",
+])
+
+alias(
+    name = "jiff_core",
+    actual = "@jiff_core//:jiff_core",
+)

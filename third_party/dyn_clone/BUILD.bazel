@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "dyn_clone-module-extension.bzl",
+])
+
+alias(
+    name = "dyn_clone",
+    actual = "@dyn_clone//:dyn_clone",
+)

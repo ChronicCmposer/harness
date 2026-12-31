@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "schemars_derive-module-extension.bzl",
+])
+
+alias(
+    name = "schemars_derive",
+    actual = "@schemars_derive//:schemars_derive",
+)

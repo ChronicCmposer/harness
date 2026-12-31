@@ -1,0 +1,11 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "pin.json",
+    "darling_core-module-extension.bzl",
+])
+
+alias(
+    name = "darling_core",
+    actual = "@darling_core//:darling_core",
+)
