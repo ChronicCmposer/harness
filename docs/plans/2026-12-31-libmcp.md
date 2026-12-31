@@ -1,6 +1,6 @@
 ---
 status: in-progress
-phase: 3
+phase: 4
 updated: 2026-12-31
 ---
 
@@ -289,7 +289,7 @@ Phase 3 evidence (2026-12-31):
   what was checked.
 
 
-## Phase 4: `libmcp` mDNS advertisement [PENDING]
+## Phase 4: `libmcp` mDNS advertisement [COMPLETE]
 
 Implementation skills: `code-philosophy`, `internal-logic-philosophy`,
 `api-contracts-philosophy`, `concurrency-philosophy`, `testing-philosophy`.
@@ -297,20 +297,54 @@ Review skill: `code-review`.
 Depends on: Phase 3.
 Defect log: Harness defects (`D-04-NN`).
 
-- [ ] 4.1 Add `mdns_sd`-backed advertiser abstraction and validation of host
+- [x] 4.1 Add `mdns_sd`-backed advertiser abstraction and validation of host
   supplied service type, instance name, host name, and TXT JSON; a null/empty
   service type disables advertisement.
-- [ ] 4.2 Register only after listener readiness and successful startup; return
+- [x] 4.2 Register only after listener readiness and successful startup; return
   registration failures through structured runtime errors, clean partial state,
   and unregister on stop/free with bounded daemon shutdown/drop cleanup.
-- [ ] 4.3 Add hermetic tests with an advertiser seam plus an opt-in live test
+- [x] 4.3 Add hermetic tests with an advertiser seam plus an opt-in live test
   gated by `LIBMCP_LIVE_MDNS=1`; verify no application identity/secrets are
   hardcoded in libmcp.
-- [ ] 4.4 Run focused build/tests, comment lints, review with `code-review`, log
+- [x] 4.4 Run focused build/tests, comment lints, review with `code-review`, log
   defects, and update all plan copies.
 
 Phase prompt: implement only Phase 4, verify, review, classify/log defects, and
 report exact commands/results; stop if the gate fails.
+
+Phase 4 evidence (2026-12-31):
+
+- Added `core/framework/libmcp/src/advertisement.rs` with `ServiceRecord`,
+  `Advertiser`, `Advertisement`, and the `mdns_sd`-backed `MdnsAdvertiser`; the
+  advertisement uses only host-supplied service type, instance name, host name,
+  bind address, actual bound port, and TXT entries, and stop/drop unregister and
+  shut down the daemon with bounded waits.
+- Added config-time validation for `mdns_service_type`, `mdns_instance_name`,
+  `mdns_host_name`, and `mdns_txt_json` (DNS-SD service label and length rules,
+  `.local.` hostname rules, non-empty instance name, ASCII/NUL/`=`/length TXT
+  rules) returning `CONFIG`; a null or empty service type disables mDNS and no
+  application identity or secret fields are hardcoded in libmcp.
+- `server::start` uses `start_with_advertiser`; registration happens only after
+  the listener is bound, ready, and serving and uses the actual bound address
+  and port. Registration failures return structured `RUNTIME` errors and stop
+  the listener without closing the callback gate; stop/free unregister and
+  propagate unregistration failures.
+- Added hermetic advertiser-seam tests for registration ordering against
+  `/health`, exact record/TXT contents, stop and drop unregistration, disabled
+  mDNS, registration failure cleanup, and callback-gate preservation, plus C ABI
+  validation/disabled-mDNS checks and an opt-in live test gated by
+  `LIBMCP_LIVE_MDNS=1`.
+- Verification passed: `bazel build //core/framework/libmcp/... --jobs=1`;
+  `bazel test //core/framework/libmcp/... --jobs=1 --nocache_test_results --test_output=errors`
+  passed both test targets (12 C ABI tests including the gated live check);
+  `bazel test //core/framework/libmcp:libmcp_test --jobs=1 --nocache_test_results --test_output=errors --test_env=LIBMCP_LIVE_MDNS=1`
+  passed; `bazel test //tools/lint/rust:no_comments //tools/lint/c:no_comments //tools/lint/starlark:no_comments --jobs=1 --nocache_test_results --test_output=errors`
+  passed all three lints; `bazel build //core/framework/... --jobs=1` passed;
+  `bazel run //tools/lint/libpython_link:check --jobs=1` reported 5 allowed
+  targets; ownership/modes are `999:992`, directories `0770`, files `0660`; no
+  dependency, crate, or tool version numbers were added to README or docs.
+- Review with `code-review` found one fixed Low test-fixture defect (`D-04-01`);
+  no open Critical or High defects remain.
 
 ## Phase 5: `libmcp` MCP Events engine, publish, and replay callback [PENDING]
 

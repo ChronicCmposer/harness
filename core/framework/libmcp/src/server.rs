@@ -31,6 +31,7 @@ use tokio::task::{JoinHandle, JoinSet};
 use tokio_util::sync::CancellationToken;
 use tower_service::Service;
 
+use crate::advertisement::{Advertisement, Advertiser, MdnsAdvertiser, ServiceRecord};
 use crate::error::ApiError;
 use crate::options::ServerConfig;
 use crate::tools::{CallbackGate, CallbackToolExecutor, ToolDefinition, ToolOutcome};
@@ -50,6 +51,7 @@ pub struct RunningServer {
     gate: Arc<CallbackGate>,
     runtime: Option<tokio::runtime::Runtime>,
     accept_task: Option<JoinHandle<()>>,
+    advertisement: Option<Box<dyn Advertisement>>,
 }
 
 impl RunningServer {
@@ -58,11 +60,18 @@ impl RunningServer {
     }
 
     pub fn stop(mut self) -> Result<(), ApiError> {
+        self.shutdown(true)
+    }
+
+    fn shutdown(&mut self, close_gate: bool) -> Result<(), ApiError> {
         let deadline = Instant::now() + self.timeout;
         self.ready.store(false, Ordering::SeqCst);
-        self.gate.close();
+        if close_gate {
+            self.gate.close();
+        }
         self.accept_cancel.cancel();
-        let mut timed_out = !self.gate.wait_for_zero(Some(remaining(deadline)));
+        let advertisement_error = self.unregister_advertisement();
+        let mut timed_out = close_gate && !self.gate.wait_for_zero(Some(remaining(deadline)));
         self.close_cancel.cancel();
         let mut task_error = None;
         if let (Some(runtime), Some(task)) = (self.runtime.as_ref(), self.accept_task.take()) {
@@ -86,16 +95,29 @@ impl RunningServer {
         if let Some(error) = task_error {
             return Err(error);
         }
+        if let Some(error) = advertisement_error {
+            return Err(error);
+        }
         Ok(())
+    }
+
+    fn unregister_advertisement(&mut self) -> Option<ApiError> {
+        let mut advertisement = self.advertisement.take()?;
+        match advertisement.unregister() {
+            Ok(()) => None,
+            Err(message) => Some(ApiError::runtime(format!(
+                "mDNS unregistration failed: {message}"
+            ))),
+        }
     }
 }
 
 impl Drop for RunningServer {
     fn drop(&mut self) {
         self.ready.store(false, Ordering::SeqCst);
-        self.gate.close();
         self.accept_cancel.cancel();
         self.close_cancel.cancel();
+        let _ = self.unregister_advertisement();
         if let Some(runtime) = self.runtime.take() {
             runtime.shutdown_timeout(Duration::from_millis(0));
         }
@@ -107,10 +129,19 @@ fn remaining(deadline: Instant) -> Duration {
 }
 
 pub fn start(config: ServerConfig, gate: Arc<CallbackGate>) -> Result<RunningServer, ApiError> {
+    start_with_advertiser(config, gate, &MdnsAdvertiser)
+}
+
+pub fn start_with_advertiser(
+    config: ServerConfig,
+    gate: Arc<CallbackGate>,
+    advertiser: &dyn Advertiser,
+) -> Result<RunningServer, ApiError> {
     let timeout = config.shutdown_timeout;
     let max_request_body_bytes = config.max_request_body_bytes;
     let bind_address = config.bind_address;
     let port = config.port;
+    let mdns = config.mdns;
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
@@ -160,7 +191,7 @@ pub fn start(config: ServerConfig, gate: Arc<CallbackGate>) -> Result<RunningSer
         accept_cancel.clone(),
         close_cancel.clone(),
     ));
-    Ok(RunningServer {
+    let mut running = RunningServer {
         port: local_addr.port(),
         timeout,
         accept_cancel,
@@ -169,7 +200,21 @@ pub fn start(config: ServerConfig, gate: Arc<CallbackGate>) -> Result<RunningSer
         gate,
         runtime: Some(runtime),
         accept_task: Some(accept_task),
-    })
+        advertisement: None,
+    };
+    if let Some(mdns) = mdns {
+        let record = ServiceRecord::from_config(&mdns, local_addr.ip(), local_addr.port());
+        match advertiser.advertise(&record) {
+            Ok(advertisement) => running.advertisement = Some(advertisement),
+            Err(message) => {
+                let _ = running.shutdown(false);
+                return Err(ApiError::runtime(format!(
+                    "mDNS advertisement failed: {message}"
+                )));
+            }
+        }
+    }
+    Ok(running)
 }
 
 #[derive(Clone)]
@@ -370,4 +415,266 @@ async fn accept_loop(
         }
     }
     while connections.join_next().await.is_some() {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeMap;
+    use std::io::{Read, Write};
+    use std::net::{IpAddr, SocketAddr, TcpStream};
+    use std::sync::Mutex;
+    use std::thread;
+
+    use crate::error::STATUS_RUNTIME;
+    use crate::events::EventDefinitions;
+    use crate::options::{MdnsConfig, ServerConfig};
+
+    struct FakeState {
+        records: Mutex<Vec<ServiceRecord>>,
+        health_ok: Mutex<Vec<bool>>,
+        unregistered: Mutex<Vec<bool>>,
+        fail_advertise: bool,
+        fail_unregister: bool,
+    }
+
+    #[derive(Clone)]
+    struct FakeAdvertiser {
+        state: Arc<FakeState>,
+    }
+
+    impl FakeAdvertiser {
+        fn new() -> Self {
+            Self::with_failures(false, false)
+        }
+
+        fn with_failures(fail_advertise: bool, fail_unregister: bool) -> Self {
+            Self {
+                state: Arc::new(FakeState {
+                    records: Mutex::new(Vec::new()),
+                    health_ok: Mutex::new(Vec::new()),
+                    unregistered: Mutex::new(Vec::new()),
+                    fail_advertise,
+                    fail_unregister,
+                }),
+            }
+        }
+
+        fn records(&self) -> Vec<ServiceRecord> {
+            self.state
+                .records
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .clone()
+        }
+
+        fn health_ok(&self) -> Vec<bool> {
+            self.state
+                .health_ok
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .clone()
+        }
+
+        fn unregistered(&self) -> Vec<bool> {
+            self.state
+                .unregistered
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .clone()
+        }
+    }
+
+    struct FakeAdvertisement {
+        state: Arc<FakeState>,
+        index: usize,
+    }
+
+    impl Advertisement for FakeAdvertisement {
+        fn unregister(&mut self) -> Result<(), String> {
+            self.state
+                .unregistered
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())[self.index] = true;
+            if self.state.fail_unregister {
+                Err("fake unregister failure".to_owned())
+            } else {
+                Ok(())
+            }
+        }
+    }
+
+    impl Advertiser for FakeAdvertiser {
+        fn advertise(&self, record: &ServiceRecord) -> Result<Box<dyn Advertisement>, String> {
+            let health_ok = http_health_ok(record.address, record.port);
+            let index = {
+                let mut records = self
+                    .state
+                    .records
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner());
+                records.push(record.clone());
+                records.len() - 1
+            };
+            self.state
+                .health_ok
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .push(health_ok);
+            self.state
+                .unregistered
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .push(false);
+            if self.state.fail_advertise {
+                return Err("fake advertise failure".to_owned());
+            }
+            Ok(Box::new(FakeAdvertisement {
+                state: Arc::clone(&self.state),
+                index,
+            }))
+        }
+    }
+
+    fn http_health_ok(address: IpAddr, port: u16) -> bool {
+        let Ok(mut stream) = TcpStream::connect(SocketAddr::new(address, port)) else {
+            return false;
+        };
+        let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+        let request =
+            format!("GET /health HTTP/1.1\r\nHost: {address}:{port}\r\nConnection: close\r\n\r\n");
+        if stream.write_all(request.as_bytes()).is_err() {
+            return false;
+        }
+        let _ = stream.flush();
+        let mut response = Vec::new();
+        if stream.read_to_end(&mut response).is_err() {
+            return false;
+        }
+        String::from_utf8_lossy(&response).starts_with("HTTP/1.1 200")
+    }
+
+    fn mdns_config() -> MdnsConfig {
+        let mut txt = BTreeMap::new();
+        txt.insert("path".to_owned(), "/mcp".to_owned());
+        txt.insert("v".to_owned(), "1".to_owned());
+        MdnsConfig {
+            service_type: "_fake-mcp._tcp.local.".to_owned(),
+            instance_name: "Fake Instance".to_owned(),
+            host_name: "fake-host.local.".to_owned(),
+            txt,
+        }
+    }
+
+    fn test_config(mdns: Option<MdnsConfig>) -> ServerConfig {
+        ServerConfig {
+            bind_address: "127.0.0.1".parse().expect("loopback"),
+            port: 0,
+            tools: Vec::new(),
+            executor: None,
+            events: EventDefinitions::default(),
+            event_replay: None,
+            mdns,
+            max_concurrent_tool_calls: 1,
+            shutdown_timeout: Duration::from_millis(2000),
+            max_request_body_bytes: 1024 * 1024,
+        }
+    }
+
+    #[test]
+    fn advertises_after_listener_readiness_with_host_supplied_record() {
+        let advertiser = FakeAdvertiser::new();
+        let gate = Arc::new(CallbackGate::new());
+        let running =
+            start_with_advertiser(test_config(Some(mdns_config())), gate, &advertiser)
+                .expect("start");
+        let port = running.port();
+        assert_ne!(port, 0);
+        let records = advertiser.records();
+        assert_eq!(records.len(), 1);
+        let record = &records[0];
+        assert_eq!(record.service_type, "_fake-mcp._tcp.local.");
+        assert_eq!(record.instance_name, "Fake Instance");
+        assert_eq!(record.host_name, "fake-host.local.");
+        assert_eq!(
+            record.address,
+            "127.0.0.1".parse::<IpAddr>().expect("addr")
+        );
+        assert_eq!(record.port, port);
+        assert_eq!(record.txt, mdns_config().txt);
+        assert_eq!(advertiser.health_ok(), vec![true]);
+        assert_eq!(advertiser.unregistered(), vec![false]);
+        running.stop().expect("stop");
+        assert_eq!(advertiser.unregistered(), vec![true]);
+    }
+
+    #[test]
+    fn disabled_mdns_never_advertises() {
+        let advertiser = FakeAdvertiser::new();
+        let gate = Arc::new(CallbackGate::new());
+        let running = start_with_advertiser(test_config(None), Arc::clone(&gate), &advertiser)
+            .expect("start");
+        assert_ne!(running.port(), 0);
+        assert!(advertiser.records().is_empty());
+        assert!(advertiser.unregistered().is_empty());
+        running.stop().expect("stop");
+        assert!(advertiser.records().is_empty());
+        assert!(advertiser.unregistered().is_empty());
+    }
+
+    #[test]
+    fn dropping_running_server_unregisters_advertisement() {
+        let advertiser = FakeAdvertiser::new();
+        let gate = Arc::new(CallbackGate::new());
+        let running = start_with_advertiser(test_config(Some(mdns_config())), gate, &advertiser)
+            .expect("start");
+        assert_eq!(advertiser.unregistered(), vec![false]);
+        drop(running);
+        assert_eq!(advertiser.unregistered(), vec![true]);
+    }
+
+    #[test]
+    fn registration_failure_returns_runtime_error_and_cleans_up_listener() {
+        let advertiser = FakeAdvertiser::with_failures(true, false);
+        let gate = Arc::new(CallbackGate::new());
+        let error = match start_with_advertiser(
+            test_config(Some(mdns_config())),
+            Arc::clone(&gate),
+            &advertiser,
+        ) {
+            Ok(_) => panic!("advertisement failure was accepted"),
+            Err(error) => error,
+        };
+        assert_eq!(error.status, STATUS_RUNTIME);
+        assert!(error.message.contains("mDNS advertisement failed"));
+        let records = advertiser.records();
+        assert_eq!(records.len(), 1);
+        assert_eq!(advertiser.health_ok(), vec![true]);
+        let record = &records[0];
+        let mut connected = false;
+        for _ in 0..20 {
+            if TcpStream::connect(SocketAddr::new(record.address, record.port)).is_ok() {
+                connected = true;
+                break;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        assert!(!connected);
+        assert!(gate.enter().is_some());
+    }
+
+    #[test]
+    fn unregistration_failure_is_returned_from_stop() {
+        let advertiser = FakeAdvertiser::with_failures(false, true);
+        let gate = Arc::new(CallbackGate::new());
+        let running = start_with_advertiser(test_config(Some(mdns_config())), gate, &advertiser)
+            .expect("start");
+        let error = match running.stop() {
+            Ok(()) => panic!("unregistration failure was accepted"),
+            Err(error) => error,
+        };
+        assert_eq!(error.status, STATUS_RUNTIME);
+        assert!(error.message.contains("mDNS unregistration failed"));
+        assert_eq!(advertiser.unregistered(), vec![true]);
+    }
 }

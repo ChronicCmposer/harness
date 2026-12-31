@@ -18,7 +18,6 @@ pub const DEFAULT_MAX_CONCURRENT_TOOL_CALLS: u32 = 1;
 pub const DEFAULT_SHUTDOWN_TIMEOUT_MS: u32 = 5000;
 pub const DEFAULT_MAX_REQUEST_BODY_BYTES: u64 = 1024 * 1024;
 
-#[allow(dead_code)]
 #[derive(Clone)]
 pub struct MdnsConfig {
     pub service_type: String,
@@ -36,7 +35,6 @@ pub struct ServerConfig {
     pub events: EventDefinitions,
     #[allow(dead_code)]
     pub event_replay: EventReplayCallback,
-    #[allow(dead_code)]
     pub mdns: Option<MdnsConfig>,
     pub max_concurrent_tool_calls: usize,
     pub shutdown_timeout: Duration,
@@ -116,12 +114,15 @@ fn parse_mdns_options(options: &LibmcpServerOptions) -> Result<Option<MdnsConfig
     let Some(service_type) = service_type.filter(|text| !text.trim().is_empty()) else {
         return Ok(None);
     };
+    validate_mdns_service_type(&service_type)?;
     let instance_name =
         unsafe { optional_utf8(options.mdns_instance_name, "options.mdns_instance_name") }?
             .unwrap_or_default();
+    validate_mdns_instance_name(&instance_name)?;
     let host_name =
         unsafe { optional_utf8(options.mdns_host_name, "options.mdns_host_name") }?
             .unwrap_or_default();
+    validate_mdns_host_name(&host_name)?;
     let txt_json = unsafe { optional_utf8(options.mdns_txt_json, "options.mdns_txt_json") }?;
     let txt = parse_mdns_txt(txt_json.as_deref())?;
     Ok(Some(MdnsConfig {
@@ -130,6 +131,97 @@ fn parse_mdns_options(options: &LibmcpServerOptions) -> Result<Option<MdnsConfig
         host_name,
         txt,
     }))
+}
+
+fn mdns_escaped_label_bytes(label: &str) -> usize {
+    label
+        .chars()
+        .map(|ch| match ch {
+            '.' | '\\' => 2,
+            _ => ch.len_utf8(),
+        })
+        .sum()
+}
+
+fn validate_mdns_service_type(service_type: &str) -> Result<(), ApiError> {
+    let suffix = ["._tcp.local.", "._udp.local."]
+        .iter()
+        .find(|suffix| service_type.ends_with(**suffix))
+        .ok_or_else(|| {
+            ApiError::config(
+                "invalid options.mdns_service_type: must end with '._tcp.local.' or '._udp.local.'",
+            )
+        })?;
+    let without_suffix = &service_type[..service_type.len() - suffix.len()];
+    let service_label = without_suffix.rsplit('.').next().unwrap_or_default();
+    let name = service_label.strip_prefix('_').unwrap_or_default();
+    if name.is_empty() {
+        return Err(ApiError::config(
+            "invalid options.mdns_service_type: service name must start with '_' and be non-empty",
+        ));
+    }
+    if name.len() > 15 {
+        return Err(ApiError::config(
+            "invalid options.mdns_service_type: service name exceeds 15 bytes",
+        ));
+    }
+    if name.contains("--") || name.starts_with('-') || name.ends_with('-') {
+        return Err(ApiError::config(
+            "invalid options.mdns_service_type: service name must not contain '--' or start or end with '-'",
+        ));
+    }
+    if !name.chars().any(|ch| ch.is_ascii_alphabetic()) {
+        return Err(ApiError::config(
+            "invalid options.mdns_service_type: service name must contain an ASCII letter",
+        ));
+    }
+    Ok(())
+}
+
+fn validate_mdns_instance_name(instance_name: &str) -> Result<(), ApiError> {
+    if instance_name.trim().is_empty() {
+        return Err(ApiError::config(
+            "invalid options.mdns_instance_name: must not be empty",
+        ));
+    }
+    if mdns_escaped_label_bytes(instance_name) > 63 {
+        return Err(ApiError::config(
+            "invalid options.mdns_instance_name: exceeds 63 bytes",
+        ));
+    }
+    Ok(())
+}
+
+fn validate_mdns_host_name(host_name: &str) -> Result<(), ApiError> {
+    if !host_name.ends_with(".local.") {
+        return Err(ApiError::config(
+            "invalid options.mdns_host_name: must end with '.local.'",
+        ));
+    }
+    if host_name == ".local." {
+        return Err(ApiError::config(
+            "invalid options.mdns_host_name: name before '.local.' must not be empty",
+        ));
+    }
+    if host_name.len() > 255 {
+        return Err(ApiError::config(
+            "invalid options.mdns_host_name: exceeds 255 bytes",
+        ));
+    }
+    let without_suffix = host_name.strip_suffix('.').unwrap_or(host_name);
+    for label in without_suffix.split('.') {
+        if label.is_empty() {
+            return Err(ApiError::config(
+                "invalid options.mdns_host_name: labels must not be empty",
+            ));
+        }
+        if mdns_escaped_label_bytes(label) > 63 {
+            return Err(ApiError::config(
+                "invalid options.mdns_host_name: label exceeds 63 bytes",
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn parse_mdns_txt(txt_json: Option<&str>) -> Result<BTreeMap<String, String>, ApiError> {
@@ -151,8 +243,23 @@ fn parse_mdns_txt(txt_json: Option<&str>) -> Result<BTreeMap<String, String>, Ap
         })?;
         if key.is_empty() || key.as_bytes().contains(&0) || text.as_bytes().contains(&0) {
             return Err(ApiError::config(
-                "invalid mdns_txt_json: keys and values must be non-empty and NUL-free",
+                "invalid mdns_txt_json: keys must be non-empty and entries must be NUL-free",
             ));
+        }
+        if !key.is_ascii() {
+            return Err(ApiError::config(format!(
+                "invalid mdns_txt_json: key '{key}' must be ASCII"
+            )));
+        }
+        if key.contains('=') {
+            return Err(ApiError::config(format!(
+                "invalid mdns_txt_json: key '{key}' must not contain '='"
+            )));
+        }
+        if key.len() + text.len() + 1 > 255 {
+            return Err(ApiError::config(format!(
+                "invalid mdns_txt_json: entry '{key}' exceeds 255 bytes"
+            )));
         }
         entries.insert(key.clone(), text.to_owned());
     }
@@ -272,6 +379,113 @@ mod tests {
         let gate = Arc::new(CallbackGate::new());
         let error = match unsafe { parse_options(&options, gate) } {
             Ok(_) => panic!("bad txt accepted"),
+            Err(error) => error,
+        };
+        assert_eq!(error.status, STATUS_CONFIG);
+    }
+
+    #[test]
+    fn mdns_options_parse_host_supplied_record() {
+        let tools = CString::new("[]").expect("tools");
+        let service = CString::new("_custom-mcp._tcp.local.").expect("service");
+        let instance = CString::new("Custom Instance").expect("instance");
+        let host = CString::new("custom-host.local.").expect("host");
+        let txt = CString::new("{\"path\":\"/mcp\",\"v\":\"1\"}").expect("txt");
+        let mut options = sample_options(tools.as_ptr());
+        options.mdns_service_type = service.as_ptr();
+        options.mdns_instance_name = instance.as_ptr();
+        options.mdns_host_name = host.as_ptr();
+        options.mdns_txt_json = txt.as_ptr();
+        let gate = Arc::new(CallbackGate::new());
+        let config = unsafe { parse_options(&options, gate) }.expect("parse mdns options");
+        let mdns = config.mdns.expect("mdns enabled");
+        assert_eq!(mdns.service_type, "_custom-mcp._tcp.local.");
+        assert_eq!(mdns.instance_name, "Custom Instance");
+        assert_eq!(mdns.host_name, "custom-host.local.");
+        assert_eq!(mdns.txt.get("path").map(String::as_str), Some("/mcp"));
+        assert_eq!(mdns.txt.get("v").map(String::as_str), Some("1"));
+        assert_eq!(mdns.txt.len(), 2);
+    }
+
+    #[test]
+    fn malformed_mdns_fields_are_config_errors() {
+        let tools = CString::new("[]").expect("tools");
+        let cases: Vec<(&str, &str, &str, &str)> = vec![
+            ("_custom._http.local.", "Instance", "host.local.", "{}"),
+            ("custom._tcp.local.", "Instance", "host.local.", "{}"),
+            ("_custom--mcp._tcp.local.", "Instance", "host.local.", "{}"),
+            ("_-custom._tcp.local.", "Instance", "host.local.", "{}"),
+            (
+                "_abcdefghijklmnop._tcp.local.",
+                "Instance",
+                "host.local.",
+                "{}",
+            ),
+            ("_custom._tcp.local.", "", "host.local.", "{}"),
+            ("_custom._tcp.local.", "Instance", "", "{}"),
+            ("_custom._tcp.local.", "Instance", "host.local", "{}"),
+            ("_custom._tcp.local.", "Instance", ".local.", "{}"),
+            ("_custom._tcp.local.", "Instance", "host..local.", "{}"),
+            (
+                "_custom._tcp.local.",
+                "Instance",
+                "host.local.",
+                "{\"bad=key\":\"v\"}",
+            ),
+            (
+                "_custom._tcp.local.",
+                "Instance",
+                "host.local.",
+                "{\"key\":1}",
+            ),
+        ];
+        for (service_type, instance, host, txt) in cases {
+            let service_c = CString::new(service_type).expect("service");
+            let instance_c = CString::new(instance).expect("instance");
+            let host_c = CString::new(host).expect("host");
+            let txt_c = CString::new(txt).expect("txt");
+            let mut options = sample_options(tools.as_ptr());
+            options.mdns_service_type = service_c.as_ptr();
+            options.mdns_instance_name = instance_c.as_ptr();
+            options.mdns_host_name = host_c.as_ptr();
+            options.mdns_txt_json = txt_c.as_ptr();
+            let gate = Arc::new(CallbackGate::new());
+            let error = match unsafe { parse_options(&options, gate) } {
+                Ok(_) => panic!("malformed mdns accepted: {service_type} {instance} {host} {txt}"),
+                Err(error) => error,
+            };
+            assert_eq!(
+                error.status, STATUS_CONFIG,
+                "{service_type} {instance} {host} {txt}"
+            );
+        }
+
+        let long_instance = "a".repeat(64);
+        let service = CString::new("_custom._tcp.local.").expect("service");
+        let instance = CString::new(long_instance.as_str()).expect("instance");
+        let host = CString::new("host.local.").expect("host");
+        let mut options = sample_options(tools.as_ptr());
+        options.mdns_service_type = service.as_ptr();
+        options.mdns_instance_name = instance.as_ptr();
+        options.mdns_host_name = host.as_ptr();
+        let gate = Arc::new(CallbackGate::new());
+        let error = match unsafe { parse_options(&options, gate) } {
+            Ok(_) => panic!("long instance accepted"),
+            Err(error) => error,
+        };
+        assert_eq!(error.status, STATUS_CONFIG);
+
+        let long_value = "v".repeat(255);
+        let txt = CString::new(format!("{{\"key\":\"{long_value}\"}}")).expect("txt");
+        let instance = CString::new("Instance").expect("instance");
+        let mut options = sample_options(tools.as_ptr());
+        options.mdns_service_type = service.as_ptr();
+        options.mdns_instance_name = instance.as_ptr();
+        options.mdns_host_name = host.as_ptr();
+        options.mdns_txt_json = txt.as_ptr();
+        let gate = Arc::new(CallbackGate::new());
+        let error = match unsafe { parse_options(&options, gate) } {
+            Ok(_) => panic!("oversized txt accepted"),
             Err(error) => error,
         };
         assert_eq!(error.status, STATUS_CONFIG);
