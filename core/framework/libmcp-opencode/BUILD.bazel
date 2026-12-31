@@ -1,4 +1,5 @@
 load("@rules_go//go:def.bzl", "go_test")
+load("//tools/dot-opencode:bundle.bzl", "opencode_bundle")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -7,6 +8,21 @@ exports_files(glob(["*.ts"]))
 filegroup(
     name = "sources",
     srcs = glob(["*.ts"]),
+)
+
+opencode_bundle(
+    name = "libmcp_opencode",
+    entry = "index.ts",
+    bun = "//third_party/bun:bun_bin",
+    externals = ["node:dgram"],
+    out = "libmcp-opencode.js",
+    srcs = glob(
+        ["*.ts"],
+        exclude = [
+            "*.test.ts",
+            "test_support.ts",
+        ],
+    ),
 )
 
 go_test(
@@ -19,10 +35,30 @@ go_test(
         "$(rootpath //third_party/bun:bun_bin)",
         "$(rootpath :resolver.test.ts)",
         "$(rootpath :discovery.test.ts)",
+        "$(rootpath :plugin.test.ts)",
     ],
     data = [
         ":discovery.test.ts",
+        ":plugin.test.ts",
         ":resolver.test.ts",
+        ":sources",
+        "//third_party/bun:bun_bin",
+    ],
+    pure = "on",
+)
+
+go_test(
+    name = "bundle_test",
+    srcs = [
+        "bundle_test.go",
+        "helpers_test.go",
+    ],
+    args = [
+        "$(rootpath //third_party/bun:bun_bin)",
+        "$(rootpath :libmcp_opencode)",
+    ],
+    data = [
+        ":libmcp_opencode",
         ":sources",
         "//third_party/bun:bun_bin",
     ],

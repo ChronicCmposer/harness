@@ -43,10 +43,12 @@ test("planBump invokes the bump_version wrapper with the requested level", () =>
   assert.deepEqual(planBump()[0].args, ["run", "//:bump_version", "--", "patch"]);
 });
 
-test("RELEASE_TARGETS includes the OpenCode deployment archive and the libharness archive", () => {
+test("RELEASE_TARGETS includes the deployment, libharness, and libmcp archives", () => {
   assert.deepEqual(RELEASE_TARGETS, [
     "//:harness_opencode_arm64_deployment",
     "//:libharness_linux_aarch64_musl",
+    "//:libmcp_linux_aarch64_musl",
+    "//:libmcp_opencode",
   ]);
 });
 

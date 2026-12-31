@@ -5,7 +5,10 @@ package(default_visibility = ["//visibility:public"])
 go_test(
     name = "archive_test",
     size = "small",
-    srcs = ["archive_test.go"],
+    srcs = [
+        "archive_test.go",
+        "helpers_test.go",
+    ],
     args = [
         "$(rootpath //:libmcp_linux_aarch64_musl)",
         "$(rootpath //:libmcp_build_info)",
@@ -24,4 +27,24 @@ go_test(
         "@platforms//cpu:aarch64",
         "//platforms:musl_libc",
     ],
+)
+
+go_test(
+    name = "opencode_archive_test",
+    size = "small",
+    srcs = [
+        "helpers_test.go",
+        "opencode_archive_test.go",
+    ],
+    args = [
+        "$(rootpath //:libmcp_opencode)",
+        "$(rootpath //:libmcp_build_info)",
+        "$(rootpath //core/framework/libmcp-opencode:libmcp_opencode)",
+    ],
+    data = [
+        "//:libmcp_build_info",
+        "//:libmcp_opencode",
+        "//core/framework/libmcp-opencode:libmcp_opencode",
+    ],
+    pure = "on",
 )

@@ -9,11 +9,14 @@ Harness release operations:
   `bazel run //:bump_version -- patch`; the thin wrapper resolves the pinned
   workspace-tools binary and supplies `--branch main --message-prefix harness`.
 - `harness_release_build` — bootstrap `workspace_status` when missing, then
-  build the OpenCode release deployment archive and the libharness archive with
-  `bazel build --config=release --jobs=1 //:harness_opencode_arm64_deployment //:libharness_linux_aarch64_musl`.
+  build the OpenCode release deployment archive, the libharness archive, and
+  the libmcp and libmcp-opencode archives with
+  `bazel build --config=release --jobs=1 //:harness_opencode_arm64_deployment //:libharness_linux_aarch64_musl //:libmcp_linux_aarch64_musl //:libmcp_opencode`.
 - `harness_release_publish` — run the release build first, then
   `bazel run --config=release --jobs=1 //:publish`, producing the versioned
-  deployment archives and `libharness-linux-aarch64-musl-vX.Y.Z.tar.gz`.
+  deployment archives, `libharness-linux-aarch64-musl-vX.Y.Z.tar.gz`,
+  `libmcp-linux-aarch64-musl-vX.Y.Z.tar.gz`, and
+  `libmcp-opencode-vX.Y.Z.tar.gz`.
 
 This plugin is project-local only. It is not part of the OpenCode image plugin
 archives, deployment plugin index, or `/config/opencode/plugins`.

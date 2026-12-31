@@ -12,6 +12,8 @@ export interface PlanStep {
 export const RELEASE_TARGETS = [
   "//:harness_opencode_arm64_deployment",
   "//:libharness_linux_aarch64_musl",
+  "//:libmcp_linux_aarch64_musl",
+  "//:libmcp_opencode",
 ];
 
 export const RELEASE_CONFIG = "release";
@@ -57,7 +59,7 @@ export function planReleaseBuild(root: string): PlanStep[] {
   }
   steps.push({
     key: "build",
-    label: "build release deployment archives",
+    label: "build release archives",
     command: "bazel",
     args: [
       "build",
@@ -73,7 +75,7 @@ export function planReleasePublish(root: string): PlanStep[] {
   const steps = planReleaseBuild(root);
   steps.push({
     key: "publish",
-    label: "publish release deployment archives",
+    label: "publish release archives",
     command: "bazel",
     args: ["run", `--config=${RELEASE_CONFIG}`, "--jobs=1", "//:publish"],
   });

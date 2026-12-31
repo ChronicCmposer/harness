@@ -85,11 +85,77 @@ A failed `resolve` is treated as unavailable; a failed `onChange` leaves the
 current URL unchanged and retries at the retry interval. `discovery.url`
 exposes the last successfully reported URL.
 
+## OpenCode plugin factory
+
+`createMcpDiscoveryPlugin(options)` builds a reusable OpenCode plugin that
+discovers one remote MCP server, registers it through `ctx.mcp.transform`, and
+keeps the registration current. The module entrypoint has no default export and
+performs no side effects on import; work begins only when `setup(ctx)` runs.
+
+Required options are `serverName` (also the returned plugin `id`),
+`serviceType`, `instanceName`, and `buildUrl(service)`. `buildUrl` receives the
+resolved service and owns address and path policy. Optional options are:
+
+- `expectedTxt`: required TXT key/value pairs; defaults to `{}`.
+- `lookupTimeoutMs`: per-lookup timeout; defaults to `1000`.
+- `retryIntervalMs`: retry interval while the service is unavailable; defaults
+  to `2000`.
+- `refreshIntervalMs`: re-resolution interval after discovery; defaults to
+  `30000`.
+- `scheduler`: timer seam for deterministic tests.
+- `resolveService`: resolver seam for deterministic tests; defaults to
+  `resolveMdnsService`.
+
+```ts
+import { createMcpDiscoveryPlugin } from "libmcp-opencode";
+
+const plugin = createMcpDiscoveryPlugin({
+  serverName: "example",
+  serviceType: "_example-mcp._tcp.local.",
+  instanceName: "Example MCP",
+  expectedTxt: { path: "/mcp" },
+  buildUrl: (service) =>
+    `http://${service.addresses[0]}:${service.port}/mcp`,
+});
+
+export default {
+  id: "example",
+  async setup(ctx) {
+    return plugin.setup(ctx);
+  },
+};
+```
+
+`setup(ctx)` registers the transform immediately with the current URL, which
+starts empty, then starts discovery. Discovery retries until the service is
+found and re-resolves periodically. When the built URL changes, the plugin
+updates the transform input and calls `ctx.mcp.reload()`; when the URL becomes
+unavailable, it removes the server registration and calls reload. If reload
+fails, the previous URL is kept and discovery retries. The cleanup function
+returned by `setup` stops timers, aborts an in-flight lookup, and disposes the
+transform registration; repeated cleanup is a no-op and another setup has its
+own independent state. The library contains no application service identity,
+Hue constants, or session and automation behavior.
+
+## Bundle and release archive
+
+The Bazel target `//core/framework/libmcp-opencode:libmcp_opencode` bundles the
+entrypoint into `libmcp-opencode.js` with the pinned Bun binary through the
+existing `opencode_bundle` rule, targeting Node ESM with `node:dgram` kept
+external. The bundle exports `createMcpDiscoveryPlugin`, the discovery helpers
+and constants, and has no default export.
+
+The root target `//:libmcp_opencode` is a `pkg_tar` with
+`package_file_name = "libmcp-opencode.tar.gz"` containing only
+`libmcp-opencode.js` and `BUILD-INFO.txt`; it does not contain a README.
+Release publication produces `libmcp-opencode-vX.Y.Z.tar.gz` in
+`$HOME/Downloads` alongside the libharness and libmcp archives.
+
 ## Verification
 
 ```sh
-bazel build //core/framework/libmcp-opencode/... --jobs=1
-bazel test //core/framework/libmcp-opencode:bun_test --jobs=1 --nocache_test_results --test_output=errors
+bazel build //core/framework/libmcp-opencode/... //:libmcp_opencode --jobs=1
+bazel test //core/framework/libmcp-opencode:bun_test //core/framework/libmcp-opencode:bundle_test //tools/libmcp_archive:opencode_archive_test --jobs=1 --nocache_test_results --test_output=errors
 ```
 
 Tests use fake UDP sockets and fake timers, so they do not depend on real
