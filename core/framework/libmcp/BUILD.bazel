@@ -1,0 +1,65 @@
+load("@rules_rs//rs:rust_library.bzl", "rust_library")
+load("@rules_rs//rs:rust_test.bzl", "rust_test")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "README.md",
+    "include/libmcp.h",
+])
+
+_LIB_SOURCES = [
+    "src/c_api.rs",
+    "src/error.rs",
+    "src/events.rs",
+    "src/ffi.rs",
+    "src/lib.rs",
+    "src/options.rs",
+    "src/server.rs",
+    "src/tools.rs",
+]
+
+_LIB_DEPS = [
+    "//third_party/bytes:bytes",
+    "//third_party/http:http",
+    "//third_party/http_body_util:http_body_util",
+    "//third_party/hyper:hyper",
+    "//third_party/hyper_util:hyper_util",
+    "//third_party/rmcp:rmcp",
+    "//third_party/serde_json:serde_json",
+    "//third_party/tokio:tokio",
+    "//third_party/tokio_util:tokio_util",
+    "//third_party/tower_service:tower_service",
+]
+
+rust_library(
+    name = "libmcp",
+    srcs = _LIB_SOURCES,
+    crate_name = "libmcp",
+    crate_root = "src/lib.rs",
+    edition = "2024",
+    deps = _LIB_DEPS,
+)
+
+rust_test(
+    name = "libmcp_unit_test",
+    srcs = _LIB_SOURCES,
+    crate_name = "libmcp",
+    crate_root = "src/lib.rs",
+    edition = "2024",
+    size = "small",
+    deps = _LIB_DEPS,
+)
+
+rust_test(
+    name = "libmcp_test",
+    srcs = ["tests/libmcp_test.rs"],
+    crate_name = "libmcp_test",
+    crate_root = "tests/libmcp_test.rs",
+    edition = "2024",
+    size = "small",
+    deps = [
+        ":libmcp",
+        "//third_party/serde_json:serde_json",
+    ],
+)
