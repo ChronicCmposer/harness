@@ -668,41 +668,46 @@ Phase 9 evidence (2026-12-31):
     passed 300/300 tests (09:11:58Z–09:14:21Z).
   - `bazel run //tools:verify --jobs=1` passed 298/298 tests (cached) and the
     libpython link guard reported 5 allowed targets (09:14:21Z–09:14:34Z).
-- Release preparation: the user merged the P1–P9 stack into Harness `main` and
-  resumed the completion goal. Local `main` was fast-forwarded to `github/main`
-  (`489bdf0..d42aa04`), the preserved `docs/defects/2026-12-26-libharness.md`
-  change was committed as `09e734a891e2c366f1fac91f3436bbef9e316481`, and
-  `main`/`origin/main`/`github/main` were synced at that commit.
-- Release workflow:
+- Release preparation and history correction: the user merged the P1–P9 stack
+  into Harness `main` and resumed the completion goal. The three commits then on
+  Harness `main` that carried the assistant identity were rewritten with the
+  configured `CmposerBot` identity as `c309a81` (defect log registration),
+  `a3654a4` (Phase 9 evidence), and `983f9c5` (Hue Lights P10 plan sync); the
+  rewritten `main` was force-updated on `origin` and `github`. The previous
+  release tag/release were removed and `v0.3.40` was re-released at the
+  corrected HEAD commit `983f9c5f22d469b88311f4d06240777689fc646f`.
+- Release workflow (re-release):
   - `bazel run //:bump_version -- patch` reported
     `bumping v0.3.39 -> v0.3.40 (patch)`, created annotated tag `v0.3.40` at
-    commit `09e734a891e2c366f1fac91f3436bbef9e316481` (tag object
-    `ebe08912ba451e0465f51f7be255bfde6ab3c211`), and pushed the tag to
+    commit `983f9c5f22d469b88311f4d06240777689fc646f` (tag object
+    `b3e773638bcd2dceb81842b2b59061f90b2c0ccc`), and pushed the tag to
     `origin` and `github`.
   - `bazel build --workspace_status_command=/bin/true //third_party/workspace-tools:workspace_status --jobs=1`
     passed; `bazel build --config=release --jobs=1 //:harness_opencode_arm64_deployment //:libharness_linux_aarch64_musl //:libmcp_linux_aarch64_musl //:libmcp_opencode`
-    passed (4 targets, 136.193s).
-  - `bazel run --config=release --jobs=1 //:publish` passed and published all
-    four release archives to `/root/Downloads`.
+    passed; `bazel run --config=release --jobs=1 //:publish` passed and
+    published all four release archives to `/root/Downloads`.
+  - GitHub release `v0.3.40` was created with the `libharness`, `libmcp`, and
+    `libmcp-opencode` archive assets for the Hue Lights Phase P10 pin.
 - Published artifact provenance (SHA-256 reported by publish and recomputed):
   - `/root/Downloads/libmcp-linux-aarch64-musl-v0.3.40.tar.gz`
-    SHA-256 `c08312766b4d8144213c8f261ef81ec2d25d79d2f9cbe1c59e7367146bc17ec3`;
+    SHA-256 `7ea6af4be782ce22594f93ad0a5ee5112ee03a891ac71f24499fc3a351fc1ebd`;
     exact tar members `BUILD-INFO.txt` (0644), `include/` (0755),
     `include/libmcp.h` (0644), `lib/` (0755), `lib/libmcp.a` (0644), with no
     README; hash matches `bazel-bin/libmcp-linux-aarch64-musl.tar.gz`.
   - `/root/Downloads/libmcp-opencode-v0.3.40.tar.gz`
-    SHA-256 `c36f8e8da958f03af8e96416631ad526af2c232ec87e17474c78bea3d0d08344`;
+    SHA-256 `ee48f70f824ff91fdf3dead2348e2bcee7c9554984ac1650c98b00dd4edbf218`;
     exact tar members `BUILD-INFO.txt` (0644) and `libmcp-opencode.js` (0644),
     with no README; hash matches `bazel-bin/libmcp_opencode.tar.gz`.
   - `/root/Downloads/libharness-linux-aarch64-musl-v0.3.40.tar.gz`
-    SHA-256 `ac7adc57179f1ec48d90a8ab05ab72a1e6e8c42c1932836dad70d9c724d10154`.
+    SHA-256 `1b8932dc39fc898392b081f7bf146fdfdc493ccd4206d1d96a0a28cc22292601`.
   - `/root/Downloads/harness-opencode-arm64-deployment-v0.3.40.tar.gz`
-    SHA-256 `36c16992c6e508184142062dd669cdbe2d38b49756d1331e47b573d07132161d`.
+    SHA-256 `8223e4d716cd111f35cb2766231fc81e4c5fde6b52d5a2c88f05bc6d41fc77c8`.
 - P9.4 review: annotated tag and commit are at release HEAD, `main`,
   `origin/main`, and `github/main` match, both libmcp archives have exact
   expected membership, no README, expected modes, and hashes matching the release
-  targets, and no GitHub release upload occurred. `D-09-01` remains the only
-  Phase 9 defect (Info, fixed); no new defects were found.
+  targets; GitHub release `v0.3.40` carries the three release assets used by
+  Phase 10. `D-09-01` remains the only Phase 9 defect (Info, fixed); no new
+  defects were found.
 
 ## Phase 10: Hue Lights — combined `third_party/libmcp` pin [COMPLETE]
 
