@@ -1,0 +1,27 @@
+load("@rules_go//go:def.bzl", "go_test")
+
+package(default_visibility = ["//visibility:public"])
+
+go_test(
+    name = "archive_test",
+    size = "small",
+    srcs = ["archive_test.go"],
+    args = [
+        "$(rootpath //:libmcp_linux_aarch64_musl)",
+        "$(rootpath //:libmcp_build_info)",
+        "$(rootpath //core/framework/libmcp:libmcp_stripped)",
+        "$(rootpath //core/framework/libmcp:include/libmcp.h)",
+    ],
+    data = [
+        "//:libmcp_build_info",
+        "//:libmcp_linux_aarch64_musl",
+        "//core/framework/libmcp:include/libmcp.h",
+        "//core/framework/libmcp:libmcp_stripped",
+    ],
+    pure = "on",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+        "//platforms:musl_libc",
+    ],
+)

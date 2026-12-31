@@ -6,6 +6,32 @@ MCP tools over stateless Streamable HTTP at `/mcp` and a readiness endpoint at
 application code; hosts provide tool definitions, a tool executor callback, and
 optional event configuration through JSON strings.
 
+## Release archive
+
+The release archive is built for `linux/aarch64` musl with the repository's
+hermetic LLVM toolchain and contains only:
+
+| Entry | Purpose |
+| --- | --- |
+| `lib/libmcp.a` | Static archive exporting the C ABI |
+| `include/libmcp.h` | Matching C header |
+| `BUILD-INFO.txt` | Stamped build provenance (`GIT_TAG` and `GIT_COMMIT`) |
+
+The archive does not contain a README; this repository document is
+documentation only. `lib/libmcp.a` is the stripped release archive:
+`//core/framework/libmcp:libmcp_static` is passed through the pinned
+`//third_party/llvm-strip:strip --strip-unneeded`, which removes debug sections
+and unneeded symbols while preserving the global `libmcp_*` symbols and archive
+indexes required by downstream static linking.
+`//core/framework/libmcp:libmcp_static` remains available unstripped for local
+debugging.
+
+The Bazel output basename is `libmcp-linux-aarch64-musl.tar.gz`, built by
+`//:libmcp_linux_aarch64_musl`. Release publication produces the versioned
+asset name `libmcp-linux-aarch64-musl-vX.Y.Z.tar.gz` in `$HOME/Downloads`.
+Unstamped builds report the placeholder tag and commit and must not be
+published.
+
 ## C ABI
 
 `include/libmcp.h` declares the public API:
@@ -146,11 +172,32 @@ cursors across pages, and bounds pages and total replayed events. The host owns
 storage, retention, deduplication, and ordering. Without a callback, replay is
 empty and streams serve live events only.
 
+## Static linking on musl Linux aarch64
+
+The archive is built for the `aarch64-unknown-linux-musl` target and bundles
+its Rust and native dependencies. Link it with an aarch64 musl C/C++ toolchain,
+placing the archive after your own object files:
+
+```sh
+aarch64-linux-musl-gcc -static -Iinclude app.c -Llib -lmcp -lpthread -lm -o app
+```
+
+Clang/LLD users can target the same platform directly:
+
+```sh
+clang --target=aarch64-unknown-linux-musl --sysroot=<musl-sysroot> -static \
+  -Iinclude app.c -Llib -lmcp -lpthread -lm -o app
+```
+
+If a linker requires the archive path explicitly, pass `lib/libmcp.a` in the
+same position as `-Llib -lmcp`. Include `libmcp.h` with `-Iinclude`, and link
+with a static musl runtime for a static aarch64 binary.
+
 ## Verification
 
 Build and test this package with:
 
 ```sh
-bazel build //core/framework/libmcp/... --jobs=1
-bazel test //core/framework/libmcp:libmcp_test --jobs=1 --nocache_test_results --test_output=errors
+bazel build //core/framework/libmcp/... //:libmcp_linux_aarch64_musl --jobs=1
+bazel test //core/framework/libmcp:libmcp_test //tools/libmcp_archive:archive_test --jobs=1 --nocache_test_results --test_output=errors
 ```

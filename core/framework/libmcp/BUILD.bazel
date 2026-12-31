@@ -1,5 +1,7 @@
 load("@rules_rs//rs:rust_library.bzl", "rust_library")
+load("@rules_rs//rs:rust_static_library.bzl", "rust_static_library")
 load("@rules_rs//rs:rust_test.bzl", "rust_test")
+load("//rules:strip_archive.bzl", "strip_archive")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -41,6 +43,21 @@ rust_library(
     crate_root = "src/lib.rs",
     edition = "2024",
     deps = _LIB_DEPS,
+)
+
+rust_static_library(
+    name = "libmcp_static",
+    srcs = _LIB_SOURCES,
+    crate_name = "libmcp",
+    crate_root = "src/lib.rs",
+    edition = "2024",
+    deps = _LIB_DEPS,
+)
+
+strip_archive(
+    name = "libmcp_stripped",
+    src = ":libmcp_static",
+    out = "libmcp.a",
 )
 
 rust_test(
