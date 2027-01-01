@@ -35,6 +35,7 @@ pub struct ServerConfig {
     pub events: EventDefinitions,
     pub event_replay: Option<Arc<CallbackReplayExecutor>>,
     pub mdns: Option<MdnsConfig>,
+    pub instructions: Option<String>,
     pub max_concurrent_tool_calls: usize,
     pub shutdown_timeout: Duration,
     pub max_request_body_bytes: usize,
@@ -82,6 +83,8 @@ pub unsafe fn parse_options(
         ))
     });
     let mdns = parse_mdns_options(options)?;
+    let instructions = unsafe { optional_utf8(options.instructions, "options.instructions") }?
+        .filter(|text| !text.trim().is_empty());
     let max_concurrent_tool_calls = if options.max_concurrent_tool_calls == 0 {
         DEFAULT_MAX_CONCURRENT_TOOL_CALLS
     } else {
@@ -109,6 +112,7 @@ pub unsafe fn parse_options(
         events,
         event_replay,
         mdns,
+        instructions,
         max_concurrent_tool_calls,
         shutdown_timeout: Duration::from_millis(u64::from(shutdown_timeout_ms)),
         max_request_body_bytes,
@@ -306,7 +310,7 @@ pub unsafe fn optional_utf8(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::error::STATUS_CONFIG;
+    use crate::error::{STATUS_CONFIG, STATUS_INVALID_ARGUMENT};
     use std::ffi::CString;
     use std::os::raw::c_void;
     use std::ptr;
@@ -327,6 +331,7 @@ mod tests {
             max_concurrent_tool_calls: 0,
             shutdown_timeout_ms: 0,
             max_request_body_bytes: 0,
+            instructions: ptr::null(),
         }
     }
 
@@ -495,5 +500,37 @@ mod tests {
             Err(error) => error,
         };
         assert_eq!(error.status, STATUS_CONFIG);
+    }
+
+    #[test]
+    fn instructions_are_optional_verbatim_and_utf8_checked() {
+        let tools = CString::new("[]").expect("tools");
+        let options = sample_options(tools.as_ptr());
+        let config = unsafe { parse_options(&options, Arc::new(CallbackGate::new())) }
+            .expect("parse options");
+        assert!(config.instructions.is_none());
+
+        let text = CString::new(" Serve events asynchronously. ").expect("instructions");
+        let mut options = sample_options(tools.as_ptr());
+        options.instructions = text.as_ptr();
+        let config = unsafe { parse_options(&options, Arc::new(CallbackGate::new())) }
+            .expect("parse instructions");
+        assert_eq!(config.instructions.as_deref(), Some(" Serve events asynchronously. "));
+
+        let blank = CString::new("   ").expect("blank");
+        let mut options = sample_options(tools.as_ptr());
+        options.instructions = blank.as_ptr();
+        let config = unsafe { parse_options(&options, Arc::new(CallbackGate::new())) }
+            .expect("parse blank instructions");
+        assert!(config.instructions.is_none());
+
+        let invalid = CString::new(vec![0xff_u8]).expect("non-utf8");
+        let mut options = sample_options(tools.as_ptr());
+        options.instructions = invalid.as_ptr();
+        let error = match unsafe { parse_options(&options, Arc::new(CallbackGate::new())) } {
+            Ok(_) => panic!("non-utf8 instructions accepted"),
+            Err(error) => error,
+        };
+        assert_eq!(error.status, STATUS_INVALID_ARGUMENT);
     }
 }

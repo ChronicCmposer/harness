@@ -62,7 +62,8 @@ contain host secrets. Panics that cross the C ABI are contained and reported as
 ## Options
 
 `libmcp_server_options` is a fixed C struct with no `struct_size` field.
-Strings are copied during `libmcp_server_new`.
+Strings are copied during `libmcp_server_new`. Fields are only appended, so
+hosts must recompile against the header shipped with the archive they link.
 
 - `bind_address`: IP address text; null or empty selects `127.0.0.1`.
 - `port`: TCP port; zero selects an ephemeral port, reported by `start` and the
@@ -79,6 +80,10 @@ Strings are copied during `libmcp_server_new`.
 - `max_concurrent_tool_calls`: zero selects one concurrent callback.
 - `shutdown_timeout_ms`: zero selects a bounded default drain timeout.
 - `max_request_body_bytes`: zero selects a bounded default request body limit.
+- `instructions`: optional server guidance for connected clients, advertised
+  verbatim as the MCP `instructions` field of the `initialize` result and the
+  `server/discover` response. Null, empty, or whitespace-only advertises no
+  instructions. Non-UTF-8 text returns `INVALID_ARGUMENT`.
 
 Invalid pointers and malformed C strings return `INVALID_ARGUMENT`. Invalid tool,
 event, and mDNS configuration returns `CONFIG`.

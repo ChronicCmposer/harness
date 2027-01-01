@@ -35,4 +35,5 @@ pub struct LibmcpServerOptions {
     pub max_concurrent_tool_calls: u32,
     pub shutdown_timeout_ms: u32,
     pub max_request_body_bytes: u64,
+    pub instructions: *const c_char,
 }

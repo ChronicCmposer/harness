@@ -46,6 +46,7 @@ typedef struct libmcp_server_options {
     uint32_t max_concurrent_tool_calls;
     uint32_t shutdown_timeout_ms;
     uint64_t max_request_body_bytes;
+    const char *instructions;
 } libmcp_server_options;
 
 libmcp_status libmcp_server_new(

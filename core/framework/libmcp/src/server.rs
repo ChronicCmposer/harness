@@ -210,6 +210,7 @@ pub fn start_with_advertiser_and_heartbeat(
         events: events.clone(),
         replay: config.event_replay.clone(),
         heartbeat,
+        instructions: config.instructions,
     };
     let streamable_config = StreamableHttpServerConfig::default()
         .with_legacy_session_mode(false)
@@ -268,6 +269,7 @@ struct McpHandler {
     events: EventsHub,
     replay: Option<Arc<CallbackReplayExecutor>>,
     heartbeat: Duration,
+    instructions: Option<String>,
 }
 
 impl ServerHandler for McpHandler {
@@ -281,9 +283,13 @@ impl ServerHandler for McpHandler {
             .enable_tools()
             .enable_extensions_with(extensions)
             .build();
-        McpServerConfig::new(capabilities)
+        let config = McpServerConfig::new(capabilities)
             .with_server_info(Implementation::new(SERVER_NAME, SERVER_VERSION))
-            .with_protocol_version(ProtocolVersion::V_2026_07_28)
+            .with_protocol_version(ProtocolVersion::V_2026_07_28);
+        match &self.instructions {
+            Some(instructions) => config.with_instructions(instructions.clone()),
+            None => config,
+        }
     }
 
     fn supported_protocol_versions(&self) -> Cow<'static, [ProtocolVersion]> {
@@ -791,6 +797,7 @@ mod tests {
             events,
             event_replay: None,
             mdns,
+            instructions: None,
             max_concurrent_tool_calls: 1,
             shutdown_timeout: Duration::from_millis(2000),
             max_request_body_bytes: 1024 * 1024,
@@ -1028,5 +1035,28 @@ mod tests {
         assert_eq!(error.status, STATUS_RUNTIME);
         assert!(error.message.contains("mDNS unregistration failed"));
         assert_eq!(advertiser.unregistered(), vec![true]);
+    }
+
+    fn test_handler(instructions: Option<String>) -> McpHandler {
+        McpHandler {
+            tools: Arc::new(Vec::new()),
+            executor: None,
+            semaphore: Arc::new(Semaphore::new(1)),
+            close_cancel: CancellationToken::new(),
+            events: EventsHub::new(EventDefinitions::default()),
+            replay: None,
+            heartbeat: Duration::from_millis(HEARTBEAT_INTERVAL_MS),
+            instructions,
+        }
+    }
+
+    #[test]
+    fn get_info_advertises_configured_instructions() {
+        assert!(test_handler(None).get_info().instructions.is_none());
+        let handler = test_handler(Some("Scheduled jobs finish asynchronously.".to_owned()));
+        assert_eq!(
+            handler.get_info().instructions.as_deref(),
+            Some("Scheduled jobs finish asynchronously.")
+        );
     }
 }

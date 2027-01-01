@@ -244,6 +244,7 @@ fn options_for(
         max_concurrent_tool_calls: max_concurrent,
         shutdown_timeout_ms: shutdown_ms,
         max_request_body_bytes: 0,
+        instructions: ptr::null(),
     }
 }
 
@@ -1857,4 +1858,35 @@ fn replay_callbacks_run_concurrently_and_stop_is_bounded() {
     let _ = stream.join();
     unsafe { libmcp_server_free(server) };
     unsafe { drop(Arc::from_raw(user_data as *const BlockingReplayState)) };
+}
+
+#[test]
+fn instructions_reach_discover_and_are_omitted_when_unset() {
+    let instructions = "Scheduled jobs finish asynchronously. Register an event-trigger automation for hue.scheduled_job.finished.";
+    let tools = CString::new("[]").expect("tools");
+    let instructions_c = CString::new(instructions).expect("instructions");
+    let mut options = options_for(tools.as_ptr(), ptr::null(), ptr::null_mut(), None, 0, 0);
+    options.instructions = instructions_c.as_ptr();
+    let mut server = ptr::null_mut();
+    let mut error = ptr::null_mut();
+    let status = unsafe { libmcp_server_new(&options, &mut server, &mut error) };
+    assert_eq!(status, STATUS_OK, "{:?}", take_json(error));
+    let port = start_server(server).expect("start");
+
+    let discover = mcp_call(port, "server/discover", json!({"_meta": metadata("instructions")}));
+    assert_eq!(discover["result"]["instructions"], json!(instructions), "{discover}");
+
+    stop_server(server).expect("stop");
+    unsafe { libmcp_server_free(server) };
+
+    let server = new_server_with("[]", None, ptr::null_mut(), None, 0, 0).expect("new");
+    let port = start_server(server).expect("start");
+    let discover = mcp_call(
+        port,
+        "server/discover",
+        json!({"_meta": metadata("no-instructions")}),
+    );
+    assert!(discover["result"].get("instructions").is_none(), "{discover}");
+    stop_server(server).expect("stop");
+    unsafe { libmcp_server_free(server) };
 }
