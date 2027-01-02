@@ -11,7 +11,7 @@ Harness release operations:
 - `harness_release_build` — bootstrap `workspace_status` when missing, then
   build the OpenCode release deployment archive, the libharness archive, and
   the libmcp and libmcp-opencode archives with
-  `bazel build --config=release --jobs=1 //:harness_opencode_arm64_deployment //:libharness_linux_aarch64_musl //:libmcp_linux_aarch64_musl //:libmcp_opencode`.
+  `bazel build --config=release --remote_download_outputs=toplevel --jobs=1 //:harness_opencode_arm64_deployment //:libharness_linux_aarch64_musl //:libmcp_linux_aarch64_musl //:libmcp_opencode`. The build explicitly downloads the top-level release artifacts from the remote cache.
 - `harness_release_publish` — run the release build first, then
   `bazel run --config=release --jobs=1 //:publish`, producing the versioned
   deployment archives, `libharness-linux-aarch64-musl-vX.Y.Z.tar.gz`,

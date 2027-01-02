@@ -26,7 +26,7 @@ A minimal Bazel 9 C++ project using bzlmod.
   `rustc` is required.
 - Host archive tools used by repository rules: GNU-compatible `tar` for
   `third_party/onnxruntime-node`, and `dpkg-deb` (or `ar` + `tar` + `sh`) for
-  `third_party/glibc-userland`. All downloads are SHA-256-verified; see each
+  `third_party/glibc-userland`. All downloads are checksum-verified; see each
   package's README.
 
 ## Commands
@@ -43,7 +43,7 @@ The release deployment tars are built at
 archive's layout, deploy binary contract, systemd/credential staging, preflight
 checks, and host paths. The static C ABI archive is built at
 `//:libharness_linux_aarch64_musl` (`libharness-linux-aarch64-musl.tar.gz`) and
-published as `libharness-linux-aarch64-musl-vX.Y.Z.tar.gz`; see
+published as a versioned release archive; see
 `core/framework/libharness/README.md` for its layout, C ABI, and static link
 flags. The `libmcp` static library archive is built at
 `//:libmcp_linux_aarch64_musl` and the `libmcp-opencode` plugin bundle archive
@@ -83,7 +83,7 @@ bazel test //tools/dot-opencode/...
 ```
 
 `third_party/workspace-tools/` pins the shared `workspace-tools` release
-archives (`pin_amd64.json`, `pin_arm64.json`, SHA-256 verified) and
+archives (`pin_amd64.json`, `pin_arm64.json`) and
 materializes the matching host-architecture `workspace_status`, `publish`, and
 `bump_version` binaries at `bazel-bin/third_party/workspace-tools/`.
 
@@ -107,14 +107,12 @@ bazel run //:bump_version -- major
 `bump_version` uses the in-process workspace-tools Git bridge (no `git`
 subprocess and no `BUMP_VERSION_GIT` override). Its strict preflight requires
 a clean tree, branch `main` at HEAD, every configured remote's `main` at local
-HEAD, and the highest `vMAJOR.MINOR.PATCH` tag reachable from HEAD; it creates
-an annotated `<message-prefix> vX.Y.Z` tag and pushes it without force to every
-configured remote.
+HEAD, and the highest release tag reachable from HEAD; it creates an
+annotated release tag and pushes it without force to every configured remote.
 
-Default builds emit placeholder provenance (`GIT_TAG=v0.0.0` and a 40-zero
-commit) in `BUILD-INFO.txt`. Strict release stamping requires a clean tree on
-branch `main`, an annotated `vX.Y.Z` tag at HEAD, and matching `main` and tag
-refs on every configured remote:
+Default builds emit placeholder provenance in `BUILD-INFO.txt`. Strict release
+stamping requires a clean tree on branch `main`, an annotated release tag at
+HEAD, and matching `main` and tag refs on every configured remote:
 
 ```sh
 bazel build --config=release //:harness_opencode_arm64_deployment //:libharness_linux_aarch64_musl //:libmcp_linux_aarch64_musl //:libmcp_opencode
@@ -129,15 +127,15 @@ bazel run --config=release //:publish
 `//:publish` runs the pinned strict `publish` tool over the OpenCode
 deployment archive and the libharness, libmcp, and libmcp-opencode archives. It
 verifies provenance and target freshness before copying versioned archives to
-`~/Downloads` and printing SHA-256 checksums. Plain
+`~/Downloads` and printing checksums. Plain
 `bazel run //:publish` uses the default build configuration, which is
-unstamped (`GIT_TAG=v0.0.0` and a 40-zero commit); it can publish an unstamped
-artifact and must not be used as the release invocation. Publish preflight
-expects an annotated `vX.Y.Z` tag on `main` at HEAD with `main` and the tag
-pushed to all configured remotes; do not fake a tag or bypass the preflight.
+unstamped; it can publish an unstamped artifact and must not be used as the
+release invocation. Publish preflight expects an annotated release tag on
+`main` at HEAD with `main` and the tag pushed to all configured remotes; do not
+fake a tag or bypass the preflight.
 
-Current release tags, assets, and SHA-256 checksums are published on the
-GitHub releases page rather than recorded in this README.
+Release tags and assets are published on the GitHub releases page rather than
+recorded in this README.
 
 `//core:opencode_image_test` and `//core:opencode_mount_test` run under the
 Bazel-provided `//tools/bwrap`

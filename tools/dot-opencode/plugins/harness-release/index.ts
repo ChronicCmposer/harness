@@ -166,7 +166,7 @@ export default Plugin.define({
       editor.add({
         name: "harness_release_build",
         description:
-          "Build the Harness OpenCode and DeepSeek release deployment archives, the libharness archive, and the libmcp and libmcp-opencode archives in the release config with bazel build --config=release --jobs=1, bootstrapping workspace_status when missing. Use this tool instead of searching the repository for release build commands.",
+          "Build the Harness OpenCode and DeepSeek release deployment archives, the libharness archive, and the libmcp and libmcp-opencode archives in the release config with bazel build --config=release --remote_download_outputs=toplevel --jobs=1, bootstrapping workspace_status when missing. Use this tool instead of searching the repository for release build commands.",
         input: noInput,
         options: { codemode: true },
         execute: Tool.durable({

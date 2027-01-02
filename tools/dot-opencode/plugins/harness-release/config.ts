@@ -64,6 +64,7 @@ export function planReleaseBuild(root: string): PlanStep[] {
     args: [
       "build",
       `--config=${RELEASE_CONFIG}`,
+      "--remote_download_outputs=toplevel",
       "--jobs=1",
       ...RELEASE_TARGETS,
     ],

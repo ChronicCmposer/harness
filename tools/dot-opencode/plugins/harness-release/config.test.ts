@@ -68,6 +68,7 @@ test("planReleaseBuild bootstraps workspace_status only when missing", () => {
   assert.deepEqual(first[1].args, [
     "build",
     "--config=release",
+    "--remote_download_outputs=toplevel",
     "--jobs=1",
     ...RELEASE_TARGETS,
   ]);
